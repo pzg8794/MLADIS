@@ -3701,6 +3701,33 @@ class AccountReservationCancelTests(TestCase):
         self.assertNotContains(self.client.get(other_url), "mladis-reservation-cancel-feedback")
         self.assertContains(self.client.get(self.detail_url), "Your cancellation request was recorded.")
 
+    @patch("bookings.views.ReservationPaymentHoldService.process_lifecycle", return_value={"errors": []})
+    @patch("bookings.views.DamageDepositService.process_lifecycle", return_value={"errors": []})
+    def test_repeat_cancel_leaves_saved_cancellation_and_skips_lifecycle(self, deposits, holds):
+        self.client.force_login(self.guest)
+        self.assertRedirects(self.client.post(self.cancel_url, {"reason": "Original reason"}), self.detail_url)
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.status, BookingStatus.CANCELED)
+        self.assertEqual(self.reservation.cancellation_reason, "Original reason")
+        self.assertIsNotNone(self.reservation.canceled_at)
+        reference = self.reservation.request_key
+        before = BookingInquiry.objects.filter(pk=self.reservation.pk).values().get()
+        holds.assert_called_once_with(inquiry=self.reservation)
+        deposits.assert_called_once_with(inquiry=self.reservation)
+        holds.reset_mock()
+        deposits.reset_mock()
+
+        repeat = self.client.post(self.cancel_url, {"reason": "Do not overwrite"}, follow=True)
+        self.assertRedirects(repeat, self.detail_url)
+        self.assertEqual(repeat.context["reservation_cancel_feedback"], [
+            {"level": "error", "text": "This reservation is outside the current cancellation window."},
+        ])
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.request_key, reference)
+        self.assertEqual(BookingInquiry.objects.filter(pk=self.reservation.pk).values().get(), before)
+        holds.assert_not_called()
+        deposits.assert_not_called()
+
     def test_non_owner_and_anonymous_cannot_cancel(self):
         self.assertEqual(self.client.post(self.cancel_url).status_code, 302)
         self.client.force_login(self.other)
