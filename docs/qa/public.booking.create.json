@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "feature_id": "public.booking.create",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "A successful inquiry shows its server receipt and closes the form until the guest explicitly starts another request.",
+  "implementation": {
+    "repository": "pzg8794/MLADIS",
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "aa62284fab36f38a479e404bc5452d986bcda56e",
+    "revision": "4e4f41d2d2e904accde73b2618e6c566c50a1ec7",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AgentBookingSection",
+    "browser_regression": "docs/qa/public.booking.create-browser.js",
+    "bundle_sha256": "d4ef1a2a40a1b8beb1dbf861a849451226a895da490b1e961c9ee29cba608910"
+  },
+  "dependencies": [
+    {"feature_id": "public.home.featured_stay", "release": "release/2026.12.08-2"},
+    {"ref": "frontend/src/domain/models.ts#ReservationRequestDraft", "changed": false},
+    {"ref": "airbnb_agent/bookings/views.py#BookingInquiryCreateView", "changed": false}
+  ],
+  "verification": {
+    "date": "2026-12-08",
+    "baseline": "Two successful submissions from the same completed form gave different references and created two local records.",
+    "focused_django_tests_passed": 35,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [[1440, 900], [390, 844]],
+      "surfaces": ["homepage", "G-102 detail"],
+      "cases_passed": 4,
+      "checks": ["validation draft retention", "availability check", "one network request on rapid repeat", "visible server reference", "completed form removed", "clean explicit restart", "correct page default", "no uncaught JS errors", "no horizontal overflow"],
+      "database": "Four NEW rows matched response references and stay IDs; zero holds and zero deposits. Local email backend only."
+    },
+    "evidence": {
+      "id": "public.booking.create-2026-12-08-local-qa",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "receipt_key": "public.booking.create-2026-12-08-local-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "5642b621156d487b8d162264bf4c604f1466d1797f038a79c8d329c502324a11",
+      "bytes": 109245
+    }
+  },
+  "prior_production_evidence": "docs/releases/2026-08-12-4.md",
+  "state": {
+    "implementation": "IMPLEMENTED",
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_AUTHORIZED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Submit the exact candidate to Viber and stop; no deployment without the separate release gate."
+  },
+  "limitations": "Prevents accidental repeat submission in the current form only. No changes to server idempotency, payment, inventory, mail routing, or authentication."
+}

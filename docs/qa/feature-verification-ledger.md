@@ -128,6 +128,15 @@ the evidence ID to provider file and folder IDs, while Django retains the
 actual setting. The legacy Object Lake and old QA folder have broad link
 access and were not used for this evidence. Their permissions were not changed.
 
+## Inquiry Completion
+
+The [feature record](public.booking.create.json) pins the implementation,
+local browser regression, and matching protected Drive receipt. Successful
+inquiries show the server reference and close the form. **Start another
+request** resets the draft to the current page's default. Validation errors
+keep the draft. This local change does not introduce server-side idempotency.
+The candidate has not been deployed.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
