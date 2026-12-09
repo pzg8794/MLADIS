@@ -9,8 +9,32 @@
   "base_revision": "5d3d8dfec4f9776ce818ef99f0e8231e8d65ef07",
   "incident": "Anonymous guests could read the booking agent heading, but the only action was the inquiry form.",
   "scope": "Restore contextual sign-in and preserve the existing inquiry fallback, access controls, composer and question limits.",
+  "implementation": {
+    "revision": "fd6aa4a19fa994530975b32716fbcadc5e140d7e",
+    "bundle_sha256": "f533d740d1e8f998ab4db151179d9410922ba542cdf601d65a6bf1f668a7484b",
+    "stylesheet_sha256": "6c58a36266ddb59df632cd2f45daeb460b0c39bd10410d597044dd90e53322b3"
+  },
+  "verification": {
+    "browser_isolated_cases": 32,
+    "browser": "Home and all stays, 1440x900 and 390x844, English and Spanish, anonymous and signed in. Real login returns to the same stay. Mocked success/429/401, no providers contacted.",
+    "backend": "Existing authorization and question limits passed under isolated Django.",
+    "focused_tests": 28,
+    "full_bookings_tests": 337,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "bundle_rebuild": "EXACT_MATCH",
+    "critical_smoke": "PASS on isolated candidate. Canonical local and production stay in parity at release 10.",
+    "evidence": {
+      "key": "public.agent.discoverability-2026-12-09-local-qa",
+      "receipt_key": "public.agent.discoverability-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "sha256": "af4f7f7c32c76f356ed6cf279392c0d9eb3b3d593c84fa69c803556bcfbfe713",
+      "bytes": 135655,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
-    "local": "VIBER_LOCAL_GO",
+    "local": "PASS_ISOLATED",
     "deployment": "HOLD_PENDING_EXACT_VIBER_GO",
     "authenticated_production_agent_and_providers": "NOT_TESTED",
     "system_operational_acceptance": "HOLD"
