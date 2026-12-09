@@ -3267,10 +3267,13 @@ details.dashboard-panel[open] {
   background: #ffffff;
 }
 
-.account-v2-step--done i,
-.account-v2-step--current i {
+.account-v2-step--done i {
   border-color: #16a34a;
   background: #16a34a;
+}
+
+.account-v2-step--current i {
+  border-color: #b45309;
 }
 
 .account-v2-step span {

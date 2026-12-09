@@ -412,6 +412,16 @@ export class PublicSiteSnapshot {
   }
 }
 
+export type AccountBookingStatus = 'new' | 'reviewing' | 'quoted' | 'confirmed' | 'canceled' | 'declined';
+export type AccountDepositStatus =
+  | 'new'
+  | 'requires_configuration'
+  | 'checkout_created'
+  | 'requires_capture'
+  | 'captured'
+  | 'canceled'
+  | 'failed';
+
 export class AccountReservation {
   constructor(
     public readonly id: number,
@@ -423,6 +433,8 @@ export class AccountReservation {
     public readonly guests: number,
     public readonly phone: string,
     public readonly status: string,
+    public readonly statusCode: AccountBookingStatus | null,
+    public readonly depositStatusCode: AccountDepositStatus | null | undefined,
     public readonly canEdit: boolean,
     public readonly canCancel: boolean,
     public readonly displaySubtotal: string,

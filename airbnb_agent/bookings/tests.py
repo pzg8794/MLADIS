@@ -3627,6 +3627,67 @@ class LegalPageTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationTests(TestCase):
+    def test_account_projects_booking_and_damage_deposit_status_independently(self):
+        guest = get_user_model().objects.create_user("progress-guest", email="progress-guest@example.test")
+        stay = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        start = timezone.localdate() + timedelta(days=10)
+        cases = [
+            (BookingStatus.NEW, None),
+            (BookingStatus.REVIEWING, DepositStatus.NEW),
+            (BookingStatus.QUOTED, DepositStatus.CHECKOUT_CREATED),
+            (BookingStatus.CONFIRMED, None),
+            (BookingStatus.CONFIRMED, DepositStatus.REQUIRES_CAPTURE),
+            (BookingStatus.CONFIRMED, DepositStatus.CAPTURED),
+            (BookingStatus.CANCELED, DepositStatus.CANCELED),
+            (BookingStatus.DECLINED, DepositStatus.FAILED),
+            (BookingStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION),
+        ]
+        expected = {}
+        for offset, (booking_status, deposit_status) in enumerate(cases):
+            check_in = start + timedelta(days=3 * offset)
+            inquiry = BookingInquiry.objects.create(
+                user=guest, item=stay, guest_name=guest.username, email=guest.email,
+                check_in=check_in, check_out=check_in + timedelta(days=2), guests=2,
+                status=booking_status, deposit_cents=20000,
+            )
+            expected[inquiry.pk] = (booking_status, deposit_status)
+            if deposit_status is None:
+                ReservationPaymentHold.objects.create(
+                    inquiry=inquiry, guest_name=guest.username, email=guest.email,
+                    status=DepositStatus.REQUIRES_CAPTURE,
+                )
+            else:
+                DamageDeposit.objects.create(
+                    inquiry=inquiry, guest_name=guest.username, email=guest.email, status=deposit_status,
+                )
+        self.client.force_login(guest)
+        entries = self.client.get(reverse("bookings:account-summary-api")).json()["reservations"]
+        self.assertEqual(
+            {entry["id"]: (entry["status_code"], entry["deposit_status_code"]) for entry in entries},
+            expected,
+        )
+
+    def test_account_keeps_authorized_deposit_visible_until_its_status_changes(self):
+        guest = get_user_model().objects.create_user("progress-retry", email="progress-retry@example.test")
+        start = timezone.localdate() + timedelta(days=10)
+        inquiry = BookingInquiry.objects.create(
+            user=guest, guest_name=guest.username, email=guest.email,
+            check_in=start, check_out=start + timedelta(days=2), guests=2,
+        )
+        deposit = DamageDeposit.objects.create(
+            inquiry=inquiry, guest_name=guest.username, email=guest.email,
+            status=DepositStatus.REQUIRES_CAPTURE,
+        )
+        DamageDeposit.objects.create(
+            inquiry=inquiry, guest_name=guest.username, email=guest.email, status=DepositStatus.FAILED,
+        )
+        self.client.force_login(guest)
+        url = reverse("bookings:account-summary-api")
+        self.assertEqual(self.client.get(url).json()["reservations"][0]["deposit_status_code"], DepositStatus.REQUIRES_CAPTURE)
+        deposit.status = DepositStatus.CANCELED
+        deposit.save(update_fields=["status", "updated_at"])
+        self.assertEqual(self.client.get(url).json()["reservations"][0]["deposit_status_code"], DepositStatus.CANCELED)
+
     def test_account_returns_canonical_references_for_owned_requests(self):
         user_model = get_user_model()
         guest = user_model.objects.create_user("reference-guest", email="reference-guest@example.test")

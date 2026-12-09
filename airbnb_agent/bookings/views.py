@@ -518,6 +518,12 @@ class AccountSummaryAPIView(View):
     @staticmethod
     def _reservation_payload(request, reservation):
         item = reservation.item
+        # A failed retry must not hide an authorization that is still on record.
+        deposit = max(
+            reservation.damage_deposits.all(),
+            key=lambda record: (record.status == DepositStatus.REQUIRES_CAPTURE, record.updated_at, record.pk),
+            default=None,
+        )
         return {
             "id": reservation.id,
             "request_key": reservation.request_key,
@@ -528,6 +534,8 @@ class AccountSummaryAPIView(View):
             "guests": reservation.guests,
             "phone": reservation.phone,
             "status": reservation.get_status_display(),
+            "status_code": reservation.status,
+            "deposit_status_code": deposit.status if deposit else None,
             "can_edit": reservation.status in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED},
             "can_cancel": reservation.can_customer_cancel,
             "display_subtotal": reservation.display_subtotal,

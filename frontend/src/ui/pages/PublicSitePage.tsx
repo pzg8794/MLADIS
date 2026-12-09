@@ -1903,12 +1903,24 @@ function accountIcon(icon: AccountIconKey, size = 20) {
   return <ShieldCheck size={size} />;
 }
 
-function compactStatusTone(status: string) {
-  const normalized = status.toLowerCase();
-  if (normalized.includes('cancel')) return 'cancelled';
-  if (normalized.includes('pending') || normalized.includes('review')) return 'pending';
-  if (normalized.includes('complete')) return 'completed';
-  return 'confirmed';
+function compactStatusTone(status: AccountReservation['statusCode']) {
+  if (status === 'confirmed') return 'confirmed';
+  if (status === 'canceled' || status === 'declined') return 'cancelled';
+  return 'pending';
+}
+
+function accountDepositStep(status: AccountReservation['depositStatusCode']) {
+  switch (status) {
+    case null: return new AccountTimelineStepModel('Deposit', 'No deposit on record', 'future');
+    case 'new': return new AccountTimelineStepModel('Deposit', 'Not authorized', 'future');
+    case 'requires_configuration': return new AccountTimelineStepModel('Deposit', 'Checkout unavailable', 'future');
+    case 'checkout_created': return new AccountTimelineStepModel('Deposit', 'Checkout pending', 'current');
+    case 'requires_capture': return new AccountTimelineStepModel('Deposit', 'Hold authorized', 'done');
+    case 'captured': return new AccountTimelineStepModel('Deposit', 'Captured, not held', 'done');
+    case 'canceled': return new AccountTimelineStepModel('Deposit', 'Canceled, no hold', 'future');
+    case 'failed': return new AccountTimelineStepModel('Deposit', 'Checkout failed', 'future');
+    default: return new AccountTimelineStepModel('Deposit', 'Status unavailable', 'future');
+  }
 }
 
 function normalizeAccountName(value: string) {
@@ -1932,10 +1944,9 @@ function accountDateRange(reservation: AccountReservation) {
 function activeStayCount(reservations: AccountReservation[]) {
   const now = new Date();
   return reservations.filter((reservation) => {
-    const status = reservation.status.toLowerCase();
     const starts = reservation.checkIn ? new Date(`${reservation.checkIn}T00:00:00`) : null;
     const ends = reservation.checkOut ? new Date(`${reservation.checkOut}T23:59:59`) : null;
-    return !status.includes('cancel') && starts && ends && starts <= now && ends >= now;
+    return reservation.statusCode === 'confirmed' && starts && ends && starts <= now && ends >= now;
   }).length;
 }
 
@@ -2114,7 +2125,7 @@ function AccountReservationRow({
         <small>{accountDateRange(reservation)}</small>
         <small>{reservation.guests} guests</small>
       </span>
-      <em className={`account-v2-status account-v2-status--${compactStatusTone(reservation.status)}`}>{reservation.status}</em>
+      <em className={`account-v2-status account-v2-status--${compactStatusTone(reservation.statusCode)}`}>{reservation.status}</em>
       <ChevronRight size={17} />
     </a>
   );
@@ -2132,14 +2143,21 @@ function AccountReservationCenter({
   transactionDocuments: AccountSnapshot['transactionDocuments'];
 }) {
   const nights = nightsBetween(reservation.checkIn, reservation.checkOut);
-  const depositDisplay = reservation.displayDeposit || '$200.00 USD';
-  const stayPaymentDisplay = reservation.displayReservationPayment || reservation.displaySubtotal || reservation.displayTotal;
+  const confirmed = reservation.statusCode === 'confirmed';
+  const closed = reservation.statusCode === 'canceled' || reservation.statusCode === 'declined';
+  const deposit = accountDepositStep(reservation.depositStatusCode);
   const timeline = [
-    new AccountTimelineStepModel('Request confirmed', reservation.createdAt ? formatDate(reservation.createdAt.slice(0, 10)) : 'Saved', 'done'),
-    new AccountTimelineStepModel('Deposit hold placed', depositDisplay || 'On file', 'done'),
-    new AccountTimelineStepModel('Check-in', formatDate(reservation.checkIn), 'future'),
-    new AccountTimelineStepModel('Check-out', formatDate(reservation.checkOut), 'future'),
+    new AccountTimelineStepModel('Request received', reservation.createdAt ? formatDate(reservation.createdAt.slice(0, 10)) : 'Saved', 'done'),
+    new AccountTimelineStepModel('Booking status', reservation.status, confirmed ? 'done' : closed ? 'future' : 'current'),
+    deposit,
   ];
+  if (!closed) {
+    const prefix = confirmed ? '' : 'Requested ';
+    timeline.push(
+      new AccountTimelineStepModel(`${prefix}Check-in`, formatDate(reservation.checkIn), 'future'),
+      new AccountTimelineStepModel(`${prefix}Check-out`, formatDate(reservation.checkOut), 'future'),
+    );
+  }
   const reservationInvoices = invoices.filter((invoice) => invoice.reservationId === reservation.id);
   const reservationDocuments = transactionDocuments.filter((document) => document.reservationId === reservation.id);
   const latestInvoice = reservationInvoices[0] ?? null;
@@ -2153,28 +2171,28 @@ function AccountReservationCenter({
           <span>Reference: {reservation.requestKey}</span>
           <p>{accountDateRange(reservation)} <b>•</b> {nights} night{nights === 1 ? '' : 's'} <b>•</b> {reservation.guests} guests</p>
         </div>
-        <em className={`account-v2-status account-v2-status--${compactStatusTone(reservation.status)}`}>{reservation.status}</em>
+        <em className={`account-v2-status account-v2-status--${compactStatusTone(reservation.statusCode)}`}>{reservation.status}</em>
       </header>
 
       <div className="account-v2-center__badges">
-        <span><ShieldCheck size={20} /><strong>Deposit hold</strong><small>{depositDisplay}</small></span>
+        <span><ShieldCheck size={20} /><strong>Deposit status</strong><small>{deposit.value}</small></span>
         <span><FileText size={20} /><strong>Invoice status</strong><small>{latestInvoice ? latestInvoice.status : 'No invoices'}</small></span>
         <span><Clock size={20} /><strong>Cancellation window</strong><small>{reservation.canCancel ? 'Host review' : 'Contact host'}</small></span>
       </div>
 
       <div className="account-v2-center__split">
         <section className="account-v2-payment-card">
-          <h3>Payment summary</h3>
-          <p><span>{reservation.pricing.displayBasePrice} × {nights} night{nights === 1 ? '' : 's'}</span><strong>{reservation.displaySubtotal}</strong></p>
+          <h3>Request amounts</h3>
+          <p><span>Request subtotal</span><strong>{reservation.displaySubtotal}</strong></p>
           {reservation.displayDiscount && <p><span>Discount</span><strong>{reservation.displayDiscount}</strong></p>}
-          <p><span>Stay payment hold</span><strong>{stayPaymentDisplay}</strong></p>
-          <p><span>Security deposit hold</span><strong>{depositDisplay}</strong></p>
-          <p className="account-v2-payment-card__total"><span>Total</span><strong>{reservation.displayTotal}</strong></p>
-          <small>Deposit hold will be released after checkout unless a documented issue is found.</small>
+          <p><span>Stay amount</span><strong>{reservation.displayReservationPayment}</strong></p>
+          <p><span>Deposit amount</span><strong>{reservation.displayDeposit}</strong></p>
+          <p className="account-v2-payment-card__total"><span>Request total</span><strong>{reservation.displayTotal}</strong></p>
+          <small>Request amounts do not indicate a charge or hold.</small>
         </section>
 
         <section className="account-v2-next-card">
-          <h3>What happens next?</h3>
+          <h3>Reservation progress</h3>
           {timeline.map((step) => (
             <p className={`account-v2-step account-v2-step--${step.status}`} key={step.label}>
               <i />

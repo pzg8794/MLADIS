@@ -1,4 +1,6 @@
 import {
+  type AccountBookingStatus,
+  type AccountDepositStatus,
   AccountInvoice,
   AccountReservation,
   AccountSnapshot,
@@ -17,6 +19,8 @@ interface ApiAccountReservation {
   guests: number;
   phone: string;
   status: string;
+  status_code?: AccountBookingStatus;
+  deposit_status_code?: AccountDepositStatus | null;
   can_edit: boolean;
   can_cancel: boolean;
   display_subtotal: string;
@@ -105,6 +109,8 @@ export class ApiAccountRepository implements AccountRepository {
         reservation.guests,
         reservation.phone,
         reservation.status,
+        reservation.status_code ?? null,
+        reservation.deposit_status_code,
         reservation.can_edit,
         reservation.can_cancel,
         reservation.display_subtotal,
