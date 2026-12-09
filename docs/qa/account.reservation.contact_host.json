@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.contact_host",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Use the configured public contact mailbox and canonical selected reservation reference for host email.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "f8a263534edbde97b31b234c4b1da93a453749d3",
+    "revision": "44a0665e544dc1242f904d769c917e31ef9b0e97",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountReservationCenter",
+    "bundle_sha256": "7f2e814d497070185f48554d63c31fd8464ff376a7498892978ce01a10ec9a16",
+    "stylesheet_sha256": "009ab938355eef92dde1c525297dfbc6bdf04c10f2999f2bf8297089c25c79f7"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "A Django-served account rendered Message host with a mailto subject but no recipient.",
+    "frontend_contact_tests_passed": 3,
+    "focused_tests_passed": 32,
+    "bookings_tests_passed": 337,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / isolated Django LiveServerThread",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "checks": [
+        "Correct configured mailbox and selected canonical subject; both newest and older persisted requests",
+        "Persisted SiteSettings change updates the link without rebuilding",
+        "Missing, blank, malformed and unsafe responses render no active contact link",
+        "Flexible property and empty reservation history handled",
+        "Keyboard and detail/edit/cancel/history intact; no page errors or overflow"
+      ],
+      "test_data": "Isolated SQLite, two synthetic accounts, stored synthetic settings and response fixtures. No external client launch or emails."
+    },
+    "evidence": {
+      "id": "account.reservation.contact_host-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.contact_host-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "0896176e46085e9d996ea9e14e68571c28fa1eaba0dacb2e123c6c3a6f9d0131",
+      "bytes": 37120,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "HOLD",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+  }
+}

@@ -204,6 +204,13 @@ passed all 16 deployed-bundle fixture cases. Authenticated production
 ownership and persisted identity remain untested. Parent verification is
 unchanged.
 
+## Account Reservation Host Contact
+
+The [feature record](account.reservation.contact_host.json) pins the configured
+public mailbox, selected reservation reference and missing-email behavior
+verified with synthetic local accounts. The matching restricted Drive receipt
+identifies evidence for both screen sizes. Parent verification is unchanged.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
