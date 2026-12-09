@@ -3626,6 +3626,83 @@ class LegalPageTests(TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class AccountReservationEditTests(TestCase):
+    def setUp(self):
+        users = get_user_model()
+        self.guest = users.objects.create_user("edit-guest", email="edit-guest@example.test")
+        self.other = users.objects.create_user("edit-other", email="edit-other@example.test")
+        stay = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        start = timezone.localdate() + timedelta(days=14)
+        self.request = BookingInquiry.objects.create(
+            user=self.guest, item=stay, guest_name="Edit Guest", email=self.guest.email,
+            phone="202-555-0115", check_in=start, check_out=start + timedelta(days=2), guests=1,
+            message="Saved notes", status=BookingStatus.REVIEWING,
+        )
+        self.edit_url = reverse("bookings:reservation-edit", args=[self.request.pk])
+        self.detail_url = reverse("bookings:reservation-detail", args=[self.request.pk])
+        self.draft = {
+            "phone": "202-555-0191", "check_in": start.isoformat(),
+            "check_out": (start + timedelta(days=3)).isoformat(),
+            "guests": "2", "message": "Draft </script> notes",
+        }
+
+    def test_rejected_values_and_field_errors_are_returned_without_saving(self):
+        self.client.force_login(self.guest)
+        submitted = dict(self.draft, phone="", check_out=self.draft["check_in"], guests="999")
+        before = BookingInquiry.objects.filter(pk=self.request.pk).values().get()
+        response = self.client.post(self.edit_url, submitted)
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(response.context["reservation_edit_state"]["values"], submitted)
+        self.assertEqual(set(response.context["reservation_edit_state"]["errors"]), {"phone", "check_out", "guests"})
+        self.assertContains(response, "End date must be after start date.", status_code=422)
+        self.assertContains(response, r"Draft \u003C/script\u003E notes", status_code=422)
+        self.assertEqual(BookingInquiry.objects.filter(pk=self.request.pk).values().get(), before)
+
+    def test_corrected_edit_preserves_identity_and_uses_existing_pricing(self):
+        self.client.force_login(self.guest)
+        reference = self.request.request_key
+        self.assertEqual(self.client.post(self.edit_url, dict(self.draft, phone="")).status_code, 422)
+        detail = self.client.post(self.edit_url, self.draft, follow=True)
+        self.assertRedirects(detail, self.detail_url)
+        self.assertContains(detail, "Reservation request updated with the latest price.")
+        self.assertNotContains(self.client.get(self.detail_url), "mladis-reservation-edit-feedback")
+        self.request.refresh_from_db()
+        quote = ReservationPricingService().quote(self.request.item, guests=2, nights=3)
+        self.assertEqual(self.request.subtotal_cents, quote.subtotal_cents)
+        self.assertEqual(self.request.total_cents, self.request.subtotal_cents + self.request.deposit_cents)
+        self.assertEqual(self.request.check_out.isoformat(), self.draft["check_out"])
+        self.assertEqual(self.request.phone, self.draft["phone"])
+        self.assertEqual(self.request.message, self.draft["message"])
+        self.assertEqual(self.request.status, BookingStatus.REVIEWING)
+        self.assertEqual(self.request.request_key, reference)
+        self.assertFalse(self.request.damage_deposits.exists())
+        self.assertFalse(self.request.payment_holds.exists())
+        summary = self.client.get(reverse("bookings:account-summary-api")).json()["reservations"][0]
+        self.assertEqual(summary["display_total"], self.request.display_total)
+        self.assertEqual(summary["status_code"], BookingStatus.REVIEWING)
+
+    def test_anonymous_and_non_owner_cannot_get_or_post_edit(self):
+        with self.subTest(access="anonymous"):
+            for response in (self.client.get(self.edit_url), self.client.post(self.edit_url, self.draft)):
+                self.assertRedirects(response, f'{reverse("bookings:login")}?next={self.edit_url}', fetch_redirect_response=False)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.detail_url).status_code, 404)
+        self.assertEqual(self.client.get(self.edit_url).status_code, 404)
+        self.assertEqual(self.client.post(self.edit_url, self.draft).status_code, 404)
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.message, "Saved notes")
+
+    def test_ineligible_owner_cannot_get_or_post_edit(self):
+        self.request.status = BookingStatus.DECLINED
+        self.request.save(update_fields=["status"])
+        self.client.force_login(self.guest)
+        self.assertRedirects(self.client.get(self.edit_url), self.detail_url)
+        self.assertRedirects(self.client.post(self.edit_url, self.draft), self.detail_url)
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.message, "Saved notes")
+
+
 class AccountReservationTests(TestCase):
     def test_account_projects_booking_and_damage_deposit_status_independently(self):
         guest = get_user_model().objects.create_user("progress-guest", email="progress-guest@example.test")

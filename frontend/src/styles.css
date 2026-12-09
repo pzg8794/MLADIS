@@ -3249,6 +3249,16 @@ details.dashboard-panel[open] {
   font-weight: 760;
 }
 
+.account-edit-error {
+  color: #9f1239;
+  overflow-wrap: anywhere;
+}
+
+.account-edit-feedback {
+  color: #166534;
+  font-weight: 700;
+}
+
 .account-v2-step {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

@@ -849,7 +849,7 @@ class ModernReservationDetailView(OwnedReservationMixin, TemplateView):
 
     def get(self, request, pk):
         get_object_or_404(self.get_queryset(), pk=pk)
-        return super().get(request, pk=pk)
+        return super().get(request, pk=pk, reservation_edit_feedback=True)
 
 
 class ReservationUpdateView(OwnedReservationMixin, UpdateView):
@@ -857,6 +857,8 @@ class ReservationUpdateView(OwnedReservationMixin, UpdateView):
     template_name = "bookings/reservation_form.html"
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         reservation = self.get_object()
         if reservation.status not in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED}:
             messages.warning(request, "This reservation can no longer be edited. Please contact MLADIS.")
@@ -872,16 +874,29 @@ class ReservationUpdateView(OwnedReservationMixin, UpdateView):
         self.object = form.save(commit=False)
         ReservationRequestService().prepare(self.object, coupon=self.object.coupon, redeem_coupon=False)
         self.object.save()
-        messages.success(self.request, "Reservation request updated with the latest price.")
+        messages.success(
+            self.request, "Reservation request updated with the latest price.", extra_tags="reservation-edit",
+        )
         return redirect(self.get_success_url())
 
 
+@method_decorator(never_cache, name="dispatch")
 class ModernReservationUpdateView(ReservationUpdateView):
     template_name = "bookings/modern_site.html"
 
     def get(self, request, *args, **kwargs):
         self.object = self.get_object()
         return render(request, self.template_name)
+
+    def form_invalid(self, form):
+        # The account API describes the saved request, not the rejected draft.
+        state = {
+            "values": {field.name: str(field.value() or "") for field in form},
+            "errors": {name: list(errors) for name, errors in form.errors.items()},
+        }
+        return self.render_to_response(
+            self.get_context_data(form=form, reservation_edit_state=state), status=422,
+        )
 
 
 class ReservationCancelView(OwnedReservationMixin, View):

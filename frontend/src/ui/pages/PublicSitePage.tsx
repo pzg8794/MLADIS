@@ -2052,12 +2052,15 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
           ) : selectedReservation && mode === 'cancel' && activeReservation ? (
             <ReservationCancelForm reservation={activeReservation} token={token} />
           ) : selectedReservation ? (
-            <AccountReservationCenter
-              reservation={selectedReservation}
-              stay={selectedStay}
-              invoices={account.invoices}
-              transactionDocuments={account.transactionDocuments}
-            />
+            <>
+              <ReservationEditFeedback />
+              <AccountReservationCenter
+                reservation={selectedReservation}
+                stay={selectedStay}
+                invoices={account.invoices}
+                transactionDocuments={account.transactionDocuments}
+              />
+            </>
           ) : (
             <div className="account-v2-empty">
               <h2>Reservation center</h2>
@@ -2238,23 +2241,63 @@ function AccountReservationCenter({
   );
 }
 
+type ReservationEditField = 'phone' | 'check_in' | 'check_out' | 'guests' | 'message';
+
+interface ReservationEditState {
+  values: Partial<Record<ReservationEditField, string>>;
+  errors: Partial<Record<ReservationEditField | '__all__', string[]>>;
+}
+
+function editDocumentValue<T>(suffix: string): T | null {
+  const content = document.getElementById(`mladis-reservation-edit-${suffix}`)?.textContent;
+  return content ? JSON.parse(content) as T : null;
+}
+
+function ReservationEditFeedback() {
+  const message = editDocumentValue<string>('feedback');
+  return message ? <p className="account-edit-feedback" role="status">{message}</p> : null;
+}
+
 function ReservationEditForm({ reservation, token }: { reservation: AccountReservation; token: string }) {
-  const [checkIn, setCheckIn] = useState(reservation.checkIn);
-  const [checkOut, setCheckOut] = useState(reservation.checkOut);
-  const [guests, setGuests] = useState(String(reservation.guests));
+  const [rejected] = useState(() => editDocumentValue<ReservationEditState>('state'));
+  const [checkIn, setCheckIn] = useState(rejected?.values.check_in ?? reservation.checkIn);
+  const [checkOut, setCheckOut] = useState(rejected?.values.check_out ?? reservation.checkOut);
+  const [guests, setGuests] = useState(rejected?.values.guests ?? String(reservation.guests));
+  const summary = useRef<HTMLDivElement>(null);
   const quote = reservation.pricing.quote(guests, nightsBetween(checkIn, checkOut));
-  const overGuestLimit = (Number(guests) || 1) > reservation.pricing.maxGuests;
+  const formErrors = rejected?.errors.__all__ ?? [];
+
+  useEffect(() => { summary.current?.focus(); }, []);
+
+  function errorAttributes(name: ReservationEditField) {
+    return rejected?.errors[name]?.length
+      ? { 'aria-invalid': true, 'aria-describedby': `reservation-edit-${name}-error` }
+      : {};
+  }
+
+  function fieldError(name: ReservationEditField) {
+    const errors = rejected?.errors[name];
+    return errors?.length
+      ? <span className="account-edit-error" id={`reservation-edit-${name}-error`}>{errors.join(' ')}</span>
+      : null;
+  }
 
   return (
-    <form className="public-booking-form" method="post" action={currentPath()}>
+    <form className="public-booking-form" method="post" action={currentPath()} noValidate>
       <input type="hidden" name="csrfmiddlewaretoken" value={token} />
       <h2>Edit reservation request</h2>
-      <label>Phone<input name="phone" defaultValue={reservation.phone} required /></label>
+      {rejected && (
+        <div className="account-edit-error" ref={summary} tabIndex={-1} role="alert">
+          <strong>Changes were not saved.</strong> Review the errors and try again.
+          {formErrors.length > 0 && <p>{formErrors.join(' ')}</p>}
+        </div>
+      )}
+      <label>Phone<input name="phone" defaultValue={rejected?.values.phone ?? reservation.phone} required {...errorAttributes('phone')} />{fieldError('phone')}</label>
       <div className="public-form-row">
-        <label>Check in<input type="date" name="check_in" value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label>
-        <label>Check out<input type="date" name="check_out" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} required /></label>
+        <label>Check in<input type="date" name="check_in" value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required {...errorAttributes('check_in')} />{fieldError('check_in')}</label>
+        <label>Check out<input type="date" name="check_out" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} required {...errorAttributes('check_out')} />{fieldError('check_out')}</label>
       </div>
-      <label>Guests<input type="number" name="guests" min="1" max={reservation.pricing.maxGuests} value={guests} onChange={(event) => setGuests(event.target.value)} required /></label>
+      <label>Guests<input type="number" name="guests" min="1" max={reservation.pricing.maxGuests} value={guests} onChange={(event) => setGuests(event.target.value)} required {...errorAttributes('guests')} />{fieldError('guests')}</label>
       <div className="public-price-preview" aria-live="polite">
         <div>
           <span>Updated stay hold</span>
@@ -2272,11 +2315,8 @@ function ReservationEditForm({ reservation, token }: { reservation: AccountReser
           <small>{reservation.pricing.label}</small>
         </div>
       </div>
-      {overGuestLimit && (
-        <p className="public-deposit-modal__error" role="alert">This stay allows up to {reservation.pricing.maxGuests} guests.</p>
-      )}
-      <label>Notes<textarea name="message" rows={4} defaultValue={reservation.message} /></label>
-      <button type="submit" disabled={overGuestLimit}><PencilLine size={17} /> Save changes</button>
+      <label>Notes<textarea name="message" rows={4} defaultValue={rejected?.values.message ?? reservation.message} {...errorAttributes('message')} />{fieldError('message')}</label>
+      <button type="submit"><PencilLine size={17} /> Save changes</button>
     </form>
   );
 }
