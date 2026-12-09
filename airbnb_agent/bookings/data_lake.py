@@ -1037,6 +1037,8 @@ class MLADISDataLakeExporter:
         queryset = AgentConversation.objects.select_related("user").order_by("created_at", "id")
         for conversation in queryset:
             record = writer.build_agent_record(conversation)
+            if record is None:
+                continue
             record["collection"] = collection.key
             record["entity_type"] = collection.entity_type
             record["pii_classification"] = "anonymized"
@@ -1052,6 +1054,8 @@ class MLADISDataLakeExporter:
         queryset = AgentConversation.objects.select_related("user").order_by("created_at", "id")
         for conversation in queryset:
             record = writer.build_agent_record(conversation)
+            if record is None:
+                continue
             if self.redacted:
                 for turn in record.get("data", {}).get("turns", []):
                     turn["text"] = "[redacted]"

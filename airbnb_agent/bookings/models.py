@@ -6,11 +6,13 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, router
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
+
+from .interaction_eligibility import AgentInteractionEligibility
 
 
 class BookingCategory(models.TextChoices):
@@ -1671,6 +1673,26 @@ class AgentConversation(models.Model):
 
     class Meta:
         ordering = ["-updated_at"]
+
+    def save(self, *, force_insert=False, force_update=False, using=None, update_fields=None):
+        if update_fields is None or "metadata" in update_fields:
+            database = using or router.db_for_write(type(self), instance=self)
+            previous = None
+            if self.pk is not None and not force_insert:
+                previous = (
+                    type(self)._base_manager.using(database).filter(pk=self.pk)
+                    .values_list("metadata", flat=True).first()
+                )
+            key = AgentInteractionEligibility.METADATA_KEY
+            self.metadata = dict(self.metadata) if isinstance(self.metadata, dict) else {}
+            self.metadata.pop(key, None)
+            if previous is None:
+                self.metadata[key] = AgentInteractionEligibility.for_user(self.user_id, using=database)
+            elif isinstance(previous, dict) and key in previous:
+                self.metadata[key] = previous[key]
+        return super().save(
+            force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields,
+        )
 
     def __str__(self):
         return f"Agent conversation {self.session_id}"
