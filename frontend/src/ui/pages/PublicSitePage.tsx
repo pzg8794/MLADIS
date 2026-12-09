@@ -1474,13 +1474,26 @@ function HomeStayMap() {
 
 function HomeRulesSection({ stay, stays, language }: { stay: PublicStay; stays: PublicStay[]; language: Language }) {
   const t = copy[language];
+  const spanish = language === 'es';
+  const steps = spanish
+    ? ['Revisamos la disponibilidad antes de confirmar.', 'Recibes una cotización completa antes de reservar.', 'Enviar una solicitud no genera ningún cobro.']
+    : ['Availability is reviewed before confirmation.', 'You receive a complete quote before booking.', 'No payment is collected when you send an inquiry.'];
   return (
     <section id="rules" className="public-section public-home-v5-rules" aria-labelledby="public-rules-title">
       <div className="public-home-v5-rules-copy">
-        <p className="public-home-v5-rules-alert"><MapPin size={18} /> Santo Domingo Norte</p>
-        <h2 id="public-rules-title">{t.rules}</h2>
-        <p>{formatStayName(stay.name)}</p>
+        <p className="public-home-v5-rules-alert"><ShieldCheck size={18} aria-hidden="true" /> {spanish ? 'Promesa de confianza de MLADIS' : 'MLADIS trust promise'}</p>
+        <h2 id="public-rules-title">{spanish ? 'Conoce dónde te hospedarás' : 'Know where you’re staying'}</h2>
+        <p>{spanish ? 'Información clara sobre nuestros alojamientos en Santo Domingo Norte y las reglas de cada uno.' : 'Clear stay information for Santo Domingo Norte, with house rules you can read before booking.'}</p>
+        <div className="public-home-v5-rules-promise" aria-label={spanish ? 'Antes de reservar' : 'Before booking'}>
+          <span><CalendarDays size={17} aria-hidden="true" /> {spanish ? 'Revisión de fechas' : 'Date check'}</span>
+          <span><FileText size={17} aria-hidden="true" /> {spanish ? 'Cotización completa' : 'Complete quote'}</span>
+          <span><Bot size={17} aria-hidden="true" /> {spanish ? 'Confirmación del anfitrión' : 'Host confirmation'}</span>
+        </div>
+        <ul className="public-trust-steps">
+          {steps.map((step) => <li key={step}>{step}</li>)}
+        </ul>
       </div>
+      <h3 className="public-stay-rules-heading">{t.rules}: {formatStayName(stay.name)}</h3>
       <StayRulesList stay={stay} language={language} />
       <ul className="public-stay-rules-links">
         {stays.map((item) => (

@@ -16719,6 +16719,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .public-stay-rules-list,
+.public-trust-steps,
 .public-stay-rules-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
@@ -16726,6 +16727,21 @@ svg.modern-admin-rail-icon:not([stroke]) {
   list-style: none;
   padding: 0;
   margin: 12px 0 0;
+}
+
+.public-trust-steps {
+  width: 100%;
+  text-align: start;
+}
+
+.public-trust-steps li {
+  padding: 10px 12px;
+  border-left: 2px solid #0e7490;
+  color: #334155;
+}
+
+.public-stay-rules-heading {
+  margin: 16px 0 0;
 }
 
 .public-stay-rules-list li {
