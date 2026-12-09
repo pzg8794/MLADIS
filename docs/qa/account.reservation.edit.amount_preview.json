@@ -56,9 +56,27 @@
   },
   "state": {
     "local": "PASS",
-    "viber_review": "PENDING",
-    "deployment": "HOLD",
-    "production_verification": "NOT_TESTED",
-    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+    "viber_review": "RELEASE_APPROVED",
+    "deployment": "DEPLOYED",
+    "production_verification": "DEPLOYED_BUNDLE_FIXTURE_PASS",
+    "next_action": "Return deployment evidence to Viber for closeout and stop."
+  },
+  "production": {
+    "date": "2026-12-09",
+    "release": "release/2026.12.09-7",
+    "revision": "d2989bb47658825ace19ba955b7feb89a7c23235",
+    "reviewed_candidate": "cce57742e2a852959dc3bc8544a7e536f6a407ba",
+    "rollback": "release/2026.12.09-6",
+    "verification_record": "docs/releases/2026-12-09-7-verification.md",
+    "health_and_anonymous_protection": "PASS",
+    "browser_fixture_cases_passed": 16,
+    "authenticated_edit_pricing_persistence_and_financial_lifecycle": "NOT_TESTED",
+    "evidence": {
+      "id": "account.reservation.edit.amount_preview-release-2026.12.09-7-qa",
+      "receipt_key": "account.reservation.edit.amount_preview-release-2026.12.09-7-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "a0862f8fd506ee86ed1d17d44bfd34aea91b2b241d65067c3a6924d1e937a413",
+      "bytes": 59819
+    }
   }
 }
