@@ -1911,10 +1911,6 @@ function compactStatusTone(status: string) {
   return 'confirmed';
 }
 
-function accountReservationNumber(reservation: AccountReservation) {
-  return `ML-2026-${String(reservation.id).padStart(6, '0')}`;
-}
-
 function normalizeAccountName(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -2154,7 +2150,7 @@ function AccountReservationCenter({
         {stay && <img src={stay.imageUrl} alt={formatStayName(stay.name)} />}
         <div>
           <h2>{formatStayName(reservation.stayName)}</h2>
-          <span>Reservation #{accountReservationNumber(reservation)}</span>
+          <span>Reference: {reservation.requestKey}</span>
           <p>{accountDateRange(reservation)} <b>•</b> {nights} night{nights === 1 ? '' : 's'} <b>•</b> {reservation.guests} guests</p>
         </div>
         <em className={`account-v2-status account-v2-status--${compactStatusTone(reservation.status)}`}>{reservation.status}</em>
@@ -2217,7 +2213,7 @@ function AccountReservationCenter({
         <a href={reservation.detailUrl}><ReceiptText size={16} /> View details</a>
         {reservation.canEdit && <a href={reservation.editUrl}><PencilLine size={16} /> Edit request</a>}
         {reservation.canCancel && <a href={reservation.cancelUrl}><X size={16} /> Cancel request</a>}
-        <a href={`mailto:?subject=MLADIS reservation ${accountReservationNumber(reservation)}`}><MessageSquareText size={16} /> Message host</a>
+        <a href={`mailto:?subject=${encodeURIComponent(`MLADIS reservation ${reservation.requestKey}`)}`}><MessageSquareText size={16} /> Message host</a>
         {reservation.airbnbUrl && <a href={reservation.airbnbUrl} target="_blank" rel="noreferrer"><ArrowUpRight size={16} /> Airbnb</a>}
       </footer>
     </>

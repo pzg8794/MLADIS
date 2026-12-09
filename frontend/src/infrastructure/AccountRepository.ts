@@ -9,6 +9,7 @@ import { HttpClient } from './HttpClient';
 
 interface ApiAccountReservation {
   id: number;
+  request_key: string;
   guest_name: string;
   stay_name: string;
   check_in: string;
@@ -96,6 +97,7 @@ export class ApiAccountRepository implements AccountRepository {
       Boolean(data.profile.is_superuser),
       data.reservations.map((reservation) => new AccountReservation(
         reservation.id,
+        reservation.request_key,
         reservation.guest_name,
         reservation.stay_name,
         reservation.check_in,

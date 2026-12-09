@@ -520,6 +520,7 @@ class AccountSummaryAPIView(View):
         item = reservation.item
         return {
             "id": reservation.id,
+            "request_key": reservation.request_key,
             "guest_name": reservation.guest_name,
             "stay_name": item.business_display_name if item else "Flexible stay",
             "check_in": reservation.check_in.isoformat(),

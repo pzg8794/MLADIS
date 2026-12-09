@@ -415,6 +415,7 @@ export class PublicSiteSnapshot {
 export class AccountReservation {
   constructor(
     public readonly id: number,
+    public readonly requestKey: string,
     public readonly guestName: string,
     public readonly stayName: string,
     public readonly checkIn: string,

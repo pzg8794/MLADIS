@@ -3627,6 +3627,40 @@ class LegalPageTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationTests(TestCase):
+    def test_account_returns_canonical_references_for_owned_requests(self):
+        user_model = get_user_model()
+        guest = user_model.objects.create_user("reference-guest", email="reference-guest@example.test")
+        other = user_model.objects.create_user("other-guest", email="other-guest@example.test")
+        stay = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        start = timezone.localdate() + timedelta(days=10)
+
+        def create_request(owner, year):
+            inquiry = BookingInquiry.objects.create(
+                user=owner, item=stay, guest_name=owner.username, email=owner.email,
+                check_in=start, check_out=start + timedelta(days=2), guests=2,
+            )
+            BookingInquiry.objects.filter(pk=inquiry.pk).update(
+                created_at=timezone.now().replace(year=year, day=1),
+            )
+            inquiry.refresh_from_db()
+            return inquiry
+
+        earlier = create_request(guest, 2024)
+        later = create_request(guest, 2025)
+        unowned = create_request(other, 2025)
+        summary_url = reverse("bookings:account-summary-api")
+        self.assertNotIn("reservations", self.client.get(summary_url).json())
+        self.client.force_login(guest)
+        payload = self.client.get(summary_url).json()
+        self.assertEqual(
+            [(entry["id"], entry["request_key"]) for entry in payload["reservations"]],
+            [(later.pk, later.request_key), (earlier.pk, earlier.request_key)],
+        )
+        self.assertEqual(
+            self.client.get(reverse("bookings:reservation-detail", args=[unowned.pk])).status_code,
+            404,
+        )
+
     def test_signup_reuses_existing_guest_profile_and_links_reservations(self):
         email = "future-guest@example.com"
         profile = CustomerProfile.objects.create(
