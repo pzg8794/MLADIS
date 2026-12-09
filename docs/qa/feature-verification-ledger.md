@@ -241,6 +241,9 @@ The [feature record](account.reservation.route_identity.json) pins exact
 reservation selection, an unavailable state and desktop/mobile evidence.
 Individual routes never substitute a sibling reservation. The general account
 landing selection and existing Django access guards are unchanged.
+[Release 2026.12.09-9](../releases/2026-12-09-9-verification.md) passed 16
+deployed-bundle fixtures. Actual authenticated production route identity
+remains untested. The owner local runtime was independently rechecked.
 
 ## Full-Site Claim
 
