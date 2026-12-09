@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.load_recovery",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Recover from failed account reservation reads in place with a safe error and one user-initiated retry in flight.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "d716f5b97b563d95dff991876dcba6a74f4306d3",
+    "revision": "ad4f7f9d29a9706f5c3f0bc5aae38291af04db04",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountExperience",
+    "bundle_sha256": "01d3cb88d3eea751a0f3d1dbd1b2b1585ac42b89fc01f3fcfe7debdc65ee59c9",
+    "stylesheet_sha256": "05c3222a922f8b05fc8c11114a664a75511e46481881560c37e1b6ae351d4651"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "A controlled HTTP 500 showed raw API error text and no recovery action.",
+    "focused_tests_passed": 32,
+    "bookings_tests_passed": 337,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / isolated Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "cases_per_viewport": 8,
+      "checks": [
+        "Initial success and legitimate empty state",
+        "500 and network recovery; consecutive failures and rapid retry",
+        "Safe expired/malformed response, error/loading announcements and keyboard/focus",
+        "Older detail and rejected-edit routes retain selection, property, host reference, actions and draft",
+        "No navigation reload, overflow, page errors or application writes"
+      ],
+      "test_data": "Persisted synthetic reservations with controlled intercepted failure, empty and rejected draft cases."
+    },
+    "evidence": {
+      "id": "account.reservation.load_recovery-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.load_recovery-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "9aa03537081f1a3dea107e528d872c4f8abc7cd15b9a1506ad651b503c1df79b",
+      "bytes": 270858,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "HOLD",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+  }
+}

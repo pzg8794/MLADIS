@@ -224,6 +224,14 @@ evidence. [Release 2026.12.09-7](../releases/2026-12-09-7-verification.md)
 passed 16 deployed-bundle fixture checks. Real authenticated production edits
 and financial behavior remain untested. Parent verification is unchanged.
 
+## Account Reservation Load Recovery
+
+The [feature record](account.reservation.load_recovery.json) pins the
+safe account loading/retry UI and eight local desktop/mobile cases per size.
+It covers recovery on the selected older detail/edit route, including an
+existing rejected draft. Protected Drive uses the same feature ID. Parent
+and prior verification are unchanged.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
