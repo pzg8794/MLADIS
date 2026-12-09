@@ -235,6 +235,10 @@ const copy = {
     agentLimitReached: 'Question limit reached',
     agentLimitText: 'You have reached the current question limit for this account.',
     submit: 'Send request',
+    requestReceived: 'Request received',
+    requestNextStep: 'MLADIS will confirm availability and send a complete quote before booking.',
+    requestReference: 'Reference',
+    startAnotherRequest: 'Start another request',
     autofill: 'Use my account info',
     required: 'required',
     depositTitle: 'Make secure deposit',
@@ -296,6 +300,10 @@ const copy = {
     agentLimitReached: 'Límite de preguntas alcanzado',
     agentLimitText: 'Has alcanzado el límite actual de preguntas para esta cuenta.',
     submit: 'Enviar solicitud',
+    requestReceived: 'Recibimos tu solicitud',
+    requestNextStep: 'MLADIS confirmará la disponibilidad y te enviará la cotización completa antes de reservar.',
+    requestReference: 'Referencia',
+    startAnotherRequest: 'Iniciar otra solicitud',
     autofill: 'Usar mi cuenta',
     required: 'requerido',
     depositTitle: 'Hacer depósito seguro',
@@ -746,9 +754,11 @@ function AgentBookingSection({
   const token = csrfToken();
   const submitted = new URLSearchParams(window.location.search).get('submitted') === '1';
   const [draft, setDraft] = useState(() => ReservationRequestDraft.forStay(stay?.id));
-  const [requestMessage, setRequestMessage] = useState('');
+  const [requestReference, setRequestReference] = useState<string | null>(null);
   const [requestErrors, setRequestErrors] = useState<string[]>([]);
   const [requestBusy, setRequestBusy] = useState(false);
+  const submissionLocked = useRef(false);
+  const requestHeading = useRef<HTMLHeadingElement>(null);
   const [availability, setAvailability] = useState<'idle' | 'checking' | 'confirmation_required' | 'unavailable' | 'unknown'>('idle');
   const trackedInquiryStarts = useRef(new Set<string>());
   const selectedStay = useMemo(
@@ -758,6 +768,10 @@ function AgentBookingSection({
   const guestLimit = selectedStay?.maxGuests ?? null;
   const guestsNumber = Math.max(Number(draft.guests) || 1, 1);
   const overGuestLimit = Boolean(guestLimit && guestsNumber > guestLimit);
+
+  useEffect(() => {
+    if (requestReference) requestHeading.current?.focus();
+  }, [requestReference]);
 
   useEffect(() => {
     setDraft((currentDraft) => {
@@ -818,9 +832,11 @@ function AgentBookingSection({
 
   async function submitReservationRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionLocked.current) return;
+    submissionLocked.current = true;
+    let completed = false;
     setRequestBusy(true);
     setRequestErrors([]);
-    setRequestMessage('');
     try {
       const response = await fetch('/inquiries/', {
         method: 'POST',
@@ -834,21 +850,30 @@ function AgentBookingSection({
       });
       const data = await response.json() as {
         ok?: boolean;
-        message?: string;
         inquiry?: CreatedReservationRequest;
         errors?: Record<string, string[]>;
       };
-      if (!response.ok || !data.ok || !data.inquiry) {
+      if (!response.ok || !data.ok || !data.inquiry?.request_key) {
         const errors = Object.entries(data.errors || {}).flatMap(([field, values]) => values.map((value) => `${field}: ${value}`));
         setRequestErrors(errors.length ? errors : ['Could not send this request yet. Check the required fields.']);
         return;
       }
-      setRequestMessage(`${data.message || 'Request received.'} Reference: ${data.inquiry.request_key}.`);
+      completed = true;
+      setRequestReference(data.inquiry.request_key);
     } catch {
       setRequestErrors(['Could not reach the reservation request service from this browser session.']);
     } finally {
+      if (!completed) submissionLocked.current = false;
       setRequestBusy(false);
     }
+  }
+
+  function startAnotherRequest() {
+    submissionLocked.current = false;
+    setDraft(ReservationRequestDraft.forStay(stay?.id));
+    setRequestReference(null);
+    setRequestErrors([]);
+    requestAnimationFrame(() => requestHeading.current?.focus());
   }
 
   return (
@@ -873,12 +898,22 @@ function AgentBookingSection({
         </article>
 
         <div className="public-booking__form-stack">
+        <div id="booking-request-form" />
+        {requestReference ? (
+          <div className="public-booking-form">
+            <div className="public-success">
+              <h3 ref={requestHeading} tabIndex={-1}>{t.requestReceived}</h3>
+              <p>{t.requestReference}: <strong>{requestReference}</strong></p>
+            </div>
+            <p>{t.requestNextStep}</p>
+            <button type="button" onClick={startAnotherRequest}>{t.startAnotherRequest}</button>
+          </div>
+        ) : (
         <form className="public-booking-form" method="post" action="/inquiries/" onSubmit={submitReservationRequest} onFocusCapture={trackInquiryStart}>
-          <div id="booking-request-form" />
           <input type="hidden" name="csrfmiddlewaretoken" value={token} />
           <div className="public-booking-form__header">
             <div>
-              <h3>{t.formTitle}</h3>
+              <h3 ref={requestHeading} tabIndex={-1}>{t.formTitle}</h3>
               <p>{t.formText}</p>
             </div>
             {userContext.isAuthenticated && (
@@ -888,7 +923,6 @@ function AgentBookingSection({
             )}
           </div>
           {submitted && <p className="public-success">Your inquiry was received. MLADIS will verify availability and send the complete quote before booking.</p>}
-          {requestMessage && <p className="public-success">{requestMessage}</p>}
           {requestErrors.length > 0 && (
             <div className="public-error-list">
               {requestErrors.map((error) => <p key={error}>{error}</p>)}
@@ -933,6 +967,7 @@ function AgentBookingSection({
           <label>Notes<textarea name="message" rows={3} value={draft.message} onChange={(event) => updateDraft('message', event.target.value)} /></label>
           <button type="submit" disabled={requestBusy || overGuestLimit || availability === 'checking' || availability === 'unavailable'}><Send size={16} /> {requestBusy ? 'Sending...' : t.submit}</button>
         </form>
+        )}
         </div>
       </div>
     </section>
