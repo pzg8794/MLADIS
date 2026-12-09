@@ -165,7 +165,7 @@ type AgentRuleTab = {
   cards: AgentRuleCard[];
 };
 
-function agentAccessFromApi(data?: ApiAgentAccess, fallback?: AgentAccessStatus): AgentAccessStatus {
+function agentAccessFromApi(data?: Partial<ApiAgentAccess>, fallback?: AgentAccessStatus): AgentAccessStatus {
   return new AgentAccessStatus(
     Boolean(data?.is_authenticated ?? fallback?.isAuthenticated ?? false),
     data?.question_limit ?? fallback?.questionLimit ?? 5,
@@ -357,6 +357,15 @@ function recordMarketingEvent(eventName: 'landing_visit' | 'inquiry_start', item
 
 function currentPath() {
   return window.location.pathname;
+}
+
+function agentLoginPath(loginUrl: string) {
+  const target = new URL(loginUrl, window.location.origin);
+  const path = currentPath();
+  if (path === '/' || /^\/stays\/[a-z0-9-]+\/$/.test(path)) {
+    target.searchParams.set('next', `${path}#booking`);
+  }
+  return target.href;
 }
 
 function stayPath(stay: PublicStay) {
@@ -663,8 +672,15 @@ function LegacyAgentPrompt({
           session_id: window.sessionStorage.getItem('mladis_agent_session') || undefined,
         }),
       });
-      const data = await response.json() as { reply?: string; error?: string; session_id?: string; agent?: ApiAgentAccess };
+      const data = await response.json() as Partial<ApiAgentAccess> & {
+        reply?: string; error?: string; session_id?: string; agent?: ApiAgentAccess;
+      };
       if (data.session_id) window.sessionStorage.setItem('mladis_agent_session', data.session_id);
+      if (response.status === 401 || response.status === 429) {
+        // Agent denials return the access projection at the top level.
+        setAgentAccess(agentAccessFromApi(data, agentAccess));
+        return;
+      }
       if (data.agent) {
         setAgentAccess(agentAccessFromApi(data.agent, agentAccess));
       }
@@ -679,24 +695,15 @@ function LegacyAgentPrompt({
   if (!agentAccess.isAuthenticated) {
     return (
       <div className="public-agent-prompt">
-        <p>{stay ? `Ask about ${stay.name} using the inquiry form.` : 'Use the inquiry form to ask about dates and stays.'}</p>
-        <a className="public-agent-action" href="#booking-request-form"><Send size={15} /> {t.inquiryFallback}</a>
-      </div>
-    );
-  }
-
-  if (!agentAccess.canAsk) {
-    return (
-      <div className="public-agent-prompt">
-        <p className="public-agent-reply">{t.agentLimitText}</p>
-        <a className="public-agent-action" href="#booking-request-form"><Send size={15} /> {t.inquiryFallback}</a>
+        <a className="public-agent-action" href={agentLoginPath(agentAccess.loginUrl)}><LogIn size={15} /> {t.signInToAskAgent}</a>
+        <a className="public-agent-fallback" href="#booking-request-form">{t.inquiryFallback}</a>
       </div>
     );
   }
 
   return (
     <>
-      <form className="public-agent-prompt" onSubmit={askAgent}>
+      {agentAccess.canAsk ? <form className="public-agent-prompt" onSubmit={askAgent}>
         <label>
           <MessageSquareText size={16} />
           <textarea
@@ -709,7 +716,12 @@ function LegacyAgentPrompt({
         </label>
         <small className="public-agent-prompt__count">{agentMessage.length} / {AGENT_MESSAGE_LIMIT}</small>
         <button type="submit" disabled={agentBusy}><Send size={15} /> {agentBusy ? 'Asking...' : t.agentAction}</button>
-      </form>
+      </form> : (
+        <div className="public-agent-prompt">
+          <p className="public-agent-reply">{t.agentLimitText}</p>
+          <a className="public-agent-fallback" href="#booking-request-form">{t.inquiryFallback}</a>
+        </div>
+      )}
       {agentReply && (
         <div className="public-agent-reply" role="status" aria-live="polite">
           {replyPresentation.blocks.map((block, index) => {

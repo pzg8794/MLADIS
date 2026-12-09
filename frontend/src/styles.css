@@ -17740,6 +17740,19 @@ svg.modern-admin-rail-icon:not([stroke]) {
   font-size: 0.7rem;
 }
 
+.public-agent-prompt .public-agent-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: #fff;
+  text-underline-offset: 0.2em;
+}
+
+.public-site .public-agent-prompt .public-agent-action {
+  min-height: 44px;
+}
+
 .public-site--v4-preview .public-booking__form-stack {
   gap: 8px;
 }
