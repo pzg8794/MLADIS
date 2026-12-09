@@ -3259,6 +3259,10 @@ details.dashboard-panel[open] {
   font-weight: 700;
 }
 
+.account-cancel-feedback p {
+  margin: 0 0 6px;
+}
+
 .account-v2-step {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

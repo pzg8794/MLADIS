@@ -3626,6 +3626,91 @@ class LegalPageTests(TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class AccountReservationCancelTests(TestCase):
+    def setUp(self):
+        self.guest = get_user_model().objects.create_user("cancel-owner", email="owner@example.test")
+        self.other = get_user_model().objects.create_user("cancel-other", email="other@example.test")
+        start = timezone.localdate() + timedelta(days=14)
+        self.reservation = BookingInquiry.objects.create(
+            user=self.guest, guest_name="Synthetic Cancel QA", email=self.guest.email,
+            check_in=start, check_out=start + timedelta(days=2), guests=2,
+            cancellation_policy=CancellationPolicy.objects.get(slug="standard-24-hour"),
+        )
+        self.cancel_url = reverse("bookings:reservation-cancel", args=[self.reservation.pk])
+        self.detail_url = reverse("bookings:reservation-detail", args=[self.reservation.pk])
+
+    def test_cancel_without_reason_shows_one_time_result_for_the_same_reservation(self):
+        self.client.force_login(self.guest)
+        reference = self.reservation.request_key
+        response = self.client.post(self.cancel_url, {}, follow=True)
+        self.assertRedirects(response, self.detail_url)
+        self.assertEqual(response.context["reservation_cancel_feedback"], [
+            {"level": "success", "text": "Your cancellation request was recorded."},
+        ])
+        self.assertContains(response, "mladis-reservation-cancel-feedback")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.request_key, reference)
+        self.assertEqual(self.reservation.status, BookingStatus.CANCELED)
+        self.assertEqual(self.reservation.cancellation_reason, "")
+        self.assertIsNotNone(self.reservation.canceled_at)
+        self.assertNotContains(self.client.get(self.detail_url), "mladis-reservation-cancel-feedback")
+
+    @patch("bookings.views.ReservationPaymentHoldService.process_lifecycle")
+    @patch("bookings.views.DamageDepositService.process_lifecycle")
+    def test_policy_rejection_leaves_status_unchanged(self, deposits, holds):
+        self.client.force_login(self.guest)
+        self.reservation.check_in = timezone.localdate() - timedelta(days=3)
+        self.reservation.check_out = self.reservation.check_in + timedelta(days=2)
+        self.reservation.save(update_fields=["check_in", "check_out"])
+        response = self.client.post(self.cancel_url, {"reason": "Synthetic reason"}, follow=True)
+        self.assertRedirects(response, self.detail_url)
+        self.assertEqual(response.context["reservation_cancel_feedback"], [
+            {"level": "error", "text": "This reservation is outside the current cancellation window."},
+        ])
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.status, BookingStatus.NEW)
+        self.assertIsNone(self.reservation.canceled_at)
+        holds.assert_not_called()
+        deposits.assert_not_called()
+
+    @patch("bookings.views.ReservationPaymentHoldService.process_lifecycle", return_value={"errors": ["Synthetic warning"]})
+    @patch("bookings.views.DamageDepositService.process_lifecycle", return_value={"errors": []})
+    def test_lifecycle_error_preserves_warning_and_canceled_status(self, deposits, holds):
+        self.client.force_login(self.guest)
+        response = self.client.post(self.cancel_url, {"reason": "Need to reschedule"}, follow=True)
+        self.assertRedirects(response, self.detail_url)
+        self.assertEqual(response.context["reservation_cancel_feedback"], [
+            {"level": "warning", "text": "Your reservation was canceled. MLADIS will finish releasing any open authorization hold."},
+            {"level": "success", "text": "Your cancellation request was recorded."},
+        ])
+        holds.assert_called_once_with(inquiry=self.reservation)
+        deposits.assert_called_once_with(inquiry=self.reservation)
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.status, BookingStatus.CANCELED)
+        self.assertEqual(self.reservation.cancellation_reason, "Need to reschedule")
+
+    def test_cancel_outcome_cannot_appear_on_a_different_reservation(self):
+        self.client.force_login(self.guest)
+        other = BookingInquiry.objects.create(
+            user=self.guest, guest_name="Synthetic Sibling", email=self.guest.email,
+            check_in=self.reservation.check_in, check_out=self.reservation.check_out, guests=2,
+        )
+        self.assertRedirects(self.client.post(self.cancel_url), self.detail_url, fetch_redirect_response=False)
+        other_url = reverse("bookings:reservation-detail", args=[other.pk])
+        self.assertNotContains(self.client.get(other_url), "mladis-reservation-cancel-feedback")
+        self.assertContains(self.client.get(self.detail_url), "Your cancellation request was recorded.")
+
+    def test_non_owner_and_anonymous_cannot_cancel(self):
+        self.assertEqual(self.client.post(self.cancel_url).status_code, 302)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.cancel_url).status_code, 404)
+        self.assertEqual(self.client.post(self.cancel_url).status_code, 404)
+        self.reservation.refresh_from_db()
+        self.assertEqual(self.reservation.status, BookingStatus.NEW)
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationEditTests(TestCase):
     def setUp(self):
         users = get_user_model()

@@ -2054,6 +2054,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
           ) : selectedReservation ? (
             <>
               <ReservationEditFeedback />
+              <ReservationCancelFeedback />
               <AccountReservationCenter
                 reservation={selectedReservation}
                 stay={selectedStay}
@@ -2248,18 +2249,18 @@ interface ReservationEditState {
   errors: Partial<Record<ReservationEditField | '__all__', string[]>>;
 }
 
-function editDocumentValue<T>(suffix: string): T | null {
-  const content = document.getElementById(`mladis-reservation-edit-${suffix}`)?.textContent;
+function reservationDocumentValue<T>(key: string): T | null {
+  const content = document.getElementById(`mladis-reservation-${key}`)?.textContent;
   return content ? JSON.parse(content) as T : null;
 }
 
 function ReservationEditFeedback() {
-  const message = editDocumentValue<string>('feedback');
+  const message = reservationDocumentValue<string>('edit-feedback');
   return message ? <p className="account-edit-feedback" role="status">{message}</p> : null;
 }
 
 function ReservationEditForm({ reservation, token }: { reservation: AccountReservation; token: string }) {
-  const [rejected] = useState(() => editDocumentValue<ReservationEditState>('state'));
+  const [rejected] = useState(() => reservationDocumentValue<ReservationEditState>('edit-state'));
   const [checkIn, setCheckIn] = useState(rejected?.values.check_in ?? reservation.checkIn);
   const [checkOut, setCheckOut] = useState(rejected?.values.check_out ?? reservation.checkOut);
   const [guests, setGuests] = useState(rejected?.values.guests ?? String(reservation.guests));
@@ -2321,13 +2322,29 @@ function ReservationEditForm({ reservation, token }: { reservation: AccountReser
   );
 }
 
+function ReservationCancelFeedback() {
+  const notices = reservationDocumentValue<Array<{ level: string; text: string }>>('cancel-feedback');
+  const summary = useRef<HTMLDivElement>(null);
+  useEffect(() => { summary.current?.focus(); }, []);
+  if (!notices?.length) return null;
+
+  return (
+    <div className="account-cancel-feedback" ref={summary} tabIndex={-1} aria-label="Cancellation outcome">
+      {notices.map(({ level, text }) => (
+        <p key={text} className={level === 'success' ? 'account-edit-feedback' : 'account-edit-error'}
+          role={level === 'success' ? 'status' : 'alert'}>{text}</p>
+      ))}
+    </div>
+  );
+}
+
 function ReservationCancelForm({ reservation, token }: { reservation: AccountReservation; token: string }) {
   return (
     <form className="public-booking-form" method="post" action={currentPath()}>
       <input type="hidden" name="csrfmiddlewaretoken" value={token} />
       <h2>Cancel reservation</h2>
       <p>{reservation.canCancel ? 'This reservation is currently inside the cancellation window.' : 'This reservation cannot be canceled online under the current policy.'}</p>
-      <label>Reason<textarea name="reason" rows={4} required /></label>
+      <label>Reason (optional)<textarea name="reason" rows={4} /></label>
       <button type="submit" disabled={!reservation.canCancel}>Confirm cancellation</button>
     </form>
   );

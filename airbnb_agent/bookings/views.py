@@ -844,12 +844,24 @@ class ReservationDetailView(OwnedReservationMixin, DetailView):
     template_name = "bookings/reservation_detail.html"
 
 
+@method_decorator(never_cache, name="dispatch")
 class ModernReservationDetailView(OwnedReservationMixin, TemplateView):
     template_name = "bookings/modern_site.html"
 
     def get(self, request, pk):
         get_object_or_404(self.get_queryset(), pk=pk)
-        return super().get(request, pk=pk, reservation_edit_feedback=True)
+        notices = list(messages.get_messages(request))
+        cancellation_feedback = []
+        for notice in notices:
+            tag = notice.extra_tags or ""
+            if tag == ReservationCancelView.feedback_tag(pk):
+                cancellation_feedback.append({"level": notice.level_tag, "text": str(notice)})
+            elif tag.startswith(ReservationCancelView.feedback_prefix):
+                messages.add_message(request, notice.level, notice.message, extra_tags=tag)
+        return super().get(
+            request, pk=pk, reservation_edit_feedback=True,
+            messages=notices, reservation_cancel_feedback=cancellation_feedback,
+        )
 
 
 class ReservationUpdateView(OwnedReservationMixin, UpdateView):
@@ -901,6 +913,11 @@ class ModernReservationUpdateView(ReservationUpdateView):
 
 class ReservationCancelView(OwnedReservationMixin, View):
     template_name = "bookings/reservation_cancel.html"
+    feedback_prefix = "reservation-cancel-"
+
+    @classmethod
+    def feedback_tag(cls, pk):
+        return f"{cls.feedback_prefix}{pk}"
 
     def get(self, request, pk):
         reservation = get_object_or_404(self.get_queryset(), pk=pk)
@@ -908,10 +925,12 @@ class ReservationCancelView(OwnedReservationMixin, View):
 
     def post(self, request, pk):
         reservation = get_object_or_404(self.get_queryset(), pk=pk)
+        detail_url = reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk})
+        feedback_tag = self.feedback_tag(reservation.pk)
         form = ReservationCancelForm(request.POST)
         if not reservation.can_customer_cancel:
-            messages.error(request, "This reservation is outside the current cancellation window.")
-            return redirect(reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk}))
+            messages.error(request, "This reservation is outside the current cancellation window.", extra_tags=feedback_tag)
+            return redirect(detail_url)
         if form.is_valid():
             reservation.cancel(reason=form.cleaned_data.get("reason", ""), by_user=request.user)
             hold_result = ReservationPaymentHoldService().process_lifecycle(inquiry=reservation)
@@ -921,9 +940,10 @@ class ReservationCancelView(OwnedReservationMixin, View):
                 messages.warning(
                     request,
                     "Your reservation was canceled. MLADIS will finish releasing any open authorization hold.",
+                    extra_tags=feedback_tag,
                 )
-            messages.success(request, "Your cancellation request was recorded.")
-            return redirect(reverse("bookings:dashboard"))
+            messages.success(request, "Your cancellation request was recorded.", extra_tags=feedback_tag)
+            return redirect(detail_url)
         return render(request, self.template_name, {"reservation": reservation, "form": form}, status=400)
 
 
