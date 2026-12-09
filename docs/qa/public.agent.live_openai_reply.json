@@ -47,8 +47,35 @@
     "record": "../releases/2026-08-13-1.md",
     "evidence": "evidence/2026-08-13-agent-readability/browser-observation.md"
   },
+  "synthetic_learning_exclusion": {
+    "object": "Pyramid / Interaction Learning Eligibility",
+    "base_revision": "d613834379cd9062a311a6f02bb9fab6b2c4f06b",
+    "implementation_revision": "22396d42ebe632d104bbdad3d695d0b5aa6b8089",
+    "verification_date": "2026-12-09",
+    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "classification": "At creation, server-side membership in MLADIS Synthetic Agent QA is snapshotted in conversation metadata. No group permissions or client flag.",
+    "operating_boundary": "Enroll an exclusively synthetic, nonstaff account in that group before its first agent query in an authorized environment. This local correction provisioned no group or account in either running environment.",
+    "learning_boundary": "Synthetic rows remain available for operational audit and existing quota use. They cannot enter live anonymous capture or either export, even after identity removal. Normal guests still enter the redacted learning flow.",
+    "historical_boundary": "No historical rewrite or backfill. Unmarked legacy rows linked to current QA group members are filtered on new export; rows without surviving identity are not certified clean.",
+    "tests": {
+      "new_eligibility": 6,
+      "focused_including_sign_in": 63,
+      "full_bookings": 343,
+      "django_check": "PASS",
+      "migration_drift": "NONE",
+      "isolation": "Disposable SQLite and lake; blocked network; fake mirror; no owner dotenv or provider calls."
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-synthetic-learning-local-qa",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-synthetic-learning-local-receipt.json",
+      "sha256": "504d603a185abfccbf25fcd38f6bcbbfbecf5b32bf9976bbe0a7a8d906e7a023",
+      "bytes": 1402,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
     "system_operational_acceptance": "HOLD",
-    "next_action": "Use the SDLC for a separately approved, tested synthetic interaction exclusion and actual provider model evidence. Then seek approval for a new exact-release canary."
+    "next_action": "Viber exact-revision review of this local prerequisite only. No deployment or canary without separate GO. Actual provider evidence and stale inquiry payment instructions remain separate scopes."
   }
 }
