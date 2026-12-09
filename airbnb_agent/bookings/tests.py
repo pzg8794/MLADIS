@@ -3703,6 +3703,7 @@ class AccountReservationEditTests(TestCase):
         self.assertEqual(self.request.message, "Saved notes")
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationTests(TestCase):
     def test_account_projects_booking_and_damage_deposit_status_independently(self):
         guest = get_user_model().objects.create_user("progress-guest", email="progress-guest@example.test")
