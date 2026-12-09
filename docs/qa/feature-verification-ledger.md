@@ -235,6 +235,13 @@ deployed-bundle fixtures; actual authenticated production retrieval and
 real session recovery remain untested. Parent and prior verification are
 unchanged.
 
+## Account Reservation Route Identity
+
+The [feature record](account.reservation.route_identity.json) pins exact
+reservation selection, an unavailable state and desktop/mobile evidence.
+Individual routes never substitute a sibling reservation. The general account
+landing selection and existing Django access guards are unchanged.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.route_identity",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Require an exact route match for individual reservation views without changing the account landing default.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "01b91ce40d44750c1971445e7130345f019cc48b",
+    "revision": "515b492051e2f06d13ef44b936f36517961f1235",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountExperience",
+    "bundle_sha256": "13513689c7e830051f120b1ec626bfa8ce2b74737330edb6c38422986aea7904",
+    "stylesheet_sha256": "1db3bb78e5d5677569e0792004b960f6e22773aa9a217448d743da708fad7d5e"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "A requested older reservation missing from the account response showed the newest reservation and its actions.",
+    "focused_tests_passed": 32,
+    "bookings_tests_passed": 337,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "owner_runtime": {
+      "canonical_checkout": "MLADIS-deploy-rebrand",
+      "local_health": "PASS",
+      "named_tunnel_health": "PASS",
+      "loopback_only": "PASS",
+      "source_and_environment_preserved": true,
+      "candidate_verification": "Separate isolated Django QA"
+    },
+    "browser": {
+      "engine": "Chromium / isolated Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "cases_per_viewport": 8,
+      "checks": [
+        "Account default, exact older detail, and valid edit/cancel targets",
+        "Unavailable detail/edit/cancel without sibling property, actions, documents or feedback",
+        "Empty history, keyboard return, retry focus, and rejected draft recovery",
+        "Actual Django owner/nonowner/anonymous GETs returned 200/404/302 on detail/edit/cancel",
+        "No application writes, exceptions or overflow"
+      ],
+      "test_data": "Persisted local synthetic records; browser-local missing/empty/500 responses and prior feedback fixtures."
+    },
+    "evidence": {
+      "id": "account.reservation.route_identity-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.route_identity-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "b9cae35946ed1e9f72efde7f0e51b5e9b133c3a9a6f4d1e1c8db67261eec0b6e",
+      "bytes": 184152,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "HOLD",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+  }
+}
