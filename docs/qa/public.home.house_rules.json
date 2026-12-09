@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "feature_id": "public.home.house_rules",
+  "parent_feature_id": "public.home.load",
+  "neuron": "Booking",
+  "object": "Property Rules",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "ea9c6f41b2395aec17ac35241b512a2d49755c70",
+    "revision": "2771b92bf303b97c2fc1fa9f8c1e966637acd77a",
+    "bundle_sha256": "1ec34ac25fb0d3e4b144b5e4b0bd00d96ecb89dec4100838cac5dffb755e752c",
+    "stylesheet_sha256": "a56315c547618e99dd766a2aced30cf5272a2dfa58cf70c8781a70b8a3bec461"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "incident": "The homepage showed generic guidance under #rules; detail rules were hidden with no review highlights; compact rules cut off after four items.",
+    "production_source_audit": "Five active and five published rules for each of the three active stays; no withheld pool row found.",
+    "status": "LOCAL_PASS",
+    "focused_tests": 50,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "repeat_build": "PASS",
+    "viewports": [
+      [
+        1440,
+        900
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "browser": [
+      "Home featured rule list matches public API",
+      "All three detail routes and rules tabs show complete ordered published rules",
+      "Spanish labels, different featured stay, seven-rule response, empty response, booking entry preserved"
+    ],
+    "local_production_baseline_parity": {
+      "revision": "ddc2c3fc4aade0154ab8ff85db2798456bd7c9b7",
+      "assets": "JS exact; CSS matches after expected static URL rewrite",
+      "schema": "Released migrations 0028-0033 applied and checked locally",
+      "owner_work": "Original branch preserved; independent documentation additions reconciled locally; original file and database recovery checkpoint retained privately."
+    },
+    "evidence": {
+      "id": "public.home.house_rules-2026-12-09-local-qa",
+      "receipt_key": "public.home.house_rules-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "sha256": "47faafeb3f32b49ec354fbf76ddaf6251d3903e3e56d93aab41b8391be86f90f",
+      "bytes": 389209,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "deployment": "HOLD_PENDING_EXACT_VIBER_GO",
+    "agent_discoverability": "SEPARATE_OPEN_INCIDENT_SCOPE",
+    "system_operational_acceptance": "HOLD"
+  }
+}
