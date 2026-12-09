@@ -169,8 +169,10 @@ The [feature record](account.reservation.edit.json) pins local desktop/mobile
 rejection and recovery checks and the matching protected Drive receipt.
 The existing Django form validates edits. A rejected submit retains the
 draft and marks field errors; correction saves through existing pricing
-and preserves the request reference, status and progress. Production has
-not been tested or deployed for this change.
+and preserves the request reference, status and progress.
+[Release 2026.12.09-2](../releases/2026-12-09-2-verification.md) passed
+desktop/mobile validation and recovery using the deployed bundle and
+synthetic responses. Real authenticated edits remain untested in production.
 
 ## Full-Site Claim
 
