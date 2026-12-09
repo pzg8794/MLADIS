@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.history",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Make all returned reservations reachable from a compact account history.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "45b14426f4a73d657e21980de0edca80685be462",
+    "revision": "b921baf7d330ee330b12a9a503e42c3b584af4d0",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountReservationList",
+    "bundle_sha256": "9a0d68c7ae79ab7d813bf9ec250ecf8fc99286ff85724561541fb2e7c553d060",
+    "stylesheet_sha256": "e7a84b7d5bbd2df4dddb1a5c08f5f9ba9214d1ef37252dfd11b6e5025e042a77"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "API returned nine; list and past reservations link only showed four. Older selected detail was hidden in the list.",
+    "focused_tests_passed": 31,
+    "bookings_tests_passed": 336,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "checks": [
+        "Compact count four; full nine in exact existing order",
+        "Keyboard toggle and retained focus",
+        "Selected older reservation visible in compact list",
+        "No toggle for empty or four-reservation accounts",
+        "Unowned details remain inaccessible",
+        "No overflow or JavaScript errors"
+      ],
+      "test_data": "Synthetic accounts and isolated SQLite. No booking mutations."
+    },
+    "evidence": {
+      "id": "account.reservation.history-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.history-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "b1560abb7aeb33a16ee9bb670fd95440c0a8f0899e6c434c8aaa9a3da05a4db2",
+      "bytes": 536649,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_DEPLOYED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Return exact candidate to Viber and require revision-matched production GO."
+  }
+}

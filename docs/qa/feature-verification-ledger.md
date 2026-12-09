@@ -184,6 +184,14 @@ passed all six deployed-bundle fixture cases; live authenticated cancellation
 remains untested. The [August 12 canary](../releases/2026-08-12-4.md) documents
 the earlier implementation only.
 
+## Account Reservation History
+
+The [feature record](account.reservation.history.json) pins the complete
+history list, focused local desktop/mobile checks and protected Drive
+evidence. It preserves the original account ordering, canonical links and
+parent feature status. This change has not been deployed or verified in
+production.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
