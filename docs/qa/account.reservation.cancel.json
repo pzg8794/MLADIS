@@ -71,9 +71,29 @@
   },
   "state": {
     "local": "PASS",
-    "viber_review": "PENDING",
-    "deployment": "NOT_DEPLOYED",
-    "production_verification": "NOT_TESTED",
-    "next_action": "Return exact candidate to Viber and wait for separate revision-matched production GO."
+    "viber_review": "RELEASE_APPROVED",
+    "deployment": "DEPLOYED",
+    "production_verification": "DEPLOYED_BUNDLE_FIXTURE_PASS",
+    "next_action": "Return verification to Viber for closeout and stop."
+  },
+  "production": {
+    "date": "2026-12-09",
+    "release": "release/2026.12.09-3",
+    "revision": "67bbbbbdac0bcdd70b565a7f4935482e1d8d54a2",
+    "reviewed_candidate": "2e424d96c23ecc8a1fb970e15291a6788a41d25f",
+    "rollback": "release/2026.12.09-2",
+    "verification_record": "docs/releases/2026-12-09-3-verification.md",
+    "health_and_anonymous_protection": "PASS",
+    "browser_fixture_cases_passed": 6,
+    "verification_mode": "Deployed JS/CSS with browser-local cancellation responses and synthetic account data.",
+    "authenticated_policy_ownership_and_persistence": "NOT_TESTED",
+    "payment_provider_state": "NOT_TESTED",
+    "evidence": {
+      "id": "account.reservation.cancel-release-2026.12.09-3-qa",
+      "receipt_key": "account.reservation.cancel-release-2026.12.09-3-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "a0d0f7bbd7d7682d9b0196a47eb482a987b1238238d978cdc978bbd9c78670a9",
+      "bytes": 58690
+    }
   }
 }

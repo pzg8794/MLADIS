@@ -179,9 +179,10 @@ synthetic responses. Real authenticated edits remain untested in production.
 The [feature record](account.reservation.cancel.json) pins local success,
 policy-rejection and mocked lifecycle warning checks at desktop/mobile
 widths. The reason remains optional and the outcome follows the affected
-reservation. The [August 12 canary](../releases/2026-08-12-4.md) documents
-the earlier implementation only; the new candidate has not been deployed
-or verified in production.
+reservation. [Release 2026.12.09-3](../releases/2026-12-09-3-verification.md)
+passed all six deployed-bundle fixture cases; live authenticated cancellation
+remains untested. The [August 12 canary](../releases/2026-08-12-4.md) documents
+the earlier implementation only.
 
 ## Full-Site Claim
 
