@@ -214,6 +214,14 @@ passed 14 desktop/mobile deployed-bundle checks and validated the configured
 contact. Real authenticated context and email delivery remain untested.
 Parent verification is unchanged.
 
+## Reservation Edit Amount Preview
+
+The [feature record](account.reservation.edit.amount_preview.json) pins
+the edit form's estimate and recorded deposit wording, and exercises the
+unchanged pricing, rejection, and save behavior in isolated local Django.
+The matching restricted Drive receipt identifies desktop and mobile
+evidence. Parent verification is unchanged.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in

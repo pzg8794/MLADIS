@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.edit.amount_preview",
+  "parent_feature_id": "account.reservation.edit",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Distinguish the draft stay subtotal, recorded request deposit amount, and payment authorization on the edit form.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "5d099d78a6ed87b9dc0d130657e8b5b6eaf61133",
+    "revision": "9f41c690852c4b3960f3b61dd398c169544f131e",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#ReservationEditForm",
+    "bundle_sha256": "2a91f383d97dc645e5ff64e358bbf07513e02d8f438520f809992ae0302fad16",
+    "stylesheet_sha256": "009ab938355eef92dde1c525297dfbc6bdf04c10f2999f2bf8297089c25c79f7"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "An editable request without authorization showed an updated stay hold and a refundable damage hold.",
+    "focused_tests_passed": 32,
+    "bookings_tests_passed": 337,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / isolated Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "cases_per_viewport": 8,
+      "checks": [
+        "Neutral amount language without authorization",
+        "Date/guest subtotal recalculations unchanged",
+        "Discount boundary; zero and positive recorded deposit; synthetic authorized state",
+        "HTTP 422 draft and error retention; successful persistence, reference, status and confirmation",
+        "Keyboard, navigation, no overflow, JS errors or provider calls"
+      ],
+      "test_data": "Four synthetic reservations and one synthetic authorized deposit in isolated SQLite; no provider access."
+    },
+    "evidence": {
+      "id": "account.reservation.edit.amount_preview-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.edit.amount_preview-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "6bcb13412bd1deabccf5c64c1412ed5ae94efe5acbc3a76f043e5cabb8d9d0d3",
+      "bytes": 56754,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "HOLD",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+  }
+}
