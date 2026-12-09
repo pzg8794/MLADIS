@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "feature_id": "public.home.featured_stay",
+  "neuron": "Booking",
+  "object": "Homepage",
+  "owner": "MLADIS booking administrator",
+  "description": "A saved Site Settings selection drives the homepage hero, comparison lead and initial inquiry selection.",
+  "implementation": {
+    "repository": "pzg8794/MLADIS",
+    "branch": "codex/marketing-funnel-unblocker",
+    "revision": "d10d9cd27c9dc71362a327c881852305f417dd00",
+    "base_revision": "d0c0c8b70e0282b827fd2c4d78807668c4888ef0",
+    "settings": "airbnb_agent/bookings/models.py#SiteSettings.homepage_featured_stay",
+    "admin": "airbnb_agent/bookings/admin.py#SiteSettingsAdmin",
+    "migration": "airbnb_agent/bookings/migrations/0033_sitesettings_homepage_featured_stay.py",
+    "controller": "airbnb_agent/bookings/views.py#PublicSiteSummaryAPIView",
+    "public_projection": "frontend/src/domain/models.ts#PublicSiteSnapshot",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#HomeExperience"
+  },
+  "dependencies": [
+    {"feature_id": "public.home.stay_comparison", "release": "release/2026.12.08-1"},
+    {"ref": "docs/architecture/booking-neuron/design/homepage-layout.md"},
+    {"ref": "docs/architecture/booking-neuron/design/admin-control-panels.md"},
+    {"ref": "docs/data-store/collections.json", "object_group": "WEBSITE", "runtime_export_changed": false}
+  ],
+  "verification": [
+    {
+      "date": "2026-12-08",
+      "stage": "local",
+      "status": "PASS",
+      "focused_tests_passed": 34,
+      "bookings_tests_passed": 322,
+      "django_check": "PASS",
+      "migration": "Applied to review SQLite; no migration drift",
+      "frontend_build": "PASS",
+      "served_js_sha256": "e6442ad7449b4fd9e8da3030f31013a52eade6254985b4efba75416224a8e7d9",
+      "browser": {
+        "engine": "Chromium / Django",
+        "viewports": [[1440, 900], [390, 844]],
+        "stay": "G-102, second in the unchanged API stay list",
+        "checks": ["hero", "comparison lead", "booking preselection", "editable selection", "detail default", "card images", "no horizontal overflow", "no uncaught JavaScript errors"],
+        "inquiry_submitted": false
+      },
+      "evidence": {
+        "id": "public.home.featured_stay-2026-12-08-qa",
+        "provider": "google_drive",
+        "classification": "restricted_named_collaborators",
+        "receipt_key": "public.home.featured_stay-2026-12-08-receipt.json",
+        "lookup": "Resolve the exact receipt name in the authorized MLADIS Drive account; it binds the feature and revision to the file ID.",
+        "status": "HASH_AND_LENGTH_VERIFIED",
+        "sha256": "b838d0d2a68b877423878f1eff9b60d8d677ff7700b3005507a4d80db4a6aa9f",
+        "bytes": 1248623
+      }
+    }
+  ],
+  "state": {
+    "implementation": "IMPLEMENTED",
+    "local": "PASS",
+    "owner_review": "PENDING",
+    "deployment": "NOT_AUTHORIZED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Piter reviews desktop and mobile before authorizing deployment"
+  },
+  "coordination": {
+    "issue": 47,
+    "reviewer": "Viber",
+    "disposition": "Accepted the feature-scoped record and access-boundary guidance; deferred broader catalog rollout and legacy permission changes."
+  }
+}

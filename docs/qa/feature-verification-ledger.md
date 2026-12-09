@@ -106,6 +106,23 @@ Evidence:
   preview reverified. Production desktop and mobile evidence is recorded with
   the release.
 
+## Featured Stay
+
+See the [feature record](public.home.featured_stay.json) for the implementation
+revision, exact checks, state, and restricted Drive evidence receipt.
+In Django admin, open **Site settings**, edit the current record, and choose
+**Homepage featured stay**. The list only offers active, public stays. Saving
+changes the hero, leading comparison card, and initial homepage booking
+selection. Clearing the setting or removing the stay from the public list
+restores the previous default. Guests can still change stays and each stay
+detail page still defaults to its own stay.
+
+This is the Booking/Homepage pilot for [issue 47](https://github.com/pzg8794/MLADIS/issues/47).
+The existing ledger indexes the Git record. The matching Drive receipt maps
+the evidence ID to provider file and folder IDs, while Django retains the
+actual setting. The legacy Object Lake and old QA folder have broad link
+access and were not used for this evidence. Their permissions were not changed.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
