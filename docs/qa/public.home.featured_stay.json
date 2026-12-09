@@ -51,19 +51,47 @@
         "sha256": "b838d0d2a68b877423878f1eff9b60d8d677ff7700b3005507a4d80db4a6aa9f",
         "bytes": 1248623
       }
+    },
+    {
+      "date": "2026-12-08",
+      "stage": "production",
+      "status": "PASS",
+      "release": "release/2026.12.08-2",
+      "revision": "4dcdec75e413f1fe54767f710edc3b515bb37286",
+      "rollback": "release/2026.12.08-1",
+      "verification_record": "docs/releases/2026-12-08-2-verification.md",
+      "migration": "0033 applied; prior release smoke passed on migrated test SQLite",
+      "bookings_tests_passed": 322,
+      "signin_tests_passed": 9,
+      "browser": {
+        "engine": "Chromium / Django",
+        "viewports": [[1440, 900], [390, 844]],
+        "stay": "G-101 fallback; production setting unset and unchanged",
+        "inquiry_submitted": false
+      },
+      "evidence": {
+        "id": "public.home.featured_stay-release-2026.12.08-2-qa",
+        "provider": "google_drive",
+        "classification": "restricted_named_collaborators",
+        "receipt_key": "public.home.featured_stay-release-2026.12.08-2-receipt.json",
+        "status": "HASH_AND_LENGTH_VERIFIED",
+        "sha256": "ae151ffb918671b9add1e8843f64c63616430cb02116449dfc606ec8e742a2e3",
+        "bytes": 1253675
+      }
     }
   ],
   "state": {
     "implementation": "IMPLEMENTED",
     "local": "PASS",
-    "owner_review": "PENDING",
-    "deployment": "NOT_AUTHORIZED",
-    "production_verification": "NOT_TESTED",
-    "next_action": "Piter reviews desktop and mobile before authorizing deployment"
+    "owner_review": "APPROVED",
+    "deployment": "DEPLOYED",
+    "production_verification": "PASS",
+    "next_action": "Stop after release. Ask Viber for scoped direction at the next cycle and wait for a response before starting."
   },
   "coordination": {
     "issue": 47,
     "reviewer": "Viber",
-    "disposition": "Accepted the feature-scoped record and access-boundary guidance; deferred broader catalog rollout and legacy permission changes."
+    "authorization": "https://github.com/pzg8794/MLADIS/issues/47#issuecomment-7538074481",
+    "disposition": "Viber approved this release only. Request and wait for Viber's actual response before the next change. Broader catalog rollout and legacy permissions remain separate."
   }
 }

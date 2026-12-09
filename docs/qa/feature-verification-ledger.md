@@ -117,6 +117,11 @@ selection. Clearing the setting or removing the stay from the public list
 restores the previous default. Guests can still change stays and each stay
 detail page still defaults to its own stay.
 
+Owner review and live desktop/mobile verification passed for
+[`release/2026.12.08-2`](../releases/2026-12-08-2-verification.md).
+The selector was exercised locally. Production smoke confirmed the unset
+fallback without changing the live selection or submitting an inquiry.
+
 This is the Booking/Homepage pilot for [issue 47](https://github.com/pzg8794/MLADIS/issues/47).
 The existing ledger indexes the Git record. The matching Drive receipt maps
 the evidence ID to provider file and folder IDs, while Django retains the
