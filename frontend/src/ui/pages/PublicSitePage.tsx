@@ -1958,28 +1958,83 @@ function AccountStatCard({ stat }: { stat: AccountStatCardModel }) {
 function AccountExperience({ snapshot, userContext, language }: { snapshot: PublicSiteSnapshot; userContext: PublicUserContext; language: Language }) {
   const t = copy[language];
   const service = useMemo(() => AccountFactory.create(), []);
-  const [account, setAccount] = useState<AccountSnapshot | null>(null);
-  const [error, setError] = useState('');
+  const [load, setLoad] = useState<
+    { phase: 'loading' | 'failed' } | { phase: 'ready'; account: AccountSnapshot }
+  >({ phase: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const retryPending = useRef(false);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const loadStatus = useRef<HTMLParagraphElement>(null);
+  const accountHeading = useRef<HTMLHeadingElement>(null);
+  const reservationCenter = useRef<HTMLElement>(null);
   const token = csrfToken();
 
   useEffect(() => {
     let active = true;
-    service
-      .loadAccount()
-      .then((data) => {
-        if (active) setAccount(data);
-      })
-      .catch((caught: unknown) => {
-        if (active) setError(caught instanceof Error ? caught.message : 'Could not load your account.');
-      });
+    async function loadReservations() {
+      // Skip a discarded effect before starting the request.
+      await Promise.resolve();
+      if (!active) return;
+      try {
+        const account = await service.loadAccount();
+        if (active) setLoad({ phase: 'ready', account });
+      } catch {
+        if (active) setLoad({ phase: 'failed' });
+      }
+    }
+    void loadReservations();
     return () => {
       active = false;
     };
-  }, [service]);
+  }, [service, attempt]);
 
-  if (error) return <section className="dashboard-error">{error}</section>;
-  if (!account) return <PublicSiteSkeleton />;
+  useEffect(() => {
+    if (attempt === 0) return;
+    if (load.phase === 'loading') {
+      loadStatus.current?.focus();
+      return;
+    }
+    retryPending.current = false;
+    if (load.phase === 'failed') {
+      retryButton.current?.focus();
+    } else if (currentPath().startsWith('/accounts/reservations/')) {
+      // A rejected edit already focuses its own validation summary.
+      if (!document.getElementById('mladis-reservation-edit-state')) reservationCenter.current?.focus();
+    } else {
+      accountHeading.current?.focus();
+    }
+  }, [load.phase, attempt]);
 
+  function retry() {
+    if (load.phase !== 'failed' || retryPending.current) return;
+    retryPending.current = true;
+    setLoad({ phase: 'loading' });
+    setAttempt((current) => current + 1);
+  }
+
+  if (load.phase !== 'ready') {
+    const loading = load.phase === 'loading';
+    return (
+      <section className="public-section account-load-state" aria-label={t.accountTitle}>
+        {loading ? (
+          <p ref={loadStatus} role="status" tabIndex={-1}>
+            {language === 'es' ? 'Cargando tus reservas…' : 'Loading your reservations…'}
+          </p>
+        ) : (
+          <>
+            <p role="alert">
+              {language === 'es' ? 'No pudimos cargar tus reservas.' : "We couldn't load your reservations."}
+            </p>
+            <button ref={retryButton} type="button" className="account-v2-history-toggle" onClick={retry}>
+              {language === 'es' ? 'Volver a intentar' : 'Try again'}
+            </button>
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const { account } = load;
   const match = currentPath().match(/^\/accounts\/reservations\/(\d+)\/?(edit|cancel)?\/?$/);
   const activeReservation = match ? account.reservations.find((reservation) => reservation.id === Number(match[1])) : null;
   const mode = match?.[2] ?? 'detail';
@@ -1998,7 +2053,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
     <div className="account-v2-page">
       <section className="account-v2-hero">
         <div>
-          <h1>{t.accountTitle}</h1>
+          <h1 ref={accountHeading} tabIndex={-1}>{t.accountTitle}</h1>
           <p>{t.accountText}</p>
         </div>
         {requestDefaultStay && (
@@ -2021,7 +2076,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
           snapshot={snapshot}
         />
 
-        <article className="account-v2-center">
+        <article ref={reservationCenter} className="account-v2-center" tabIndex={-1}>
           {selectedReservation && mode === 'edit' && activeReservation ? (
             <ReservationEditForm reservation={activeReservation} token={token} />
           ) : selectedReservation && mode === 'cancel' && activeReservation ? (

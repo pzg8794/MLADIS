@@ -2710,6 +2710,18 @@ details.dashboard-panel[open] {
   gap: 16px;
 }
 
+.account-load-state {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 12px;
+  min-height: 120px;
+}
+
+.account-load-state p {
+  margin: 0;
+}
+
 .account-v2-hero,
 .account-v2-stat,
 .account-v2-admin-tools,
