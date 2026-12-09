@@ -1924,17 +1924,8 @@ function accountDepositStep(status: AccountReservation['depositStatusCode']) {
   }
 }
 
-function normalizeAccountName(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
 function stayForReservation(snapshot: PublicSiteSnapshot, reservation: AccountReservation | null) {
-  if (!reservation) return snapshot.stays[0] ?? null;
-  const reservationName = normalizeAccountName(formatStayName(reservation.stayName));
-  return snapshot.stays.find((stay) => {
-    const stayName = normalizeAccountName(formatStayName(stay.name));
-    return reservationName.includes(stayName) || stayName.includes(reservationName);
-  }) ?? snapshot.stays[0] ?? null;
+  return snapshot.stays.find((stay) => stay.id === reservation?.itemId) ?? null;
 }
 
 function accountDateRange(reservation: AccountReservation) {
@@ -1994,7 +1985,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
   const mode = match?.[2] ?? 'detail';
   const selectedReservation = activeReservation ?? account.reservations[0] ?? null;
   const selectedStay = stayForReservation(snapshot, selectedReservation);
-  const heroStay = selectedStay ?? snapshot.stays[0] ?? null;
+  const requestDefaultStay = selectedReservation ? selectedStay : snapshot.stays[0] ?? null;
   const invoiceTotal = account.invoices.length;
   const stats = [
     new AccountStatCardModel('Guest', account.name || userContext.displayName || 'Guest account', account.email || userContext.email || 'Signed-in account', 'guest', 'teal'),
@@ -2010,9 +2001,9 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
           <h1>{t.accountTitle}</h1>
           <p>{t.accountText}</p>
         </div>
-        {heroStay && (
+        {requestDefaultStay && (
           <figure>
-            <img src={heroStay.imageUrl} alt={formatStayName(heroStay.name)} />
+            <img src={requestDefaultStay.imageUrl} alt={formatStayName(requestDefaultStay.name)} />
           </figure>
         )}
       </section>
@@ -2056,7 +2047,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
       </section>
 
       <div className="account-v2-booking-anchor">
-        <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} />
+        <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={requestDefaultStay} language={language} />
       </div>
     </div>
   );

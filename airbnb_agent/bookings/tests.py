@@ -3817,6 +3817,55 @@ class AccountReservationEditTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationTests(TestCase):
+    def test_account_projects_owned_stay_identity_even_when_publicly_unavailable(self):
+        users = get_user_model()
+        guest = users.objects.create_user("identity-owner", email="identity-owner@example.test")
+        other = users.objects.create_user("identity-other", email="identity-other@example.test")
+        public = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        hidden = BookableItem.objects.get(slug="mladis-three-bedroom-vacation-home")
+        hidden.is_active = False
+        hidden.save(update_fields=["is_active"])
+        start = timezone.localdate() + timedelta(days=10)
+
+        def new_request(owner, item):
+            return BookingInquiry.objects.create(
+                user=owner, email=owner.email, guest_name=owner.username, item=item,
+                check_in=start, check_out=start + timedelta(days=2), guests=2,
+            )
+
+        linked = new_request(guest, public)
+        flexible = new_request(guest, None)
+        inactive = new_request(guest, hidden)
+        unowned = new_request(other, public)
+        invoice = Invoice.objects.create(inquiry=linked, recipient_email=guest.email)
+        other_invoice = Invoice.objects.create(inquiry=unowned, recipient_email=other.email)
+        public.name = "Renamed synthetic stay"
+        public.save(update_fields=["name"])
+        self.client.force_login(guest)
+        payload = self.client.get(reverse("bookings:account-summary-api")).json()
+        summary = payload["reservations"]
+        self.assertEqual(
+            [(record["id"], record["item_id"], record["request_key"]) for record in summary],
+            [(inactive.pk, hidden.pk, inactive.request_key), (flexible.pk, None, flexible.request_key),
+             (linked.pk, public.pk, linked.request_key)],
+        )
+        self.assertEqual(summary[1]["stay_name"], "Flexible stay")
+        self.assertEqual(summary[2]["stay_name"], "Renamed synthetic stay")
+        self.assertEqual(
+            [(record["id"], record["reservation_id"]) for record in payload["transaction_documents"]],
+            [(f"invoice-{invoice.pk}", linked.pk)],
+        )
+        catalog = self.client.get(reverse("bookings:site-summary-api")).json()["stays"]
+        self.assertNotIn(hidden.pk, {stay["id"] for stay in catalog})
+        self.client.force_login(other)
+        other_payload = self.client.get(reverse("bookings:account-summary-api")).json()
+        other_summary = other_payload["reservations"]
+        self.assertEqual([(record["id"], record["item_id"]) for record in other_summary], [(unowned.pk, public.pk)])
+        self.assertEqual(
+            [(record["id"], record["reservation_id"]) for record in other_payload["transaction_documents"]],
+            [(f"invoice-{other_invoice.pk}", unowned.pk)],
+        )
+
     def test_account_snapshot_contains_full_owned_history_in_existing_order(self):
         users = get_user_model()
         guest = users.objects.create_user("history-owner", email="history-owner@example.test")

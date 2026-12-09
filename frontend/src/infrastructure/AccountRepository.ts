@@ -12,6 +12,7 @@ import { HttpClient } from './HttpClient';
 interface ApiAccountReservation {
   id: number;
   request_key: string;
+  item_id?: number | null;
   guest_name: string;
   stay_name: string;
   check_in: string;
@@ -102,6 +103,7 @@ export class ApiAccountRepository implements AccountRepository {
       data.reservations.map((reservation) => new AccountReservation(
         reservation.id,
         reservation.request_key,
+        reservation.item_id ?? null,
         reservation.guest_name,
         reservation.stay_name,
         reservation.check_in,
