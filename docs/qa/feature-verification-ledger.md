@@ -134,8 +134,11 @@ The [feature record](public.booking.create.json) pins the implementation,
 local browser regression, and matching protected Drive receipt. Successful
 inquiries show the server reference and close the form. **Start another
 request** resets the draft to the current page's default. Validation errors
-keep the draft. This local change does not introduce server-side idempotency.
-The candidate has not been deployed.
+keep the draft. This change does not introduce server-side idempotency.
+[`release/2026.12.08-3`](../releases/2026-12-08-3-verification.md) passed
+desktop and mobile deployed-bundle checks with browser-intercepted fixture
+responses. No inquiry reached production. Production persistence and
+notification delivery remain untested for this release.
 
 ## Full-Site Claim
 

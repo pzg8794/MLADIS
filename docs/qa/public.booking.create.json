@@ -70,10 +70,27 @@
   "state": {
     "implementation": "IMPLEMENTED",
     "local": "PASS",
-    "viber_review": "LOCAL_ACCEPTED_RELEASE_DECISION_PENDING",
-    "deployment": "NOT_AUTHORIZED",
-    "production_verification": "NOT_TESTED",
-    "next_action": "Submit the exact candidate to Viber and stop; no deployment without the separate release gate."
+    "viber_review": "RELEASE_APPROVED",
+    "deployment": "DEPLOYED",
+    "production_verification": "DEPLOYED_BUNDLE_FIXTURE_PASS",
+    "next_action": "Return release verification to Viber for closeout. Stop before the next change."
+  },
+  "production": {
+    "date": "2026-12-08",
+    "release": "release/2026.12.08-3",
+    "revision": "c652b2ae6ef5a87e3730054290b47f2af8dd7b35",
+    "verification_record": "docs/releases/2026-12-08-3-verification.md",
+    "ui_cases_passed": 4,
+    "verification_mode": "Deployed Chromium bundle, browser-intercepted fixture responses. No inquiry reached production.",
+    "production_persistence": "NOT_TESTED",
+    "production_notifications": "NOT_TESTED",
+    "evidence": {
+      "id": "public.booking.create-release-2026.12.08-3-qa",
+      "receipt_key": "public.booking.create-release-2026.12.08-3-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "8e0e41c1c36d09ffe4efc4e1cfbf8a16c675f586946c179c52d22c747cfcbeab",
+      "bytes": 105356
+    }
   },
   "limitations": "Prevents accidental repeat submission in the current form only. No changes to server idempotency, payment, inventory, mail routing, or authentication."
 }
