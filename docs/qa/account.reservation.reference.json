@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.reference",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Use the same canonical request reference on the inquiry receipt, in the guest account and in the host-contact subject.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "d530367ebe749b18c937e762c8f06a216872a972",
+    "revision": "fc59ba06eda2b090e5f8397dfa8ae261f21b1404",
+    "identity": "airbnb_agent/bookings/models.py#BookingInquiry.request_key",
+    "projection": "airbnb_agent/bookings/views.py#AccountSummaryAPIView",
+    "adapter": "frontend/src/infrastructure/AccountRepository.ts#ApiAccountRepository",
+    "domain": "frontend/src/domain/models.ts#AccountReservation",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountReservationCenter",
+    "bundle_sha256": "ef4a02da41cc80d3605c97f66cb9dfafd11504cac47c01f4eb6d60ed07295336"
+  },
+  "dependencies": [
+    {"feature_id": "account.reservation.view", "verification_scope_unchanged": true},
+    {"feature_id": "public.booking.create", "release": "release/2026.12.08-3"}
+  ],
+  "verification": {
+    "date": "2026-12-08",
+    "baseline": "An inquiry created in 2025 displayed a hardcoded ML-2026 reference; the account API had no request_key field.",
+    "focused_tests_passed": 24,
+    "bookings_tests_passed": 323,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "django_frontend_build": "PASS",
+    "served_bundle": "Byte hash matched the committed bundle on loopback and the named HTTPS tunnel.",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [[1440, 900], [390, 844]],
+      "cases_passed": 6,
+      "reference_years": [2024, 2025, 2026],
+      "checks": ["receipt, account API, detail and mail subject match", "two isolated accounts cannot open each other's owned detail", "detail, edit and cancellation links still reachable", "no horizontal overflow or uncaught JavaScript errors"],
+      "test_data": "Isolated SQLite and in-memory email; zero payment holds or deposits."
+    },
+    "evidence": {
+      "id": "account.reservation.reference-2026-12-08-local-qa",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "receipt_key": "account.reservation.reference-2026-12-08-local-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "9f124a2e324e0e91a12e5fc486d8e8fbcab40390aff02153ae328a64a4622be6",
+      "bytes": 161807
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_AUTHORIZED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Return exact candidate to Viber and wait for revision-matched release approval."
+  }
+}

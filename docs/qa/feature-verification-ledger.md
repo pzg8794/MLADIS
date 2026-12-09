@@ -140,6 +140,15 @@ desktop and mobile deployed-bundle checks with browser-intercepted fixture
 responses. No inquiry reached production. Production persistence and
 notification delivery remain untested for this release.
 
+## Account Reservation Reference
+
+The [feature record](account.reservation.reference.json) pins the canonical
+inquiry reference projection and matching protected Drive evidence. The
+account detail and host-contact subject use the inquiry receipt's server
+reference. Local desktop/mobile verification covers multiple creation years
+and two accounts. This does not change the parent reservation-view status.
+No deployment has occurred.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
