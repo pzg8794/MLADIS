@@ -14,8 +14,8 @@ layout limits. The approved application payload is `188f5ca4af309324a108ed17f092
   `c9ed920b439cf0f0e206e2c89fbba14bbd017c5d130fda1e57e98fedaf966446`.
   The generated CSS and JavaScript on the VM matched the approved files.
 - The launcher created and retained the 11 MiB runtime backup
-  `mladis-runtime-20261209T015616Z.tar.gz`. The preflight VM identity and both
-  Git remotes resolved the rollback target to `release/2026.10.29-2` at
+  `mladis-runtime-20261209T015616Z.tar.gz`. The preflight VM identity and the
+  tags checked locally and on origin resolved rollback to `release/2026.10.29-2` at
   `bbaecfb05286bd5c7688bea8e75aa73deddddf8f`.
 - The full bookings suite passed all 317 tests using environment values
   scoped to the test process. The nine sign-in contract tests, Django system
