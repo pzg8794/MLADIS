@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "feature_id": "public.agent.live_openai_reply",
+  "parent_feature_id": "public.agent.authenticated_access",
+  "related_feature_id": "public.agent.reply_presentation",
+  "neuron": "FairAgent",
+  "object": "Agent Response / Provider Integration",
+  "current_verification": {
+    "date": "2026-12-09",
+    "release": "release/2026.12.09-11",
+    "revision": "d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942",
+    "gate": "PREFLIGHT_BLOCKED",
+    "desktop_live_reply": "NOT_TESTED",
+    "mobile_live_reply": "NOT_TESTED",
+    "production_authenticated_agent": "NOT_TESTED",
+    "canonical_local_provider_execution": "NOT_TESTED",
+    "questions_submitted": 0,
+    "task_created_production_accounts_or_records": 0,
+    "cleanup": "NOT_APPLICABLE",
+    "reason": "Every new agent conversation is appended to shared anonymous interaction input. No supported way to exclude synthetic conversations from guest learning was verified. Database row cleanup alone cannot remove the append.",
+    "configured_provider_key_present": true,
+    "requested_model": "gpt-5.4-nano",
+    "provider_response_model": "NOT_TESTED",
+    "additional_review_findings": [
+      "Existing agent guidance and fallback still describe a $200 authorization after form submission; this conflicts with the inquiry-first flow.",
+      "Stored model is the requested configuration, not the provider-returned model. Missing provider reply text can still yield fallback copy."
+    ],
+    "parity": {
+      "state": "PASS",
+      "scope": "VM and canonical local source identity, serving asset hashes, public routes, anonymous access restrictions, ordered public rules and healthy loopback/tunnel/production",
+      "policy_projection_sha256": "79e4248a59a4fe4d3c1f6bb75f009c0f264c4fb1f22cf40d3a21ddc83fd12cac"
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-preflight-blocked",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-preflight-receipt.json",
+      "sha256": "d4b2c44dc4a052bcf27384b36c9ee8f8980f5c8cd77e338527ecc18626f8d2b1",
+      "bytes": 1479,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
+  "historical_verification": {
+    "date": "2026-08-13",
+    "release": "release/2026.08.13-1",
+    "status": "PASS_AT_THAT_RELEASE",
+    "model_observed": "gpt-5.4-nano",
+    "record": "../releases/2026-08-13-1.md",
+    "evidence": "evidence/2026-08-13-agent-readability/browser-observation.md"
+  },
+  "state": {
+    "system_operational_acceptance": "HOLD",
+    "next_action": "Use the SDLC for a separately approved, tested synthetic interaction exclusion and actual provider model evidence. Then seek approval for a new exact-release canary."
+  }
+}
