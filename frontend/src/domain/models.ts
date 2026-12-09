@@ -410,6 +410,19 @@ export class PublicSiteSnapshot {
     const featured = this.homepageFeaturedStay;
     return featured ? [featured, ...this.stays.filter((stay) => stay.id !== featured.id)] : this.stays;
   }
+
+  reservationContactUrl(requestKey: string): string | null {
+    const email = this.contactEmail;
+    if (typeof email !== 'string' || !email || email.length > 254 || /[^\x21-\x7e]/.test(email)) return null;
+    const [local, domain, extra] = email.split('@');
+    // Accept one plain mailbox only, not a list, display name or mailto parameters.
+    if (extra !== undefined || !domain || local.length > 64
+        || !/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*$/i.test(local)
+        || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(domain)) {
+      return null;
+    }
+    return `mailto:${encodeURIComponent(local)}@${domain}?subject=${encodeURIComponent(`MLADIS reservation ${requestKey}`)}`;
+  }
 }
 
 export type AccountBookingStatus = 'new' | 'reviewing' | 'quoted' | 'confirmed' | 'canceled' | 'declined';

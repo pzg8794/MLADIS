@@ -2033,6 +2033,7 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
               <AccountReservationCenter
                 reservation={selectedReservation}
                 stay={selectedStay}
+                contactUrl={snapshot.reservationContactUrl(selectedReservation.requestKey)}
                 invoices={account.invoices}
                 transactionDocuments={account.transactionDocuments}
               />
@@ -2164,11 +2165,13 @@ function AccountReservationRow({
 function AccountReservationCenter({
   reservation,
   stay,
+  contactUrl,
   invoices,
   transactionDocuments,
 }: {
   reservation: AccountReservation;
   stay: PublicStay | null;
+  contactUrl: string | null;
   invoices: AccountSnapshot['invoices'];
   transactionDocuments: AccountSnapshot['transactionDocuments'];
 }) {
@@ -2261,7 +2264,9 @@ function AccountReservationCenter({
         <a href={reservation.detailUrl}><ReceiptText size={16} /> View details</a>
         {reservation.canEdit && <a href={reservation.editUrl}><PencilLine size={16} /> Edit request</a>}
         {reservation.canCancel && <a href={reservation.cancelUrl}><X size={16} /> Cancel request</a>}
-        <a href={`mailto:?subject=${encodeURIComponent(`MLADIS reservation ${reservation.requestKey}`)}`}><MessageSquareText size={16} /> Message host</a>
+        {contactUrl
+          ? <a href={contactUrl}><MessageSquareText size={16} aria-hidden="true" /> Message host</a>
+          : <span className="account-v2-contact-unavailable">Host email unavailable</span>}
         {reservation.airbnbUrl && <a href={reservation.airbnbUrl} target="_blank" rel="noreferrer"><ArrowUpRight size={16} /> Airbnb</a>}
       </footer>
     </>

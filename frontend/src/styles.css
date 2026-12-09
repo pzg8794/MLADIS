@@ -3409,6 +3409,12 @@ details.dashboard-panel[open] {
   flex: 1 1 0;
 }
 
+.account-v2-contact-unavailable {
+  color: #475569;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .account-v2-empty {
   display: grid;
   gap: 8px;
