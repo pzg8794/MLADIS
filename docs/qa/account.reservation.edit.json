@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.edit",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Display server validation errors, retain the rejected reservation-edit draft and show the existing save confirmation.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "69326825d409a1f9b454c3e7a33593853d6d6ae7",
+    "revision": "b3c88457eea715e79edb477b3d5a15329acca353",
+    "controller": "airbnb_agent/bookings/views.py#ModernReservationUpdateView",
+    "validation": "airbnb_agent/bookings/forms.py#ReservationManageForm",
+    "save": "airbnb_agent/bookings/views.py#ReservationUpdateView",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#ReservationEditForm",
+    "bundle_sha256": "b3be397cd52e508b22512f9a4ed7170811db3c0d105fb3f11481f7c460ec8388",
+    "stylesheet_sha256": "16d4e14370ef13883b0b24f906aa7af0a1f9105f44ab32d13868a8ce6cdfbc1f"
+  },
+  "dependencies": [
+    {
+      "feature_id": "account.reservation.view",
+      "verification_scope_unchanged": true
+    },
+    {
+      "feature_id": "account.reservation.progress",
+      "release": "release/2026.12.09-1"
+    }
+  ],
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "Rejected date edit reloaded stored inputs without server errors or draft notes; anonymous edit returned HTTP 500.",
+    "focused_tests_passed": 24,
+    "bookings_tests_passed": 329,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "served_bundle": "Both JS and CSS match on loopback and the named HTTPS tunnel.",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "checks": [
+        "HTTP 422 field errors and accessible focus",
+        "All five submitted values retained",
+        "Rejected edit did not alter persisted inquiry",
+        "Corrected edit saved, preserved reference, status and progress, and server total survived reload",
+        "No overflow or page errors",
+        "Declined request redirects away from edit",
+        "Signed-out edit redirects to login",
+        "Rejected response has no-store"
+      ],
+      "test_data": "Authenticated synthetic users and isolated SQLite; no payment holds, deposit records or provider calls."
+    },
+    "evidence": {
+      "id": "account.reservation.edit-2026-12-09-local-qa",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "receipt_key": "account.reservation.edit-2026-12-09-local-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "ae55d2c6bae320e31ac70142523062af5857f7eb08078f52c31df04be3045790",
+      "bytes": 124280
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_DEPLOYED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Return the exact candidate to Viber; require separate production authorization and revision-matched GO."
+  }
+}

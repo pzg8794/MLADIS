@@ -163,6 +163,15 @@ hold; canceled and declined requests do not show scheduled steps.
 synthetic account data. Real authenticated account and provider behavior
 remain untested. The parent reservation-view status is unchanged.
 
+## Account Reservation Edit
+
+The [feature record](account.reservation.edit.json) pins local desktop/mobile
+rejection and recovery checks and the matching protected Drive receipt.
+The existing Django form validates edits. A rejected submit retains the
+draft and marks field errors; correction saves through existing pricing
+and preserves the request reference, status and progress. Production has
+not been tested or deployed for this change.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
