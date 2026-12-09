@@ -603,11 +603,10 @@ function StayCard({ stay, language }: { stay: PublicStay; language: Language }) 
   );
 }
 
-function RotatingStayGrid({ stays, language }: { stays: PublicStay[]; language: Language }) {
-  const rotatedStays = useRotatingList(stays, 5000);
+function HomeStayGrid({ stays, language }: { stays: PublicStay[]; language: Language }) {
   return (
-    <div className="public-stay-grid public-stay-grid--rotating">
-      {rotatedStays.map((stay) => <StayCard stay={stay} language={language} key={stay.id} />)}
+    <div className="public-stay-grid">
+      {stays.map((stay) => <StayCard stay={stay} language={language} key={stay.id} />)}
     </div>
   );
 }
@@ -1553,10 +1552,28 @@ function HomeAreaExperience({ snapshot, language }: { snapshot: PublicSiteSnapsh
   );
 }
 
-function HomeRulesMapSection({ snapshot }: { snapshot: PublicSiteSnapshot }) {
-  const mapStays = snapshot.stays.slice(0, 3);
+function HomeStayMap() {
   return (
-    <section id="rules" className="public-section public-home-v5-rules-map">
+    <article className="public-home-v5-map-card public-home-v5-map-card--comparison">
+      <div className="public-home-v5-map-card__header">
+        <span><MapPin size={15} /> Santo Domingo Norte</span>
+        <strong>Dominican Republic</strong>
+        <a className="public-home-v5-map-card__button" href={SANTO_DOMINGO_NORTE_SEARCH_URL} target="_blank" rel="noreferrer">View area map <ArrowUpRight size={14} /></a>
+      </div>
+      <iframe
+        title="Santo Domingo Norte area map"
+        loading="lazy"
+        allowFullScreen
+        referrerPolicy="no-referrer-when-downgrade"
+        src={SANTO_DOMINGO_NORTE_MAP_URL}
+      />
+    </article>
+  );
+}
+
+function HomeRulesSection() {
+  return (
+    <section id="rules" className="public-section public-home-v5-rules">
       <div className="public-home-v5-rules-copy">
         <p className="public-home-v5-rules-alert"><MapPin size={18} /> Santo Domingo Norte</p>
         <h2>Choose the right stay for your dates</h2>
@@ -1567,31 +1584,6 @@ function HomeRulesMapSection({ snapshot }: { snapshot: PublicSiteSnapshot }) {
           <span><Bot size={17} /> Host confirmation</span>
         </div>
       </div>
-      <article className="public-home-v5-map-card public-home-v5-map-card--large">
-        <div className="public-home-v5-map-card__header">
-          <span><MapPin size={15} /> Santo Domingo Norte</span>
-          <strong>Santo Domingo Norte, Dominican Republic</strong>
-          <a className="public-home-v5-map-card__button" href={SANTO_DOMINGO_NORTE_SEARCH_URL} target="_blank" rel="noreferrer">View area map <ArrowUpRight size={14} /></a>
-        </div>
-        <iframe
-          title="Sol Oriens V apartment location map"
-          loading="eager"
-          allowFullScreen
-          referrerPolicy="no-referrer-when-downgrade"
-          src={SANTO_DOMINGO_NORTE_MAP_URL}
-        />
-        <div className="public-home-v5-stay-markers">
-          {mapStays.map((mapStay, index) => (
-            <a className={`public-home-v5-stay-marker public-home-v5-stay-marker--${index + 1}`} href={mapStay.detailUrl} key={mapStay.id}>
-              <img src={mapStay.imageUrl} alt={formatStayName(mapStay.name)} />
-              <span>
-                <strong>{formatStayName(mapStay.name)}</strong>
-                <small>{mapStay.statList.slice(0, 2).map(normaliseStayStatLabel).join(' · ')}</small>
-              </span>
-            </a>
-          ))}
-        </div>
-      </article>
     </section>
   );
 }
@@ -1646,10 +1638,15 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
           <h2>{t.staysTitle}</h2>
           <p>{t.staysText}</p>
         </div>
-        <RotatingStayGrid stays={snapshot.stays} language={language} />
+        {heroStay && (
+          <div className="public-home-v5-stay-comparison">
+            <HomeStayGrid stays={snapshot.stays} language={language} />
+            <HomeStayMap />
+          </div>
+        )}
       </section>
 
-      {heroStay && <HomeRulesMapSection snapshot={snapshot} />}
+      {heroStay && <HomeRulesSection />}
 
       <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} />
 

@@ -3527,7 +3527,7 @@ details.dashboard-panel[open] {
     justify-self: start;
   }
 
-  .public-home-v5-rules-map {
+  .public-home-v5-rules {
     padding: 12px;
   }
 
@@ -16209,6 +16209,60 @@ svg.modern-admin-rail-icon:not([stroke]) {
   align-items: end;
 }
 
+.public-home-v5-stay-comparison {
+  display: grid;
+  gap: 14px;
+}
+
+.public-home-v5-map-card--comparison .public-home-v5-map-card__header {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.public-home-v5-map-card--comparison .public-home-v5-map-card__header a {
+  grid-column: 1;
+  grid-row: auto;
+  justify-self: start;
+}
+
+@media (min-width: 850px) {
+  .public-home-v5-stay-comparison > .public-stay-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 1200px) {
+  .public-home-v5-stay-comparison {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    align-items: stretch;
+  }
+
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) {
+    align-items: stretch;
+  }
+
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :first-child {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-row: span 2;
+  }
+
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :first-child .public-stay-rotator__link,
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :first-child img {
+    height: 100%;
+  }
+
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :not(:first-child) {
+    display: grid;
+    grid-template-columns: minmax(105px, 0.75fr) minmax(0, 1fr);
+  }
+
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :not(:first-child) .public-stay-rotator__link,
+  .public-home-v5-stay-comparison > .public-stay-grid:has(> :nth-child(3):last-child) > :not(:first-child) img {
+    height: 100%;
+  }
+}
+
 .public-site--v4-preview .public-home-v5-hero {
   position: relative;
   overflow: hidden;
@@ -16307,8 +16361,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   font-weight: 950;
 }
 
-.public-home-v5-area,
-.public-home-v5-rules-map {
+.public-home-v5-area {
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(360px, 1.06fr);
   gap: 14px;
@@ -16585,9 +16638,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   bottom: 64px;
 }
 
-.public-home-v5-rules-map {
-  grid-template-columns: minmax(320px, 0.55fr) minmax(0, 1fr);
-  align-items: stretch;
+.public-home-v5-rules {
   border: 1px solid #dbe3ee;
   border-radius: 8px;
   padding: 14px;
@@ -16803,39 +16854,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
   white-space: nowrap;
 }
 
-.public-home-v5-map-card--large {
-  min-height: 560px;
-  isolation: isolate;
-  background:
-    radial-gradient(circle at 22% 84%, rgba(34, 197, 94, 0.16), transparent 20%),
-    linear-gradient(110deg, transparent 0 40%, rgba(14, 165, 233, 0.26) 41% 42.5%, transparent 44%),
-    repeating-linear-gradient(8deg, transparent 0 52px, rgba(148, 163, 184, 0.24) 54px 56px, transparent 58px 104px),
-    repeating-linear-gradient(102deg, transparent 0 62px, rgba(203, 213, 225, 0.78) 64px 66px, transparent 68px 118px),
-    #f8fbff;
-}
-
-.public-home-v5-map-card--large::before {
-  content: "";
-  position: absolute;
-  inset: 52px 0 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 82% 31%, rgba(15, 23, 42, 0.2) 0 7px, transparent 8px),
-    radial-gradient(circle at 56% 54%, rgba(239, 68, 68, 0.2) 0 13px, transparent 14px),
-    linear-gradient(15deg, transparent 0 24%, rgba(203, 213, 225, 0.62) 24.5% 25%, transparent 25.5%),
-    linear-gradient(88deg, transparent 0 50%, rgba(203, 213, 225, 0.72) 50.4% 50.9%, transparent 51.4%);
-  opacity: 0.18;
-}
-
-.public-home-v5-map-card--large iframe {
-  min-height: 512px;
-  position: relative;
-  z-index: 0;
-  opacity: 0.68;
-  mix-blend-mode: normal;
-}
-
 .public-home-v5-map-card__button {
   position: static;
   display: inline-flex;
@@ -16849,77 +16867,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
   background: rgba(255, 255, 255, 0.95);
   font-weight: 900;
   text-decoration: none;
-}
-
-.public-home-v5-stay-markers {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-
-.public-home-v5-stay-marker {
-  position: absolute;
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 10px;
-  width: min(285px, calc(100% - 28px));
-  align-items: center;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  padding: 8px;
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.16);
-  text-decoration: none;
-  pointer-events: auto;
-}
-
-.public-home-v5-stay-marker img {
-  width: 72px;
-  height: 56px;
-  border-radius: 6px;
-  object-fit: cover;
-}
-
-.public-home-v5-stay-marker strong,
-.public-home-v5-stay-marker small {
-  display: block;
-}
-
-.public-home-v5-stay-marker strong {
-  overflow: hidden;
-  font-size: 0.78rem;
-  line-height: 1.18;
-  text-overflow: ellipsis;
-}
-
-.public-home-v5-stay-marker small {
-  color: #64748b;
-  font-size: 0.72rem;
-}
-
-.public-home-v5-stay-marker small svg {
-  color: #facc15;
-  vertical-align: -2px;
-}
-
-.public-home-v5-stay-marker--1 {
-  top: 18%;
-  right: 6%;
-}
-
-.public-home-v5-stay-marker--2 {
-  top: 24%;
-  right: 30%;
-  left: auto;
-}
-
-.public-home-v5-stay-marker--3 {
-  top: 39%;
-  right: 42%;
-  left: auto;
-  bottom: auto;
 }
 
 .public-home-v5-trust-strip {
@@ -18081,8 +18028,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
     grid-column: 1 / -1;
   }
 
-  .public-home-v5-area,
-  .public-home-v5-rules-map {
+  .public-home-v5-area {
     grid-template-columns: 1fr;
   }
 
@@ -18317,8 +18263,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
     min-height: 0;
   }
 
-  .public-home-v5-map-card,
-  .public-home-v5-map-card--large {
+  .public-home-v5-map-card {
     min-height: 330px;
   }
 
@@ -18338,8 +18283,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
     text-align: left;
   }
 
-  .public-home-v5-map-card iframe,
-  .public-home-v5-map-card--large iframe {
+  .public-home-v5-map-card iframe {
     min-height: 292px;
   }
 
@@ -18357,35 +18301,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .public-home-v5-map-card__button {
     justify-content: center;
     width: 100%;
-  }
-
-  .public-home-v5-stay-marker {
-    grid-template-columns: 56px minmax(0, 1fr);
-    width: min(250px, calc(100% - 20px));
-    padding: 6px;
-  }
-
-  .public-home-v5-stay-marker img {
-    width: 56px;
-    height: 46px;
-  }
-
-  .public-home-v5-stay-marker--1 {
-    top: 16%;
-    right: 10px;
-  }
-
-  .public-home-v5-stay-marker--2 {
-    top: 27%;
-    right: 38px;
-    left: auto;
-  }
-
-  .public-home-v5-stay-marker--3 {
-    top: 43%;
-    right: 58px;
-    left: auto;
-    bottom: auto;
   }
 
   .public-guest-spotlight,
@@ -18669,7 +18584,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .public-site--v4-preview .public-hero,
   .public-site--v4-preview .public-home-metrics,
   .public-site--v4-preview .public-home-command-grid,
-  .public-site--v4-preview .public-home-v5-rules-map,
+  .public-site--v4-preview .public-home-v5-rules,
   .public-site--v4-preview .public-home-v5-area,
   .public-site--v4-preview .public-booking,
   .public-site--v4-preview .public-booking__grid {

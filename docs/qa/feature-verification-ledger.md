@@ -77,6 +77,33 @@ Evidence:
 - [`browser-observation.md`](evidence/2026-08-13-agent-readability/browser-observation.md)
 - `bookings.tests.AgentAPITests`: 13 passing tests.
 
+## Homepage Stay Comparison
+
+2026-12-08. Owner review pending on `codex/marketing-funnel-unblocker`.
+
+- **Understand.** The approved [Neighborhood Bento](../architecture/booking-neuron/design/homepage-layout.md)
+  puts property choices and neighborhood context together. On the live baseline,
+  the map sat in a separate section after all three stay cards. Verified the
+  Django homepage and its public stay summary before changing the view.
+- **Implement.** The homepage renders the existing stay records in stable
+  order with the existing Santo Domingo Norte map. At wide desktop sizes the
+  first stay spans two rows, the next two stack beside it, and the map sits
+  alongside. Narrower screens put the map below the cards. The inquiry and stay
+  routes, pricing, inventory, and data contracts are unchanged. CRISP-DM
+  business and data understanding informed the comparison. This view change
+  required no data preparation, model training, or new collection.
+- **Verify.** The Django bundle built, Django system check passed, and migration
+  drift reported no changes. All 29 focused inquiry, availability, and
+  attribution tests passed. Chromium at 1440px, 1024px, and 390px verified map
+  content, three stay images and links, working Explore stays and Start booking
+  CTAs, and no horizontal overflow or console errors. All three detail URLs
+  returned HTTP 200. Browser QA stopped at the inquiry form.
+- **Evidence and release.** Drive QA evidence
+  `MLADIS-homepage-stay-comparison-2026-12-08.zip` contains desktop and mobile
+  screenshots. The existing launcher served loopback using a temporary copy of
+  the local database. The HTTPS tunnel was down, so HTTPS preview verification
+  remains open. Production verification is pending owner acceptance and release.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
