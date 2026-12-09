@@ -16718,6 +16718,36 @@ svg.modern-admin-rail-icon:not([stroke]) {
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.07);
 }
 
+.public-stay-rules-list,
+.public-stay-rules-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.public-stay-rules-list li {
+  border-top: 1px solid #dbe3ee;
+  padding: 12px 4px;
+  overflow-wrap: anywhere;
+}
+
+.public-stay-rules-list p {
+  margin: 4px 0 0;
+}
+
+.public-stay-rules-links a {
+  color: #075985;
+  text-decoration: underline;
+}
+
+.public-stay-rules,
+#rules {
+  scroll-margin-top: 80px;
+}
+
 .public-home-v5-rules-copy {
   justify-items: center;
   text-align: center;

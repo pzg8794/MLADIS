@@ -1266,29 +1266,6 @@ function DepositHoldModal({
 
 function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Language }) {
   const t = copy[language];
-  const ruleFallbacks = useMemo(() => [
-    { title: 'No parties or events', description: 'Keep the stay peaceful for the residential community and nearby neighbors.' },
-    { title: 'No smoking indoors', description: 'Smoking is not allowed inside the apartment or shared indoor areas.' },
-    { title: 'Registered guests only', description: 'Guest count must match the reservation unless MLADIS approves a change.' },
-    { title: 'Respect quiet hours', description: 'Keep noise reasonable, especially late at night and in common areas.' },
-    { title: 'Protect keys and locks', description: 'Report lost keys, codes, or access issues immediately so MLADIS can help.' },
-    { title: 'Keep shared areas clean', description: 'Leave halls, parking, and common spaces ready for the next guest.' },
-  ], []);
-  const ruleSupplements = useMemo(() => [
-    { title: 'Keep shared areas clean', description: 'Leave halls, parking, and common spaces ready for the next guest.' },
-    { title: 'Ask before exceptions', description: 'Message MLADIS before bringing visitors, changing plans, or using amenities differently.' },
-    { title: 'Report issues early', description: 'Send photos or details quickly if something breaks, leaks, or needs host attention.' },
-  ], []);
-  const rules = useMemo(() => {
-    const sourceRules = stay.rules.length ? [...stay.rules, ...ruleSupplements] : ruleFallbacks;
-    const seenTitles = new Set<string>();
-    return sourceRules.filter((rule) => {
-      const titleKey = rule.title.toLowerCase();
-      if (seenTitles.has(titleKey)) return false;
-      seenTitles.add(titleKey);
-      return true;
-    }).slice(0, 6);
-  }, [ruleFallbacks, ruleSupplements, stay.rules]);
   const cardPages = useMemo<AgentRuleTab[]>(() => [
     {
       id: 'arrival-prep',
@@ -1317,7 +1294,7 @@ function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Langua
     {
       id: 'house-rules',
       label: language === 'es' ? t.rules : 'House rules',
-      cards: rules.map((rule, index) => ({
+      cards: stay.rules.map((rule, index) => ({
         title: rule.title,
         description: rule.description,
         icon: index === 0 ? 'shield' : index === 1 ? 'payment' : index === 2 ? 'guest' : index === 3 ? 'calendar' : index === 4 ? 'document' : 'area',
@@ -1336,7 +1313,7 @@ function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Langua
         { title: 'Messages stay saved', description: 'Important answers remain connected to the booking account.', icon: 'document', tone: 'blue' },
       ],
     },
-  ], [language, rules, t.rules]);
+  ], [language, stay.rules, t.rules]);
   const [cardPageIndex, setCardPageIndex] = useState(0);
   const activePage = cardPages[cardPageIndex] ?? cardPages[0];
 
@@ -1364,6 +1341,7 @@ function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Langua
             className={`agent-rules-tabs__tab${index === cardPageIndex ? ' is-active' : ''}`}
             onClick={() => setCardPageIndex(index)}
             aria-controls="agent-rules-panel"
+            aria-pressed={index === cardPageIndex}
             id={`agent-rules-tab-${tab.id}`}
             key={tab.id}
           >
@@ -1377,7 +1355,8 @@ function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Langua
         aria-labelledby={`agent-rules-tab-${activePage.id}`}
       >
         <div className="agent-rules-tabs__cards">
-          {activePage.cards.slice(0, 4).map((card) => (
+          {activePage.cards.length === 0 && <p>{language === 'es' ? 'Las reglas aún no están publicadas.' : 'House rules are not published yet.'}</p>}
+          {(activePage.id === 'house-rules' ? activePage.cards : activePage.cards.slice(0, 4)).map((card) => (
             <article className={`agent-rules-tabs__card agent-rules-tabs__card--${card.tone}`} key={`${activePage.id}-${card.title}`}>
               <span>{iconFor(card.icon)}</span>
               <strong>{card.title}</strong>
@@ -1409,134 +1388,20 @@ function AgentRulesTabs({ stay, language }: { stay: PublicStay; language: Langua
   );
 }
 
-function RulesBook({ stay, language, compact = false }: { stay: PublicStay; language: Language; compact?: boolean }) {
-  const t = copy[language];
-  const rules = (stay.rules.length ? stay.rules : [
-    { title: 'No parties or events', description: 'Keep the stay peaceful for the residential community and nearby neighbors.' },
-    { title: 'No smoking indoors', description: 'Smoking is not allowed inside the apartment or shared indoor areas.' },
-    { title: 'Registered guests only', description: 'Guest count must match the reservation unless MLADIS approves a change.' },
-    { title: 'Respect quiet hours', description: 'Keep noise reasonable, especially late at night and in common areas.' },
-    { title: 'Protect keys and locks', description: 'Report lost keys, codes, or access issues immediately so the host can help.' },
-  ]).slice(0, 6);
-  const spreads = useMemo(() => [
-    {
-      leftTitle: language === 'es' ? t.rules : 'House rules',
-      leftTone: 'green',
-      leftItems: rules.slice(0, 3).map((rule) => ({ ...rule, icon: 'rule' })),
-      rightTitle: 'Quiet stay rhythm',
-      rightTone: 'teal',
-      rightItems: rules.slice(3, 6).map((rule) => ({ ...rule, icon: 'shield' })),
-    },
-    {
-      leftTitle: 'Availability & quote',
-      leftTone: 'blue',
-      leftItems: [
-        { title: 'Choose dates', description: 'Check the dates and requested guest count for this stay.', icon: 'calendar' },
-        { title: 'Request a complete quote', description: 'MLADIS confirms the full price and any applicable charges before booking.', icon: 'document' },
-        { title: 'No payment with inquiry', description: 'Sending an inquiry does not create a payment or deposit hold.', icon: 'shield' },
-      ],
-      rightTitle: 'Before confirmation',
-      rightTone: 'teal',
-      rightItems: [
-        { title: 'Availability review', description: 'Calendar availability is rechecked when MLADIS reviews the request.', icon: 'calendar' },
-        { title: 'Terms confirmed', description: 'Applicable fees, deposit treatment, and terms are provided before booking.', icon: 'document' },
-        { title: 'Host confirmation', description: 'An inquiry is not a confirmed reservation.', icon: 'agent' },
-      ],
-    },
-    {
-      leftTitle: 'Arrival prep',
-      leftTone: 'indigo',
-      leftItems: [
-        { title: 'Ask before booking', description: 'Use the inquiry form for questions about the stay and dates.', icon: 'agent' },
-        { title: 'Correct guest count', description: 'Guest count controls pricing and must match the reservation.', icon: 'guest' },
-        { title: 'Host review', description: 'MLADIS reviews requests before confirming details.', icon: 'document' },
-      ],
-      rightTitle: 'Local guidance',
-      rightTone: 'orange',
-      rightItems: [
-        { title: 'Malls and errands', description: 'Use the area guide for malls, restaurants, and Embassy-corridor errands.', icon: 'area' },
-        { title: 'Beach-day options', description: 'Juan Dolio and nearby beach trips can be planned around the stay.', icon: 'area' },
-        { title: 'Human support', description: 'Ask for practical help before the reservation is finalized.', icon: 'agent' },
-      ],
-    },
-    {
-      leftTitle: 'FAQs',
-      leftTone: 'gold',
-      leftItems: [
-        { title: 'When do I pay?', description: 'MLADIS confirms payment timing and any deposit before a reservation is finalized.', icon: 'payment' },
-        { title: 'Is this a reservation?', description: 'No. This form sends an inquiry; MLADIS must confirm the booking.', icon: 'shield' },
-        { title: 'Can I ask a question?', description: 'Yes. Use the inquiry form and include your question.', icon: 'agent' },
-      ],
-      rightTitle: 'Booking fit',
-      rightTone: 'indigo',
-      rightItems: [
-        { title: 'Guest count matters', description: 'Pricing and approval depend on the correct guest count.', icon: 'guest' },
-        { title: 'Direct request record', description: 'Requests, invoices, and updates stay attached to your account.', icon: 'document' },
-        { title: 'Host confirmation', description: 'MLADIS reviews each request before final confirmation.', icon: 'document' },
-      ],
-    },
-  ], [language, rules, t.rules]);
-  const [spreadIndex, setSpreadIndex] = useState(0);
-  const spread = spreads[spreadIndex] ?? spreads[0];
-
-  useEffect(() => {
-    if (spreads.length <= 1) return undefined;
-    const intervalId = window.setInterval(() => {
-      setSpreadIndex((current) => (current + 1) % spreads.length);
-    }, 15000);
-    return () => window.clearInterval(intervalId);
-  }, [spreads.length]);
-
-  const iconFor = (icon: string) => {
-    if (icon === 'guest') return <Users size={18} />;
-    if (icon === 'payment') return <CreditCard size={18} />;
-    if (icon === 'document') return <ReceiptText size={18} />;
-    if (icon === 'agent') return <Bot size={18} />;
-    if (icon === 'area') return <MapPin size={18} />;
-    return <ShieldCheck size={18} />;
-  };
+function StayRulesList({ stay, language }: { stay: PublicStay; language: Language }) {
+  if (!stay.rules.length) {
+    return <p>{language === 'es' ? 'Las reglas aún no están publicadas.' : 'House rules are not published yet.'}</p>;
+  }
 
   return (
-    <article className={`rules-book${compact ? ' rules-book--compact' : ''}`}>
-      <div className={`rules-book__page rules-book__page--${spread.leftTone}`}>
-        <h3>{spread.leftTitle}</h3>
-        {spread.leftItems.map((item) => (
-          <p key={item.title}>
-            {iconFor(item.icon)}
-            <span className="rules-book__copy"><strong>{item.title}</strong><span>{item.description}</span></span>
-          </p>
-        ))}
-      </div>
-      <div className={`rules-book__page rules-book__page--${spread.rightTone}`}>
-        <h3>{spread.rightTitle}</h3>
-        {spread.rightItems.map((item) => (
-          <p key={item.title}>
-            {iconFor(item.icon)}
-            <span className="rules-book__copy"><strong>{item.title}</strong><span>{item.description}</span></span>
-          </p>
-        ))}
-      </div>
-      <footer className="rules-book__pager" aria-label="Rules book pages">
-        <button type="button" onClick={() => setSpreadIndex((current) => (current - 1 + spreads.length) % spreads.length)} aria-label="Previous rules page">
-          <ChevronLeft size={17} />
-        </button>
-        {spreads.map((_, index) => (
-          <button
-            type="button"
-            className={index === spreadIndex ? 'is-active' : ''}
-            onClick={() => setSpreadIndex(index)}
-            aria-label={`Rules page ${index + 1}`}
-            key={index}
-          >
-            {index + 1}
-          </button>
-        ))}
-        <button type="button" onClick={() => setSpreadIndex((current) => (current + 1) % spreads.length)} aria-label="Next rules page">
-          <ChevronRight size={17} />
-        </button>
-        <span><Clock size={15} /> Auto-advances every 15 seconds</span>
-      </footer>
-    </article>
+    <ul className="public-stay-rules-list">
+      {stay.rules.map((rule, index) => (
+        <li key={`${rule.title}-${index}`}>
+          <strong>{rule.title}</strong>
+          <p>{rule.description}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1607,19 +1472,21 @@ function HomeStayMap() {
   );
 }
 
-function HomeRulesSection() {
+function HomeRulesSection({ stay, stays, language }: { stay: PublicStay; stays: PublicStay[]; language: Language }) {
+  const t = copy[language];
   return (
-    <section id="rules" className="public-section public-home-v5-rules">
+    <section id="rules" className="public-section public-home-v5-rules" aria-labelledby="public-rules-title">
       <div className="public-home-v5-rules-copy">
         <p className="public-home-v5-rules-alert"><MapPin size={18} /> Santo Domingo Norte</p>
-        <h2>Choose the right stay for your dates</h2>
-        <p>Compare the available apartment options, request your dates, and receive availability confirmation and a complete quote from MLADIS.</p>
-        <div className="public-home-v5-rules-promise" aria-label="Booking promise">
-          <span><CalendarDays size={17} /> Date check</span>
-          <span><FileText size={17} /> Complete quote</span>
-          <span><Bot size={17} /> Host confirmation</span>
-        </div>
+        <h2 id="public-rules-title">{t.rules}</h2>
+        <p>{formatStayName(stay.name)}</p>
       </div>
+      <StayRulesList stay={stay} language={language} />
+      <ul className="public-stay-rules-links">
+        {stays.map((item) => (
+          <li key={item.id}><a href={`${item.detailUrl}#rules`}>{t.rules}: {formatStayName(item.name)}</a></li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -1682,7 +1549,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
         )}
       </section>
 
-      {heroStay && <HomeRulesSection />}
+      {heroStay && <HomeRulesSection stay={heroStay} stays={snapshot.stays} language={language} />}
 
       <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} />
 
@@ -1780,9 +1647,13 @@ function StayDetailExperience({ snapshot, userContext, stay, language }: { snaps
               <p key={highlight.title}><Sparkles size={15} /> <strong>{highlight.title}</strong> {highlight.body}</p>
             ))}
           </article>
-          <RulesBook stay={stay} language={language} />
         </div>
       </section>}
+
+      <section id="rules" className="public-section public-stay-rules" aria-labelledby="public-rules-title">
+        <h2 id="public-rules-title">{t.rules}</h2>
+        <StayRulesList stay={stay} language={language} />
+      </section>
 
       <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={stay} language={language} />
     </>
@@ -2733,6 +2604,7 @@ export function PublicSitePage() {
     if (!snapshot) return undefined;
     const scrollFromHash = window.setTimeout(() => {
       if (window.location.hash === '#booking') scrollToBookingSection();
+      if (window.location.hash === '#rules') document.getElementById('rules')?.scrollIntoView();
     }, 80);
 
     function handleBookingAnchorClick(event: MouseEvent) {
