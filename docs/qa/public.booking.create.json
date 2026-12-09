@@ -44,10 +44,33 @@
     }
   },
   "prior_production_evidence": "docs/releases/2026-08-12-4.md",
+  "release_readiness": {
+    "date": "2026-12-08",
+    "reviewed_candidate": "70c44f55db4cc4159942e768c316fb761647937e",
+    "bookings_tests_passed": 322,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "bundle": "Rebuilt with npm run build:django; committed bytes unchanged.",
+    "rollback": "release/2026.12.08-2 at 4dcdec75e413f1fe54767f710edc3b515bb37286, verified against live VM and origin.",
+    "authenticated_browser": {
+      "cases": ["desktop homepage", "390px G-102 detail"],
+      "checks": ["account autofill", "actual reference", "completed form removed", "explicit clean restart", "page-specific stay default"],
+      "database": "Two NEW inquiries linked to the synthetic account and profile with the correct stay IDs. No holds or deposits.",
+      "errors": 0
+    },
+    "evidence": {
+      "id": "public.booking.create-2026-12-08-authenticated-qa",
+      "receipt_key": "public.booking.create-2026-12-08-authenticated-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "84f9fe60eac895417e074fb31ca5cd8fe8a52e9c232a02f2b4476c7e276aaa95",
+      "bytes": 54833
+    }
+  },
   "state": {
     "implementation": "IMPLEMENTED",
     "local": "PASS",
-    "viber_review": "PENDING",
+    "viber_review": "LOCAL_ACCEPTED_RELEASE_DECISION_PENDING",
     "deployment": "NOT_AUTHORIZED",
     "production_verification": "NOT_TESTED",
     "next_action": "Submit the exact candidate to Viber and stop; no deployment without the separate release gate."
