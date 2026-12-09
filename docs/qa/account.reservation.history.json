@@ -54,6 +54,21 @@
       "status": "HASH_AND_LENGTH_VERIFIED"
     }
   },
+  "review_followup": {
+    "prior_candidate": "4379f984ba9c00fb6e46ecced821fa5667e7a344",
+    "application_and_test_bytes_unchanged": true,
+    "account_sizes_verified": [1, 5, 7],
+    "viewports": [[1440, 900], [390, 844]],
+    "oldest_selected_of_five": "PASS",
+    "result": "PASS",
+    "evidence": {
+      "id": "account.reservation.history-2026-12-09-boundary-qa",
+      "receipt_key": "account.reservation.history-2026-12-09-boundary-receipt.json",
+      "sha256": "c1053f88c4dae63c3a6040206beffc7f101c080238207d8afa8223e1e1e180f1",
+      "bytes": 185001,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
   "state": {
     "local": "PASS",
     "viber_review": "PENDING",
