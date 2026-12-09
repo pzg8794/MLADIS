@@ -146,8 +146,10 @@ The [feature record](account.reservation.reference.json) pins the canonical
 inquiry reference projection and matching protected Drive evidence. The
 account detail and host-contact subject use the inquiry receipt's server
 reference. Local desktop/mobile verification covers multiple creation years
-and two accounts. This does not change the parent reservation-view status.
-No deployment has occurred.
+and two accounts. [Release 2026.12.08-4](../releases/2026-12-08-4-verification.md)
+passed deployed-bundle desktop/mobile validation with browser-local synthetic
+data. Actual authenticated production account behavior remains untested.
+This does not change the parent reservation-view status.
 
 ## Full-Site Claim
 
