@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.cancel",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Show the recorded cancellation outcome on the affected reservation. Align the reason field with the existing optional Django policy.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "10dac94148a1b7d45722b2ba7d2266d5ef0920cf",
+    "revision": "3c3f343dd324fa22be27c13338b20efd56082b67",
+    "controller": "airbnb_agent/bookings/views.py#ReservationCancelView",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#ReservationCancelFeedback",
+    "bundle_sha256": "24e90a170f38a8489d72fcf3df4517f53db5ad26be9ad0204c61aa6591db80e2",
+    "stylesheet_sha256": "1da97944166a9d4fefe348d6528d168ae3b416b8d3d030d692244100f98acbd9"
+  },
+  "historical_production": {
+    "release": "release/2026.08.12-4",
+    "evidence": "docs/releases/2026-08-12-4.md",
+    "scope": "Previous implementation only; not evidence for this candidate.",
+    "previous_desktop": "PASS",
+    "previous_mobile": "PASS"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "Successful cancellation redirected to dashboard on a different reservation with no confirmation; empty reason was blocked by React.",
+    "focused_tests_passed": 29,
+    "bookings_tests_passed": 334,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "actual_cancellation": "PASS",
+      "optional_reason": "PASS",
+      "affected_reference_and_status": "PASS",
+      "policy_rejection": "PASS",
+      "lifecycle_warning": "PASS using Django response and mocked lifecycle only",
+      "test_data": "Isolated SQLite synthetic records, zero payment holds or deposits; no provider calls."
+    },
+    "evidence": {
+      "id": "account.reservation.cancel-2026-12-09-local-qa",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "533caf02a612810a4ddb72b953e19ac9f327a4fc400e48b837ec6304a2d87987",
+      "bytes": 45427,
+      "receipt_key": "account.reservation.cancel-2026-12-09-local-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_DEPLOYED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Return exact candidate to Viber and wait for separate revision-matched production GO."
+  }
+}

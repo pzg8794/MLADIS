@@ -174,6 +174,15 @@ and preserves the request reference, status and progress.
 desktop/mobile validation and recovery using the deployed bundle and
 synthetic responses. Real authenticated edits remain untested in production.
 
+## Account Reservation Cancellation
+
+The [feature record](account.reservation.cancel.json) pins local success,
+policy-rejection and mocked lifecycle warning checks at desktop/mobile
+widths. The reason remains optional and the outcome follows the affected
+reservation. The [August 12 canary](../releases/2026-08-12-4.md) documents
+the earlier implementation only; the new candidate has not been deployed
+or verified in production.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
