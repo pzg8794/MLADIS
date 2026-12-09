@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.progress",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Show persisted booking and damage deposit status independently in guest account reservation progress.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "dbdfeba6444053f4672cf20982eea57364741abb",
+    "revision": "7ba442add9e4bec504f8bc99cba0bef18b306773",
+    "projection": "airbnb_agent/bookings/views.py#AccountSummaryAPIView",
+    "adapter": "frontend/src/infrastructure/AccountRepository.ts#ApiAccountRepository",
+    "domain": "frontend/src/domain/models.ts#AccountReservation",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#AccountReservationCenter",
+    "bundle_sha256": "6d6a39a845d07eca015697ab57039acb37cf6aab024e0923a4b47fc2f2241b7c"
+  },
+  "dependencies": [
+    {
+      "feature_id": "account.reservation.view",
+      "verification_scope_unchanged": true
+    },
+    {
+      "feature_id": "account.reservation.reference",
+      "release": "release/2026.12.08-4"
+    }
+  ],
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "A NEW request without a DamageDeposit row showed Request confirmed and Deposit hold placed.",
+    "focused_tests_passed": 27,
+    "bookings_tests_passed": 325,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "django_frontend_build": "PASS",
+    "served_bundle": "Loopback and named HTTPS tunnel matched the implementation bundle SHA-256.",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "persisted_cases_per_viewport": 9,
+      "checks": [
+        "booking and deposit labels and markers",
+        "requested dates vs confirmed and closed states",
+        "canonical reference and host subject",
+        "no page errors, failed local resources, or horizontal overflow"
+      ],
+      "test_data": "Isolated SQLite and in-memory email; no provider calls."
+    },
+    "evidence": {
+      "id": "account.reservation.progress-2026-12-09-local-qa",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "receipt_key": "account.reservation.progress-2026-12-09-local-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "d9c63e1c6b65fceb493352b882b8a034f0c5e7b2f4079432e0a9e113ed65c477",
+      "bytes": 364550
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "NOT_DEPLOYED",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Request Viber review of the exact candidate; no deployment without Viber GO."
+  }
+}

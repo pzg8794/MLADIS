@@ -151,6 +151,16 @@ passed deployed-bundle desktop/mobile validation with browser-local synthetic
 data. Actual authenticated production account behavior remains untested.
 This does not change the parent reservation-view status.
 
+## Account Reservation Progress
+
+The [feature record](account.reservation.progress.json) pins the account's
+read-only booking and damage deposit status projection and the matching
+protected Drive receipt. Local QA verified nine persisted status combinations
+on desktop and mobile. Quoted/request amounts do not indicate a payment or
+hold; canceled and declined requests do not show scheduled steps. The parent
+reservation-view status is unchanged. No production verification or
+deployment; Viber review is required before release.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
