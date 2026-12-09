@@ -79,7 +79,8 @@ Evidence:
 
 ## Homepage Stay Comparison
 
-2026-12-08. Owner review pending on `codex/marketing-funnel-unblocker`.
+2026-12-08. Owner accepted the preview. Production verification passed for
+[`release/2026.12.08-1`](../releases/2026-12-08-1-verification.md).
 
 - **Understand.** The approved [Neighborhood Bento](../architecture/booking-neuron/design/homepage-layout.md)
   puts property choices and neighborhood context together. On the live baseline,
@@ -101,8 +102,9 @@ Evidence:
 - **Evidence and release.** Drive QA evidence
   `MLADIS-homepage-stay-comparison-2026-12-08.zip` contains desktop and mobile
   screenshots. The existing launcher served loopback using a temporary copy of
-  the local database. The HTTPS tunnel was down, so HTTPS preview verification
-  remains open. Production verification is pending owner acceptance and release.
+  the local database. The existing named HTTPS tunnel was restored and the
+  preview reverified. Production desktop and mobile evidence is recorded with
+  the release.
 
 ## Full-Site Claim
 
