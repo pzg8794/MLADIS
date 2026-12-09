@@ -66,8 +66,29 @@
       "status": "HASH_AND_LENGTH_VERIFIED"
     }
   },
+  "production": {
+    "status": "PASS",
+    "approved_candidate": "d8c0a41e4b575b2febf777777f2bd29bfcb04ce6",
+    "release": "release/2026.12.09-10",
+    "revision": "5db54b847c7144957a8a34d71ec2f04f0efdccd8",
+    "rollback": "release/2026.12.09-9",
+    "canonical_local_revision": "5db54b847c7144957a8a34d71ec2f04f0efdccd8",
+    "policy_projection_sha256": "79e4248a59a4fe4d3c1f6bb75f009c0f264c4fb1f22cf40d3a21ddc83fd12cac",
+    "policy_and_asset_parity": "PASS",
+    "anonymous_rules_browser": "PASS at 1440x900 and 390x844, home and all three stays",
+    "authenticated_production_agent_and_providers": "NOT_TESTED",
+    "release_verification": "../releases/2026-12-09-10-verification.md",
+    "evidence": {
+      "id": "public.home.house_rules-release-2026.12.09-10-qa",
+      "receipt_key": "public.home.house_rules-release-2026.12.09-10-receipt.json",
+      "provider": "google_drive",
+      "sha256": "ecb1c84c2839af952ec71ccee75358777a8b0774b978a1e017f2834ffe0888b7",
+      "bytes": 562145,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
-    "deployment": "HOLD_PENDING_EXACT_VIBER_GO",
+    "deployment": "DEPLOYED_AND_VERIFIED",
     "agent_discoverability": "SEPARATE_OPEN_INCIDENT_SCOPE",
     "system_operational_acceptance": "HOLD"
   }
