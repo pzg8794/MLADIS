@@ -70,6 +70,16 @@
       "bytes": 124280
     }
   },
+  "review_followup": {
+    "superseded_candidate": "f5a0b53a7f89cf47c837b0d0a8337275834b95d2",
+    "test_correction_revision": "5ca9e73dc6b65ad8ad076a5e607ac0a8bc9c4689",
+    "correction": "Restore the original account test class storage override; the new edit test class retains its own override.",
+    "application_and_bundle_unchanged": true,
+    "reverified": {"focused_tests_passed": 24, "bookings_tests_passed": 329, "sign_in_tests_passed": 9, "django_check": "PASS", "migration_drift": "NONE"},
+    "receipt_key": "account.reservation.edit-2026-12-09-review-2-receipt.json",
+    "receipt_sha256": "499058380f4af3ddd69bf8d05b4e6dc412eee2ce97c2b3f705b49b4a1647552d",
+    "receipt_bytes": 1136
+  },
   "state": {
     "local": "PASS",
     "viber_review": "PENDING",
