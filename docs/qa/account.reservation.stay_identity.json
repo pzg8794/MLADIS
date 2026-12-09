@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "feature_id": "account.reservation.stay_identity",
+  "parent_feature_id": "account.reservation.view",
+  "neuron": "Booking",
+  "object": "Reservation Request",
+  "description": "Resolve associated stays by persisted identity; do not substitute a different stay when unresolved.",
+  "implementation": {
+    "branch": "codex/marketing-funnel-unblocker",
+    "base_revision": "f82534b65ca00d79cc5ab6dee5fbc826bfe5023a",
+    "revision": "b07b305579b211f43ad8e9c208ab74f866384a6c",
+    "view": "frontend/src/ui/pages/PublicSitePage.tsx#stayForReservation",
+    "bundle_sha256": "1d400e91f76e3625b2240b5b9305471065eb232be3d9990849ef11c1163ee178",
+    "stylesheet_sha256": "e022f46168cc48b27121f4f08d414df9e9531013a48fffb7734c605c9686c764"
+  },
+  "verification": {
+    "date": "2026-12-09",
+    "baseline": "An associated combined property absent from the public catalog received an unrelated image and new-request preselection.",
+    "focused_tests_passed": 32,
+    "bookings_tests_passed": 337,
+    "sign_in_tests_passed": 9,
+    "django_check": "PASS",
+    "migration_drift": "NONE",
+    "reproducible_frontend_build": "PASS",
+    "browser": {
+      "engine": "Chromium / Django",
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "checks": [
+        "Exact valid identity; null relationship; inactive linked property using persisted account/catalog responses",
+        "Similar names in both catalog orders; changed name; older response without identity; empty catalog; empty history using browser-local fixtures",
+        "No overflow or JavaScript errors; two accounts isolated"
+      ],
+      "test_data": "Synthetic persisted accounts plus browser-local fixtures. No live account data."
+    },
+    "evidence": {
+      "id": "account.reservation.stay_identity-2026-12-09-local-qa",
+      "receipt_key": "account.reservation.stay_identity-2026-12-09-local-receipt.json",
+      "provider": "google_drive",
+      "classification": "restricted_named_collaborators",
+      "sha256": "abd3fb48f48909db1cea83ce000be304f3b020ed8c32a27d3b0c168520deeb37",
+      "bytes": 640273,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "state": {
+    "local": "PASS",
+    "viber_review": "PENDING",
+    "deployment": "HOLD",
+    "production_verification": "NOT_TESTED",
+    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+  }
+}

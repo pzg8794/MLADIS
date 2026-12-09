@@ -193,6 +193,14 @@ parent feature status. [Release 2026.12.09-4](../releases/2026-12-09-4-verificat
 passed 12 live-bundle fixture cases; authenticated production ownership and
 persisted-history completeness remain untested.
 
+## Account Reservation Stay Identity
+
+The [feature record](account.reservation.stay_identity.json) pins the booking
+relationship used for account imagery and new-request preselection. Accounts
+without a resolvable public listing retain the recorded name without
+substituting another property. Local desktop/mobile evidence is stored under
+the same feature ID in restricted Drive. Parent verification is unchanged.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
