@@ -209,7 +209,10 @@ unchanged.
 The [feature record](account.reservation.contact_host.json) pins the configured
 public mailbox, selected reservation reference and missing-email behavior
 verified with synthetic local accounts. The matching restricted Drive receipt
-identifies evidence for both screen sizes. Parent verification is unchanged.
+identifies evidence for both screen sizes. [Release 2026.12.09-6](../releases/2026-12-09-6-verification.md)
+passed 14 desktop/mobile deployed-bundle checks and validated the configured
+contact. Real authenticated context and email delivery remain untested.
+Parent verification is unchanged.
 
 ## Full-Site Claim
 
