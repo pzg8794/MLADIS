@@ -3817,6 +3817,31 @@ class AccountReservationEditTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class AccountReservationTests(TestCase):
+    def test_account_snapshot_contains_full_owned_history_in_existing_order(self):
+        users = get_user_model()
+        guest = users.objects.create_user("history-owner", email="history-owner@example.test")
+        other = users.objects.create_user("history-other", email="history-other@example.test")
+        today = timezone.localdate()
+        reservations = [
+            BookingInquiry.objects.create(
+                user=guest, guest_name="Synthetic Guest", email=guest.email,
+                check_in=today - timedelta(days=30 + i), check_out=today - timedelta(days=28 + i),
+                guests=2, status=BookingStatus.CANCELED if i % 2 == 0 else BookingStatus.NEW,
+            )
+            for i in range(9)
+        ]
+        extra = BookingInquiry.objects.create(
+            user=other, guest_name="Other Guest", email=other.email,
+            check_in=today - timedelta(days=10), check_out=today - timedelta(days=8), guests=2,
+        )
+        self.client.force_login(guest)
+        result = self.client.get(reverse("bookings:account-summary-api")).json()["reservations"]
+        self.assertEqual([entry["id"] for entry in result], [row.pk for row in reversed(reservations)])
+        oldest_url = reverse("bookings:reservation-detail", args=[reservations[0].pk])
+        self.assertEqual(result[-1]["detail_url"], "http://testserver" + oldest_url)
+        self.assertEqual(self.client.get(oldest_url).status_code, 200)
+        self.assertEqual(self.client.get(reverse("bookings:reservation-detail", args=[extra.pk])).status_code, 404)
+
     def test_account_projects_booking_and_damage_deposit_status_independently(self):
         guest = get_user_model().objects.create_user("progress-guest", email="progress-guest@example.test")
         stay = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")

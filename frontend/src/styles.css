@@ -3001,7 +3001,7 @@ details.dashboard-panel[open] {
 }
 
 .account-v2-list header a,
-.account-v2-past-link,
+.account-v2-history-toggle,
 .account-v2-center__actions a {
   display: inline-flex;
   align-items: center;
@@ -3100,9 +3100,19 @@ details.dashboard-panel[open] {
   background: #fee2e2;
 }
 
-.account-v2-past-link {
+.account-v2-list .account-v2-history-count {
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.account-v2-history-toggle {
   justify-content: space-between;
   width: 100%;
+  cursor: pointer;
+}
+
+.account-v2-history-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
 }
 
 .account-v2-center {

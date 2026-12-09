@@ -12,7 +12,7 @@
       <meta name="mladis-logo-url" content="{{ site_settings.logo_display_url }}">
     {% endif %}
     <link rel="icon" href="{% static 'frontend/modern-dashboard/favicon.svg' %}" type="image/svg+xml">
-    <link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/app.css' %}?v=account-reservation-cancel-20261209-1">
+    <link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/app.css' %}?v=account-reservation-history-20261209-1">
     <script src="https://cdn.platform.openai.com/deployments/chatkit/chatkit.js" async></script>
     <title>MLADIS — Vacation Stays in Santo Domingo Norte</title>
   </head>
@@ -32,6 +32,6 @@
     {% if reservation_cancel_feedback %}
       {{ reservation_cancel_feedback|json_script:"mladis-reservation-cancel-feedback" }}
     {% endif %}
-    <script type="module" src="{% static 'frontend/modern-dashboard/assets/app.js' %}?v=account-reservation-cancel-20261209-1"></script>
+    <script type="module" src="{% static 'frontend/modern-dashboard/assets/app.js' %}?v=account-reservation-history-20261209-1"></script>
   </body>
 </html>

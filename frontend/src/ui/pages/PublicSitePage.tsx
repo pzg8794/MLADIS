@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -2023,28 +2024,11 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
       {account.isStaff && <AccountAdminTools />}
 
       <section className="public-section account-v2-workspace">
-        <article className="account-v2-list">
-          <header>
-            <h2>Reservations</h2>
-            <a href="#booking" onClick={handleBookingLinkClick}>+ New request</a>
-          </header>
-          {account.reservations.length === 0 && <p>No reservations yet. Start a stay request when you are ready.</p>}
-          <div className="account-v2-reservation-stack">
-            {account.reservations.slice(0, 4).map((reservation) => (
-              <AccountReservationRow
-                reservation={reservation}
-                stay={stayForReservation(snapshot, reservation)}
-                selected={selectedReservation?.id === reservation.id}
-                key={reservation.id}
-              />
-            ))}
-          </div>
-          {account.reservations.length > 0 && (
-            <a className="account-v2-past-link" href="/accounts/">
-              <CalendarDays size={16} /> View past reservations <ChevronRight size={16} />
-            </a>
-          )}
-        </article>
+        <AccountReservationList
+          reservations={account.reservations}
+          selectedId={selectedReservation?.id}
+          snapshot={snapshot}
+        />
 
         <article className="account-v2-center">
           {selectedReservation && mode === 'edit' && activeReservation ? (
@@ -2112,6 +2096,56 @@ function AccountAdminTools() {
   );
 }
 
+const COMPACT_RESERVATION_COUNT = 4;
+
+function AccountReservationList({
+  reservations,
+  selectedId,
+  snapshot,
+}: {
+  reservations: AccountReservation[];
+  selectedId?: number;
+  snapshot: PublicSiteSnapshot;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? reservations : reservations.filter(
+    (reservation, index) => index < COMPACT_RESERVATION_COUNT || reservation.id === selectedId,
+  );
+  return (
+    <article className="account-v2-list">
+      <header>
+        <h2>Reservations</h2>
+        <a href="#booking" onClick={handleBookingLinkClick}>+ New request</a>
+      </header>
+      {reservations.length === 0 ? (
+        <p>No reservations yet. Start a stay request when you are ready.</p>
+      ) : (
+        <>
+          <p className="account-v2-history-count" aria-live="polite">{visible.length} of {reservations.length} reservations</p>
+          {reservations.length > COMPACT_RESERVATION_COUNT && (expanded || visible.length < reservations.length) && (
+            <button className="account-v2-history-toggle" type="button" aria-expanded={expanded}
+              aria-controls="account-reservation-history" onClick={() => setExpanded(!expanded)}>
+              <CalendarDays size={16} aria-hidden="true" />
+              {expanded ? 'Show fewer reservations' : 'Show all reservations'}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          )}
+          <div className="account-v2-reservation-stack" id="account-reservation-history">
+            {visible.map((reservation) => (
+              <AccountReservationRow
+                key={reservation.id}
+                reservation={reservation}
+                stay={stayForReservation(snapshot, reservation)}
+                selected={selectedId === reservation.id}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </article>
+  );
+}
+
 function AccountReservationRow({
   reservation,
   stay,
@@ -2122,8 +2156,9 @@ function AccountReservationRow({
   selected: boolean;
 }) {
   return (
-    <a className={`account-v2-row${selected ? ' is-selected' : ''}`} href={reservation.detailUrl}>
-      {stay && <img src={stay.imageUrl} alt={formatStayName(stay.name)} />}
+    <a className={`account-v2-row${selected ? ' is-selected' : ''}`} href={reservation.detailUrl}
+      aria-current={selected ? 'true' : undefined}>
+      {stay && <img src={stay.imageUrl} alt="" loading="lazy" />}
       <span>
         <strong>{formatStayName(reservation.stayName)}</strong>
         <small>{accountDateRange(reservation)}</small>
