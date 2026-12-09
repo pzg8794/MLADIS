@@ -3439,6 +3439,13 @@ details.dashboard-panel[open] {
   padding-top: 0;
 }
 
+.account-reservation-unavailable a {
+  justify-self: center;
+  color: #075985;
+  font-weight: 750;
+  text-decoration: underline;
+}
+
 .account-v2-booking-anchor .public-booking__intro {
   align-items: start;
   gap: 14px;

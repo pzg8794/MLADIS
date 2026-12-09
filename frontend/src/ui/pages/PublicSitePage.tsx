@@ -1967,6 +1967,8 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
   const loadStatus = useRef<HTMLParagraphElement>(null);
   const accountHeading = useRef<HTMLHeadingElement>(null);
   const reservationCenter = useRef<HTMLElement>(null);
+  const unavailableHeading = useRef<HTMLHeadingElement>(null);
+  const match = currentPath().match(/^\/accounts\/reservations\/(\d+)\/?(edit|cancel)?\/?$/);
   const token = csrfToken();
 
   useEffect(() => {
@@ -1997,7 +1999,9 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
     retryPending.current = false;
     if (load.phase === 'failed') {
       retryButton.current?.focus();
-    } else if (currentPath().startsWith('/accounts/reservations/')) {
+    } else if (unavailableHeading.current) {
+      unavailableHeading.current.focus();
+    } else if (reservationCenter.current && currentPath().startsWith('/accounts/reservations/')) {
       // A rejected edit already focuses its own validation summary.
       if (!document.getElementById('mladis-reservation-edit-state')) reservationCenter.current?.focus();
     } else {
@@ -2035,12 +2039,15 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
   }
 
   const { account } = load;
-  const match = currentPath().match(/^\/accounts\/reservations\/(\d+)\/?(edit|cancel)?\/?$/);
-  const activeReservation = match ? account.reservations.find((reservation) => reservation.id === Number(match[1])) : null;
+  const activeReservation = match
+    ? account.reservations.find((reservation) => reservation.id === Number(match[1])) ?? null
+    : null;
   const mode = match?.[2] ?? 'detail';
-  const selectedReservation = activeReservation ?? account.reservations[0] ?? null;
+  const reservationUnavailable = Boolean(match && !activeReservation);
+  const selectedReservation = match ? activeReservation : account.reservations[0] ?? null;
   const selectedStay = stayForReservation(snapshot, selectedReservation);
-  const requestDefaultStay = selectedReservation ? selectedStay : snapshot.stays[0] ?? null;
+  const requestDefaultStay = reservationUnavailable ? null
+    : selectedReservation ? selectedStay : snapshot.stays[0] ?? null;
   const invoiceTotal = account.invoices.length;
   const stats = [
     new AccountStatCardModel('Guest', account.name || userContext.displayName || 'Guest account', account.email || userContext.email || 'Signed-in account', 'guest', 'teal'),
@@ -2077,9 +2084,16 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
         />
 
         <article ref={reservationCenter} className="account-v2-center" tabIndex={-1}>
-          {selectedReservation && mode === 'edit' && activeReservation ? (
+          {reservationUnavailable ? (
+            <div className="account-v2-empty account-reservation-unavailable">
+              <h2 ref={unavailableHeading} tabIndex={-1}>
+                {language === 'es' ? 'Esta reserva no está disponible.' : 'This reservation is unavailable.'}
+              </h2>
+              <a href="/accounts/">{language === 'es' ? 'Volver a mis reservas' : 'Return to reservations'}</a>
+            </div>
+          ) : mode === 'edit' && activeReservation ? (
             <ReservationEditForm reservation={activeReservation} token={token} />
-          ) : selectedReservation && mode === 'cancel' && activeReservation ? (
+          ) : mode === 'cancel' && activeReservation ? (
             <ReservationCancelForm reservation={activeReservation} token={token} />
           ) : selectedReservation ? (
             <>
