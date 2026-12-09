@@ -3205,6 +3205,83 @@ class BookableItemCalendarAdminTests(TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class HomepageFeaturedStayTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        BookableItem.objects.update(is_featured=False)
+        cls.first = BookableItem.objects.create(
+            name="A First Stay", slug="first-stay", is_featured=True,
+        )
+        cls.chosen = BookableItem.objects.create(
+            name="Z Chosen Stay", slug="chosen-stay", is_featured=True,
+        )
+        cls.settings_obj = SiteSettings.current()
+
+    def summary(self):
+        response = self.client.get(reverse("bookings:site-summary-api"))
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_saved_choice_wins_without_changing_public_stay_order(self):
+        self.settings_obj.homepage_featured_stay = self.chosen
+        self.settings_obj.save(update_fields=["homepage_featured_stay"])
+
+        payload = self.summary()
+
+        self.assertEqual(payload["homepage_featured_stay_id"], self.chosen.pk)
+        self.assertEqual([stay["id"] for stay in payload["stays"]], [self.first.pk, self.chosen.pk])
+
+    def test_unset_choice_keeps_previous_default(self):
+        self.assertEqual(self.summary()["homepage_featured_stay_id"], self.first.pk)
+
+    def test_choice_outside_public_stays_falls_back(self):
+        self.settings_obj.homepage_featured_stay = self.chosen
+        self.settings_obj.save(update_fields=["homepage_featured_stay"])
+
+        for changes in ({"is_active": False}, {"is_featured": False}, {"category": BookingCategory.SERVICE}):
+            with self.subTest(changes=changes):
+                BookableItem.objects.filter(pk=self.chosen.pk).update(
+                    **({"is_active": True, "is_featured": True, "category": BookingCategory.STAY} | changes),
+                )
+                payload = self.summary()
+                self.assertEqual(payload["homepage_featured_stay_id"], self.first.pk)
+                self.assertEqual([stay["id"] for stay in payload["stays"]], [self.first.pk])
+
+    def test_empty_stay_list_has_no_featured_stay(self):
+        BookableItem.objects.all().update(is_featured=False)
+        payload = self.summary()
+        self.assertIsNone(payload["homepage_featured_stay_id"])
+        self.assertEqual(payload["stays"], [])
+
+    def test_existing_admin_form_saves_only_an_eligible_stay(self):
+        self.client.force_login(get_user_model().objects.create_superuser(
+            username="homepage-admin", email="homepage-admin@example.com",
+        ))
+        ineligible = BookableItem.objects.create(name="Not public", slug="not-public")
+        url = reverse("admin:bookings_sitesettings_change", args=[self.settings_obj.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        field = response.context["adminform"].form.fields["homepage_featured_stay"]
+        self.assertEqual(list(field.queryset), [self.first, self.chosen])
+        data = {
+            "site_name": self.settings_obj.site_name,
+            "public_address_label": self.settings_obj.public_address_label,
+            "agent_question_limit": self.settings_obj.agent_question_limit,
+            "homepage_featured_stay": ineligible.pk,
+        }
+        self.assertIn(
+            "homepage_featured_stay",
+            self.client.post(url, data).context["adminform"].form.errors,
+        )
+
+        data["homepage_featured_stay"] = self.chosen.pk
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.settings_obj.refresh_from_db()
+        self.assertEqual(self.settings_obj.homepage_featured_stay_id, self.chosen.pk)
+        self.client.logout()
+        self.assertEqual(self.summary()["homepage_featured_stay_id"], self.chosen.pk)
+
+
 class PublicMediaRoutingTests(TestCase):
     def test_uploaded_logo_is_served_from_media_route(self):
         with TemporaryDirectory() as media_root:

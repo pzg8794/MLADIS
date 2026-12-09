@@ -20,6 +20,9 @@ class BookingCategory(models.TextChoices):
     TRANSPORT = "transport", "Transport"
 
 
+HOMEPAGE_STAY_FILTER = {"category": BookingCategory.STAY, "is_active": True, "is_featured": True}
+
+
 class BookingStatus(models.TextChoices):
     NEW = "new", "New"
     REVIEWING = "reviewing", "Reviewing"
@@ -1702,6 +1705,15 @@ class SiteSettings(models.Model):
     site_name = models.CharField(max_length=80, default="MLADIS LLC")
     logo = models.FileField(upload_to="site/", blank=True)
     logo_url = models.URLField(blank=True, max_length=1000)
+    homepage_featured_stay = models.ForeignKey(
+        BookableItem,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        null=True,
+        blank=True,
+        limit_choices_to=HOMEPAGE_STAY_FILTER,
+        help_text="Leads the homepage and preselects its booking form. Leave blank to keep the default.",
+    )
     contact_email = models.EmailField(blank=True)
     request_notifications_email = models.BooleanField(
         default=True,
@@ -1756,6 +1768,12 @@ class SiteSettings(models.Model):
 
     def __str__(self):
         return self.site_name
+
+    def resolve_homepage_featured_stay(self, public_stays):
+        return next(
+            (stay for stay in public_stays if stay.pk == self.homepage_featured_stay_id),
+            public_stays[0] if public_stays else None,
+        )
 
     def uploaded_logo_is_displayable(self):
         if not self.logo:

@@ -52,6 +52,7 @@ from .models import (
     DailyPriceOverride,
     DamageDeposit,
     DepositStatus,
+    HOMEPAGE_STAY_FILTER,
     Invoice,
     MarketingConsentStatus,
     MaintenanceEvent,
@@ -241,16 +242,18 @@ class PublicSiteSummaryAPIView(View):
         if logo_url and logo_url.startswith("/"):
             logo_url = request.build_absolute_uri(logo_url)
 
-        stays = (
-            BookableItem.objects.filter(is_active=True, is_featured=True, category=BookingCategory.STAY)
+        stays = list(
+            BookableItem.objects.filter(**HOMEPAGE_STAY_FILTER)
             .prefetch_related("gallery_images", "guest_review_highlights", "house_rules")
             .order_by("-is_featured", "name")
         )
+        featured_stay = settings_obj.resolve_homepage_featured_stay(stays)
         data = {
             "site_name": settings_obj.site_name,
             "logo_url": logo_url,
             "contact_email": settings_obj.contact_email,
             "public_address_label": settings_obj.public_address_label,
+            "homepage_featured_stay_id": featured_stay.pk if featured_stay else None,
             "stays": [self._stay_payload(request, stay) for stay in stays],
             "area_tiles": self._area_tiles(),
             "mission_causes": [

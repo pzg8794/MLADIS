@@ -88,6 +88,7 @@ interface ApiPublicSiteSnapshot {
   logo_url: string;
   contact_email: string;
   public_address_label: string;
+  homepage_featured_stay_id?: number | null;
   stays: ApiStay[];
   area_tiles: ApiAreaTile[];
   mission_causes: ApiMissionCause[];
@@ -170,6 +171,7 @@ export class ApiPublicSiteRepository implements PublicSiteRepository {
       ),
       data.generated_at,
       'api',
+      data.homepage_featured_stay_id ?? null,
     );
   }
 }

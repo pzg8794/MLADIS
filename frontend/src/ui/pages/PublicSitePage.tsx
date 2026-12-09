@@ -1590,7 +1590,7 @@ function HomeRulesSection() {
 
 function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicSiteSnapshot; userContext: PublicUserContext; language: Language }) {
   const t = copy[language];
-  const heroStay = snapshot.stays[0];
+  const heroStay = snapshot.homepageFeaturedStay;
   const heroStats = [
     { label: 'Stays', value: String(snapshot.stays.length), icon: <Home size={18} />, tone: 'green' },
     { label: 'Inquiry first', value: 'No payment at inquiry', icon: <FileText size={18} />, tone: 'blue' },
@@ -1640,7 +1640,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
         </div>
         {heroStay && (
           <div className="public-home-v5-stay-comparison">
-            <HomeStayGrid stays={snapshot.stays} language={language} />
+            <HomeStayGrid stays={snapshot.homepageComparisonStays} language={language} />
             <HomeStayMap />
           </div>
         )}

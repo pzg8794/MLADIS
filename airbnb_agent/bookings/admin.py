@@ -1030,6 +1030,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
     readonly_fields = ("logo_preview", "updated_at")
     fieldsets = (
         ("Branding", {"fields": ("site_name", "logo", "logo_url", "logo_preview")}),
+        ("Homepage", {"fields": ("homepage_featured_stay",)}),
         ("Agent settings", {"fields": ("agent_question_limit",)}),
         (
             "Request notifications",

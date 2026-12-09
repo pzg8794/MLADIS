@@ -399,7 +399,17 @@ export class PublicSiteSnapshot {
     public readonly agent: AgentAccessStatus,
     public readonly generatedAt: string,
     public readonly source: 'api' | 'mock' = 'api',
+    public readonly homepageFeaturedStayId: number | null = null,
   ) {}
+
+  get homepageFeaturedStay(): PublicStay | undefined {
+    return this.stays.find((stay) => stay.id === this.homepageFeaturedStayId) ?? this.stays[0];
+  }
+
+  get homepageComparisonStays(): PublicStay[] {
+    const featured = this.homepageFeaturedStay;
+    return featured ? [featured, ...this.stays.filter((stay) => stay.id !== featured.id)] : this.stays;
+  }
 }
 
 export class AccountReservation {
