@@ -53,9 +53,27 @@
   },
   "state": {
     "local": "PASS",
-    "viber_review": "PENDING",
-    "deployment": "HOLD",
-    "production_verification": "NOT_TESTED",
-    "next_action": "Obtain Viber GO on the exact candidate before deployment."
+    "viber_review": "RELEASE_APPROVED",
+    "deployment": "DEPLOYED",
+    "production_verification": "DEPLOYED_BUNDLE_FIXTURE_PASS",
+    "next_action": "Return deployment evidence to Viber for closeout and stop."
+  },
+  "production": {
+    "date": "2026-12-09",
+    "release": "release/2026.12.09-5",
+    "revision": "e3677255653ff82f4d4e1165c4066fcd3e04a4a3",
+    "reviewed_candidate": "d75de21011ecd2fdf4648d12160c67a575efd007",
+    "rollback": "release/2026.12.09-4",
+    "verification_record": "docs/releases/2026-12-09-5-verification.md",
+    "health_and_anonymous_protection": "PASS",
+    "browser_fixture_cases_passed": 16,
+    "authenticated_ownership_and_persisted_identity": "NOT_TESTED",
+    "evidence": {
+      "id": "account.reservation.stay_identity-release-2026.12.09-5-qa",
+      "receipt_key": "account.reservation.stay_identity-release-2026.12.09-5-receipt.json",
+      "status": "HASH_AND_LENGTH_VERIFIED",
+      "sha256": "ed68c58a2962226424cf215b6449895c26981e323bca31f46bd2ef8897d99d5a",
+      "bytes": 233177
+    }
   }
 }

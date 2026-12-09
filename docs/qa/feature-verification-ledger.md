@@ -199,7 +199,10 @@ The [feature record](account.reservation.stay_identity.json) pins the booking
 relationship used for account imagery and new-request preselection. Accounts
 without a resolvable public listing retain the recorded name without
 substituting another property. Local desktop/mobile evidence is stored under
-the same feature ID in restricted Drive. Parent verification is unchanged.
+the same feature ID in restricted Drive. [Release 2026.12.09-5](../releases/2026-12-09-5-verification.md)
+passed all 16 deployed-bundle fixture cases. Authenticated production
+ownership and persisted identity remain untested. Parent verification is
+unchanged.
 
 ## Full-Site Claim
 
