@@ -7,9 +7,9 @@
   "implementation": {
     "branch": "codex/marketing-funnel-unblocker",
     "base_revision": "ea9c6f41b2395aec17ac35241b512a2d49755c70",
-    "revision": "2771b92bf303b97c2fc1fa9f8c1e966637acd77a",
-    "bundle_sha256": "1ec34ac25fb0d3e4b144b5e4b0bd00d96ecb89dec4100838cac5dffb755e752c",
-    "stylesheet_sha256": "a56315c547618e99dd766a2aced30cf5272a2dfa58cf70c8781a70b8a3bec461"
+    "revision": "946e2592dd65d4de8e9593c98fcf897474fe9638",
+    "bundle_sha256": "8c48873c9a14379e725906dab8d7ab173835b76681013109b8c2a3cf004bde93",
+    "stylesheet_sha256": "923583279aa645be59d66fb4b84f49a3b98f34adea1b819c03e3ae736b5196d0"
   },
   "verification": {
     "date": "2026-12-09",
@@ -17,6 +17,11 @@
     "production_source_audit": "Five active and five published rules for each of the three active stays; no withheld pool row found.",
     "status": "LOCAL_PASS",
     "focused_tests": 50,
+    "full_bookings_tests": 337,
+    "standalone_sign_in_contracts": 9,
+    "trust_promise": "PASS: retained readiness, full quote, host confirmation and no payment at inquiry without review or authorization claims.",
+    "authenticated_rules": "PASS in isolated Django on all three stays, desktop and mobile; composer present, no provider calls.",
+    "critical_read_only_smoke": "PASS on actual local and production baseline revision ddc2c3f; see public-critical-smoke.mjs. Authenticated production agent/provider NOT_TESTED.",
     "django_check": "PASS",
     "migration_drift": "NONE",
     "repeat_build": "PASS",
@@ -47,6 +52,17 @@
       "provider": "google_drive",
       "sha256": "47faafeb3f32b49ec354fbf76ddaf6251d3903e3e56d93aab41b8391be86f90f",
       "bytes": 389209,
+      "status": "HASH_AND_LENGTH_VERIFIED"
+    }
+  },
+  "review_followup": {
+    "previous_candidate": "9ad02e78a3ce5217071976b92538e241715954f2",
+    "scope": "Restore supported Trust Promise and broaden regression evidence.",
+    "evidence": {
+      "id": "public.home.house_rules-2026-12-09-trust-followup-qa",
+      "receipt_key": "public.home.house_rules-2026-12-09-trust-followup-receipt.json",
+      "sha256": "c5bd1ab82c393ea86f35c9fab40da7bcfa0b64349a8f0107ebddc195880b6356",
+      "bytes": 560184,
       "status": "HASH_AND_LENGTH_VERIFIED"
     }
   },
