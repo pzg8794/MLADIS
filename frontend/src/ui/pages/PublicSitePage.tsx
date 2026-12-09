@@ -2332,14 +2332,15 @@ function ReservationEditForm({ reservation, token }: { reservation: AccountReser
       <label>Guests<input type="number" name="guests" min="1" max={reservation.pricing.maxGuests} value={guests} onChange={(event) => setGuests(event.target.value)} required {...errorAttributes('guests')} />{fieldError('guests')}</label>
       <div className="public-price-preview" aria-live="polite">
         <div>
-          <span>Updated stay hold</span>
+          <span>Estimated stay subtotal</span>
           <strong>{quote.displaySubtotal}</strong>
           <small>{quote.displayNightly}/night · {quote.nights} night{quote.nights === 1 ? '' : 's'}</small>
+          <small>Before applicable discounts and adjustments.</small>
         </div>
         <div>
-          <span>Current deposit</span>
+          <span>Recorded request deposit amount</span>
           <strong>{reservation.displayDeposit}</strong>
-          <small>Separate refundable damage hold.</small>
+          <small>Amount only; not evidence of an authorized hold.</small>
         </div>
         <div>
           <span>Guest cap</span>
@@ -2348,6 +2349,7 @@ function ReservationEditForm({ reservation, token }: { reservation: AccountReser
         </div>
       </div>
       <label>Notes<textarea name="message" rows={4} defaultValue={rejected?.values.message ?? reservation.message} {...errorAttributes('message')} />{fieldError('message')}</label>
+      <p className="public-price-note">Saving changes updates your request. It does not authorize a payment.</p>
       <button type="submit"><PencilLine size={17} /> Save changes</button>
     </form>
   );
