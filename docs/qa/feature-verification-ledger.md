@@ -189,8 +189,9 @@ the earlier implementation only.
 The [feature record](account.reservation.history.json) pins the complete
 history list, focused local desktop/mobile checks and protected Drive
 evidence. It preserves the original account ordering, canonical links and
-parent feature status. This change has not been deployed or verified in
-production.
+parent feature status. [Release 2026.12.09-4](../releases/2026-12-09-4-verification.md)
+passed 12 live-bundle fixture cases; authenticated production ownership and
+persisted-history completeness remain untested.
 
 ## Full-Site Claim
 
