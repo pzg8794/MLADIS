@@ -13,3 +13,41 @@ Forward migration 0034 and a switch from composed code to previous code and back
 ## Release Boundary
 
 Do not use schema reversal or a pre-change database restore as ordinary rollback after new bookings have been written. Keep the upgraded database and plan a separately reviewed, compatible recovery build or fix-forward. The migration-free code-only entrypoint cannot ship 0034. A migration-capable procedure, runtime authorization and verification, and a fresh pre-release backup remain separate release gates. No real runtime, payment, email, account, or release tooling was exercised.
+
+## Exact-Tree Rehearsal
+
+- Candidate: `0546fb05a024019cbedfdd32255d747548bac6c5` (Django tree `1b2e93909802bc4cb40c1b702e76359949aaca20`).
+- Bounded compatible fallback: `fd7c33552baf0c42c44aec2e5e0270cf1c66afbd` (Django tree `07d5d0260726694978a827fafa592efca99f6c72`).
+- Quote review `f61d2fb87166517482d7b7b8409e95ac46ebf9bc` is already an ancestor. Candidate also contains the three local booking-agent fixes, calendar price context, and Payments currency/status/receipt navigation. No separate inquiry-identity/trust or guest-confirmation patch was applied. Approve the exact cumulative scope or pin and rehearse a narrower composition; do not assume those separate changes are present.
+- [Restricted exact-tree evidence](https://drive.google.com/file/d/1P8orJmt3tpS0TN7sViobugPkEECfA4TN/view): `6581` bytes, SHA-256 `d1232000ca8330d25da3bb8589907cb74b4023192163fea50bf0f7f51bfe04d3`. Existing recovery feature folder, checksum, size and named-user permissions verified on 2026-12-10. Prior evidence retained.
+
+Starting from seeded Release 11 SQLite, the documented backup helper
+produced a readable, separate pre-0034 snapshot. Applying 0034 preserved
+pre-existing fields. The candidate issued two quotes and accepted one
+through mocked checkout. Switching to the fallback kept 0034. Owner
+access, quote acceptance controls, duplicate checkout prevention and
+blocked staff financial actions remained intact. A new inquiry created
+under fallback survived return to the candidate. All overlapping fields
+matched: four inquiries, two reviewed quotes, three profiles, two stay
+holds, two damage holds and two invoices. SQLite integrity and foreign
+keys passed. Backward SQL was inspected, not executed: it drops the
+quote column. Release 11 is not a verified post-migration fallback.
+
+434 exact-candidate and 431 exact-fallback bookings/operations tests
+passed, plus Django checks, migration drift and collectstatic on both.
+The first harness omitted frontend source required by two navigation
+tests; both exact-tree reruns passed. The candidate bundle rebuilt
+without changing committed assets. The fallback only reverses the last
+receipt-availability change, not arbitrary quote defects; use a
+separately reviewed fix-forward when that fallback cannot help.
+
+Viber's overall release hold remains. Isolated packaging, backup and
+Django migration/check steps passed, not the complete deployment driver.
+The standard driver also installs dependencies, syncs social apps,
+runs an agent-admin credential helper and enables the payment scheduler.
+Reconcile that procedure before approval, including its permitted
+runtime effects. The migration-free code-only path cannot apply 0034.
+Owner approval of exact scope, authorized runtime/backup verification and
+post-release smoke are still required. New provider-backed deposit
+actions, receipt generation and live agent replies are separate scopes.
+No deployment, provider calls, real emails, or runtime changes.
