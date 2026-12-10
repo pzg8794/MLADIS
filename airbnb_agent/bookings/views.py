@@ -1409,11 +1409,13 @@ class PaymentConfirmationView(View):
             BookingInquiry.objects.select_related("item").prefetch_related("damage_deposits", "payment_holds"),
             payment_confirmation_token=token,
         )
-        context = self._context(request, inquiry)
+        return self._render_confirmation(request, self._context(request, inquiry))
+
+    def _render_confirmation(self, request, context):
         if request.GET.get("download") == "1":
             response = HttpResponse(self._download_body(context), content_type="text/plain; charset=utf-8")
             response["Content-Disposition"] = (
-                f'attachment; filename="{inquiry.request_key.lower()}-payment-confirmation.txt"'
+                f'attachment; filename="{context["inquiry"].request_key.lower()}-payment-confirmation.txt"'
             )
             return response
         return render(request, self.template_name, context)
@@ -1463,6 +1465,18 @@ class PaymentConfirmationView(View):
         inquiry = context["inquiry"]
         deposit = context["deposit"]
         hold = context["hold"]
+        if context.get("ops_receipt"):
+            return "\n".join([
+                "MLADIS payment confirmation", context["payment_heading"], "",
+                f"Reference: {inquiry.request_key}",
+                f"Reservation status: {inquiry.get_status_display()}",
+                f"Reservation payment hold: {hold.display_amount}",
+                f"Reservation payment status: {hold.get_status_display()}",
+                f"Damage deposit hold: {deposit.display_amount if deposit else 'Not recorded'}",
+                f"Damage deposit status: {deposit.get_status_display() if deposit else 'Not recorded'}",
+                f"Total authorized or captured: {context['authorization_total']}",
+                "",
+            ])
         lines = [
             "MLADIS payment confirmation",
             "",
@@ -1481,6 +1495,32 @@ class PaymentConfirmationView(View):
             f"Confirmation URL: {context['confirmation_url']}",
         ]
         return "\n".join(lines)
+
+
+@method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
+class OpsPaymentReceiptView(PaymentConfirmationView):
+    def get(self, request, transaction_key):
+        selection = PaymentsTransactionsService().receipt(transaction_key)
+        if not selection or not selection.get("records"):
+            raise Http404("No payment confirmation is available for this transaction.")
+        inquiry, hold, deposit = selection["records"]
+        authorized = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+        records = [record for record in (hold, deposit) if record and record.status in authorized]
+        if deposit and deposit.status not in authorized:
+            heading = "Stay payment recorded; damage deposit not authorized"
+        elif all(record.status == DepositStatus.CAPTURED for record in records):
+            heading = "Payment captured"
+        else:
+            heading = "Payment authorization recorded"
+        total = Decimal(sum(record.amount_cents for record in records)).scaleb(-2)
+        response = self._render_confirmation(request, {
+            "inquiry": inquiry, "hold": hold, "deposit": deposit, "ops_receipt": True, "has_payment": True,
+            "payment_heading": heading, "authorization_total": f"${total:,.2f} {hold.currency.upper()}",
+            "download_url": selection["url"] + "?download=1", "site_settings": SiteSettings.current(),
+        })
+        response["Referrer-Policy"] = "no-referrer"
+        return response
 
 
 class PayPalDamageDepositSuccessView(View):

@@ -171,6 +171,50 @@ def _partial_authorization(hold, deposits):
     return f"Stay payment: {_payment_hold_status(hold)}. Damage deposit: {_payment_hold_status(deposit)}."
 
 
+def _payment_receipt(inquiry, holds, deposits, *, invoice=None):
+    def unavailable(reason):
+        return {"url": "", "unavailable_reason": reason}
+
+    if not inquiry or inquiry.is_admin_test:
+        return unavailable("No eligible reservation is linked to this transaction.")
+    if invoice is not None and invoice.status != InvoiceStatus.PAID:
+        return unavailable("This invoice is not marked paid.")
+    if not holds:
+        return unavailable("No stay payment record is linked to this transaction.")
+    if len(holds) != 1 or len(deposits) > 1:
+        return unavailable("A single payment attempt could not be verified.")
+    hold = holds[0]
+    eligible = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+    if hold.status not in eligible:
+        return unavailable("No stay payment authorization or capture is recorded.")
+    if invoice is not None and (
+        hold.status != DepositStatus.CAPTURED
+        or invoice.currency.upper() != hold.currency.upper()
+        or invoice.total_cents != hold.amount_cents
+        or inquiry.invoices.count() != 1
+    ):
+        return unavailable("The invoice cannot be matched to one captured stay payment.")
+    if deposits:
+        deposit = deposits[0]
+        if (
+            hold.payment_provider != DepositProvider.STRIPE
+            or deposit.payment_provider != hold.payment_provider
+            or not hold.stripe_checkout_session_id
+            or deposit.stripe_checkout_session_id != hold.stripe_checkout_session_id
+            or deposit.currency.upper() != hold.currency.upper()
+        ):
+            return unavailable("The two records do not establish a single checkout in one currency.")
+    code = hold.currency.upper()
+    if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
+        return unavailable("The payment currency is unresolved.")
+    transaction = f"invoice-{invoice.pk}" if invoice is not None else f"payment-hold-{hold.pk}"
+    return {
+        "url": reverse("bookings:ops-payment-receipt", args=[transaction]),
+        "unavailable_reason": "",
+        "records": (inquiry, hold, deposits[0] if deposits else None),
+    }
+
+
 def _risk_for_hold(record):
     if record.status in {DepositStatus.FAILED, DepositStatus.REQUIRES_CONFIGURATION}:
         return {"label": "Medium", "tone": "medium", "has_warning": True}
@@ -715,6 +759,9 @@ class PaymentTransactionProjection:
             ),
         ]
 
+    def receipt_projection(self):
+        return _payment_receipt(self.inquiry, self.holds, self.deposits, invoice=self.invoice)
+
     def detail_payload(self):
         row = self.to_row_payload()
         invoice = self.invoice_projection()
@@ -771,6 +818,7 @@ class PaymentTransactionProjection:
             "notes": self.invoice.notes
             or "Invoice, stay-payment hold, and deposit-hold records remain linked across Payments and Deposits.",
             "quick_actions": self.quick_actions(),
+            "receipt": {key: value for key, value in self.receipt_projection().items() if key != "records"},
         }
 
     def to_payload(self):
@@ -949,6 +997,11 @@ class PaymentHoldTransactionProjection:
             ),
         ]
 
+    def receipt_projection(self):
+        if not self.inquiry:
+            return _payment_receipt(None, [], [])
+        return _payment_receipt(self.inquiry, list(self.inquiry.payment_holds.all()), self.deposits)
+
     def to_row_payload(self):
         inquiry = self.inquiry
         item = self.hold.item or (inquiry.item if inquiry else None)
@@ -1005,6 +1058,7 @@ class PaymentHoldTransactionProjection:
             "timeline": timeline,
             "notes": self.hold.notes or "Real reservation payment authorization. No invoice has been generated yet.",
             "quick_actions": self.quick_actions(),
+            "receipt": {key: value for key, value in self.receipt_projection().items() if key != "records"},
         }
 
     def to_payload(self):
@@ -1354,6 +1408,27 @@ class PaymentsTransactionsService:
     def action(self, transaction_key, action, request=None):
         PaymentTransactionActionService().run(transaction_key, action, request=request)
         return next((item for item in self.live_transactions() if item.key == transaction_key), None)
+
+    def receipt(self, transaction_key):
+        kind, _, identifier = transaction_key.rpartition("-")
+        if not identifier.isascii() or not identifier.isdigit() or len(identifier) > 18:
+            return None
+        if kind == "invoice":
+            record = Invoice.objects.select_related("inquiry__item").filter(pk=identifier).first()
+            if not record or not record.inquiry:
+                return None
+            inquiry = record.inquiry
+            return _payment_receipt(inquiry, list(inquiry.payment_holds.all()), list(inquiry.damage_deposits.all()), invoice=record)
+        if kind == "payment-hold":
+            record = ReservationPaymentHold.objects.select_related("inquiry__item").filter(pk=identifier).first()
+            if not record or not record.inquiry or record.inquiry.invoices.exists():
+                return None
+            inquiry = record.inquiry
+            holds = list(inquiry.payment_holds.all())
+            if len(holds) != 1 or holds[0].pk != record.pk:
+                return None
+            return _payment_receipt(inquiry, holds, list(inquiry.damage_deposits.all()))
+        return None
 
     def _with_toggle_url(self, row, request, filters, page, selected_key):
         params = filters.to_payload()

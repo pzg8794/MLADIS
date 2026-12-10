@@ -88,6 +88,7 @@ export interface PaymentDepositHistoryPayload {
 
 export interface PaymentDetailPayload extends Omit<PaymentRowPayload, 'reservation'> {
   amount_label?: string;
+  receipt?: { url: string; unavailable_reason: string };
   invoice_number: string;
   issue_date: string;
   due_date: string;
@@ -262,6 +263,10 @@ export class PaymentTransaction {
 
 export class PaymentDetail {
   constructor(private readonly payload: PaymentDetailPayload) {}
+
+  receiptProjection() {
+    return this.payload.receipt;
+  }
 
   rowProjection(): PaymentRowProjection {
     return PaymentTransaction.fromPayload({

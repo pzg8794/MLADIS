@@ -378,8 +378,13 @@
       <div class="success-mark">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
       </div>
+      {% if ops_receipt %}
+      <h1 id="confirmation-title">{{ payment_heading }}</h1>
+      <p>Reservation status: {{ inquiry.get_status_display }}</p>
+      {% else %}
       <h1 id="confirmation-title">Payment authorization confirmed!</h1>
       <p>Your payment method was authorized and your reservation is confirmed.<br>We&rsquo;ve sent the details to your email.</p>
+      {% endif %}
     </section>
 
     <section class="confirmation-card stay-card" aria-label="Reservation summary">
@@ -400,12 +405,21 @@
         <h2>Payment summary</h2>
       </div>
       <div class="summary-lines">
+        {% if ops_receipt %}
+        <p><span>MLADIS stay payment hold</span><b>{{ hold.display_amount }} &middot; {{ hold.get_status_display }}</b></p>
+        <p><span>MLADIS refundable damage deposit</span><b>{% if deposit %}{{ deposit.display_amount }} &middot; {{ deposit.get_status_display }}{% else %}Not recorded{% endif %}</b></p>
+        <div class="summary-total"><span>Total authorized or captured</span><b>{{ authorization_total }}</b></div>
+        {% else %}
         <p><span>MLADIS stay payment hold</span><b>{% if hold %}{{ hold.display_amount }}{% else %}{{ inquiry.display_reservation_payment }}{% endif %}</b></p>
         <p><span>MLADIS refundable damage deposit</span><b>{% if deposit %}{{ deposit.display_amount }}{% else %}{{ inquiry.display_deposit }}{% endif %}</b></p>
         <div class="summary-total"><span>Total authorized today</span><b>{{ authorization_total }}</b></div>
+        {% endif %}
       </div>
     </section>
 
+    {% if ops_receipt %}
+      <a class="done-button" href="{{ download_url }}">Download payment confirmation</a>
+    {% else %}
     <section class="confirmation-card share-card" aria-label="Share confirmation">
       <div class="share-heading">
         <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></span>
@@ -426,6 +440,7 @@
 
     <a class="done-button" href="{% url 'bookings:dashboard' %}">Done <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 12 2 2 4-5"></path></svg></a>
     <a class="details-link" href="{% url 'bookings:dashboard' %}">View booking details <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+    {% endif %}
   </main>
 </body>
 </html>

@@ -280,6 +280,7 @@ function PaymentDetailPanel({
   const invoice = detail.invoiceProjection();
   const status = detail.statusBadgeProjection();
   const reservation = detail.linkedReservationProjection();
+  const receipt = detail.receiptProjection();
 
   return (
     <aside className="payments-object-detail">
@@ -297,6 +298,8 @@ function PaymentDetailPanel({
         <small>{invoice.amountLabel}</small>
         <span className={`payments-object-status payments-object-status--${status.tone}`}>{status.label}</span>
         {status.context && <small>{status.context}</small>}
+        {receipt?.url && <a href={receipt.url}>View payment confirmation</a>}
+        {!receipt?.url && receipt?.unavailable_reason && <small>Payment confirmation unavailable. {receipt.unavailable_reason}</small>}
       </section>
 
       {invoice.id && <section className="payments-object-invoice">

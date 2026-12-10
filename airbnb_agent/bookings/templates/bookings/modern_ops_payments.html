@@ -221,6 +221,11 @@
           <div class="ops-pay-total">{{ detail.amount }}</div>
           <p class="ops-pay-subtext">{{ detail.amount_label }}</p>
           {% if detail.status_context %}<p class="ops-pay-subtext">{{ detail.status_context }}</p>{% endif %}
+          {% if detail.receipt.url %}
+            <a class="ops-pay-link-sm" href="{{ detail.receipt.url }}">View payment confirmation</a>
+          {% elif detail.receipt.unavailable_reason %}
+            <p class="ops-pay-subtext">Payment confirmation unavailable. {{ detail.receipt.unavailable_reason }}</p>
+          {% endif %}
         </section>
 
         <section class="ops-pay-panel">
