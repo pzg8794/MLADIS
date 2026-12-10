@@ -541,3 +541,40 @@ scheduler, backup, provider or release change.
 `2868` bytes, SHA-256 `bc56e1f51bc2b8b33892ecbb7b88cafcdaa48e1beacee0b0c2ee82df5be61f92`. Exact
 parent and matching named-user-only permissions read back. No raw
 configuration, credentials, or customer data were retained.
+
+## Prepared Writer Bindings (Offline)
+
+Viber accepted `e79fb84` and separately cleared draft preparation and
+targeted unprivileged readback. The [binding review packet](ops.release.migration_capable.bindings.md)
+defines Caddy fail-closed ingress and probe ordering, Gunicorn
+master-first stop, a positive grant for the payment service (not its
+timer), and bounded reversal. These are drafts, not install instructions.
+
+[Offline run 48642537785](https://github.com/pzg8794/MLADIS/actions/runs/48642537785)
+passed for the exact fragments at `e980e93773d34ca89cb2dd3f5eef30f2966132e4`.
+Debian 12 systemd 252.39 verified the companion unit and drop-ins against
+synthetic base units. Caddy 2.6.2 validated the sample and the generated
+precheck order, sanitized probe method/path/query and headers, and
+503 error route. No units or timers loaded or started. Scratch
+cleanup passed. The one-off workflow was removed from the branch;
+reproduce using the workflow pinned to the tested revision.
+
+The December 10, 3:34 p.m. ET readback found no SSH-account crontab
+and no directly named matching units in its user manager. The
+other-user cron spool was inaccessible; the `at` spool was absent
+but its CLI unavailable; one system-wide user unit config entry was
+not classified. This does not exclude wrapper, manual, privileged,
+or out-of-band writers. Release 11 remains the observed runtime.
+The service user and Gunicorn binary were read back; installed
+Gunicorn 26.0.0 was not the earlier fixture version. The accepted
+adapter's seconds-only check will reject the observed `1min 30s`
+systemd stop timeout; correct the readback separately rather than
+shortening the timeout. The real routes, Gunicorn argv, boot behavior
+and writer inventory are not verified for activation.
+
+[Protected evidence](https://drive.google.com/file/d/1YqnDXYy_Sl3yvWSRXT3ILB4Y4f5SDrXN/view):
+`2794` bytes, SHA-256 `bf3683904a38163b7289c10e1dd9003f3bbc533b9fb890522f648aa8c52f4feb`.
+Verified original recovery folder and matching named-user-only ACL.
+G7c actual writer fencing, G10c release-time backup and release remain
+HOLD. No production writes, installation, scheduler or service
+changes, provider calls, backup, migration, or deployment.
