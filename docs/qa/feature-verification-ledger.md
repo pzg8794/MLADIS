@@ -6,6 +6,10 @@ Machine-readable ledger: [`feature-verification-ledger.csv`](feature-verificatio
 
 GitHub tracker: [Full Functionality Verification](https://github.com/pzg8794/MLADIS/milestone/1)
 
+See the [full-site functional verification plan](full-site-functional-verification-plan.md)
+for the current release and isolated regression baseline. Isolated fixture
+results do not replace live user or provider evidence in this ledger.
+
 ## Purpose
 
 This ledger prevents an implementation, build, route smoke, or prior production

@@ -6,7 +6,7 @@ Current ledger: [`feature-verification-ledger.csv`](feature-verification-ledger.
 
 Ledger contract: [`feature-verification-ledger.md`](feature-verification-ledger.md)
 
-Latest documented release: `release/2026.08.12-5`
+Latest verified serving release: `release/2026.12.09-11`
 
 Production: https://mladis.com/
 
@@ -286,3 +286,42 @@ For `release/2026.08.12-5`, the following automated release evidence exists:
 These are scoped release results. They are not evidence that every interactive
 function works. The CSV records the exact verified scope and the remaining
 `FAIL`, `BLOCKED`, and `NOT_TESTED` functions.
+
+## December 10, 2026: Isolated regression baseline
+
+| Exact source | Isolated outcome | What this does not prove |
+| --- | --- | --- |
+| Serving release 11, `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942` | 360 booking and operations tests passed | Current authenticated browser, provider delivery or live payment behavior |
+| Undeployed agent candidate, `085961d4d7241b1ee7fb3eb083a8c7bba9a54484` | 384 booking and operations tests passed; Django system check and migration drift passed | Deployment, real agent replies, or production state changes |
+
+The fixtures cover inquiry persistence without immediate payment, inventory
+collisions, reservation edits/cancellation and ownership, mocked Stripe and
+PayPal flows, notifications, agent routing and login/ops authorization.
+They do not change the environment-specific statuses in the CSV. Both
+revisions were tested with committed frontend and app sources, collected
+static assets, disposable SQLite, test-mode payment configuration, in-memory
+mail, and OS-level outbound network denial. No owner dotenv was copied.
+
+Reproduce with [run-isolated-site-check.sh](run-isolated-site-check.sh) and the
+existing Django virtualenv's Python. The harness uses an exact Git object,
+does not start a server, does not install dependencies, emits only test
+summaries, and removes its scratch data.
+
+Current critical work, in order:
+
+1. Follow [ops.release.code_only](ops.release.code_only.md) for protected
+   backup receipts and release gates. The capacity readback found roughly
+   2.2 MB of database data locally and 15.6 MB of database and media on the
+   VM, with no media symlinks. Recheck capacity on both hosts before any
+   authorized backup; no fresh archives or receipts were created here.
+2. Verify authenticated guest inquiry and reservation persistence,
+   notification receipt, and the agent/provider distinction on the exact
+   approved release. Use reversible synthetic fixtures first; live writes
+   and provider calls require separate authorization.
+3. Verify the current payment and deposit workflow end to end with approved
+   sandbox credentials, including cancellation and reconciliation. Keep
+   historical production evidence separate and do not count unavailable
+   provider paths as working.
+4. Continue the role-based operator workspace and responsive browser
+   inventory from the existing CSV. Do not mark the site fully functional
+   while required user, provider or runtime evidence is missing.
