@@ -167,3 +167,10 @@ and journal, approved fallback, and guarded publication recovery.
 [Protected runner evidence](https://drive.google.com/file/d/1JaqSgJum1CrDKXSYepyYGRybT-cOTd1Z/view)
 was verified under the existing recovery folder. No production access,
 scheduler changes, or deployment; production gates remain HOLD.
+
+The [protected production writer readback](https://drive.google.com/file/d/1_k7WMHGkxHfae_53MK8iLPEPw3QLfY2B/view)
+following accepted runner QA `ffa9f2b` confirms Release 11 and schema
+0033. Loaded Caddy and payment units lack positive-grant bindings;
+Gunicorn stop is not master-first and the manual/external inventory
+is incomplete. Read-only inspection only. G7c actual writer fencing,
+G10c fresh backup and deployment remain HOLD.
