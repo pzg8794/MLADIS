@@ -135,3 +135,12 @@ verified the Release 11 helper and owner-private VM destination. The
 installed payment unit takes precedence over the proposed runtime-only
 mask, and no retryable ingress gate was observed. A supported writer
 fence and the release-time backup remain open. Read-only only.
+
+The [reversible web and payment writer-drain design and rehearsal](https://github.com/pzg8794/MLADIS/blob/1556a250527d1ec6ba28e91291a9ff5952bcb8f5/docs/qa/ops.release.migration_capable.md#reversible-web-and-payment-drain-local-rehearsal)
+keeps the payment timer unchanged and replaces the runtime-mask proposal
+with a service admission condition. Local results: 21 migration, 25
+code-only and 4 runtime-readback tests passed.
+[Protected evidence](https://drive.google.com/file/d/1XcNAr_ZF1LRe74kIPlcJdFBoFZrF5lA_/view)
+was read back under the existing named-user-only recovery folder.
+Actual writer fencing (G7c) and the fresh release-time backup (G10c)
+remain on hold. No VM changes, provider calls, or deployment.
