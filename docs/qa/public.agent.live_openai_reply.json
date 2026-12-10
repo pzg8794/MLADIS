@@ -131,7 +131,7 @@
   "inquiry_guidance_regression_correction": {
     "base_revision": "d918f7e87a9daa0c3a3e9f6ab60df81e63c69db8",
     "implementation_revision": "a6bf5a410c6e36910e06c131ae7ed6e938a3ceb4",
-    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "status": "SUPERSEDED_AFTER_PARTIAL_LOCAL_REVIEW",
     "deployment": "HOLD",
     "verification_date": "2026-12-09",
     "scope": "Booking steps preserved; ordinary FAQ confidence checks retained; clear initial payment questions use policy mode, never fabricated FAQ or provider attribution; later and mixed questions retain normal processing. Contradictory clauses are filtered without dropping adjacent property facts or correct later-payment guidance.",
@@ -149,6 +149,29 @@
       "receipt_key": "public.agent.live_openai_reply-2026-12-09-guidance-regression-local-receipt.json",
       "sha256": "c4a8228d9379a921944c88264fb623909e120a155631effbbe22b627f4965e52",
       "bytes": 1248,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
+  "inquiry_guidance_review_followup": {
+    "base_revision": "8ce1e490d34c3fbfc9bc37ffc5b8b361e35b2afa",
+    "implementation_revision": "db980fc9b08fd0ee679609805088dde4e278d2c6",
+    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "deployment": "HOLD",
+    "verification_date": "2026-12-09",
+    "scope": "Preserve coordinated property facts without preceding punctuation; reject charges explicitly tied to submission regardless of wording about a separate deposit; defer unrecognized coordinated requests rather than allowlisting known amenities.",
+    "tests": {
+      "focused": 52,
+      "standalone_sign_in": 9,
+      "full_bookings": 361,
+      "django_check": "PASS",
+      "migration_drift": "NONE"
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-guidance-edge-local-qa",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-guidance-edge-local-receipt.json",
+      "sha256": "811aad714ba6c41a10655b71a43e9253b1184fe10e50c7210220eb1077fd4089",
+      "bytes": 988,
       "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
     }
   },
