@@ -172,8 +172,12 @@ hooks, and healthy loopback response. A sudo permission list check passed;
 no restart was requested.
 
 The public read-only smoke matched the release 11 JS/CSS hashes, rule
-coverage and anonymous authorization behavior. The authenticated booking
-agent was not tested. Read-only evidence does not authorize deployment.
+coverage and anonymous authorization behavior on production, local loopback,
+and the named tunnel. Four on-disk source/dependency file hashes matched
+across local and the VM; SQLite migration history (71 entries) and the
+agent table schema (13 columns) also matched. This does not attest imported
+Python modules inside serving workers. The authenticated booking agent was
+not tested. Read-only evidence does not authorize deployment.
 
 The actual VM unit sets only `PYTHONUNBUFFERED=1` inline, which the current
 candidate rejects. Its GCloud instance lookup also requires reauthentication;
@@ -181,6 +185,10 @@ pinned SSH with the existing host key succeeded without credential changes.
 A VM backup archive exists, but no qualifying receipt was found in the
 configured runtime backup directories. No backups or receipts were created
 on either host. These remain release preflight blockers.
+VM backup directory mode is not owner-only; four existing backup archives
+are individually private by file mode. The local backup directory was
+absent. Readback saw approximately 4.5 GB free on the VM app filesystem and
+1.1 GB on the local app filesystem; no backup capacity guarantee is inferred.
 
 Protected evidence key: `ops.release.code_only-2026-12-10-runtime-readback.json`.
 Verified SHA-256 `9df951db7faa317af7fc0aad67e8c2c34d1eaeba0a4d269bfe469e46efe13dd3`,
