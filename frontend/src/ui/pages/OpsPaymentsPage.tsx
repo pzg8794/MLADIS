@@ -177,7 +177,10 @@ function PaymentTable({
                   <td>{row.method}</td>
                   <td><span>{row.dateLabel}</span><small>{row.timeLabel}</small></td>
                   <td><strong>{row.amount}</strong></td>
-                  <td><span className={`payments-object-status payments-object-status--${row.status.tone}`}>{row.status.label}</span></td>
+                  <td>
+                    <span className={`payments-object-status payments-object-status--${row.status.tone}`}>{row.status.label}</span>
+                    {row.status.context && <small>{row.status.context}</small>}
+                  </td>
                   <td>
                     {row.invoiceUrl ? (
                       <a
@@ -291,11 +294,12 @@ function PaymentDetailPanel({
 
       <section className="payments-object-total">
         <strong>{invoice.amount}</strong>
-        <small>Total Paid</small>
+        <small>{invoice.amountLabel}</small>
         <span className={`payments-object-status payments-object-status--${status.tone}`}>{status.label}</span>
+        {status.context && <small>{status.context}</small>}
       </section>
 
-      <section className="payments-object-invoice">
+      {invoice.id && <section className="payments-object-invoice">
         <div className="payments-object-invoice-card">
           <ReceiptText size={26} />
           <strong>MLADIS</strong>
@@ -306,16 +310,17 @@ function PaymentDetailPanel({
         </div>
         <div>
           <strong>{invoice.invoiceNumber}</strong>
+          <span>{invoice.status}</span>
           <span>Issue date {invoice.issueDate}</span>
           <span>Due date {invoice.dueDate}</span>
-          <span>Amount due {invoice.amountDue}</span>
+          <span>Invoice total {invoice.amountDue}</span>
           {invoice.invoiceUrl ? (
             <a href={invoice.invoiceUrl}>View full invoice <ExternalLink size={12} /></a>
           ) : (
             <span title="A live invoice is not available for this transaction.">View full invoice unavailable</span>
           )}
         </div>
-      </section>
+      </section>}
 
       <section className="payments-object-linked">
         <h3>Linked Reservation</h3>

@@ -23,6 +23,7 @@ export interface PaymentRowPayload {
   amount: string;
   status: string;
   status_cls: string;
+  status_context?: string;
   invoice_url: string;
   is_mock?: boolean;
 }
@@ -86,6 +87,7 @@ export interface PaymentDepositHistoryPayload {
 }
 
 export interface PaymentDetailPayload extends Omit<PaymentRowPayload, 'reservation'> {
+  amount_label?: string;
   invoice_number: string;
   issue_date: string;
   due_date: string;
@@ -171,6 +173,7 @@ export interface PaymentRowProjection {
   status: {
     label: string;
     tone: string;
+    context: string;
   };
 }
 
@@ -208,6 +211,7 @@ export class PaymentTransaction {
     public readonly statusTone: string,
     public readonly invoiceUrl: string,
     public readonly isMock: boolean,
+    public readonly statusContext: string,
   ) {}
 
   static fromPayload(payload: PaymentRowPayload): PaymentTransaction {
@@ -226,6 +230,7 @@ export class PaymentTransaction {
       payload.status_cls,
       payload.invoice_url,
       Boolean(payload.is_mock),
+      payload.status_context || '',
     );
   }
 
@@ -250,6 +255,7 @@ export class PaymentTransaction {
     return {
       label: this.status,
       tone: this.statusTone,
+      context: this.statusContext,
     };
   }
 }
@@ -268,6 +274,7 @@ export class PaymentDetail {
     return {
       label: this.payload.status,
       tone: this.payload.status_cls,
+      context: this.payload.status_context || '',
     };
   }
 
@@ -287,6 +294,7 @@ export class PaymentDetail {
       canDownload: Boolean(invoice?.can_download),
       disabledReason: invoice?.disabled_reason || 'Invoice download is not available.',
       amount: this.payload.amount,
+      amountLabel: this.payload.amount_label || 'Recorded amount',
       dateLabel: this.payload.date_label,
       timeLabel: this.payload.time_label,
     };

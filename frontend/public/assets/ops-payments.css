@@ -305,8 +305,7 @@
   white-space: nowrap;
 }
 
-.ops-pay-pill--paid,
-.ops-pay-pill--settled {
+.ops-pay-pill--paid {
   background: #dcfce7;
   color: #15803d;
 }
@@ -316,6 +315,18 @@
   color: #b45309;
 }
 
+.ops-pay-pill--settled {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.ops-pay-pill--canceled,
+.ops-pay-pill--released {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.ops-pay-pill--failed,
 .ops-pay-pill--refunded {
   background: #fee2e2;
   color: #dc2626;

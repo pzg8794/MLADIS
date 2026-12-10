@@ -162,7 +162,10 @@
                   </div>
                 </td>
                 <td class="ops-pay-amount">{{ row.amount }}</td>
-                <td><span class="ops-pay-pill ops-pay-pill--{{ row.status_cls }}">{{ row.status }}</span></td>
+                <td>
+                  <span class="ops-pay-pill ops-pay-pill--{{ row.status_cls }}">{{ row.status }}</span>
+                  {% if row.status_context %}<p class="ops-pay-subtext">{{ row.status_context }}</p>{% endif %}
+                </td>
                 <td class="ops-pay-invoice-cell">
                   {% if row.invoice_url %}
                     <a class="ops-pay-invoice-link" href="{{ row.invoice_url }}" onclick="event.stopPropagation()" aria-label="Open invoice {{ row.transaction_id }}">↗</a>
@@ -216,7 +219,8 @@
           </div>
           <p class="ops-pay-subtext">{{ detail.date_label }} at {{ detail.time_label }}</p>
           <div class="ops-pay-total">{{ detail.amount }}</div>
-          <p class="ops-pay-subtext">Total Paid</p>
+          <p class="ops-pay-subtext">{{ detail.amount_label }}</p>
+          {% if detail.status_context %}<p class="ops-pay-subtext">{{ detail.status_context }}</p>{% endif %}
         </section>
 
         <section class="ops-pay-panel">
@@ -228,6 +232,7 @@
               <span class="ops-pay-link-sm is-disabled" title="A live invoice is not available for this transaction.">View full invoice unavailable</span>
             {% endif %}
           </div>
+          {% if detail.invoice.id %}
           <div class="ops-pay-invoice-box">
             <div class="ops-pay-invoice-thumb">
               <div class="ops-pay-inv-brand">
@@ -250,13 +255,14 @@
             <div class="ops-pay-invoice-meta">
               <div class="ops-pay-invoice-meta-head">
                 <span>{{ detail.invoice_number }}</span>
-                <span class="ops-pay-pill ops-pay-pill--paid">Paid</span>
+                <span class="ops-pay-pill ops-pay-pill--{{ detail.invoice.status_tone|default:'pending' }}">{{ detail.invoice.status }}</span>
               </div>
               <p><span>Issue date</span><span>{{ detail.issue_date }}</span></p>
               <p><span>Due date</span><span>{{ detail.due_date }}</span></p>
-              <p><span>Amount due</span><span>{{ detail.amount_due }}</span></p>
+              <p><span>Invoice total</span><span>{{ detail.amount_due }}</span></p>
             </div>
           </div>
+          {% endif %}
           {% if detail.invoice.can_download and detail.invoice.download_url %}
             <a class="ops-pay-dl-btn" href="{{ detail.invoice.download_url }}">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>

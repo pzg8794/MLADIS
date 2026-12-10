@@ -127,6 +127,50 @@ def _status_tone(status):
     return "on-hold"
 
 
+def _payment_hold_status(record):
+    labels = {
+        DepositStatus.NEW: "Pending",
+        DepositStatus.REQUIRES_CONFIGURATION: "Action required",
+        DepositStatus.CHECKOUT_CREATED: "Checkout started",
+        DepositStatus.REQUIRES_CAPTURE: "Authorized",
+        DepositStatus.CAPTURED: "Captured",
+        DepositStatus.CANCELED: "Released",
+        DepositStatus.FAILED: "Failed",
+    }
+    return labels.get(record.status, record.get_status_display())
+
+
+def _payment_hold_tone(record):
+    tones = {
+        DepositStatus.CAPTURED: "paid",
+        DepositStatus.REQUIRES_CAPTURE: "settled",
+        DepositStatus.CANCELED: "released",
+        DepositStatus.FAILED: "failed",
+    }
+    return tones.get(record.status, "pending")
+
+
+def _partial_authorization(hold, deposits):
+    if not hold or hold.payment_provider != DepositProvider.STRIPE or not hold.stripe_checkout_session_id:
+        return ""
+    matches = [
+        deposit for deposit in deposits
+        if deposit.payment_provider == hold.payment_provider
+        and deposit.stripe_checkout_session_id == hold.stripe_checkout_session_id
+    ]
+    if len(matches) != 1:
+        return ""
+    deposit = matches[0]
+    complete = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+    outstanding = (ACTIVE_HOLD_STATUSES - complete) | {DepositStatus.FAILED}
+    if not (
+        (hold.status in complete and deposit.status in outstanding)
+        or (deposit.status in complete and hold.status in outstanding)
+    ):
+        return ""
+    return f"Stay payment: {_payment_hold_status(hold)}. Damage deposit: {_payment_hold_status(deposit)}."
+
+
 def _risk_for_hold(record):
     if record.status in {DepositStatus.FAILED, DepositStatus.REQUIRES_CONFIGURATION}:
         return {"label": "Medium", "tone": "medium", "has_warning": True}
@@ -471,20 +515,34 @@ class PaymentTransactionProjection:
         return "Card on file"
 
     @property
-    def status_label(self):
+    def invoice_status_label(self):
         if self.invoice.status == InvoiceStatus.PAID:
             return "Paid"
         if self.invoice.status == InvoiceStatus.CANCELED:
-            return "Refunded"
+            return "Canceled"
         return "Pending"
 
     @property
-    def status_tone(self):
+    def invoice_status_tone(self):
         if self.invoice.status == InvoiceStatus.PAID:
             return "paid"
         if self.invoice.status == InvoiceStatus.CANCELED:
-            return "refunded"
+            return "canceled"
         return "pending"
+
+    @property
+    def status_context(self):
+        if self.invoice.status in {InvoiceStatus.DRAFT, InvoiceStatus.SENT} and self.holds:
+            return _partial_authorization(self.holds[0], self.deposits)
+        return ""
+
+    @property
+    def status_label(self):
+        return "Partially authorized" if self.status_context else self.invoice_status_label
+
+    @property
+    def status_tone(self):
+        return "pending" if self.status_context else self.invoice_status_tone
 
     def to_row_payload(self):
         inquiry = self.inquiry
@@ -500,7 +558,9 @@ class PaymentTransactionProjection:
             "date_label": _date_label(self.invoice.issue_date, "-"),
             "time_label": _time_label(self.invoice.created_at, "-"),
             "amount": self.invoice.display_total,
+            "amount_label": "Invoice total",
             "status": self.status_label,
+            "status_context": self.status_context,
             "status_cls": self.status_tone,
             "invoice_icon": "↗",
             "invoice_url": reverse("bookings:invoice-print", args=[self.invoice.public_token]),
@@ -518,6 +578,7 @@ class PaymentTransactionProjection:
             "id": self.invoice.pk,
             "number": self.invoice.invoice_number,
             "status": self.invoice.get_status_display(),
+            "status_tone": self.invoice_status_tone,
             "issue_date": _date_label(self.invoice.issue_date, "-"),
             "due_date": _date_label(self.invoice.due_date, "-"),
             "amount_due": self.invoice.display_total,
@@ -575,8 +636,8 @@ class PaymentTransactionProjection:
                     "type": "damage_deposit",
                     "label": "Damage deposit hold",
                     "amount": deposit.display_amount,
-                    "status": DepositHoldProjection(deposit, "damage").status_label,
-                    "status_cls": _status_tone(deposit.status),
+                    "status": _payment_hold_status(deposit),
+                    "status_cls": _payment_hold_tone(deposit),
                     "meta": _date_label(deposit.created_at, "-"),
                     "view_url": reverse("admin:bookings_damagedeposit_change", args=[deposit.pk]),
                 }
@@ -588,8 +649,8 @@ class PaymentTransactionProjection:
                     "type": "stay_payment_hold",
                     "label": "Stay payment hold",
                     "amount": hold.display_amount,
-                    "status": DepositHoldProjection(hold, "stay").status_label,
-                    "status_cls": _status_tone(hold.status),
+                    "status": _payment_hold_status(hold),
+                    "status_cls": _payment_hold_tone(hold),
                     "meta": _date_label(hold.created_at, "-"),
                     "view_url": reverse("admin:bookings_reservationpaymenthold_change", args=[hold.pk]),
                 }
@@ -720,6 +781,7 @@ class PaymentTransactionProjection:
             "status": self.invoice.status,
             "status_label": self.status_label,
             "status_tone": self.status_tone,
+            "status_context": self.status_context,
             "channel": self.channel,
             "method": self.method,
             "amount": self.money.to_payload(),
@@ -765,26 +827,23 @@ class PaymentHoldTransactionProjection:
 
     @property
     def status_label(self):
-        labels = {
-            DepositStatus.NEW: "New",
-            DepositStatus.REQUIRES_CONFIGURATION: "Action required",
-            DepositStatus.CHECKOUT_CREATED: "Checkout started",
-            DepositStatus.REQUIRES_CAPTURE: "Authorized",
-            DepositStatus.CAPTURED: "Captured",
-            DepositStatus.CANCELED: "Released",
-            DepositStatus.FAILED: "Failed",
-        }
-        return labels.get(self.hold.status, self.hold.get_status_display())
+        return "Partially authorized" if self.status_context else _payment_hold_status(self.hold)
 
     @property
     def status_tone(self):
-        if self.hold.status == DepositStatus.CAPTURED:
-            return "paid"
-        if self.hold.status == DepositStatus.REQUIRES_CAPTURE:
-            return "settled"
-        if self.hold.status in {DepositStatus.CANCELED, DepositStatus.FAILED}:
-            return "refunded"
-        return "pending"
+        return "pending" if self.status_context else _payment_hold_tone(self.hold)
+
+    @property
+    def status_context(self):
+        return _partial_authorization(self.hold, self.deposits)
+
+    @property
+    def amount_label(self):
+        return {
+            DepositStatus.REQUIRES_CAPTURE: "Authorized amount",
+            DepositStatus.CAPTURED: "Captured amount",
+            DepositStatus.CANCELED: "Released amount",
+        }.get(self.hold.status, "Requested amount")
 
     def reservation_projection(self):
         inquiry = self.inquiry
@@ -846,8 +905,8 @@ class PaymentHoldTransactionProjection:
                 "type": "damage_deposit",
                 "label": "Damage deposit hold",
                 "amount": deposit.display_amount,
-                "status": DepositHoldProjection(deposit, "damage").status_label,
-                "status_cls": _status_tone(deposit.status),
+                "status": _payment_hold_status(deposit),
+                "status_cls": _payment_hold_tone(deposit),
                 "meta": _date_label(deposit.created_at, "-"),
                 "view_url": reverse("bookings:ops-deposits"),
             }
@@ -905,7 +964,9 @@ class PaymentHoldTransactionProjection:
             "date_label": _date_label(self.hold.created_at, "-"),
             "time_label": _time_label(self.hold.created_at, "-"),
             "amount": self.money.with_currency,
+            "amount_label": self.amount_label,
             "status": self.status_label,
+            "status_context": self.status_context,
             "status_cls": self.status_tone,
             "invoice_icon": "",
             "invoice_url": "",
@@ -919,12 +980,12 @@ class PaymentHoldTransactionProjection:
         status_tone = "complete" if self.hold.status in {DepositStatus.CAPTURED, DepositStatus.CANCELED} else "active"
         timeline = [
             {
-                "label": "Payment authorization created",
+                "label": "Payment hold record created",
                 "meta": _datetime_label(self.hold.created_at, "-"),
                 "tone": "complete",
             },
             {
-                "label": self.status_label,
+                "label": f"Stay payment: {_payment_hold_status(self.hold)}",
                 "meta": _datetime_label(self.hold.updated_at, "-"),
                 "tone": status_tone,
             },
@@ -955,6 +1016,7 @@ class PaymentHoldTransactionProjection:
             "status": self.hold.status,
             "status_label": self.status_label,
             "status_tone": self.status_tone,
+            "status_context": self.status_context,
             "channel": "Direct Website" if self.inquiry else "Direct payment",
             "method": self.method,
             "amount": self.money.to_payload(),
@@ -1035,6 +1097,7 @@ class PaymentTransactionQueryService:
                 "channel",
                 "method",
                 "status",
+                "status_context",
                 "type",
             )
         ).lower()
