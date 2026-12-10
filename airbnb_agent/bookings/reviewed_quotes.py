@@ -9,7 +9,7 @@ from django.db import DEFAULT_DB_ALIAS, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import BookingCategory, BookingInquiry, BookingStatus, SiteSettings
+from .models import BookingCategory, BookingInquiry, BookingStatus, DailyPriceOverride, SiteSettings
 from .services import BookingConfirmationService, BookingEmailService, ReservationPaymentHoldService, StayAvailabilityService
 
 
@@ -21,6 +21,30 @@ class ReviewedQuoteService:
     @staticmethod
     def stay(inquiry):
         return [inquiry.item_id, inquiry.check_in.isoformat(), inquiry.check_out.isoformat(), inquiry.guests]
+
+    @staticmethod
+    def calendar_price_context(inquiry):
+        if not inquiry.item_id or inquiry.check_out <= inquiry.check_in:
+            return []
+
+        item_ids = [inquiry.item_id, *inquiry.item.physical_components.values_list("pk", flat=True)]
+        # Calendar ranges are inclusive; checkout is not a stay night.
+        last_night = inquiry.check_out - timedelta(days=1)
+        overrides = DailyPriceOverride.objects.filter(
+            item_id__in=item_ids, is_active=True,
+            start_date__lte=last_night, end_date__gte=inquiry.check_in,
+        ).select_related("item").order_by("start_date", "item_id", "pk")
+        return [
+            {
+                "stay_name": override.item.business_display_name,
+                "is_selected_product": override.item_id == inquiry.item_id,
+                "first_night": max(override.start_date, inquiry.check_in),
+                "last_night": min(override.end_date, last_night),
+                "nightly_price": override.nightly_price,
+                "label": override.label,
+            }
+            for override in overrides
+        ]
 
     @staticmethod
     def terms(site):

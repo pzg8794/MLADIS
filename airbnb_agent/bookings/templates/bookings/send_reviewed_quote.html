@@ -13,6 +13,24 @@
     <p>Refundable damage deposit hold: {{ deposit_amount|floatformat:2 }} {{ currency|upper }}</p>
     {% include "bookings/reviewed_quote_terms.html" %}
     {% if can_issue %}
+      <section aria-labelledby="calendar-rates-title">
+        <h2 id="calendar-rates-title">Calendar rates</h2>
+        {% if calendar_rates %}
+          <ul>
+            {% for rate in calendar_rates %}
+              <li>
+                <strong>{{ rate.nightly_price|floatformat:2 }} {{ currency|upper }} per night</strong>
+                &middot; {{ rate.first_night|date:"M j, Y" }}{% if rate.last_night != rate.first_night %} through {{ rate.last_night|date:"M j, Y" }}{% endif %}
+                &middot; {% if rate.is_selected_product %}Selected stay{% else %}Component unit{% endif %}: {{ rate.stay_name }}
+                {% if rate.label %}&middot; {{ rate.label }}{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          <p>Calendar overrides are shown separately and are not applied to the amount below.</p>
+        {% else %}
+          <p>No active calendar rate overrides for these nights.</p>
+        {% endif %}
+      </section>
       <form class="booking-form" method="post">
         {% csrf_token %}
         {{ form.as_p }}

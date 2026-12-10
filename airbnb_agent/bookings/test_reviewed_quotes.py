@@ -12,8 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    BookableItem, BookingCategory, BookingInquiry, BookingStatus, DamageDeposit, DepositStatus, ReservationPaymentHold,
-    SiteSettings,
+    BookableItem, BookingCategory, BookingInquiry, BookingStatus, DailyPriceOverride, DamageDeposit, DepositStatus,
+    ReservationPaymentHold, SiteSettings,
 )
 from .reviewed_quotes import ReviewedQuoteService
 from .services import DamageDepositService, ReservationPaymentHoldService
@@ -72,6 +72,82 @@ class ReviewedQuoteHandoffTests(TestCase):
     def assert_no_payment(self):
         self.assertFalse(DamageDeposit.objects.exists())
         self.assertFalse(ReservationPaymentHold.objects.exists())
+
+    def test_calendar_rates_show_exact_stay_nights_without_repricing(self):
+        first, checkout = self.inquiry.check_in, self.inquiry.check_out
+        day = timedelta(days=1)
+        combined = BookableItem.objects.create(slug="combined-calendar-context", name="Combined context")
+        combined.physical_components.add(self.stay)
+        for label, start, end, active, item in (
+            ("Starts before arrival", first - day, first, True, self.stay),
+            ("Overlapping override", first, checkout, True, self.stay),
+            ("Ends after departure", checkout - day, checkout + day, True, self.stay),
+            ("Checkout only", checkout, checkout, True, self.stay),
+            ("Before arrival only", first - day, first - day, True, self.stay),
+            ("Inactive override", first, checkout - day, False, self.stay),
+            ("Other offer", first, checkout - day, True, combined),
+        ):
+            DailyPriceOverride.objects.create(
+                item=item, start_date=start, end_date=end, nightly_price="137.00", is_active=active, label=label,
+            )
+        self.inquiry.subtotal_cents = 10000
+        self.inquiry.save(update_fields=["subtotal_cents"])
+        before = BookingInquiry.objects.values().get(pk=self.inquiry.pk)
+
+        response = self.staff_client.get(self.staff_url)
+        self.assertContains(response, "137.00 USD per night")
+        self.assertContains(response, "Selected stay:")
+        self.assertContains(response, "are not applied to the amount below")
+        rates = response.context["calendar_rates"]
+        self.assertEqual([(r["label"], r["first_night"], r["last_night"]) for r in rates], [
+            ("Starts before arrival", first, first),
+            ("Overlapping override", first, checkout - day),
+            ("Ends after departure", checkout - day, checkout - day),
+        ])
+        self.assertEqual(response.context["form"]["stay_amount"].value(), 100)
+        self.assertEqual(BookingInquiry.objects.values().get(pk=self.inquiry.pk), before)
+        self.client.force_login(self.guest)
+        self.assertNotEqual(self.client.get(self.staff_url).status_code, 200)
+        self.assert_no_payment()
+
+    def test_combined_rates_show_own_and_component_records_separately(self):
+        second = BookableItem.objects.create(slug="second-calendar-context", name="Second component")
+        combined = BookableItem.objects.create(slug="combined-rate-context", name="Combined product")
+        combined.physical_components.add(self.stay, second)
+        self.inquiry.item = combined
+        self.inquiry.save(update_fields=["item"])
+        preview = self.staff_client.get(self.staff_url)
+        self.assertContains(preview, "No active calendar rate overrides for these nights.")
+        for item in (combined, self.stay, second):
+            DailyPriceOverride.objects.create(
+                item=item, start_date=self.inquiry.check_in, end_date=self.inquiry.check_in,
+                label=item.slug, nightly_price="200.00",
+            )
+        response = self.staff_client.get(self.staff_url)
+        self.assertContains(response, "Selected stay:", count=1)
+        self.assertContains(response, "Component unit:", count=2)
+        self.assertEqual(
+            {r["label"]: r["is_selected_product"] for r in response.context["calendar_rates"]},
+            {combined.slug: True, self.stay.slug: False, second.slug: False},
+        )
+
+    def test_rate_changes_do_not_touch_issued_quote_or_guest_page(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        before = BookingInquiry.objects.values().get(pk=inquiry.pk)
+        rate = DailyPriceOverride.objects.create(
+            item=self.stay, start_date=inquiry.check_in, end_date=inquiry.check_in,
+            label="Internal rate label", nightly_price="137.00",
+        )
+        self.assertContains(self.staff_client.get(self.staff_url), "137.00 USD per night")
+        rate.nightly_price = "169.00"
+        rate.save(update_fields=["nightly_price"])
+        self.assertContains(self.staff_client.get(self.staff_url), "169.00 USD per night")
+        guest = open_fixture_quote(self.client, inquiry)
+        self.assertContains(guest, "178.25 USD")
+        self.assertNotContains(guest, "Internal rate label")
+        self.assertNotContains(guest, "Calendar rates")
+        self.assertEqual(BookingInquiry.objects.values().get(pk=inquiry.pk), before)
+        self.assert_no_payment()
 
     def test_staff_sends_private_quote_and_guest_reads_it_without_payment(self):
         self.assertNotEqual(self.client.get(self.staff_url).status_code, 200)

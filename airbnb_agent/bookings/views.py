@@ -1231,6 +1231,7 @@ class SendReviewedQuoteView(PrivateQuoteView):
     def _render(request, inquiry, site, form, *, status=200):
         return render(request, "bookings/send_reviewed_quote.html", {
             "inquiry": inquiry, "form": form, "can_issue": ReviewedQuoteService.can_issue(inquiry),
+            "calendar_rates": ReviewedQuoteService.calendar_price_context(inquiry),
             "terms": ReviewedQuoteService.terms(site), "cancellation": ReviewedQuoteService.cancellation(inquiry),
             "currency": settings.DEPOSIT_CURRENCY, "deposit_amount": Decimal(settings.DEPOSIT_AMOUNT_CENTS) / 100,
         }, status=status)
