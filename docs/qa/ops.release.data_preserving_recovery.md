@@ -206,3 +206,11 @@ socket group and scheduler hook without clearing privileged/manual
 or external writers. [Protected evidence](https://drive.google.com/file/d/1ApY4TJYI8jK2VNrFpdGkQiZTojcZl2VU/view)
 was verified in the existing recovery folder. No production writes,
 scheduler changes, or release. Actual fencing and backup remain HOLD.
+
+The [remaining writer-attribution checkpoint](https://github.com/pzg8794/MLADIS/blob/52e0e90a833e41b5d52eed0be95d70f500c4d408/docs/qa/ops.release.migration_capable.md#remaining-writer-attribution-read-only)
+verified direct operator database/media write capability without
+performing writes. Privileged schedules, project automation and the
+historically documented responder's current targets remain
+unverified. [Protected evidence](https://drive.google.com/file/d/178dhqQ6jtfgoRIAlHK9shEqeHcdlDQlP/view)
+was verified in the existing recovery folder. No scheduler changes
+or release; writer fencing and backup remain HOLD.
