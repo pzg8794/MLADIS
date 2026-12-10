@@ -69,10 +69,10 @@ class LinuxWriterControls:
             raise ReleaseError("explicit reviewed service and ingress bindings are required")
 
     def inspect(self, unit, *properties):
-        output = run("systemctl", "show", *[f"--property={key}" for key in properties], unit)
+        output = run("systemctl", "show", "--all", *[f"--property={key}" for key in properties], unit)
         values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
         if values.keys() != set(properties):
-            raise ReleaseError("incomplete systemd unit observation")
+            raise ReleaseError("incomplete systemd unit observation: " + ", ".join(sorted(set(properties) - values.keys())))
         return values
 
     def validate(self):

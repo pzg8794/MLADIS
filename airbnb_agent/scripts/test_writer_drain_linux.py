@@ -23,10 +23,12 @@ def eventually(probe, seconds=5):
     raise AssertionError("fixture observation timed out")
 
 
-def refused(operation, *args, **kwargs):
+def refused(operation, *args, expected=None, **kwargs):
     try:
         operation(*args, **kwargs)
-    except ReleaseError:
+    except ReleaseError as error:
+        if expected and expected not in str(error):
+            raise
         return
     raise AssertionError("unsafe operation was accepted")
 
@@ -57,7 +59,7 @@ def main(root, name, condition):
         raise AssertionError("controller should have been interrupted during drain")
     eventually(lambda: controls.ingress_is(200))
     (root / "unknown").touch()
-    refused(drain.acquire_fence, manifest, inventory)
+    refused(drain.acquire_fence, manifest, inventory, expected="manual/external writer inventory")
     assert controls.ingress_is(200)
     (root / "unknown").unlink()
     print("PASS: unknown/manual writer inventory refused before any stop")
