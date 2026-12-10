@@ -392,3 +392,37 @@ controls were tested. Temporary fixtures were removed.
 `1738` bytes, SHA-256 `ee8a2c2a744e7590606605ea70640cad0cf1f00f1903d985b56c549e159f817e`.
 Read back exact parent, byte count, checksum and matching named-user-only
 permissions. No sharing changes.
+
+## Actual Service Controls on Isolated Linux
+
+Viber cleared this bounded verification following `3d04fd8`.
+[Ubuntu rehearsal run 48609073907](https://github.com/pzg8794/MLADIS/actions/runs/48609073907)
+passed in 26 seconds at `abca366945e457bea7bd622ecb5f06f7e19cc2dd`: Caddy 2.6.2,
+Gunicorn 20.1.0, systemd 255.4, Ubuntu 24.04. The real services used a
+loopback-only network namespace, synthetic traffic and manual starts.
+No timer was installed, enabled or changed. Packages were extracted
+into disposable scratch rather than installed.
+
+| Control | Observed result |
+| --- | --- |
+| Caddy | Validated the loaded route; 16 GET/POST requests across primary/alias, home/admin/API/callback returned 503, Retry-After and no-store with no upstream work. |
+| Gunicorn | With `KillMode=mixed`, master TERM left the in-flight worker alive to return HTTP 200; then master, workers and the service cgroup drained. |
+| Payment service | Already-admitted oneshot finished and a later manual activation was skipped by the loaded `ConditionPathExists` drop-in. |
+| Retention | Marker and closed behavior survived controller SIGKILL and web/proxy service restart. Guard refused verification after deliberate removal or unreadability; the marker design alone is not fail-closed. |
+| Reopening | After loopback health and closure checks, explicit marker removal restored public fixture responses, and exactly one further manual oneshot ran. |
+
+The runner verified removal of the fixture units, drop-in, namespace,
+processes and scratch; the temporary package tree and one-off CI trigger
+were removed. For reproducibility, the test harness is retained at
+`airbnb_agent/scripts/rehearse_writer_drain_linux.sh`. The exact runner
+setup is available in the passed commit's workflow; never run the harness
+on a serving or shared host.
+
+[Protected Linux evidence](https://drive.google.com/file/d/10xj_Xd9oL-h8Ec06W3lFN07NNR3YiYQb/view):
+`2346` bytes, SHA-256 `c6a904ec16a15be6d943b45f97d45965933857d7f491f4e2dc93bacbc94f5c14`.
+Read back the checksum, exact parent and matching named-user-only ACL.
+This proves fixture behavior for the tested versions, not effective
+production controls, full VM reboot/boot ordering, manual/external
+production writers, or Stripe retry/catch-up. The live adapter, G7c
+actual writer fencing and G10c release-time backup remain HOLD. No
+production access, deployment or scheduler changes.
