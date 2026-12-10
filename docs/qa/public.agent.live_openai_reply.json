@@ -74,8 +74,35 @@
       "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
     }
   },
+  "provider_response_provenance": {
+    "object": "FairAgent / Agent Response / Provider Provenance",
+    "base_revision": "eb06d5f17c34ec56831f75ee67f8569a241698a3",
+    "implementation_revision": "316c0a9bb0df815f61d7ceb52b15d96a80effdb6",
+    "verification_date": "2026-12-09",
+    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "provider_reply": "Requires a completed provider response, valid returned ID and model, and usable formatted assistant text. requested_model, provider_model and openai_response_id are separate internal fields.",
+    "fallback": "Unusable, incomplete, failed, malformed, or refusal-only responses use the existing guest-facing fallback and a bounded internal reason, without success provenance or raw provider diagnostics.",
+    "unchanged": "Guest API and quota, FAQ/setup/guardrail, auth, Pyramid isolation, provider configuration, schema, payment instructions and historical records.",
+    "tests": {
+      "new_provenance": 7,
+      "focused_including_synthetic_exclusion": 35,
+      "standalone_sign_in": 9,
+      "full_bookings": 350,
+      "django_check": "PASS",
+      "migration_drift": "NONE",
+      "isolation": "SDK-shaped fake provider responses, disposable SQLite and lake, blocked outbound network and DNS, and owner dotenv/Mirror disabled."
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-provider-provenance-local-qa",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-provider-provenance-local-receipt.json",
+      "sha256": "e1ba2db7da71a835d8e132e5d05f181effd6b5a2415497902e81fa3153c72482",
+      "bytes": 1271,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
     "system_operational_acceptance": "HOLD",
-    "next_action": "Viber exact-revision review of this local prerequisite only. No deployment or canary without separate GO. Actual provider evidence and stale inquiry payment instructions remain separate scopes."
+    "next_action": "Viber exact-revision review of the local provenance correction only. No deployment or canary without separate GO. Stale inquiry payment instructions remain a separate scope; live provider behavior is still unverified."
   }
 }
