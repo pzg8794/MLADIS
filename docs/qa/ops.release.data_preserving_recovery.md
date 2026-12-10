@@ -198,3 +198,11 @@ reopening required explicit verification. [Protected evidence](https://drive.goo
 matches the existing named-user binding. The Ubuntu runner matched
 the Gunicorn version only; it did not verify effective production
 bindings or complete writer attribution. No timer changes or release.
+
+The [targeted live binding readback](https://github.com/pzg8794/MLADIS/blob/1a4c1b634130414f32d6554ce104405b74c1fda7/docs/qa/ops.release.migration_capable.md#effective-live-bindings-and-writer-attribution-read-only)
+confirmed Release 11, the live Gunicorn version, and the missing or
+mismatched web/payment controls. It attributed the visible user
+socket group and scheduler hook without clearing privileged/manual
+or external writers. [Protected evidence](https://drive.google.com/file/d/1ApY4TJYI8jK2VNrFpdGkQiZTojcZl2VU/view)
+was verified in the existing recovery folder. No production writes,
+scheduler changes, or release. Actual fencing and backup remain HOLD.
