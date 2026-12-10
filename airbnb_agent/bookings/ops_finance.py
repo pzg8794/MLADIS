@@ -53,6 +53,19 @@ def _payment_quick_action(label, kind, url="", *, action="", icon="invoice", ton
     return payload
 
 
+def _currency_totals(groups):
+    totals = {}
+    unknown_count = 0
+    for group in groups:
+        code = (group["currency"] or "").strip().upper()
+        if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
+            unknown_count += group["count"]
+            continue
+        totals[code] = totals.get(code, 0) + (group["cents"] or 0)
+    amounts = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
+    return amounts, unknown_count
+
+
 @dataclass(frozen=True)
 class OpsFinanceMoney:
     amount_cents: int
@@ -308,6 +321,16 @@ class DepositHoldProjection:
             DepositStatus.REQUIRES_CONFIGURATION,
             DepositStatus.FAILED,
         }
+
+    @property
+    def has_recorded_authorization(self):
+        if self.record.status != DepositStatus.REQUIRES_CAPTURE:
+            return False
+        if self.record.payment_provider == DepositProvider.STRIPE:
+            return bool(self.record.stripe_payment_intent_id.strip())
+        if self.record.payment_provider == DepositProvider.PAYPAL:
+            return bool(getattr(self.record, "paypal_authorization_id", "").strip())
+        return False
 
     def timeline(self):
         provider = self.record.get_payment_provider_display()
@@ -1382,20 +1405,11 @@ class PaymentsTransactionsService:
 
     @staticmethod
     def _currency_summary_card(label, record_label, tone, *sources):
-        totals = {}
-        count = unknown_count = 0
+        groups = []
         for records, amount_field in sources:
-            groups = records.order_by().values("currency").annotate(cents=Sum(amount_field), count=Count("pk"))
-            for group in groups:
-                count += group["count"]
-                code = (group["currency"] or "").strip().upper()
-                if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
-                    unknown_count += group["count"]
-                    continue
-                totals[code] = totals.get(code, 0) + (group["cents"] or 0)
-
-        value = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
-        trend = f"{count} {record_label}"
+            groups.extend(records.order_by().values("currency").annotate(cents=Sum(amount_field), count=Count("pk")))
+        value, unknown_count = _currency_totals(groups)
+        trend = f"{sum(group['count'] for group in groups)} {record_label}"
         if unknown_count:
             trend += f"; currency unresolved on {unknown_count}"
         return {
@@ -1495,10 +1509,6 @@ class PaymentsTransactionsService:
 class DepositHoldOperationsService:
     """DepositHold aggregate service for the operations deposits page."""
 
-    @staticmethod
-    def _money(cents):
-        return f"${(cents or 0) / 100:,.2f}"
-
     def projections(self):
         damage = [
             DepositHoldProjection(record=record, source="damage")
@@ -1531,14 +1541,23 @@ class DepositHoldOperationsService:
             and hold.record.updated_at >= week_ago
         ]
         failed = [hold for hold in holds if hold.record.status == DepositStatus.FAILED]
-        active_cents = sum(hold.record.amount_cents for hold in active)
+        pending = [hold for hold in active if hold.record.status != DepositStatus.REQUIRES_CAPTURE]
+        authorized = [hold for hold in active if hold.has_recorded_authorization]
+        unverified = len(active) - len(pending) - len(authorized)
         return {
             "summary_cards": [
-                self._metric(
-                    "Active Holds",
-                    len(active),
-                    f"{self._money(active_cents)} currently authorized",
+                self._amount_metric(
+                    "Recorded Authorizations",
+                    authorized,
+                    "No recorded authorizations with a provider reference",
                     "green",
+                    note=f"Missing authorization reference on {unverified}" if unverified else "",
+                ),
+                self._amount_metric(
+                    "Pending Requests",
+                    pending,
+                    "No pending requests",
+                    "blue",
                 ),
                 self._metric(
                     "Expiry Attention",
@@ -1547,15 +1566,15 @@ class DepositHoldOperationsService:
                     "orange",
                 ),
                 self._metric(
-                    "Released This Week",
+                    "Canceled This Week",
                     len(released),
-                    "Released during the last 7 days",
+                    "Marked canceled in the last 7 days",
                     "blue",
                 ),
                 self._metric(
                     "Failed Holds",
                     len(failed),
-                    "Provider failures requiring review",
+                    "Marked failed; review required",
                     "red",
                 ),
             ],
@@ -1642,3 +1661,16 @@ class DepositHoldOperationsService:
             "tone": tone,
             "points": points,
         }
+
+    @classmethod
+    def _amount_metric(cls, label, holds, empty_label, tone, *, note=""):
+        totals, unresolved = _currency_totals(
+            {"currency": hold.money.currency, "cents": hold.money.amount_cents, "count": 1}
+            for hold in holds
+        )
+        caption = "; ".join(part for part in (
+            totals or ("Currency unresolved" if unresolved else empty_label),
+            f"Currency unresolved on {unresolved}" if unresolved and totals else "",
+            note,
+        ) if part)
+        return cls._metric(label, len(holds), caption, tone)
