@@ -51,3 +51,41 @@ Owner approval of exact scope, authorized runtime/backup verification and
 post-release smoke are still required. New provider-backed deposit
 actions, receipt generation and live agent replies are separate scopes.
 No deployment, provider calls, real emails, or runtime changes.
+
+## Supervisor Disposition and Procedure Proposal
+
+Viber accepted the exact-tree local recovery at `db5e2dda99cd5686f3bfe2b8f6556c1c0591a643`.
+Forward migration, record preservation and exercised functional contracts
+passed locally. The fallback pass is bounded to the receipt explanation;
+release scope (G2) and the deployment procedure (G7) remain on hold.
+
+Proposed for design review only: add one explicit migration-capable mode
+to the existing release entrypoint. Reuse the existing manifest, exact
+reviewed application and fallback identities, verified backup receipt,
+artifact verification, runtime adapter, and activation/recovery journal
+where their contracts apply. Leave standard and code-only modes unchanged.
+No new deploy driver, packages, or runtime service.
+
+1. Before activation, verify the approved application and compatible
+   fallback hashes, installed dependencies, backup, and exact database
+   plan (`0033` to `0034_reviewed_quote` only). Abort on scope drift
+   or if all writers cannot be safely quiesced with existing authorized
+   controls. Do not change timer definitions or enablement.
+2. Stage and validate code/bundle, apply the pinned forward migration,
+   collect static, check, activate the existing service and run health
+   plus quote/payment/deposit smoke before advancing the release identity.
+   In this mode do not install packages, sync social apps, run the
+   credential helper, or install or enable the payment scheduler.
+3. The journal must distinguish pre-migration from committed schema change
+   and read the actual schema after an interruption. After 0034 commits,
+   use only a verified compatible application or fix-forward; never
+   auto-restore the backup or reverse the schema. Verify support for the
+   exact schema and recovery scope before declaring health.
+
+For approval, rehearse this actual entrypoint in an isolated environment
+with denied network access and mocked service/transport operations:
+reject missing/mismatched backup and scope, unexpected migrations or
+writer state, dependency or artifact drift; inject interruption before
+and after 0034, static collection or startup failure; prove recovery
+preserves newer records and that skipped operations are never invoked.
+No deployment-driver implementation is authorized by this review.
