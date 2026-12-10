@@ -3,6 +3,11 @@ set -Eeuo pipefail
 
 APP_NAME="MLADIS Booking Platform"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${MLADIS_RELEASE_MODE:-standard}" in
+  standard) ;;
+  code-only-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_code_only_release.sh" local "$@" ;;
+  *) echo "Unsupported MLADIS_RELEASE_MODE; no local runtime changes attempted." >&2; exit 1 ;;
+esac
 APP_DIR="$SCRIPT_DIR/airbnb_agent"
 FRONTEND_DIR="$SCRIPT_DIR/frontend"
 VENV_DIR="$APP_DIR/.venv"

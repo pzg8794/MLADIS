@@ -206,6 +206,12 @@ A deployment is incomplete without this report.
 
 ## Rollback Rule
 
+### Isolated code-only rehearsal
+
+See [ops.release.code_only](../qa/ops.release.code_only.md) for the rehearsal
+entrypoints and verification boundaries. The rehearsal is not a forward
+release or a supported live rollback command.
+
 Every release must have a rollback target.
 
 At minimum, record the previous known-good release tag and commit.

@@ -12,6 +12,9 @@ Run the app from the repository root:
 
 This is the only normal local startup path.
 
+The opt-in [code-only rehearsal](qa/ops.release.code_only.md) never starts,
+stops, reloads, or changes this canonical runtime.
+
 ## Canonical URLs
 
 The launcher creates one Django app instance with two testing URLs:

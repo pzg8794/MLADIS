@@ -2,6 +2,11 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${MLADIS_RELEASE_MODE:-standard}" in
+  standard) ;;
+  code-only-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_code_only_release.sh" vm "$@" ;;
+  *) echo "Unsupported MLADIS_RELEASE_MODE; no deployment attempted." >&2; exit 1 ;;
+esac
 PROJECT_ROOT="$SCRIPT_DIR"
 APP_DIR="$PROJECT_ROOT/airbnb_agent"
 
