@@ -53,6 +53,25 @@ def directory(path, mode):
         raise ReleaseError("writer state directory permissions drifted")
 
 
+def stop_timeout_microseconds(value):
+    """Read a finite seconds/minutes systemctl timespan, not a unit-file expression."""
+    match = re.fullmatch(
+        r"(?:(?P<minutes>[1-9][0-9]{0,11})min(?: (?=[0-9])|$))?"
+        r"(?:(?P<seconds>0|[1-9][0-9]{0,13})(?:\.(?P<fraction>[0-9]{1,6}))?s)?",
+        value,
+    )
+    if not value or not match:
+        return None
+    minutes = int(match["minutes"] or "0")
+    seconds = int(match["seconds"] or "0")
+    if minutes and seconds >= 60:
+        return None
+    fraction = int((match["fraction"] or "").ljust(6, "0"))
+    duration = (60 * minutes + seconds) * 1_000_000 + fraction
+    # UINT64_MAX is systemd's infinity sentinel.
+    return duration if duration < (1 << 64) - 1 else None
+
+
 @dataclass(frozen=True)
 class LinuxWriterControls:
     web: str
@@ -89,12 +108,12 @@ class LinuxWriterControls:
                            "ExecStart", optional=("ExecStop", "ExecStopPost"))
         payment = self.inspect(self.payment, "LoadState", "Slice", "Type", "ExecStart", "ExecCondition", "SuccessAction",
                                optional=("ExecStopPost", "SuccessExitStatus"))
-        timeout = re.fullmatch(r"(\d+)s", web["TimeoutStopUSec"])
+        timeout = stop_timeout_microseconds(web["TimeoutStopUSec"])
         slice_name = self.slice_path.rsplit("/", 1)[1]
         if (web["LoadState"] != "loaded" or payment["LoadState"] != "loaded"
                 or web["Slice"] != slice_name or payment["Slice"] != slice_name
                 or web["KillMode"] != "mixed" or web["KillSignal"] != "15"
-                or not timeout or int(timeout[1]) <= self.graceful_seconds
+                or timeout is None or timeout <= self.graceful_seconds * 1_000_000
                 or not re.search(r"(?:^| )--graceful-timeout " + str(self.graceful_seconds) + r"(?: |$)", web["ExecStart"])
                 or web["ExecStop"] or web["ExecStopPost"]
                 or payment["Type"] != "oneshot" or payment["ExecStopPost"]
