@@ -47,11 +47,12 @@ class AgentInquiryGuidance:
         r"(?:despues|luego) de (?:la cotizacion|la confirmacion|confirm\w*|recibir (?:la |una )?cotizacion)|"
         r"ya (?:pague|me cobraron|autorice)|(?:pago|autorizacion) posterior)\b"
     )
-    _OTHER_QUESTION = re.compile(
-        r"\b(?:also|and|or|y|o|ademas)\s+(?:what|when|where|which|how|can|is|are|"
-        r"que|cuando|donde|cual|como|puedo|hay)\b|"
-        r"\b(?:and|or|y|o|ademas)\s+(?:the |las |los )?(?:quiet hours|house rules|check[ -]in|"
-        r"pets|parking|pool|horario de silencio|reglas|mascotas|estacionamiento|piscina)\b"
+    _COORDINATION = re.compile(r"\b(?:and|or|but|also|y|e|o|pero|ademas)\s+")
+    _PAYMENT_ONLY_TAIL = re.compile(
+        r"(?:charg\w*|authoriz\w*|collect\w*|start|cobr\w*|autoriz\w*|inicia\w*) "
+        r"(?:(?:me|my|your|a|an|the|any|un|una|el|la|mi) )?"
+        r"(?:cards?|payments?|deposits?|checkout|tarjeta|pagos?|deposito)"
+        r"(?: al (?:enviar|presentar|mandar) (?:la |una |mi )?(?:solicitud|consulta|formulario)(?: de reserva)?)?[?.!]*"
     )
     _SUBMISSION_LINK = re.compile(
         r"\b(?:submit\w*|send(?:ing)?|the inquiry (?:charge\w*|authoriz\w*|collect\w*|start\w*)|"
@@ -73,17 +74,19 @@ class AgentInquiryGuidance:
         r"\b(?:charg\w*|authoriz\w*|collect\w*|hold|checkout|"
         r"pay\b|paga(?:n|r|ra)?|cobr\w*|autoriz\w*|retencion)\b"
     )
-    _NON_CONFLICTING = re.compile(
+    _NEGATED_PAYMENT = re.compile(
         r"\b(?:(?:no|never|does not|doesn't|do not|don't|is not|isn't|without)\s+"
         r"(?:pay\w*|charg\w*|deposits?|authorization|authoriz\w*|checkout|collect\w*|start\w*)|"
-        r"no\s+(?:cobra\w*|genera\w*|autoriz\w*|inicia\w*|requiere)|"
-        r"separat\w*|por separado|paso separado)\b"
+        r"no\s+(?:cobra\w*|genera\w*|autoriz\w*|inicia\w*|requiere))\b"
     )
     _LEGACY_DEPOSIT_LABEL = re.compile(
         r"^damage deposit\s*:\s*authorization hold through stripe checkout or paypal\.?$"
     )
     _CLAUSE_BREAK = re.compile(
-        r"(\n+|;\s*|(?<=[.!?])\s+|,\s+(?:and|but|y|pero)\s+)", re.IGNORECASE
+        r"(\n+|;\s*|(?<=[.!?])\s+|,\s+(?:and|but|y|pero)\s+|"
+        r"\s+(?:and|but|y|e|pero)\s+(?=(?:at submission\b|al enviar\b|(?:the |el |la )?(?:initial )?"
+        r"(?:inquiry|(?:booking|reservation) (?:form|request)|form|solicitud|consulta|formulario)\s)))",
+        re.IGNORECASE,
     )
 
     @staticmethod
@@ -121,7 +124,16 @@ class AgentInquiryGuidance:
             cls._SUBMISSION.search(text)
             and (
                 cls._OTHER_PAYMENT.search(text)
-                or (cls._PAYMENT.search(text) and (cls._OTHER_QUESTION.search(text) or text.count("?") > 1))
+                or (
+                    cls._PAYMENT.search(text)
+                    and (
+                        text.count("?") > 1
+                        or any(
+                            not cls._PAYMENT_ONLY_TAIL.fullmatch(text[match.end():])
+                            for match in cls._COORDINATION.finditer(text)
+                        )
+                    )
+                )
             )
         )
 
@@ -163,7 +175,7 @@ class AgentInquiryGuidance:
             cls._PAYMENT.search(text)
             and cls._PAYMENT_ACTION.search(text)
             and cls._SUBMISSION_LINK.search(text)
-            and not (cls._NON_CONFLICTING.search(text) or cls._OTHER_PAYMENT.search(text))
+            and not cls._NEGATED_PAYMENT.search(text)
         )
 
     @classmethod
