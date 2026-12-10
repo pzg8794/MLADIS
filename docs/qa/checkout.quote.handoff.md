@@ -10,3 +10,9 @@
 - Evidence: synthetic-only fixture report in the matching restricted Drive folder. Drive metadata readback verified its parent, named-user permissions, 1494 bytes and SHA-256 `e9c654ff6392fc365eaa7dc0a802ab6810169558716ea554ca516672b9535f6a`. Drive record ID: `18CAc5ibboR8sFHeqNTOz3ZXA-eTYiB3S`.
 
 No production deployment, guest email, or live payment was performed.
+
+## Compatibility With Payment Receipt
+
+The receipt application's diff from shared base `085961d4` to `934fc1ad5743c614bed0bfd9a9ceba533bd63254` applied cleanly to a disposable archive of quote application revision `8840ac3d4c57ccdc5d6100b262eec78d67053e52`. All 397 isolated bookings and operations tests passed with Django check, migration drift and collectstatic. This was a compatibility check, not a branch merge or approved release.
+
+Restricted Drive evidence: `1EEtq7jq1r2c6bUqUoFr30mWzEq8dQ2et` (610 bytes, SHA-256 `6df6d121bf7067f6cd51c76cb474cd688960593db4bf6d27037c197cd01e5926`; parent and named-user permissions verified).
