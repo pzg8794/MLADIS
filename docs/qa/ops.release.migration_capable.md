@@ -695,3 +695,31 @@ and exact protected Drive metadata. Production observations are
 worker-attested. Complete writer attribution remains blocked;
 effective production binding, actual fencing, fresh backup and
 release are still on hold. No operational action authorized.
+
+## Remaining Writer Attribution (Read Only)
+
+After `2a8348e`, Viber cleared only existing authorized
+sources. Release 11 was stable during the December 10, 6:24 p.m.
+ET unprivileged readback. This checkpoint did not repeat service
+binding tests or scan arbitrary processes.
+
+| Class | Disposition |
+| --- | --- |
+| Direct operator writes | **Verified capability, not execution.** The existing SSH operator is the web service user and can write SQLite, its parent directory, and media. Caddy and the payment service's admission check do not govern direct operator commands. Actual admission and work completion for this class are unverified. |
+| Privileged and other-user schedules | **Blocked.** No usable privileged export or owner attestation was found in the feature records. No other-user linger marker was visible, but that does not cover login-activated managers, root/other-user crontabs or queues. No elevation. |
+| Repository automation | **No writer identified in the inspected surfaces.** Four pinned source submodules had no workflow files or registered Actions workflows. The MLADIS root repo returned zero active repository-managed hooks and zero repository-visible self-hosted runners. This is not an external integration inventory. |
+| Airbnb responder heartbeat | **Historical writer-capable path; current target unverified.** Its documented direct Django draft path writes a conversation to the configured database, and the authorization path writes a private ledger. No exact local automation manifest match or visible connected task matched. Current schedule, executing host and database/ledger binding are unknown. |
+| Cloud and other external automation | **Blocked.** The configured Cloud CLI required reauthentication for the read-only service list. The existing browser session did not reach the inventory; no account switch or onboarding. No zero-job claim. |
+
+Next evidence: an authorized sanitized privileged inventory or
+owner attestation, including launch rights and actual scheduling
+coverage; project automation inventory; and the responder's
+authoritative current state and targets. Each verified writer
+still needs a control for new admission and proof of completion.
+G7c remains blocked for full attribution, and actual fencing,
+G10c and G11/G12 remain on hold.
+
+[Protected attribution evidence](https://drive.google.com/file/d/178dhqQ6jtfgoRIAlHK9shEqeHcdlDQlP/view):
+`3906` bytes, SHA-256 `4d891706f5066effd519b5d4239f58123f4269f93090f041803c59a636154f72`.
+Verified parent, byte length, checksum and matching named-user
+ACL. No production, schedule, permission or deployment changes.
