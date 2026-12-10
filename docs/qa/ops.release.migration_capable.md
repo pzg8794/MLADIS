@@ -378,3 +378,17 @@ claim that those programs share a lock: a later authorized check must
 account for already-admitted work, reload/boot order, marker visibility,
 uncontrolled writers, and exact effective service behavior. Production
 actual drain G7c and release-time backup G10c remain HOLD.
+
+### Evidence Readback
+
+Rehearsal and design revision: `1556a250527d1ec6ba28e91291a9ff5952bcb8f5`.
+Scoped run: 21 migration rehearsal, 25 code-only, and 4 runtime-readback
+tests passed. The rehearsal check covered retryable HTTP 503, active and
+already-admitted writer drain, retained admission through interruption
+and recovery, and explicit reopen plus synthetic replay. No live
+controls were tested. Temporary fixtures were removed.
+
+[Protected rehearsal evidence](https://drive.google.com/file/d/1XcNAr_ZF1LRe74kIPlcJdFBoFZrF5lA_/view):
+`1738` bytes, SHA-256 `ee8a2c2a744e7590606605ea70640cad0cf1f00f1903d985b56c549e159f817e`.
+Read back exact parent, byte count, checksum and matching named-user-only
+permissions. No sharing changes.
