@@ -159,7 +159,7 @@ CADDY
     systemctl daemon-reload
     runuser -u nobody -- env HOME="$root/data" "$caddy" validate --config "$root/Caddyfile" --adapter caddyfile
     systemctl start "$probe" "$web" "$edge"
-    ip netns exec "$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
+    nsenter --net="/run/netns/$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
         "$root" "$id" "$condition"
     exit
 fi

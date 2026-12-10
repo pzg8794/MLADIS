@@ -152,8 +152,11 @@ def main(root, name, condition):
     assert json.loads(resumed.record.read_bytes())["phase"] == "opening"
 
     def private_health():
-        return run("curl", "--noproxy", "*", "-fsS", "--max-time", "2",
-                   "http://127.0.0.1:18082/") == "fixture response"
+        try:
+            return run("curl", "--noproxy", "*", "-fsS", "--max-time", "2",
+                       "http://127.0.0.1:18082/") == "fixture response"
+        except ReleaseError:
+            return False
 
     eventually(private_health)
     fresh, _, _ = build(root, name, condition)
