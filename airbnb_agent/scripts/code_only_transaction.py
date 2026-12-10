@@ -98,8 +98,14 @@ def changeable(name):
 
 class Transaction:
     IDENTITY = ".mladis-release-identity.json"
+    ACTIONS = frozenset({"forward", "rollback", "recover"})
+    IDENTITY_SIDES = ("base", "target")
 
     def __init__(self, app, plan, adapter):
+        self.configure(app, plan, adapter)
+        self.validate_delta()
+
+    def configure(self, app, plan, adapter):
         self.app = Path(app)
         if not self.app.is_absolute() or self.app.resolve(strict=True) != self.app or self.app.name != "airbnb_agent":
             raise ReleaseError("runtime path must be the canonical nonsymlink app directory")
@@ -109,6 +115,9 @@ class Transaction:
         self.identity = self.app / self.IDENTITY
         self.journal = self.state / "pending.json"
         self.plan_sha = digest(json_bytes(plan))
+
+    def validate_delta(self):
+        plan = self.plan
         if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
             raise ReleaseError("invalid release delta")
         if any(not changeable(name) for name in plan["delta"]):
@@ -144,7 +153,7 @@ class Transaction:
             return None, None, "base"
         content = self.identity.read_bytes()
         data = json.loads(content)
-        for side in ("base", "target"):
+        for side in self.IDENTITY_SIDES:
             if (data.get("commit_sha") == self.plan[f"{side}_sha"]
                     and data.get("release") == self.plan[f"{side}_tag"]):
                 return encoded(content), state[1], side
@@ -199,8 +208,8 @@ class Transaction:
                 remove(path)
 
     def run(self, action):
-        if action not in {"forward", "rollback", "recover"}:
-            raise ReleaseError("unknown code-only action")
+        if action not in self.ACTIONS:
+            raise ReleaseError("unknown release action")
         self.state.mkdir(mode=0o700, exist_ok=True)
         stat_result = self.state.lstat()
         if (not stat.S_ISDIR(stat_result.st_mode) or stat_result.st_uid != os.getuid()

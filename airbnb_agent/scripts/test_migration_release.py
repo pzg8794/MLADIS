@@ -1,0 +1,321 @@
+"""Run via MLADIS_RELEASE_MODE=migration-rehearsal; no live adapter exists."""
+
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from code_only_transaction import ReleaseError, digest, file_state, json_bytes
+from migration_release import BASE, CANDIDATE, MigrationTransaction, ReleaseArtifacts, SQLiteMigrationState
+from migration_rehearsal_runtime import RehearsalRuntime
+from rehearse_code_only_release import verify_sandbox
+from test_code_only_release import backup_fixture
+
+
+ROOT = Path(sys.argv[1]).resolve()
+SCRATCH = Path(sys.argv[2]).resolve()
+
+SYNTHETIC_RECORDS = """
+import json
+from datetime import timedelta
+import django
+django.setup()
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from bookings.models import (
+    BookingInquiry, BookableItem, BookingCategory, CustomerProfile, DamageDeposit, DepositStatus,
+    Invoice, ReservationPaymentHold, SiteSettings,
+)
+
+operation = __import__("sys").argv[1]
+email = "migration-fixture@example.invalid"
+staff = get_user_model().objects.create_user("fixture-staff", is_staff=True) if operation == "seed-records" else get_user_model().objects.get(username="fixture-staff")
+profile, _ = CustomerProfile.objects.get_or_create(user=staff, defaults={"name": "Fixture", "email": email})
+stay, _ = BookableItem.objects.get_or_create(slug="fixture-stay", defaults={
+    "name": "Synthetic stay", "category": BookingCategory.STAY, "is_active": True, "max_guests": 7,
+})
+date = timezone.localdate() + timedelta(days=21 if operation == "seed-records" else 28)
+booking = BookingInquiry.objects.create(
+    item=stay, user=staff, customer_profile=profile, guest_name="Fixture", email=email,
+    check_in=date, check_out=date + timedelta(days=2), guests=2,
+)
+if operation == "post-migration-records":
+    from bookings.reviewed_quotes import ReviewedQuoteService
+    booking = ReviewedQuoteService.issue(
+        booking, user=staff, stay_cents=17825, note="Synthetic reviewed terms",
+        review_key=ReviewedQuoteService.review_key(booking, SiteSettings.current()),
+    )
+for model in (DamageDeposit, ReservationPaymentHold):
+    model.objects.create(inquiry=booking, item=stay, guest_name="Fixture", email=email,
+                         amount_cents=17825, status=DepositStatus.CHECKOUT_CREATED)
+Invoice.objects.create(inquiry=booking, customer_profile=profile, recipient_name="Fixture",
+                       recipient_email=email, total_cents=17825)
+"""
+
+
+def seed_sources(side, app, artifacts):
+    for name, (content, mode) in artifacts.files[side].items():
+        path = app / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        path.chmod(mode)
+
+
+def records(path):
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        return {
+            name: db.execute(f"SELECT * FROM bookings_{name} ORDER BY id").fetchall()
+            for name in ("bookinginquiry", "customerprofile", "damagedeposit", "reservationpaymenthold", "invoice")
+        }
+
+
+class MigrationRehearsal(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.artifacts = ReleaseArtifacts(ROOT)
+        path = SCRATCH / "baseline"
+        path.mkdir()
+        cls.seeded = path / "airbnb_agent"
+        seed_sources("base", cls.seeded, cls.artifacts)
+        runtime = RehearsalRuntime(path, cls.seeded, "")
+        runtime.spawn("seed")
+        runtime.spawn("seed-records", code=SYNTHETIC_RECORDS)
+
+    def setUp(self):
+        item = tempfile.TemporaryDirectory(prefix="fixture-", dir=SCRATCH)
+        self.addCleanup(item.cleanup)
+        self.scratch = Path(item.name)
+        self.app = self.scratch / "airbnb_agent"
+        shutil.copytree(self.seeded, self.app)
+        self.database = self.app / "db.sqlite3"
+        self.schema = SQLiteMigrationState(self.database)
+        self.gate = self.scratch / "writers.lock"
+        self.gate.touch(mode=0o600)
+        self.identity = self.app / MigrationTransaction.IDENTITY
+        self.starting = records(self.database)
+        self.protected = {}
+        for name, data in ((".env", b"# synthetic runtime marker\n"), ("media/preserve", b"fixture media")):
+            path = self.app / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(data)
+            self.protected[path] = file_state(path)
+        self.identity.write_bytes(json_bytes({"commit_sha": BASE, "release": "rehearsal/base"}))
+        self.capture = self.make_backup("base")
+
+    def tearDown(self):
+        self.assertEqual({path: file_state(path) for path in self.protected}, self.protected)
+
+    def make_backup(self, side):
+        p = backup_fixture(self.app, self.artifacts.plan[f"{side}_sha"], self.artifacts.plan[f"{side}_tag"])
+        return str(p)
+
+    def tx(self, **options):
+        return MigrationTransaction(self.artifacts, RehearsalRuntime(self.scratch, self.app, self.capture, **options))
+
+    def assert_state(self, side, schema):
+        tx = self.tx()
+        tx.verify(side)
+        self.assertEqual(json.loads(self.identity.read_text())["commit_sha"], self.artifacts.plan[f"{side}_sha"])
+        self.assertEqual(self.schema.schema(self.schema.database_id()), schema)
+        self.assertFalse(tx.journal.exists())
+
+    def crash(self, checkpoint):
+        result = subprocess.run(
+            [sys.executable, "-B", __file__, str(ROOT), str(SCRATCH), str(self.scratch), self.capture, checkpoint],
+            capture_output=True, timeout=75,
+        )
+        self.assertEqual(result.returncode, 85, result.stderr.decode())
+        self.assertTrue(self.tx().journal.is_file())
+
+    def test_forward_exact_bundle_and_rollback_preserve_post_migration_records(self):
+        tx = self.tx()
+        tx.run("forward")
+        self.assert_state("target", "0034")
+        upgraded = records(self.database)
+        for table, rows in self.starting.items():
+            if table == "bookinginquiry":
+                self.assertEqual([row[:-1] for row in upgraded[table]], rows)
+            else:
+                self.assertEqual(upgraded[table], rows)
+        tx.adapter.spawn("post-migration-records", code=SYNTHETIC_RECORDS)
+        quote_state = records(self.database)
+        self.assertTrue(any("Synthetic reviewed terms" in str(row[-1]) for row in quote_state["bookinginquiry"]))
+        self.capture = self.make_backup("target")
+        self.tx().run("rollback")
+        self.assert_state("fallback", "0034")
+        self.assertEqual(records(self.database), quote_state)
+        self.capture = self.make_backup("fallback")
+        self.tx().run("forward")
+        self.assert_state("target", "0034")
+        self.assertEqual(records(self.database), quote_state)
+
+    def test_process_exit_before_migration_recovers_baseline(self):
+        self.crash("before-migration")
+        self.assertEqual(self.schema.schema(self.schema.database_id()), "0033")
+        with self.assertRaisesRegex(ReleaseError, "requires recover"):
+            self.tx().run("forward")
+        self.tx().run("recover")
+        self.assert_state("base", "0033")
+        self.assertEqual(records(self.database), self.starting)
+
+    def test_process_exit_after_migration_uses_compatible_fallback(self):
+        self.crash("after-migration")
+        self.assertEqual(self.schema.schema(self.schema.database_id()), "0034")
+        upgraded = records(self.database)
+        self.tx().run("recover")
+        self.assert_state("fallback", "0034")
+        self.assertEqual(records(self.database), upgraded)
+
+    def test_process_exit_after_identity_write_is_idempotently_recoverable(self):
+        self.crash("identity-written")
+        self.assertEqual(json.loads(self.identity.read_text())["commit_sha"], CANDIDATE)
+        self.tx().run("recover")
+        self.assert_state("fallback", "0034")
+        with self.assertRaisesRegex(ReleaseError, "no migration release to recover"):
+            self.tx().run("recover")
+
+    def test_failed_recovery_keeps_journal_and_retries_without_losing_records(self):
+        self.crash("after-migration")
+        upgraded = records(self.database)
+        with self.assertRaisesRegex(ReleaseError, "failed health"):
+            self.tx(failure="fallback-health").run("recover")
+        self.assertTrue(self.tx().journal.is_file())
+        self.assertEqual(records(self.database), upgraded)
+        self.tx().run("recover")
+        self.assert_state("fallback", "0034")
+        self.assertEqual(records(self.database), upgraded)
+
+    def test_recovery_cannot_use_another_release_plan(self):
+        self.crash("after-migration")
+        tx = self.tx()
+        saved = tx.journal.read_bytes()
+        record = json.loads(saved)
+        record["plan_sha256"] = "0" * 64
+        tx.journal.write_bytes(json_bytes(record))
+        with self.assertRaisesRegex(ReleaseError, "original migration plan"):
+            tx.run("recover")
+        self.assertTrue(tx.journal.exists())
+        tx.journal.write_bytes(saved)
+        self.tx().run("recover")
+        self.assert_state("fallback", "0034")
+
+    def test_recovery_cannot_silently_operate_on_a_replaced_sqlite_file(self):
+        self.crash("after-migration")
+        old_database = self.scratch / "renamed-fixture.sqlite3"
+        self.database.rename(old_database)
+        shutil.copyfile(old_database, self.database)
+        with self.assertRaisesRegex(ReleaseError, "file identity changed"):
+            self.tx().run("recover")
+        self.assertTrue(self.tx().journal.exists())
+        old_database.replace(self.database)
+        self.tx().run("recover")
+        self.assert_state("fallback", "0034")
+
+    def test_writer_gate_rejects_ongoing_coordinated_writer(self):
+        with self.tx().adapter.quiesced():
+            with self.assertRaisesRegex(ReleaseError, "writers are not quiesced"):
+                self.tx().run("forward")
+        self.assert_state("base", "0033")
+
+    def test_orphaned_migration_child_retains_writer_gate(self):
+        # Use a real child with the same inherited descriptor used by Django.
+        command = """
+import fcntl, os, subprocess, sys
+fd = os.open(sys.argv[1], os.O_RDWR)
+fcntl.flock(fd, fcntl.LOCK_EX)
+with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=True); sys.stdin.read()"],
+                      pass_fds=(fd,)) as child:
+    os._exit(0)
+"""
+        with subprocess.Popen(
+            [sys.executable, "-B", "-c", command, str(self.gate)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        ) as parent:
+            self.assertEqual(parent.stdout.readline().strip(), "ready")
+            self.assertEqual(parent.wait(timeout=10), 0)
+            with self.assertRaisesRegex(ReleaseError, "writers are not quiesced"):
+                self.tx().run("forward")
+            parent.stdin.close()
+            self.assertEqual(parent.stdout.read(), "")
+        self.assert_state("base", "0033")
+
+    def test_sqlite_active_writer_rejects_even_with_free_coordinator(self):
+        with closing(sqlite3.connect(self.database)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            with self.assertRaisesRegex(ReleaseError, "SQLite is busy"):
+                self.tx().run("forward")
+        self.assert_state("base", "0033")
+
+    def test_exact_schema_and_reviewed_artifact_gate(self):
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT INTO django_migrations(app, name, applied) VALUES ('bookings', '9999_fixture', '2026-01-01')")
+        with self.assertRaisesRegex(ReleaseError, "isolated Django plan failed"):
+            self.tx().run("forward")
+        self.assert_state("base", "0033")
+        path = self.app / "bookings/models.py"
+        path.write_bytes(path.read_bytes() + b"\n# unexpected fixture mutation\n")
+        with self.assertRaisesRegex(ReleaseError, "unexpected source"):
+            self.tx().run("forward")
+
+    def test_pair_of_migration_history_and_columns_must_agree(self):
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("ALTER TABLE bookings_bookinginquiry ADD COLUMN reviewed_quote TEXT")
+        with self.assertRaisesRegex(ReleaseError, "quote column disagree"):
+            self.tx().run("forward")
+        self.assertFalse(self.tx().journal.exists())
+
+    def test_missing_and_mismatched_backups_stop_before_migration(self):
+        path = Path(self.capture)
+        receipt = json.loads(path.read_bytes())
+        receipt["sha256"] = "0" * 64
+        path.write_bytes(json_bytes(receipt))
+        with self.assertRaisesRegex(ReleaseError, "backup digest"):
+            self.tx().run("forward")
+        self.capture = str(path.with_name("missing-fixture.json"))
+        with self.assertRaises(FileNotFoundError):
+            self.tx().run("forward")
+        self.assert_state("base", "0033")
+
+    def test_static_or_startup_failure_recovers_without_unsafe_commands(self):
+        for failure in ("static", "target-health"):
+            with self.subTest(failure=failure):
+                if failure == "target-health":
+                    self.capture = self.make_backup("fallback")
+                calls = []
+                tx = self.tx(failure=failure)
+                original = tx.adapter.spawn
+
+                def trace(operation, **kwargs):
+                    calls.append(operation)
+                    return original(operation, **kwargs)
+
+                with patch.object(tx.adapter, "spawn", side_effect=trace):
+                    with self.assertRaisesRegex(ReleaseError, "failed health|static collection"):
+                        tx.run("forward")
+                self.assert_state("fallback", "0034")
+                self.assertEqual(calls, ["plan", "migrate", "plan", "prepare", "health"] if failure == "static"
+                                 else ["plan", "prepare", "plan", "prepare", "health"])
+
+
+if __name__ == "__main__":
+    verify_sandbox(SCRATCH, ROOT)
+    if len(sys.argv) == 6:
+        _, _, _, fixture, capture, checkpoint = sys.argv
+        path = Path(fixture)
+        if path.parent != SCRATCH or not path.name.startswith("fixture-") or path.resolve() != path:
+            raise SystemExit("fixture must be inside the rehearsal sandbox")
+        adapter = RehearsalRuntime(path, path / "airbnb_agent", capture, interrupt=checkpoint)
+        MigrationTransaction(ReleaseArtifacts(ROOT), adapter).run("forward")
+        raise SystemExit("expected interruption was not triggered")
+    if len(sys.argv) != 3:
+        raise SystemExit("migration rehearsal does not accept a runtime target")
+    unittest.main(argv=[sys.argv[0]], verbosity=2)
