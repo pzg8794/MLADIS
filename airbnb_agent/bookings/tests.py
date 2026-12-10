@@ -42,6 +42,7 @@ from .airbnb_reservation_lake import (
     AirbnbReservationSnapshotWriter,
 )
 from .data_lake import MLADISDataLakeExporter
+from .provider_test_fixtures import completed_openai_response
 from .interaction_lake import AnonymousInteractionLakeWriter
 from .forms import BookingInquiryForm
 from .guest_services import GuestService
@@ -1314,7 +1315,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="Yes, I can help with those dates.", id="resp_test")
+                return completed_openai_response("Yes, I can help with those dates.", response_id="resp_test")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1486,7 +1487,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="G-101 works well for that group size.", id="resp_follow_up")
+                return completed_openai_response("G-101 works well for that group size.", response_id="resp_follow_up")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1512,7 +1513,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="I can help.", id="resp_inline")
+                return completed_openai_response("I can help.", response_id="resp_inline")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1546,7 +1547,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="I can help.", id="resp_github")
+                return completed_openai_response("I can help.", response_id="resp_github")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)

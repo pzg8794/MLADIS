@@ -656,6 +656,17 @@ class AgentResponse:
 
 
 @dataclass(frozen=True)
+class _OpenAIReply:
+    text: str
+    response_id: str
+    provider_model: str
+
+
+class _OpenAIReplyRejected(Exception):
+    """An internal, fixed reason code; never contains provider diagnostics."""
+
+
+@dataclass(frozen=True)
 class DepositCheckoutResult:
     success: bool
     message: str
@@ -1682,27 +1693,25 @@ class BookingAgentService:
             reply = self._setup_reply(item)
             metadata["agent_mode"] = "setup"
         else:
+            metadata["requested_model"] = self.model
             try:
-                reply, response_id = self._openai_reply(request, item)
-            except Exception as error:  # The public endpoint should degrade instead of failing hard.
+                provider_reply = self._openai_reply(request, item)
+            except _OpenAIReplyRejected as rejected:
                 reply = self._fallback_reply(item)
-                metadata.update(
-                    {
-                        "agent_mode": "fallback",
-                        "model": self.model,
-                        "error": str(error)[:500],
-                    }
-                )
+                metadata.update(agent_mode="fallback", fallback_reason=rejected.args[0])
+            except Exception:
+                reply = self._fallback_reply(item)
+                metadata.update(agent_mode="fallback", fallback_reason="provider_exception")
             else:
+                reply = provider_reply.text
                 metadata.update(
-                    {
-                        "agent_mode": "openai",
-                        "model": self.model,
-                        "openai_response_id": response_id,
-                    }
+                    agent_mode="openai",
+                    provider_model=provider_reply.provider_model,
+                    openai_response_id=provider_reply.response_id,
                 )
 
-        reply = self._format_reply(reply)
+        if metadata["agent_mode"] != "openai":
+            reply = self._format_reply(reply)
         conversation = AgentConversation.objects.create(
             user_id=request.user_id,
             session_id=request.session_id,
@@ -1779,7 +1788,7 @@ class BookingAgentService:
             "3) Submit the request and complete the refundable $200 authorization hold; MLADIS confirms availability by email."
         )
 
-    def _openai_reply(self, request, item):
+    def _openai_reply(self, request, item) -> _OpenAIReply:
         client = self.client or _build_openai_client(self.api_key)
         response = client.responses.create(
             model=self.model,
@@ -1787,10 +1796,23 @@ class BookingAgentService:
             input=self._prompt(request, item),
             max_output_tokens=280,
         )
-        reply = self._response_text(response).strip()
-        if not reply:
-            reply = self._fallback_reply(item)
-        return reply, getattr(response, "id", "")
+        status = getattr(response, "status", None)
+        if status in ("failed", "cancelled") or getattr(response, "error", None) is not None:
+            raise _OpenAIReplyRejected("provider_failed")
+        if status in ("incomplete", "in_progress", "queued") or getattr(response, "incomplete_details", None) is not None:
+            raise _OpenAIReplyRejected("provider_incomplete")
+        if status != "completed" or getattr(response, "object", None) != "response":
+            raise _OpenAIReplyRejected("provider_malformed_response")
+        response_id = getattr(response, "id", None)
+        provider_model = getattr(response, "model", None)
+        if (
+            not isinstance(response_id, str)
+            or not re.fullmatch(r"resp_[A-Za-z0-9_-]{1,251}", response_id)
+            or not isinstance(provider_model, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}", provider_model)
+        ):
+            raise _OpenAIReplyRejected("provider_missing_or_invalid_provenance")
+        return _OpenAIReply(self._response_text(response), response_id, provider_model)
 
     def _instructions(self):
         return (
@@ -1938,16 +1960,36 @@ class BookingAgentService:
         return "\n".join(lines)
 
     def _response_text(self, response):
-        output_text = getattr(response, "output_text", "")
-        if output_text:
-            return output_text
+        output = getattr(response, "output", None)
+        if not isinstance(output, list):
+            raise _OpenAIReplyRejected("provider_malformed_response")
         chunks = []
-        for item in getattr(response, "output", []) or []:
-            for content in getattr(item, "content", []) or []:
-                text = getattr(content, "text", "")
-                if text:
-                    chunks.append(text)
-        return "\n".join(chunks)
+        refused = False
+        for item in output:
+            if getattr(item, "type", None) != "message":
+                continue
+            if getattr(item, "role", None) != "assistant":
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            if getattr(item, "status", None) != "completed":
+                raise _OpenAIReplyRejected("provider_incomplete")
+            if getattr(item, "phase", None) == "commentary":
+                continue
+            parts = getattr(item, "content", None)
+            if not isinstance(parts, list):
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            for part in parts:
+                kind = getattr(part, "type", None)
+                if kind == "refusal":
+                    refused = True
+                elif kind == "output_text" and isinstance(getattr(part, "text", None), str):
+                    chunks.append(part.text)
+                else:
+                    raise _OpenAIReplyRejected("provider_malformed_response")
+
+        reply = self._format_reply("".join(chunks))
+        if not any(char.isalnum() for char in reply):
+            raise _OpenAIReplyRejected("provider_refusal" if refused else "provider_empty_reply")
+        return reply
 
 
 class QuestionAnalyticsService:
