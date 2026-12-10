@@ -68,18 +68,22 @@ class LinuxWriterControls:
                 or self.graceful_seconds <= 0):
             raise ReleaseError("explicit reviewed service and ingress bindings are required")
 
-    def inspect(self, unit, *properties):
+    def inspect(self, unit, *properties, optional=()):
+        properties = (*properties, *optional)
         output = run("systemctl", "show", "--all", *[f"--property={key}" for key in properties], unit)
         values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+        # systemctl omits unset arrays even with --all, unlike scalar properties.
+        for key in optional:
+            values.setdefault(key, "")
         if values.keys() != set(properties):
             raise ReleaseError("incomplete systemd unit observation: " + ", ".join(sorted(set(properties) - values.keys())))
         return values
 
     def validate(self):
         web = self.inspect(self.web, "LoadState", "KillMode", "KillSignal", "TimeoutStopUSec",
-                           "ExecStop", "ExecStopPost", "ExecStart")
-        payment = self.inspect(self.payment, "LoadState", "Type", "ExecCondition", "ExecStopPost",
-                               "SuccessExitStatus", "SuccessAction")
+                           "ExecStart", optional=("ExecStop", "ExecStopPost"))
+        payment = self.inspect(self.payment, "LoadState", "Type", "ExecCondition", "SuccessAction",
+                               optional=("ExecStopPost", "SuccessExitStatus"))
         timeout = re.fullmatch(r"(\d+)s", web["TimeoutStopUSec"])
         expression = "{ path=" + self.payment_condition[0] + " ; argv[]=" + " ".join(self.payment_condition) + " ;"
         if (web["LoadState"] != "loaded" or payment["LoadState"] != "loaded"
