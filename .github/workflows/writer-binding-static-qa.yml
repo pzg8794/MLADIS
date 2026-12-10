@@ -1,0 +1,112 @@
+name: Offline writer binding verification
+
+on:
+  push:
+    branches: [review/migration-capable-release]
+    paths:
+      - .github/workflows/writer-binding-static-qa.yml
+      - docs/qa/ops.release.migration_capable.bindings.md
+
+permissions:
+  contents: read
+
+jobs:
+  bookworm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact draft fragments without loading services
+        shell: bash
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          docker run --rm -i --volume "$PWD:/source:ro" debian:12 bash -se <<'BOOKWORM'
+          scratch="$(mktemp -d /tmp/mladis-static.XXXXXXXX)"
+          trap 'rm -r -- "$scratch"; test ! -e "$scratch" && echo "PASS: scratch removed"' EXIT
+          export HOME="$scratch" LC_ALL=C
+          apt-get -o Acquire::Retries=1 update -qq
+          # Download and unpack only. Do not configure or start any of these packages.
+          apt-get -qq --download-only --no-install-recommends -y install caddy systemd python3
+          for package in /var/cache/apt/archives/*.deb; do
+            dpkg-deb -x "$package" "$scratch/root"
+          done
+          export LD_LIBRARY_PATH="$scratch/root/usr/lib/x86_64-linux-gnu/systemd:$scratch/root/lib/x86_64-linux-gnu:$scratch/root/usr/lib/x86_64-linux-gnu"
+          export PYTHONHOME="$scratch/root/usr"
+          caddy="$scratch/root/usr/bin/caddy"
+          analyze="$scratch/root/usr/bin/systemd-analyze"
+          python="$scratch/root/usr/bin/python3"
+          "$caddy" version | tee "$scratch/caddy-version"
+          grep -Eq '^v?2\.6\.2([[:space:]]|$)' "$scratch/caddy-version"
+          "$analyze" --version | tee "$scratch/systemd-version"
+          grep -Eq '^systemd 252([[:space:]]|$)' "$scratch/systemd-version"
+          "$python" -IB - "$scratch" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          scratch = Path(sys.argv[1])
+          packet = Path("/source/docs/qa/ops.release.migration_capable.bindings.md").read_text()
+          (scratch / "Caddyfile").write_text(re.search(r"```caddy\n(.*?)```", packet, re.S)[1])
+          units = scratch / "units"
+          units.mkdir()
+          for name in ("caddy", "web", "payment"):
+              dropins = units / f"{name}.service.d"
+              dropins.mkdir()
+              (units / f"{name}.service").write_text(
+                  "[Unit]\nDefaultDependencies=no\n[Service]\nExecStart=/usr/bin/true\n"
+              )
+          files = {
+              "admission-probe.service": units / "admission-probe.service",
+              "caddy-probe-order.conf": units / "caddy.service.d" / "order.conf",
+              "web-drain.conf": units / "web.service.d" / "drain.conf",
+              "payment-drain.conf": units / "payment.service.d" / "drain.conf",
+          }
+          for name, path in files.items():
+              matches = re.findall(rf"```ini {re.escape(name)}\n(.*?)```", packet, re.S)
+              assert len(matches) == 1, name
+              path.write_text(matches[0])
+          PY
+          mkdir -p /usr/bin
+          ln -s "$python" /usr/bin/python3
+          units="$scratch/units"
+          SYSTEMD_UNIT_PATH="$units:$scratch/root/lib/systemd/system:$scratch/root/usr/lib/systemd/system" \
+            "$analyze" verify --man=no "$units/"*.service
+          "$caddy" adapt --adapter caddyfile --config "$scratch/Caddyfile" --validate > "$scratch/caddy.json"
+          "$python" -IB - "$scratch/caddy.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          data = json.loads(Path(sys.argv[1]).read_text())
+          def find_routes(node):
+              if isinstance(node, dict):
+                  if "handle" in node:
+                      yield node["handle"]
+                  for value in node.values():
+                      yield from find_routes(value)
+              elif isinstance(node, list):
+                  for value in node:
+                      yield from find_routes(value)
+
+          for handlers in find_routes(data):
+              proxies = [item for item in handlers if item["handler"] == "reverse_proxy"]
+              dials = [item["upstreams"][0]["dial"] for item in proxies]
+              if dials == ["127.0.0.1:18183", "127.0.0.1:18082"]:
+                  gate = proxies[0]
+                  break
+          else:
+              raise AssertionError("Admission checker is not ordered before the app proxy")
+          request = gate["headers"]["request"]
+          # Caddy can remove a configured default header at adaptation time.
+          assert {"Authorization", "Cookie", "Stripe-Signature"} <= set(request["delete"])
+          assert "X-Forwarded-Uri" not in request.get("set", {})
+          assert gate["rewrite"]["uri"] == "/admission"
+          assert any(
+              item.get("handler") == "static_response" and str(item.get("status_code")) == "503"
+              for handlers in find_routes(data) for item in handlers
+          )
+          print("PASS: ordered, sanitized Caddy precheck and maintenance error route")
+          PY
+          BOOKWORM
