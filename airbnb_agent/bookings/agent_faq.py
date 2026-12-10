@@ -4,6 +4,8 @@ from decimal import Decimal
 
 from django.db import OperationalError, ProgrammingError, connection
 
+from .agent_inquiry_guidance import AgentInquiryGuidance
+
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
@@ -31,20 +33,27 @@ class LocalAgentFAQService:
     def match(self, message, item=None):
         normalized_message = self._normalize(message)
         message_tokens = self._tokens(normalized_message)
-        if len(message_tokens) < 2:
+        inquiry_payment = AgentInquiryGuidance.is_inquiry_payment_question(message)
+        if len(message_tokens) < 2 and not inquiry_payment:
             return None
 
         rows = self._fetch_rows(item=item)
         best = None
         for row in rows:
+            category = row["category"] or "general"
+            if inquiry_payment and category not in {"deposit", "payment"}:
+                continue
             score = self._score(normalized_message, message_tokens, row)
             min_score = Decimal(str(row["min_score"] or "0.55"))
-            if score < min_score:
+            if not inquiry_payment and score < min_score:
                 continue
+            answer = row["answer"]
+            if inquiry_payment or AgentInquiryGuidance.should_project_faq(category, row["question"], answer):
+                answer = AgentInquiryGuidance.policy(message)
             match = AgentFAQMatch(
                 id=row["id"],
-                answer=row["answer"],
-                category=row["category"] or "general",
+                answer=answer,
+                category=category,
                 score=score,
             )
             if best is None or (match.score, row["priority"]) > (best.score, best_priority):

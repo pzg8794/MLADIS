@@ -1332,8 +1332,9 @@ class AgentAPITests(TestCase):
         self.assertEqual(response.reply, "Yes, I can help with those dates.")
         self.assertEqual(fake_responses.kwargs["model"], "gpt-5.4-nano")
         self.assertEqual(fake_responses.kwargs["max_output_tokens"], 280)
-        self.assertIn("admin-confirmed", fake_responses.kwargs["instructions"])
-        self.assertIn("secure deposit-hold step", fake_responses.kwargs["instructions"])
+        self.assertIn("authoritative inquiry policy", fake_responses.kwargs["instructions"])
+        self.assertIn("does not charge or authorize a payment", fake_responses.kwargs["instructions"])
+        self.assertNotIn("secure deposit-hold step", fake_responses.kwargs["instructions"])
         self.assertIn("same language as the guest", fake_responses.kwargs["instructions"])
         self.assertIn("under 120 words", fake_responses.kwargs["instructions"])
         self.assertIn("only for the minimum details", fake_responses.kwargs["instructions"])
@@ -1348,7 +1349,7 @@ class AgentAPITests(TestCase):
         self.assertIn("Repository-backed guest knowledge", fake_responses.kwargs["input"])
         self.assertIn("Admin and external knowledge sources", fake_responses.kwargs["input"])
         self.assertIn(
-            "Submitting an inquiry or deposit request does not guarantee a reservation until MLADIS confirms availability and booking terms.",
+            "An inquiry does not confirm a reservation.",
             fake_responses.kwargs["input"],
         )
         self.assertIn(
@@ -1368,7 +1369,7 @@ class AgentAPITests(TestCase):
         )
 
         self.assertTrue(response.reply.startswith("Next step\n"))
-        self.assertIn("1) Confirm Test Stay", response.reply)
+        self.assertIn("1) Choose Test Stay", response.reply)
         self.assertIn("3) Submit the request", response.reply)
         self.assertLessEqual(len(response.reply.split()), 90)
 

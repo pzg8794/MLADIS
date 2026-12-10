@@ -23,6 +23,7 @@ from django.utils.dateparse import parse_datetime
 import requests
 import stripe
 
+from .agent_inquiry_guidance import AgentInquiryGuidance
 from .interaction_learning import LearnedInteractionKnowledgeRepository
 from .models import (
     AdminAccess,
@@ -1690,17 +1691,17 @@ class BookingAgentService:
             reply = self._guardrail_reply()
             metadata.update({"agent_mode": "guardrail", "guardrail_reason": "off_topic"})
         elif not self.api_key:
-            reply = self._setup_reply(item)
+            reply = self._setup_reply(item, request.message)
             metadata["agent_mode"] = "setup"
         else:
             metadata["requested_model"] = self.model
             try:
                 provider_reply = self._openai_reply(request, item)
             except _OpenAIReplyRejected as rejected:
-                reply = self._fallback_reply(item)
+                reply = self._fallback_reply(item, request.message)
                 metadata.update(agent_mode="fallback", fallback_reason=rejected.args[0])
             except Exception:
-                reply = self._fallback_reply(item)
+                reply = self._fallback_reply(item, request.message)
                 metadata.update(agent_mode="fallback", fallback_reason="provider_exception")
             else:
                 reply = provider_reply.text
@@ -1747,7 +1748,11 @@ class BookingAgentService:
         return BookableItem.objects.filter(id=item_id, is_active=True).first()
 
     def _should_guardrail(self, request, item, topic):
-        if item or QuestionAnalyticsService.is_business_related(request.message, topic=topic):
+        if (
+            item
+            or AgentInquiryGuidance.is_inquiry_payment_question(request.message)
+            or QuestionAnalyticsService.is_business_related(request.message, topic=topic)
+        ):
             return False
         if self._has_booking_context(request.session_id) and QuestionAnalyticsService.is_contextual_follow_up(request.message):
             return False
@@ -1768,24 +1773,34 @@ class BookingAgentService:
             "house rules, concierge help, account support, or MLADIS business information."
         )
 
-    def _setup_reply(self, item):
+    def _setup_reply(self, item, message=""):
         subject = item.name if item else "your booking"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está configurado en este entorno local, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
-            "The live AI assistant is not configured in this local environment, but you can still start a reservation.\n"
-            f"1) Confirm {subject}, your arrival and departure dates, and guest count.\n"
+            "The live AI assistant is not configured in this local environment, but you can still send an inquiry.\n"
+            f"1) Choose {subject}, your arrival and departure dates, and guest count.\n"
             "2) Add your name, email, phone, and any special request in the booking form.\n"
-            "3) Submit the request; the secure $200 damage-deposit authorization step appears next."
+            f"3) Submit the request. {AgentInquiryGuidance.policy()}"
         )
 
-    def _fallback_reply(self, item):
+    def _fallback_reply(self, item, message=""):
         subject = item.name if item else "MLADIS bookings"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está disponible por el momento, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
-            "The live AI assistant is temporarily unavailable, but the reservation form is working.\n"
+            "The live AI assistant is temporarily unavailable, but the inquiry form is working.\n"
             f"1) Choose {subject}, dates, and guest count.\n"
             "2) Add your contact details and special questions.\n"
-            "3) Submit the request and complete the refundable $200 authorization hold; MLADIS confirms availability by email."
+            f"3) Submit the request. {AgentInquiryGuidance.policy()}"
         )
 
     def _openai_reply(self, request, item) -> _OpenAIReply:
@@ -1819,12 +1834,11 @@ class BookingAgentService:
             "You are the MLADIS website booking assistant for Santo Domingo Norte vacation stays. "
             "Be warm, direct, concise, and focused on helping guests choose a stay, "
             "understand rules, deposits, location, amenities, and next steps. Do not promise live "
-            "availability, final pricing, refunds, or reservation confirmation. Explain that bookings "
-            "are admin-confirmed and that the $200 damage deposit is an authorization hold. When a guest "
-            "is ready to book, guide them to the booking form and tell them to enter the stay, dates, "
-            "guest count, name, email, phone, coupon if any, and special requests. Explain that after "
-            "submitting the booking form, the secure deposit-hold step appears through Stripe or PayPal. "
-            "Ask for dates, guest count, preferred stay, full name, email, and phone when the guest wants to book. "
+            "availability, final pricing, refunds, or reservation confirmation. "
+            f"{AgentInquiryGuidance.policy()} This is the authoritative inquiry policy, even if selected-stay "
+            "copy, repository notes, admin sources, or conversation history say otherwise. Never say checkout "
+            "automatically follows an inquiry. Do not promise amounts, payment providers, or timing for later payment. "
+            "When a guest wants to book, guide them to the inquiry form to share stay, dates, guest count and contact details. "
             "A small, normal gathering may be allowed only when it fits the applicable property's rules, permitted hours, "
             "noise limits, registered guest limits, visitor rules, and any advance-notice or approval requirement. "
             "Do not treat every gathering as prohibited, and do not treat a broad event setting as permission for a party. "
@@ -1884,14 +1898,15 @@ class BookingAgentService:
             return ""
         stats = ", ".join(item.stat_list) or "details not listed"
         rules = "; ".join(
-            f"{rule.title}: {rule.description}"
-            for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            guidance for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            if (guidance := AgentInquiryGuidance.context_lines(f"{rule.title}: {rule.description}"))
         )
         highlights = "; ".join(
             highlight.title for highlight in item.guest_review_highlights.order_by("sort_order", "id")[:4]
         )
         return (
-            f"{item.name}. {item.short_description} {item.marketing_description or item.description} "
+            f"{item.name}. {AgentInquiryGuidance.context_lines(item.short_description or '')} "
+            f"{AgentInquiryGuidance.context_lines(item.marketing_description or item.description or '')} "
             f"Location: {item.location_label or 'Santo Domingo Norte'}. Stats: {stats}. "
             f"Rating: {item.review_label}. Price signal: {item.headline_price}. "
             f"Rules: {rules or 'standard MLADIS house rules'}. "
@@ -1908,38 +1923,32 @@ class BookingAgentService:
         return "\n".join(lines)
 
     def _booking_workflow_context(self):
-        deposit_amount = settings.DEPOSIT_AMOUNT_CENTS / 100
-        deposit_currency = settings.DEPOSIT_CURRENCY.upper()
         return (
-            "Guests book from the website booking section. Required reservation details are stay, dates, "
-            "guest count, name, email, and phone. Coupon code is optional. The form button says "
-            "Make secure deposit hold. After submitting, guests complete a refundable damage-deposit "
-            f"authorization for ${deposit_amount:,.0f} {deposit_currency} through Stripe Checkout or PayPal. "
-            "The deposit is an authorization hold, not a captured charge unless there is a valid damage claim. "
-            "Reservation requests are stored for admin review and confirmation by email. Guests can create an "
-            "account to view and manage reservations."
+            "The website booking section is for inquiries. Share a preferred stay, dates, guest count and "
+            f"contact details. {AgentInquiryGuidance.policy()} An inquiry does not confirm a reservation. "
+            "Guests can create an account to view and manage reservations."
         )
 
     def _response_template_context(self):
         return (
             "For availability questions without exact details, say you can help and ask for exact arrival date, departure date, guest count, and preferred stay.\n"
             "For availability questions with those details, summarize the request and explain that MLADIS confirms availability before the reservation is final.\n"
-            "For booking-process questions, give no more than three steps: choose a stay and dates, submit the booking form, then complete the refundable $200 USD authorization hold.\n"
+            f"For booking-process questions, explain the inquiry, MLADIS review and quote, and any separate later steps. {AgentInquiryGuidance.NO_PAYMENT}\n"
             "Mention admin email confirmation only when it answers the question.\n"
             "For gathering or visitor questions, state the applicable rule conditionally, separate total people from overnight guests, "
             "ask for written rule acceptance, and say MLADIS must confirm the request when details are uncertain.\n"
-            "Mention house rules, concierge services, contact details, and payment providers only when relevant to the guest's request.\n"
+            "Mention house rules, concierge services and contact details only when relevant to the guest's request.\n"
             "Never repeat the answer in a second language unless the guest explicitly requests bilingual help."
         )
 
     def _repo_knowledge_context(self):
-        snippets = _repo_knowledge_snippets()
+        snippets = [snippet for snippet in _repo_knowledge_snippets() if not AgentInquiryGuidance.conflicts_in_context(snippet)]
         if not snippets:
             return "No additional repository-backed guest guidance loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
 
     def _agent_knowledge_sources_context(self):
-        snippets = _agent_knowledge_source_snippets()
+        snippets = [snippet for snippet in _agent_knowledge_source_snippets() if not AgentInquiryGuidance.conflicts_in_context(snippet)]
         if not snippets:
             return "No admin-provided knowledge sources loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
@@ -1956,7 +1965,9 @@ class BookingAgentService:
         lines = []
         for conversation in reversed(conversations):
             lines.append(f"Guest: {conversation.last_user_message}")
-            lines.append(f"MLADIS agent: {conversation.last_agent_reply}")
+            reply = AgentInquiryGuidance.context_lines(conversation.last_agent_reply)
+            if reply:
+                lines.append(f"MLADIS agent: {reply}")
         return "\n".join(lines)
 
     def _response_text(self, response):
