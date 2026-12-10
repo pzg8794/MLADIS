@@ -1,12 +1,12 @@
 # checkout.quote.handoff
 
 **State:** Locally verified; not deployed. **Owner:** Booking.
-**Application revision:** `8840ac3d4c57ccdc5d6100b262eec78d67053e52`, branch `review/checkout-quote-handoff`.
+**Application revision:** `d81a1261c822c3b3a6c1433ed60321c67baf8af0`, branch `review/checkout-quote-handoff`.
 
 - Staff: Reservations > Send reviewed quote. Review the dates, occupancy, final stay price, fees and deposit terms; then send. A failed email is reported without losing the saved quote.
 - Guest: the linked account or the private email link opens the reviewed stay amount, separate refundable damage deposit hold, and terms. An inquiry or quote does not reserve the stay, collect payment, or create a hold.
 - Checkout requires reviewing and accepting the current revision. It uses saved amounts and checks availability and policy consistency again. Changed stay details or terms require a fresh review.
-- Verification: 27 targeted tests; 393 isolated bookings/operations tests; Django checks, migration drift and collectstatic passed; Django frontend bundle built; staff and guest Django-rendered quote pages checked in Chromium at 1440px and 390px. Browser testing used synthetic rendered pages with external requests blocked. Email and Stripe were simulated.
+- Initial verification at `8840ac3d`: 27 targeted tests; 393 isolated bookings/operations tests; Django checks, migration drift and collectstatic passed; Django frontend bundle built; staff and guest Django-rendered quote pages checked in Chromium at 1440px and 390px. Browser testing used synthetic rendered pages with external requests blocked. Email and Stripe were simulated.
 - Evidence: synthetic-only fixture report in the matching restricted Drive folder. Drive metadata readback verified its parent, named-user permissions, 1494 bytes and SHA-256 `e9c654ff6392fc365eaa7dc0a802ab6810169558716ea554ca516672b9535f6a`. Drive record ID: `18CAc5ibboR8sFHeqNTOz3ZXA-eTYiB3S`.
 
 No production deployment, guest email, or live payment was performed.
@@ -16,3 +16,13 @@ No production deployment, guest email, or live payment was performed.
 The receipt application's diff from shared base `085961d4` to `934fc1ad5743c614bed0bfd9a9ceba533bd63254` applied cleanly to a disposable archive of quote application revision `8840ac3d4c57ccdc5d6100b262eec78d67053e52`. All 397 isolated bookings and operations tests passed with Django check, migration drift and collectstatic. This was a compatibility check, not a branch merge or approved release.
 
 Restricted Drive evidence: `1EEtq7jq1r2c6bUqUoFr30mWzEq8dQ2et` (610 bytes, SHA-256 `6df6d121bf7067f6cd51c76cb474cd688960593db4bf6d27037c197cd01e5926`; parent and named-user permissions verified).
+
+## Checkout Lifecycle Follow-up
+
+The old checkout link no longer reopens a stored provider URL. Active quotes return to review; qualifying recorded authorizations can still open their receipt. Browser return and Stripe setup completion both use the same final authorization check for current terms, dates and physical inventory. Approval does not change the existing inventory-blocking states.
+
+Retries verify the provider's session status; only a confirmed expired session can be replaced. Interrupted requests reuse stable keys, and partial authorization retains the first recorded hold. An unresolved attempt outside the retry window requires staff reconciliation. See Stripe's [session states](https://docs.stripe.com/api/checkout/sessions/object) and [idempotency contract](https://docs.stripe.com/api/idempotent_requests).
+
+Verification on the new application revision: 36 focused tests, 402 isolated bookings/operations tests, and 34 focused tests with the separate receipt patch applied in a disposable checkout. Django check, migration drift and collectstatic passed. Existing markup and bundle are unchanged by this follow-up.
+
+Restricted Drive evidence: `1eUnycEqhNz0-N1DiBIiy_H2PoDXm2Qgn` (963 bytes, SHA-256 `6f9689f4bc185c54fad0f2ff6c9843f2bb6181ced63e12e5e72f6b3deadc9fbf`; parent and named-user permissions verified). No real provider traffic, guest communications or production changes.
