@@ -202,3 +202,38 @@ restore this snapshot as normal rollback once new writes exist.
 
 No drain, scheduler change, restore, migration, provisioning, or
 deployment was performed. Candidate `0546fb05` remains unchanged.
+
+## Private Backup Path and Isolated Writer Drain
+
+Viber accepted the preparation backup at `59d518b` and cleared only
+isolated rehearsal and verifier integration. The recovery-index entry
+is a separate Git history, not the parent of that QA commit.
+
+The existing release verifier now recognizes the established
+`.mladis-release-backups` sibling of the runtime `airbnb_agent`
+directory, in addition to the legacy path. The receipt selects one of
+these exact approved locations, not an arbitrary destination. The new
+directory must be nonsymlink, owned by the invoking operator, and mode
+0700. Its archive and receipt must be independent owner files, mode
+0600. Directory-relative reads reject symlinks and hold the directory
+identity for both files. Freshness, SHA-256, byte length, release
+identity, safe archive structure and SQLite checks still apply. The
+private path also checks complete gzip readability and capture time
+agreement across the filename, manifest and receipt. No historical
+archive or real private VM backup was read, moved, or altered.
+
+The migration rehearsal uses a synthetic SQLite database and real
+disposable writer subprocesses. The admission marker persists across
+release interruption. An in-flight web writer must finish; web
+callbacks receive a simulated retry, and payment/manual attempts are
+deferred without altering the scheduler fixture. The recovery check
+retains schema 0034 and the same admission marker. Reopening requires
+successful verification, no pending journal and explicit approval.
+The simulated callback retry and payment catch-up are replayed with
+duplicate acceptance checks against fixture SQLite. This does not
+verify real provider retry policy, systemd masking or actual writer
+control. No live adapter was run.
+
+Actual writer fencing and a fresh, approved release-time backup
+remain separate, outstanding gates. No production access, service or
+scheduler change, migration, rollback or deployment was performed.

@@ -1,8 +1,10 @@
 """Adapters for the existing Gunicorn runtimes; no bootstrap commands."""
 
+import errno
+import gzip
 import hashlib
 import json
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -26,6 +28,7 @@ STATIC_DIR = "frontend/modern-dashboard/assets"
 STAY_IMAGE = re.compile(rb'url\("?(/static/frontend/modern-dashboard/stays/stay-6br)(?:\.[a-f0-9]+)?\.jpg"?\)')
 SMOKE_HEADERS = {"DNT": "1", "Sec-GPC": "1", "Cookie": "mladis_analytics_consent=denied"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
+PRIVATE_BACKUP_DIRECTORY = ".mladis-release-backups"
 
 
 class LocalCheckout:
@@ -134,27 +137,66 @@ class LocalCheckout:
             self.git("update-ref", "--no-deref", "HEAD", sha, sha)
 
 
-def private_backup_file(app, path):
-    if (not path.is_absolute() or path.parent != app / "runtime_backups"
-            or path.resolve(strict=True) != path):
-        raise ReleaseError("backup evidence must be in the existing runtime backup directory")
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077 or info.st_uid != os.getuid():
-        raise ReleaseError("backup evidence must be an independent private file owned by the operator")
-    return info
+@contextmanager
+def backup_directory(app, path):
+    legacy = app / "runtime_backups"
+    private = app.parent / PRIVATE_BACKUP_DIRECTORY
+    if not path.is_absolute() or path.parent not in {legacy, private} or ".." in path.parts:
+        raise ReleaseError("backup evidence must be in an approved backup directory")
+    directory = path.parent
+    if directory.resolve(strict=True) != directory:
+        raise ReleaseError("backup directory must be nonsymlink")
+    strict = directory == private
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if strict and (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700):
+            raise ReleaseError("private backup directory must be operator-owned and mode 0700")
+        yield fd, strict
+    finally:
+        os.close(fd)
+
+
+@contextmanager
+def private_backup_file(directory_fd, name, strict):
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise ReleaseError("backup evidence must be nonsymlink") from error
+        raise
+    with os.fdopen(fd, "rb") as source:
+        info = os.fstat(source.fileno())
+        mode = stat.S_IMODE(info.st_mode)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or mode & 0o077
+                or info.st_uid != os.getuid() or (strict and mode != 0o600)):
+            raise ReleaseError("backup evidence must be an independent private file owned by the operator")
+        yield source, info
 
 
 def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
-    if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", archive.name):
+    with backup_directory(app, archive) as (directory_fd, strict):
+        return _inspect_backup_archive(app, directory_fd, archive.name, strict, sha, tag, scratch, expected)
+
+
+def _inspect_backup_archive(app, directory_fd, filename, strict, sha, tag, scratch, expected):
+    if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", filename):
         raise ReleaseError("invalid MLADIS runtime backup reference")
-    info = private_backup_file(app, archive)
-    with archive.open("rb") as source:
+    with private_backup_file(directory_fd, filename, strict) as (source, info):
         actual = hashlib.file_digest(source, "sha256").hexdigest()
         if expected is not None and (not SHA256.fullmatch(str(expected.get("sha256", "")))
                 or expected["sha256"] != actual or expected.get("bytes") != info.st_size
                 or expected.get("starting_sha") != sha or expected.get("starting_tag") != tag):
             raise ReleaseError("backup digest, length or starting release does not match")
         source.seek(0)
+        if strict:
+            try:
+                with gzip.GzipFile(fileobj=source) as compressed:
+                    while compressed.read(1024 * 1024):
+                        pass
+            except (OSError, EOFError) as error:
+                raise ReleaseError("private backup gzip integrity check failed") from error
+            source.seek(0)
         with tempfile.TemporaryDirectory(prefix="backup-check-", dir=scratch) as work:
             database = Path(work) / "db.sqlite3"
             with tarfile.open(fileobj=source, mode="r|gz") as bundle:
@@ -192,25 +234,34 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
                 captured = datetime.strptime(metadata["created_at_utc"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
             except (KeyError, ValueError) as error:
                 raise ReleaseError("backup capture time is invalid") from error
+            if strict and (filename != f"mladis-runtime-{metadata['created_at_utc']}.tar.gz"
+                           or (expected is not None and expected.get("created_at_utc") != metadata["created_at_utc"])):
+                raise ReleaseError("private archive and receipt capture time must match the manifest")
             if not timedelta(0) <= datetime.now(timezone.utc) - captured <= timedelta(hours=1):
                 raise ReleaseError("runtime backup must be from the preceding hour")
             with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
                 if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise ReleaseError("backup SQLite integrity check failed")
-    return {"archive": archive.name, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
+        after = os.fstat(source.fileno())
+        if (after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (info.st_size, info.st_mtime_ns, info.st_ctime_ns):
+            raise ReleaseError("backup archive changed during verification")
+    return {"archive": filename, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
             "created_at_utc": metadata["created_at_utc"]}
 
 
 def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
     """Verify an existing operator-created backup without restoring runtime files."""
     path = Path(receipt_path)
-    private_backup_file(app, path)
-    receipt = json.loads(path.read_bytes())
-    if not isinstance(receipt, dict) or not isinstance(receipt.get("archive"), str):
-        raise ReleaseError("runtime backup receipt must name its archive")
-    if Path(receipt["archive"]).name != receipt["archive"]:
-        raise ReleaseError("runtime backup receipt must name a file, not a path")
-    return inspect_backup_archive(app, path.parent / receipt["archive"], sha, tag, scratch, expected=receipt)
+    with backup_directory(app, path) as (directory_fd, strict):
+        with private_backup_file(directory_fd, path.name, strict) as (source, info):
+            if info.st_size > 16384:
+                raise ReleaseError("runtime backup receipt is too large")
+            receipt = json.loads(source.read(16385))
+        if not isinstance(receipt, dict) or not isinstance(receipt.get("archive"), str):
+            raise ReleaseError("runtime backup receipt must name its archive")
+        if Path(receipt["archive"]).name != receipt["archive"]:
+            raise ReleaseError("runtime backup receipt must name a file, not a path")
+        return _inspect_backup_archive(app, directory_fd, receipt["archive"], strict, sha, tag, scratch, receipt)
 
 PROBE = """
 from importlib.metadata import PackageNotFoundError, version

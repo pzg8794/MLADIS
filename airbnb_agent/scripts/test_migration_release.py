@@ -1,6 +1,7 @@
 """Run via MLADIS_RELEASE_MODE=migration-rehearsal; no live adapter exists."""
 
 from contextlib import closing
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from code_only_transaction import ReleaseError, digest, file_state, json_bytes
+from code_only_transaction import ReleaseError, digest, file_state, json_bytes, replace
 from migration_operational_contract import OperationalAdapter, OperationalManifest, WriterObservation
 from migration_release import BASE, CANDIDATE, FALLBACK, NEW, OLD, MigrationTransaction, ReleaseArtifacts, SQLiteMigrationState
 from migration_rehearsal_runtime import RehearsalRuntime
@@ -57,6 +58,89 @@ class MockWriterFence:
         assert self.active and lease == self.id
         assert side in {"base", "target", "fallback"} and database_id
         self.completed += 1
+
+
+FIXTURE_WRITER = """
+import fcntl, json, sqlite3, sys
+from pathlib import Path
+
+root, database, writer, event, hold = sys.argv[1:]
+root = Path(root)
+marker = root / (writer + ".active")
+with (root / "admission.lock").open("rb") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    if (root / "retained-fence.json").exists():
+        print("retry" if writer == "fixture-web" else "deferred")
+        sys.exit(75)
+    marker.touch(exist_ok=False)
+try:
+    with sqlite3.connect(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if hold == "yes":
+            print("in-flight", flush=True)
+            sys.stdin.read()
+        db.execute("INSERT OR IGNORE INTO fixture_events VALUES (?, ?)", (writer, event))
+    print("accepted")
+finally:
+    marker.unlink()
+"""
+
+
+class ProcessWriterFence:
+    """Persistent admission model for subprocess fixtures, not an OS controller."""
+
+    def __init__(self, root, database):
+        self.root = root
+        self.database = database
+        self.lock = root / "admission.lock"
+        self.lock.touch(mode=0o600)
+        self.state = root / "retained-fence.json"
+        self.scheduler = root / "timer.fixture"
+        if not self.scheduler.exists():
+            self.scheduler.write_bytes(b"enabled; every five minutes\n")
+
+    def acquire_fence(self, manifest_sha, inventory):
+        expected = {"manifest": manifest_sha, "writers": sorted(inventory.values()), "verified": False}
+        with self.lock.open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if self.state.exists():
+                current = json.loads(self.state.read_bytes())
+                if {**current, "verified": False} != expected:
+                    raise ReleaseError("original fixture fence required")
+            else:
+                replace(self.state, json_bytes(expected), 0o600)
+        return manifest_sha
+
+    def observe(self, lease):
+        state = json.loads(self.state.read_bytes())
+        if state["manifest"] != lease:
+            raise ReleaseError("original fixture fence required")
+        return [WriterObservation(writer, "active" if (self.root / f"{writer}.active").exists() else "drained", True)
+                for writer in state["writers"]]
+
+    def mark_verified(self, lease, side, database_id):
+        state = json.loads(self.state.read_bytes())
+        if state["manifest"] != lease or not database_id or side not in {"base", "target", "fallback"}:
+            raise ReleaseError("cannot record a verified release")
+        replace(self.state, json_bytes({**state, "verified": True}), 0o600)
+
+    def reopen(self, *, approved, journal):
+        with self.lock.open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            state = json.loads(self.state.read_bytes())
+            if not approved or not state["verified"] or journal.exists():
+                raise ReleaseError("admission cannot reopen without explicit verification")
+            self.state.unlink()
+
+    def command(self, writer, event, *, hold=False):
+        return [sys.executable, "-B", "-c", FIXTURE_WRITER, str(self.root), str(self.database), writer,
+                event, "yes" if hold else "no"]
+
+    def attempt(self, writer, event, expected):
+        result = subprocess.run(self.command(writer, event), capture_output=True, text=True, timeout=12)
+        if result.returncode != expected:
+            raise AssertionError(f"writer outcome was {result.returncode}: {result.stderr}")
+        return result.stdout.strip()
 
 SYNTHETIC_RECORDS = """
 import json
@@ -151,7 +235,7 @@ class MigrationRehearsal(unittest.TestCase):
         self.assertEqual({path: file_state(path) for path in self.protected}, self.protected)
 
     def make_backup(self, side):
-        p = backup_fixture(self.app, self.artifacts.plan[f"{side}_sha"], self.artifacts.plan[f"{side}_tag"])
+        p = backup_fixture(self.app, self.artifacts.plan[f"{side}_sha"], self.artifacts.plan[f"{side}_tag"], private=True)
         return str(p)
 
     def tx(self, **options):
@@ -442,6 +526,70 @@ with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=T
         self.assertTrue(fence.active)
         self.assertFalse(tx.journal.exists())
         self.assertEqual(fence.completed, 1)
+
+    def test_process_writer_drain_retains_admission_through_recovery_and_verified_replay(self):
+        manifest = OperationalManifest.parse(json_bytes(fixture_manifest()))
+        artifacts = ReleaseArtifacts(ROOT, manifest)
+        fence = ProcessWriterFence(self.scratch, self.database)
+        scheduler_before = fence.scheduler.read_bytes()
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("CREATE TABLE fixture_events (writer TEXT, event TEXT, PRIMARY KEY (writer, event))")
+        self.identity.write_bytes(json_bytes({"commit_sha": BASE, "release": manifest.tags[0]}))
+        web, payment, manual = (manifest.writers[name] for name in ("web", "scheduled_payments", "manual_and_external"))
+
+        def transaction(adapter, *, scope=None):
+            # The fresh fixture backup comes after verified drain, not while a writer is active.
+            capture = self.capture
+            runtime = RehearsalRuntime(self.scratch, self.app, str(capture))
+            return MigrationTransaction(artifacts, OperationalAdapter(manifest, runtime, adapter, failure_scope=scope))
+
+        with subprocess.Popen(fence.command(web, "existing", hold=True), stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as running:
+            try:
+                self.assertEqual(running.stdout.readline().strip(), "in-flight")
+                tx = transaction(fence)
+                with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
+                    tx.run("forward")
+                self.assertFalse(tx.journal.exists())
+                self.assertEqual(fence.attempt(web, "callback", 75), "retry")
+                self.assertEqual(fence.attempt(payment, "scheduled", 75), "deferred")
+                self.assertEqual(fence.attempt(manual, "manual", 75), "deferred")
+            finally:
+                if running.stdin and not running.stdin.closed:
+                    running.stdin.close()
+                    running.stdin = None
+                _, stderr = running.communicate(timeout=12)
+                self.assertEqual(running.returncode, 0, stderr)
+
+        self.capture = backup_fixture(self.app, BASE, manifest.tags[0], private=True)
+        tx = transaction(fence)
+        def interrupt(label):
+            if label == "after-migration":
+                raise KeyboardInterrupt
+
+        with patch.object(tx.adapter.runtime, "checkpoint", side_effect=interrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                tx.run("forward")
+        resumed_fence = ProcessWriterFence(self.scratch, self.database)
+        self.assertTrue(tx.journal.exists())
+        self.assertTrue(resumed_fence.state.exists())
+        self.assertEqual(resumed_fence.attempt(payment, "scheduled", 75), "deferred")
+        with self.assertRaisesRegex(ReleaseError, "cannot reopen"):
+            resumed_fence.reopen(approved=True, journal=tx.journal)
+        resumed = transaction(resumed_fence, scope="ops.deposits.receipt_availability")
+        resumed.run("recover")
+        resumed.verify("fallback")
+        self.assertEqual(self.schema.schema(self.schema.database_id()), "0034")
+        self.assertEqual(resumed_fence.attempt(web, "callback", 75), "retry")
+        with self.assertRaisesRegex(ReleaseError, "cannot reopen"):
+            resumed_fence.reopen(approved=False, journal=resumed.journal)
+        resumed_fence.reopen(approved=True, journal=resumed.journal)
+        for writer, event in ((web, "callback"), (payment, "scheduled"), (manual, "manual")) * 2:
+            self.assertEqual(resumed_fence.attempt(writer, event, 0), "accepted")
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(set(db.execute("SELECT writer,event FROM fixture_events")),
+                             {(web, "existing"), (web, "callback"), (payment, "scheduled"), (manual, "manual")})
+        self.assertEqual(resumed_fence.scheduler.read_bytes(), scheduler_before)
 
 
 if __name__ == "__main__":

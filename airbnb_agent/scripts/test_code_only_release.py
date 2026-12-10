@@ -18,7 +18,10 @@ import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
+from code_only_runtime import (
+    PRIVATE_BACKUP_DIRECTORY, LocalCheckout, LocalGunicorn, Runtime, Systemd,
+    inspect_backup_archive, verify_backup_receipt,
+)
 from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes
 
 BASE = "1" * 40
@@ -28,14 +31,14 @@ SECOND = "bookings/agent_inquiry_guidance.py"
 ENV = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
 
 
-def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
-    parent = app / "runtime_backups"
-    parent.mkdir(exist_ok=True)
-    archive = parent / "mladis-runtime-fixture.tar.gz"
+def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None, private=False):
+    parent = app.parent / PRIVATE_BACKUP_DIRECTORY if private else app / "runtime_backups"
+    parent.mkdir(mode=0o700, exist_ok=True)
+    now = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archive = parent / f"mladis-runtime-{now if private else 'fixture'}.tar.gz"
     with tarfile.open(archive, "w:gz") as output:
         output.add(app / "db.sqlite3", arcname="fixture/db.sqlite3")
         output.add(app / "media", arcname="fixture/media")
-        now = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         content = (
             f"created_at_utc={now}\napp_dir={app}\ndb_path={app}/db.sqlite3\n"
             f"media_dir={app}/media\ngit_commit={manifest_sha or sha}\n"
@@ -47,7 +50,7 @@ def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
     receipt = parent / "fixture-receipt.json"
     receipt.write_bytes(json_bytes({
         "archive": archive.name, "sha256": digest(archive.read_bytes()),
-        "bytes": archive.stat().st_size, "starting_sha": sha, "starting_tag": tag,
+        "bytes": archive.stat().st_size, "starting_sha": sha, "starting_tag": tag, "created_at_utc": now,
     }))
     receipt.chmod(0o600)
     return receipt
@@ -309,6 +312,63 @@ class ReleaseTests(unittest.TestCase):
         archive.chmod(0o644)
         with self.assertRaisesRegex(ReleaseError, "independent private"):
             verify_backup_receipt(self.app, receipt, checked_sha, checked_tag, scratch)
+
+    def test_private_backup_directory_uses_original_integrity_and_freshness_gate(self):
+        tag = self.plan["base_tag"]
+        receipt = backup_fixture(self.app, BASE, tag, manifest_sha="unknown", private=True)
+        verified = verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        archive = receipt.with_name(verified["archive"])
+        self.assertEqual(verified["starting_tag"], tag)
+        self.assertEqual(verified["sha256"], digest(archive.read_bytes()))
+        with self.assertRaisesRegex(ReleaseError, "starting release"):
+            verify_backup_receipt(self.app, receipt, BASE, self.plan["target_tag"], self.root)
+        content = json.loads(receipt.read_bytes())
+        receipt.write_bytes(json_bytes({**content, "created_at_utc": "20000101T000000Z"}))
+        with self.assertRaisesRegex(ReleaseError, "capture time"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        raw = archive.read_bytes()[:-4]
+        archive.write_bytes(raw)
+        receipt.write_bytes(json_bytes({**content, "sha256": digest(raw), "bytes": len(raw)}))
+        with self.assertRaisesRegex(ReleaseError, "gzip integrity"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        backup_fixture(self.app, BASE, tag, stamp="20000101T000000Z", private=True)
+        with self.assertRaisesRegex(ReleaseError, "preceding hour"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+
+    def test_private_backup_directory_rejects_unsafe_paths_modes_and_links(self):
+        tag = self.plan["base_tag"]
+        receipt = backup_fixture(self.app, BASE, tag, private=True)
+        archive = receipt.with_name(json.loads(receipt.read_bytes())["archive"])
+        with self.assertRaisesRegex(ReleaseError, "approved backup directory"):
+            verify_backup_receipt(self.app, self.root / receipt.name, BASE, tag, self.root)
+        with self.assertRaisesRegex(ReleaseError, "approved backup directory"):
+            verify_backup_receipt(self.app, receipt.parent / ".." / receipt.parent.name / receipt.name, BASE, tag, self.root)
+        receipt.parent.chmod(0o755)
+        with self.assertRaisesRegex(ReleaseError, "mode 0700"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        receipt.parent.chmod(0o700)
+        receipt.chmod(0o400)
+        with self.assertRaisesRegex(ReleaseError, "independent private"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        receipt.chmod(0o600)
+        alias = receipt.with_name("linked.json")
+        os.link(receipt, alias)
+        with self.assertRaisesRegex(ReleaseError, "independent private"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        alias.unlink()
+        alias.symlink_to(receipt)
+        with self.assertRaisesRegex(ReleaseError, "nonsymlink"):
+            verify_backup_receipt(self.app, alias, BASE, tag, self.root)
+        saved = archive.with_suffix(".saved")
+        archive.rename(saved)
+        archive.symlink_to(saved)
+        with self.assertRaisesRegex(ReleaseError, "nonsymlink"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
+        actual = receipt.parent.with_name("moved-fixture")
+        receipt.parent.rename(actual)
+        receipt.parent.symlink_to(actual, target_is_directory=True)
+        with self.assertRaisesRegex(ReleaseError, "nonsymlink"):
+            verify_backup_receipt(self.app, receipt, BASE, tag, self.root)
 
     def local_checkout_fixture(self):
         # The fixture delta is committed, then the checkout returns to its base.
