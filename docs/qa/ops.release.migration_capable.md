@@ -244,3 +244,53 @@ migration rehearsal, 25 code-only, and 4 readback tests passed.
 `1259` bytes, SHA-256 `46bd64b51879dd6ea64dfa48f5188b3eda728f7925bd1d68823a02281f505b0b`.
 Named-user-only permissions, size, checksum and existing parent were
 read back. G10b local verification passed; live drain/G10c remain open.
+
+## Live Drain Controls and Release-Time Backup (Read Only)
+
+Viber accepted `0883bf97fee2ef317f3424da81d34212869a0b25` for G10b
+and the isolated G7c rehearsal, and separately cleared this VM readback.
+At 12:27 p.m. ET on 2026-12-10, the existing pinned SSH route confirmed
+Release 11 and healthy loopback service. No raw configuration, archive
+contents or customer data was captured.
+
+| Control | Readback and disposition |
+| --- | --- |
+| Web admission | Caddy is active and the inspected configuration proxies to loopback Gunicorn. No retryable maintenance rule was found in that file. Reload was listed by sudo policy, but the login account could not write the file; no loaded-route or callback retry test was performed. |
+| Gunicorn drain | The existing direct service is active on loopback. SIGTERM, control-group stop and a 90-second stop timeout are configured. Start/stop were listed, not invoked. Finish of in-flight requests and prevention of new requests are unverified. |
+| Scheduled payment admission | Timer remains enabled and waiting; it last triggered the expected oneshot at 12:23 p.m. ET. The job was idle. Its actual unit fragment is in `/etc/systemd/system` with no observed drop-ins. The proposed runtime-only mask in `/run/systemd/system` does not supersede that fragment. Listing sudo permission for mask/unmask does not establish an effective fence. |
+| Other writers | Three readable system cron files had no matching entries; the login crontab was not listed. The descriptor sweep could not inspect 84 processes. Privileged, manual and external writers remain unverified, regardless of zero visible SQLite handles. |
+| Backup destination | Existing VM sibling directory is writable by the operator and owner-only 0700. The existing archive/receipt are separate owner 0600 files. Pinned Release 11 helper hash matched. Metadata only; the old archive was not reopened and no fresh backup was made. |
+
+Systemd references: [unit lookup order](https://www.freedesktop.org/software/systemd/man/259/systemd.unit.html)
+and [runtime mask behavior](https://www.freedesktop.org/software/systemd/man/260/systemctl.html).
+Supersede the earlier runtime-mask proposal for this VM. Do not treat a
+listed permission as approval or proof the operation works. No alternate
+live admission control was exercised or selected.
+
+### Release-Time Backup Checklist
+
+1. At an authorized window, re-verify exact runtime and helper identities,
+   private on-host path, space and approved scope. Do not start until
+   reversible admission control is verified for web/callback, payments,
+   and every manual/external writer. Verify retry and scheduled catch-up.
+2. Keep the verified fence through the online SQLite snapshot and media
+   copy. Use the existing helper with umask 077, private scratch and the
+   approved private sibling. Keep files on-host and leave older archives
+   and permissions unchanged. SQLite and media copying are not atomic.
+3. Bind the fresh archive to the exact starting SHA/tag and timestamp.
+   Verify owner 0700/0600, no links, filename/manifest/receipt agreement,
+   SHA-256 and byte count, complete gzip/safe tar and SQLite integrity
+   with the accepted verifier. Verify the schema on an extracted private
+   scratch copy, then remove that copy. Archive age must stay under one
+   hour at verification and release preflight.
+4. Recheck the fence and identity before any separately approved
+   migration. Stop on missing evidence or freshness failure. Retain
+   0034 after migration; the pre-change backup is not ordinary rollback.
+   Reopen admission only after explicit verification.
+
+[Protected readback and checklist](https://drive.google.com/file/d/1TTzpqZuTma7fWSumKqD7-HJI8rOxiW7v/view),
+`3197` bytes, SHA-256 `6b39459699e699bb1e3e6ca70bd68fe30bac3d693fc03a61dccfd9485ebfb3de`.
+Parent, checksum, length and named-user-only ACL read back.
+G7c actual drain and G10c fresh release backup remain HOLD. No privileged
+operation, scheduler change, writer interruption, new backup, application
+change or deployment was performed. Approved app `0546fb05` is unchanged.
