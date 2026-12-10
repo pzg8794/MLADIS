@@ -237,3 +237,10 @@ control. No live adapter was run.
 Actual writer fencing and a fresh, approved release-time backup
 remain separate, outstanding gates. No production access, service or
 scheduler change, migration, rollback or deployment was performed.
+
+Verified at tooling `070b6de2daaed4d326d1fe7c195540ec8da6cabc`: 20 isolated
+migration rehearsal, 25 code-only, and 4 readback tests passed.
+[Restricted synthetic QA](https://drive.google.com/file/d/1EGvw9ye8z7RPkUj2cPJl2E3xfPq0P4V0/view):
+`1259` bytes, SHA-256 `46bd64b51879dd6ea64dfa48f5188b3eda728f7925bd1d68823a02281f505b0b`.
+Named-user-only permissions, size, checksum and existing parent were
+read back. G10b local verification passed; live drain/G10c remain open.
