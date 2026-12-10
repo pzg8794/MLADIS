@@ -147,6 +147,11 @@ ready() {
     [[ "$(request primary.fixture.invalid GET / -o /dev/null -w '%{http_code}' 2>/dev/null)" == 200 ]]
 }
 
+private_ready() {
+    [[ "$(ip netns exec "$id" curl --noproxy '*' -sS --max-time 2 -o /dev/null \
+        -w '%{http_code}' http://127.0.0.1:18082/ 2>/dev/null)" == 200 ]]
+}
+
 closed() {
     local host="$1" method="$2" route="$3"
     [[ "$(request "$host" "$method" "$route" -o /dev/null -D "$root/headers" -w '%{http_code}')" == 503 ]] &&
@@ -181,10 +186,8 @@ mapfile -t workers < <(pgrep -P "$master")
 [[ "${#workers[@]}" == 2 ]]
 
 # Simulate loss of the operator process immediately after the atomic marker publish.
-set +e
-bash -c 'install -m 0444 /dev/null "$1/new"; mv -T "$1/new" "$1/closed"; sync -f "$1"; kill -KILL "$$"' _ "$root/gate"
-killed=$?
-set -e
+killed=0
+bash -ec 'install -m 0444 /dev/null "$1/new"; mv -T "$1/new" "$1/closed"; sync -f "$1"; kill -KILL "$$"' _ "$root/gate" || killed=$?
 [[ "$killed" == 137 ]]
 assert_gate
 before="$(wc -l <"$root/data/web.log")"
@@ -241,14 +244,20 @@ systemctl start "$pay"
 echo "PASS: fence retained after controller interruption and service restart; guard rejects lost visibility"
 
 # Use a separate verification/reopen phase; no automatic removal on failure.
+wait_until private_ready
 assert_gate
 no_unit_writer "$pay"
 [[ "$(systemctl is-active "$web")" == active ]]
 [[ "$(wc -l <"$root/data/pay.log")" == 1 ]]
+unlink "$root/data/pay.finish"
+unlink "$pay_ready"
 unlink "$root/gate/closed"
 wait_until ready
 [[ "$(request alias.fixture.invalid POST /stripe/webhook/ -o /dev/null -w '%{http_code}')" == 200 ]]
-systemctl start "$pay"
+systemctl start --no-block "$pay"
+wait_until test -f "$pay_ready"
 [[ "$(systemctl show "$pay" -p ConditionResult --value)" == yes ]]
+touch "$root/data/pay.finish"
+wait_until no_unit_writer "$pay"
 [[ "$(wc -l <"$root/data/pay.log")" == 2 ]]
 echo "PASS: explicit reopen restored web and payment admission"
