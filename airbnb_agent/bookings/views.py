@@ -1117,10 +1117,12 @@ class ReservationPaymentContextAPIView(View):
 
 
 class PrivateQuoteView(View):
+    referrer_policy = "no-referrer"
+
     @method_decorator(never_cache)
     def dispatch(self, request, *args, **kwargs):
         response = super().dispatch(request, *args, **kwargs)
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = self.referrer_policy
         response["X-Robots-Tag"] = "noindex"
         return response
 
@@ -1135,6 +1137,8 @@ class ReviewedQuoteLinkView(PrivateQuoteView):
 
 
 class ReviewedQuoteView(PrivateQuoteView):
+    referrer_policy = "same-origin"
+
     def get(self, request, pk):
         inquiry = get_object_or_404(BookingInquiry.objects.select_related("item"), pk=pk)
         if not ReviewedQuoteService.can_view(request, inquiry):
@@ -1160,7 +1164,7 @@ class ReviewedQuoteView(PrivateQuoteView):
             "deposit_amount": Decimal(quote.get("deposit_cents", 0)) / 100,
             "authorization_total": Decimal(quote.get("stay_cents", 0) + quote.get("deposit_cents", 0)) / 100,
         }, status=status)
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = ReviewedQuoteView.referrer_policy
         response["Cache-Control"] = "no-store, private"
         return response
 
@@ -1179,6 +1183,8 @@ class ReviewedQuoteForm(forms.Form):
 
 @method_decorator(ops_staff_required, name="dispatch")
 class SendReviewedQuoteView(PrivateQuoteView):
+    referrer_policy = "same-origin"
+
     def get(self, request, pk):
         inquiry = self._inquiry(pk)
         site = SiteSettings.current()
