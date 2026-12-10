@@ -98,3 +98,12 @@ implement the adapter contract and exercise it with mock writer control
 and disposable Django state. No code can contact or change a live unit,
 scheduler, credential configuration, or production runtime through the
 new path.
+
+Tooling `a2f3d1cdd38b8edc63e483c356e9a077c065ee33` passed all 19 isolated migration-entrypoint
+tests, including five added contract tests. The initial missing-writer
+mock exhausted its observation list during recovery; the corrected
+fixture continues reporting missing evidence and rejects cleanly.
+[Protected contract QA](https://drive.google.com/file/d/1kGYVj46kndJajZ5rDFjAyy_F25BZh4z6/view):
+`1367` bytes, SHA-256 `4f2500a6a5c9598e692a739f5c01245378ef293a8c20dff735b695701648a079`;
+checksum, size, parent and named-user permissions read back. The
+original rehearsal evidence remains unchanged.
