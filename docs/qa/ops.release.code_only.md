@@ -81,17 +81,34 @@ This is an interface for later approved use, not a release authorization.
   `MLADIS_CODE_ONLY_LOCAL_MASTER_PID` and `MLADIS_CODE_ONLY_LOCAL_HEALTH`.
   Reloads only a verified existing non-preloaded launcher-owned Gunicorn
   master and checks worker replacement. It does not restart the tunnel, use
-  an alternate port, or change Git refs in the owner checkout. Initial
+  an alternate port, or move the owner's branch refs. Initial
   identity comes from the verified baseline Git HEAD if no runtime identity
-  exists; later runtime identities are stored separately in the app.
+  exists. Forward pins a detached HEAD to the exact target and updates only
+  the reviewed source paths in the index. Rollback reattaches the original
+  branch only if it still points to the exact baseline, otherwise fails
+  closed. Existing unrelated staged, unstaged and untracked files survive.
+  Other release-document changes are not merged into the owner's copies.
+- Both runtimes require `MLADIS_CODE_ONLY_BACKUP_RECEIPT` at an existing,
+  operator-owned private path under `airbnb_agent/runtime_backups/` for
+  forward and explicit rollback. Provide `archive` (the existing
+  `mladis-runtime-*.tar.gz` filename), `sha256`, `bytes`, `starting_sha`
+  and `starting_tag`. Verify archive provenance when recording the receipt;
+  an unversioned VM archive's manifest can report `git_commit=unknown`.
+  The gate checks receipt identity, archive hash and length, capture within
+  the preceding hour, runtime paths, media entry and read-only SQLite
+  integrity on a temporary copy. It neither creates a new runtime backup
+  nor restores runtime data. Recovery uses the backup evidence recorded
+  at the transaction start rather than requiring a fresh receipt.
 
 ## Recovery
 
 Only one code-only transaction may own a runtime at a time. A private
-journal records the original release identity and exact plan hash before
+journal records the original release identity, Git state, backup evidence
+and exact plan hash before
 the first code replacement. Individual files and identity use atomic
 replacement and directory sync. A failed activation restores the previous
-source, verifies the restarted service, and leaves the original identity.
+source and Git state, and verifies the restarted service and exact served
+JS/CSS before restoring the original identity and removing the journal.
 If the process is interrupted, do not re-run forward: use `recover` through
 the same entrypoint with the same plan, target, and rollback refs. Recovery
 refuses files not matching either reviewed state, does not restore the
@@ -99,7 +116,7 @@ database, and can be retried if service recovery fails. Do not run standard
 deploy or edit tracked runtime code concurrently. Runtime journaling does
 not make the in-place multi-file switch atomic to concurrent readers.
 
-The 15 integration tests use disposable SQLite, media, config, backups and
+The integration tests use disposable SQLite, media, config, backups and
 owner files. A real child process is killed after replacing one file and
 again after writing the target identity. A fresh process restores release 11
 fixtures in both cases. Command-level adapters and systemd/Gunicorn are
@@ -122,7 +139,18 @@ release contract and evidence state, not the protected folder link.
 | Archive SHA-256 / bytes | `ecf6de600d90404bcb63bf37c287911a4726fd2fdd34acf65e1ec68392436b49` / 1138 |
 | Receipt key | `ops.release.code_only-2026-12-10-integration-receipt.json` |
 | Readback | Archive and receipt hashes, sizes and parent matched; named-user-only access verified |
-| State | LOCAL PASS; release and live provider test HOLD pending independent review |
+| State | Historical local integration result; superseded for runtime readiness by the tests below |
+
+## Release safety follow-up
+
+Viber requested three bounded corrections after reviewing the initial
+integration: local Git parity, restored-bundle verification, and a runtime
+backup gate. Tests use a disposable Git checkout with unrelated staged,
+unstaged and untracked changes; verify exact forward/rollback HEAD and
+index state; refuse a mismatched restored bundle and retain the journal;
+and reject absent, stale, broken or wrong-release backup evidence. Real
+service adapters are not invoked. Release and live-provider checks remain
+on HOLD pending independent review.
 
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \

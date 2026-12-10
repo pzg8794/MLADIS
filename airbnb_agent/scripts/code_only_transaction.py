@@ -181,10 +181,15 @@ class Transaction:
             if current != content and side != record["destination"]:
                 raise ReleaseError("identity changed outside the recorded transaction")
         self.verify(original, partial=True)
+        self.adapter.verify_checkout(record["checkout"], original, partial=True)
+        self.adapter.expect_bundle(self, original)
         self.set_source(original)
+        self.adapter.set_checkout(record["checkout"], original, restoring=True)
         self.adapter.activate()
         self.adapter.health()
         self.restore_identity(content, mode)
+        self.verify(original)
+        self.adapter.verify_checkout(record["checkout"], original)
         remove(self.journal)
 
     def collect_pending_files(self):
@@ -232,24 +237,32 @@ class Transaction:
             raise ReleaseError("wrong starting release identity")
         self.verify(original)
         self.adapter.validate(recovery=False)
+        checkout = self.adapter.capture_checkout(self.plan, identity)
         self.adapter.preflight(self, destination)
+        backup = self.adapter.verify_backup(self, original)
         self.adapter.validate(recovery=False)
         self.verify(original)
+        self.adapter.verify_checkout(checkout, original)
         if self.read_identity() != identity:
             raise ReleaseError("starting identity changed during preflight")
-        record = {"plan_sha256": self.plan_sha, "identity": identity, "destination": destination}
+        record = {"plan_sha256": self.plan_sha, "identity": identity, "destination": destination,
+                  "checkout": checkout, "backup": backup}
         replace(self.journal, json_bytes(record), 0o600)
         try:
             self.set_source(destination)
+            self.adapter.set_checkout(checkout, destination)
             self.adapter.activate()
             self.adapter.health()
             self.verify(destination)
+            self.adapter.verify_checkout(checkout, destination)
             payload = {
                 "release": self.plan[f"{destination}_tag"],
                 "commit_sha": self.plan[f"{destination}_sha"],
                 "rollback_target": self.plan[f"{original}_tag"],
                 "artifact_sha256": self.plan_sha,
             }
+            if checkout:
+                payload["return_ref"] = checkout["base_ref"]
             replace(self.identity, json_bytes(payload), 0o644, scratch=self.state)
         except Exception:
             self.restore(record)

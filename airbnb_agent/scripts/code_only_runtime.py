@@ -1,13 +1,19 @@
 """Adapters for the existing Gunicorn runtimes; no bootstrap commands."""
 
+import hashlib
 import json
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
 import signal
+import sqlite3
+import stat
 import subprocess
+import tarfile
 import tempfile
 import time
 from urllib.error import URLError
@@ -19,6 +25,183 @@ from code_only_transaction import ReleaseError, Transaction, decoded, digest, fi
 STATIC_DIR = "frontend/modern-dashboard/assets"
 STAY_IMAGE = re.compile(rb'url\("?(/static/frontend/modern-dashboard/stays/stay-6br)(?:\.[a-f0-9]+)?\.jpg"?\)')
 SMOKE_HEADERS = {"DNT": "1", "Sec-GPC": "1", "Cookie": "mladis_analytics_consent=denied"}
+SHA256 = re.compile(r"[a-f0-9]{64}")
+
+
+class LocalCheckout:
+    """Update only the reviewed paths in the index, and never move owner refs."""
+
+    def __init__(self, app):
+        self.root = app.parent
+
+    def git(self, *args, input=None, optional=False):
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        result = subprocess.run(
+            ["git", "-C", str(self.root), *args], input=input, capture_output=True, timeout=30,
+            env={**environment, "GIT_OPTIONAL_LOCKS": "0"},
+        )
+        if result.returncode and not (optional and result.returncode == 1):
+            raise ReleaseError(f"local Git {args[0]} operation did not succeed")
+        return result.stdout
+
+    def head(self):
+        ref = self.git("symbolic-ref", "-q", "HEAD", optional=True).decode().strip()
+        return [self.git("rev-parse", "HEAD").decode().strip(), ref or None]
+
+    def capture(self, plan, identity):
+        content, _, original = identity
+        head, ref = self.head()
+        if head != plan[f"{original}_sha"] or (original == "target" and ref is not None):
+            raise ReleaseError("local HEAD does not identify the starting release")
+        base_ref = ref if original == "base" else json.loads(decoded(content)).get("return_ref")
+        if base_ref is not None:
+            if (not re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", base_ref)
+                    or self.git("rev-parse", "--verify", base_ref).decode().strip() != plan["base_sha"]):
+                raise ReleaseError("original local branch is not at the rollback commit")
+        paths = sorted("airbnb_agent/" + path for path in plan["delta"])
+        shas = {side: plan[f"{side}_sha"] for side in ("base", "target")}
+        entries = {side: self.tree(sha, paths) for side, sha in shas.items()}
+        if entries[original] != self.index(paths):
+            raise ReleaseError("reviewed local paths contain staged owner changes")
+        return {"original": original, "original_ref": ref, "base_ref": base_ref,
+                "shas": shas, "entries": entries, "paths": paths}
+
+    def tree(self, sha, paths):
+        entries = {}
+        for row in self.git("ls-tree", "-rz", sha, "--", *paths).decode().split("\0"):
+            if row:
+                meta, path = row.split("\t")
+                mode, kind, object_id = meta.split()
+                if kind != "blob" or mode not in {"100644", "100755"}:
+                    raise ReleaseError("unexpected release Git path")
+                entries[path] = [mode, object_id]
+        return entries
+
+    def index(self, paths):
+        index_flags = self.git("ls-files", "-v", "-z", "--", *paths).split(b"\0")
+        if any(row and not row.startswith(b"H ") for row in index_flags):
+            raise ReleaseError("local release path has a special Git index flag")
+        entries = {}
+        for row in self.git("ls-files", "--stage", "-z", "--", *paths).decode().split("\0"):
+            if row:
+                meta, path = row.split("\t")
+                mode, object_id, stage = meta.split()
+                if stage != "0":
+                    raise ReleaseError("unmerged release paths in the local index")
+                entries[path] = [mode, object_id]
+        return entries
+
+    def verify(self, state, side, partial=False):
+        original = state["original"]
+        refs = {"base": state["base_ref"], "target": None}
+        sides = ("base", "target") if partial else (side,)
+        # Detachment and index replacement are separate Git operations. Recovery
+        # may see either verified side, including a detached baseline.
+        allowed = [[state["shas"][s], refs[s]] for s in sides]
+        if partial:
+            allowed.append([state["shas"]["base"], None])
+            allowed.append([state["shas"][original], state["original_ref"]])
+        if self.head() not in allowed:
+            raise ReleaseError("local HEAD moved outside the recorded release transition")
+        ref = state["base_ref"]
+        if ref and self.git("rev-parse", "--verify", ref).decode().strip() != state["shas"]["base"]:
+            raise ReleaseError("original local branch moved")
+        entries = self.index(state["paths"])
+        expected = [state["entries"][s] for s in sides]
+        if entries not in expected:
+            raise ReleaseError("local release paths do not match either recorded Git index")
+
+    def set(self, state, side, restoring=False):
+        self.verify(state, side, partial=True)
+        sha = state["shas"][side]
+        head, ref = self.head()
+        if head != sha:
+            self.git("update-ref", "--no-deref", "HEAD", sha, head)
+        entries = state["entries"][side]
+        changes = []
+        if self.index(state["paths"]) != entries:
+            for path in state["paths"]:
+                if path in entries:
+                    mode, object_id = entries[path]
+                else:
+                    mode, object_id = "0", "0" * len(sha)
+                changes.append(f"{mode} {object_id}\t{path}\0")
+            self.git("update-index", "-z", "--index-info", input="".join(changes).encode())
+        desired_ref = state["original_ref"] if restoring else state["base_ref"] if side == "base" else None
+        if desired_ref and self.head()[1] != desired_ref:
+            self.git("symbolic-ref", "HEAD", desired_ref)
+        elif desired_ref is None and self.head()[1] is not None:
+            self.git("update-ref", "--no-deref", "HEAD", sha, sha)
+
+
+def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
+    """Verify an existing operator-created backup without restoring runtime files."""
+    path = Path(receipt_path)
+    if (not path.is_absolute() or path.resolve(strict=True) != path or file_state(path) is None
+            or path.parent != app / "runtime_backups" or path.stat().st_mode & 0o077):
+        raise ReleaseError("private backup receipt in the existing runtime backup directory is required")
+    receipt = json.loads(path.read_bytes())
+    if not isinstance(receipt, dict):
+        raise ReleaseError("runtime backup receipt must be a JSON object")
+    name = receipt.get("archive", "")
+    if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", name):
+        raise ReleaseError("invalid MLADIS runtime backup reference")
+    archive = path.parent / name
+    info = archive.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077
+            or info.st_uid != os.getuid() or path.stat().st_uid != os.getuid()):
+        raise ReleaseError("runtime backup is not an independent private file")
+    with archive.open("rb") as source:
+        actual = hashlib.file_digest(source, "sha256").hexdigest()
+        if (not SHA256.fullmatch(str(receipt.get("sha256", ""))) or receipt["sha256"] != actual
+                or receipt.get("bytes") != info.st_size or receipt.get("starting_sha") != sha
+                or receipt.get("starting_tag") != tag):
+            raise ReleaseError("backup digest, length or starting release does not match")
+        source.seek(0)
+        with tempfile.TemporaryDirectory(prefix="backup-check-", dir=scratch) as work:
+            database = Path(work) / "db.sqlite3"
+            with tarfile.open(fileobj=source, mode="r|gz") as bundle:
+                payload = None
+                seen = set()
+                metadata = {}
+                media = False
+                for member in bundle:
+                    path_parts = Path(member.name).parts
+                    if (not path_parts or ".." in path_parts or Path(member.name).is_absolute()
+                            or not (member.isfile() or member.isdir()) or member.name in seen):
+                        raise ReleaseError("unsafe runtime backup member")
+                    seen.add(member.name)
+                    payload = payload or path_parts[0]
+                    if path_parts[0] != payload:
+                        raise ReleaseError("runtime backup contains multiple payloads")
+                    rel = path_parts[1:]
+                    if rel == ("db.sqlite3",) and member.isfile():
+                        with database.open("xb") as output:
+                            shutil.copyfileobj(bundle.extractfile(member), output)
+                    elif rel == ("manifest.txt",) and member.isfile() and member.size < 8192:
+                        metadata = dict(line.split("=", 1) for line in
+                                        bundle.extractfile(member).read().decode().splitlines() if "=" in line)
+                    elif rel == ("media",):
+                        media = member.isdir()
+                    elif rel and rel[0] != "media":
+                        raise ReleaseError("unexpected runtime backup member")
+            if (not database.is_file() or not media
+                    or metadata.get("app_dir") != str(app)
+                    or metadata.get("db_path") != str(app / "db.sqlite3")
+                    or metadata.get("media_dir") != str(app / "media")
+                    or metadata.get("git_commit") not in {sha, "unknown"}):
+                raise ReleaseError("backup payload does not match this runtime")
+            try:
+                captured = datetime.strptime(metadata["created_at_utc"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+            except (KeyError, ValueError) as error:
+                raise ReleaseError("backup capture time is invalid") from error
+            if not timedelta(0) <= datetime.now(timezone.utc) - captured <= timedelta(hours=1):
+                raise ReleaseError("runtime backup must be from the preceding hour")
+            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
+                if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                    raise ReleaseError("backup SQLite integrity check failed")
+    return {"sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
+            "created_at_utc": metadata["created_at_utc"]}
 
 PROBE = """
 from importlib.metadata import PackageNotFoundError, version
@@ -88,11 +271,12 @@ class NoRedirects(HTTPRedirectHandler):
 
 
 class Runtime:
-    def __init__(self, app, health):
+    def __init__(self, app, health, backup_receipt=""):
         self.app = Path(app)
         self.python = self.app / ".venv/bin/python"
         self.url = health
         self.bundle = None
+        self.backup_receipt = backup_receipt
         parsed = urlsplit(health)
         if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1"}
                 or not parsed.port or parsed.path != "/healthz" or parsed.username or parsed.password
@@ -104,6 +288,25 @@ class Runtime:
 
     def after_file(self):
         pass
+
+    def capture_checkout(self, plan, identity):
+        return None
+
+    def verify_checkout(self, state, side, partial=False):
+        if state is not None:
+            raise ReleaseError("unexpected Git checkout record for this runtime")
+
+    def set_checkout(self, state, side, restoring=False):
+        self.verify_checkout(state, side)
+
+    def expect_bundle(self, tx, side):
+        self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
+                       for kind in ("js", "css")}
+
+    def verify_backup(self, tx, side):
+        return verify_backup_receipt(
+            self.app, self.backup_receipt, tx.plan[f"{side}_sha"], tx.plan[f"{side}_tag"], tx.state,
+        )
 
     def health(self):
         opener = build_opener(ProxyHandler({}), NoRedirects())
@@ -125,8 +328,7 @@ class Runtime:
         if any(path.is_symlink() or not path.is_file() for path in (dotenv, db)) or not self.python.is_file():
             raise ReleaseError("existing dotenv, SQLite database and virtualenv are required")
         config_state = file_state(dotenv)
-        self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
-                       for kind in ("js", "css")}
+        self.expect_bundle(tx, side)
         env = {"PATH": "/usr/bin:/bin", "DJANGO_SETTINGS_MODULE": "config.settings",
                "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
         if subprocess.run([str(self.python), "-IBm", "pip", "--isolated", "check"],
@@ -176,8 +378,8 @@ class Runtime:
 
 
 class Systemd(Runtime):
-    def __init__(self, app, service, health):
-        super().__init__(app, health)
+    def __init__(self, app, service, health, backup_receipt=""):
+        super().__init__(app, health, backup_receipt)
         self.service = service
 
     def inspect(self):
@@ -211,10 +413,20 @@ class Systemd(Runtime):
 
 
 class LocalGunicorn(Runtime):
-    def __init__(self, app, health, master_pid):
-        super().__init__(app, health)
+    def __init__(self, app, health, master_pid, backup_receipt=""):
+        super().__init__(app, health, backup_receipt)
         self.master_pid = master_pid
         self.initial_process = None
+        self.checkout = LocalCheckout(self.app)
+
+    def capture_checkout(self, plan, identity):
+        return self.checkout.capture(plan, identity)
+
+    def verify_checkout(self, state, side, partial=False):
+        self.checkout.verify(state, side, partial)
+
+    def set_checkout(self, state, side, restoring=False):
+        self.checkout.set(state, side, restoring)
 
     def process_identity(self):
         result = subprocess.check_output(
@@ -281,7 +493,8 @@ class LocalGunicorn(Runtime):
 
 def vm_request(request):
     app, service, health = (request[key] for key in ("app", "service", "health"))
-    Transaction(app, request["plan"], Systemd(app, service, health)).run(request["action"])
+    adapter = Systemd(app, service, health, request.get("backup_receipt", ""))
+    Transaction(app, request["plan"], adapter).run(request["action"])
 
 
 def local_request(action, plan):
@@ -290,4 +503,5 @@ def local_request(action, plan):
     pid = int(os.environ.get("MLADIS_CODE_ONLY_LOCAL_MASTER_PID", "0"))
     if pid <= 1 or not app:
         raise ReleaseError("canonical app directory and existing Gunicorn master PID are required")
-    Transaction(app, plan, LocalGunicorn(app, health, pid)).run(action)
+    receipt = os.environ.get("MLADIS_CODE_ONLY_BACKUP_RECEIPT", "")
+    Transaction(app, plan, LocalGunicorn(app, health, pid, receipt)).run(action)

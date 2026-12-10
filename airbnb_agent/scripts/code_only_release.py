@@ -140,7 +140,8 @@ def invoke_vm(action, plan):
     ipaddress.IPv4Address(external_ip)
     # Send audited source plus the plan over stdin, without a remote tooling install.
     request = {"action": action, "plan": plan, "app": app, "service": service,
-               "health": os.getenv("MLADIS_CODE_ONLY_VM_HEALTH", "")}
+               "health": os.getenv("MLADIS_CODE_ONLY_VM_HEALTH", ""),
+               "backup_receipt": os.environ.get("MLADIS_CODE_ONLY_BACKUP_RECEIPT", "")}
     modules = {name: (HERE / (name + ".py")).read_text() for name in
                ("code_only_transaction", "code_only_runtime")}
     bootstrap = (

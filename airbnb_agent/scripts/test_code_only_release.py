@@ -1,6 +1,9 @@
 """Offline tests for the release controller, durable transaction and service adapters."""
 
 import fcntl
+from contextlib import closing
+from datetime import datetime, timezone
+import io
 import json
 import os
 from pathlib import Path
@@ -8,12 +11,13 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import LocalGunicorn, Systemd
+from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, verify_backup_receipt
 from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes
 
 BASE = "1" * 40
@@ -21,6 +25,31 @@ TARGET = "2" * 40
 FIRST = "bookings/agent_faq.py"
 SECOND = "bookings/agent_inquiry_guidance.py"
 ENV = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
+
+
+def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
+    parent = app / "runtime_backups"
+    parent.mkdir(exist_ok=True)
+    archive = parent / "mladis-runtime-fixture.tar.gz"
+    with tarfile.open(archive, "w:gz") as output:
+        output.add(app / "db.sqlite3", arcname="fixture/db.sqlite3")
+        output.add(app / "media", arcname="fixture/media")
+        now = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        content = (
+            f"created_at_utc={now}\napp_dir={app}\ndb_path={app}/db.sqlite3\n"
+            f"media_dir={app}/media\ngit_commit={manifest_sha or sha}\n"
+        ).encode()
+        member = tarfile.TarInfo("fixture/manifest.txt")
+        member.size = len(content)
+        output.addfile(member, io.BytesIO(content))
+    archive.chmod(0o600)
+    receipt = parent / "fixture-receipt.json"
+    receipt.write_bytes(json_bytes({
+        "archive": archive.name, "sha256": digest(archive.read_bytes()),
+        "bytes": archive.stat().st_size, "starting_sha": sha, "starting_tag": tag,
+    }))
+    receipt.chmod(0o600)
+    return receipt
 
 
 class MockService:
@@ -42,6 +71,21 @@ class MockService:
     def after_file(self):
         if self.failure == "kill-mid-delta":
             os.kill(os.getpid(), signal.SIGKILL)
+
+    def capture_checkout(self, plan, identity):
+        return None
+
+    def verify_checkout(self, state, side, partial=False):
+        pass
+
+    def set_checkout(self, state, side, restoring=False):
+        pass
+
+    def expect_bundle(self, tx, side):
+        self.expected_side = side
+
+    def verify_backup(self, tx, side):
+        return {"starting_sha": tx.plan[f"{side}_sha"]}
 
     def activate(self):
         with (self.app.parent / "service.log").open("a") as out:
@@ -70,7 +114,7 @@ class ReleaseTests(unittest.TestCase):
             file.write_bytes(content)
             file.chmod(0o600)
             self.data[file] = file_state(file)
-        with sqlite3.connect(self.app / "db.sqlite3") as db:
+        with closing(sqlite3.connect(self.app / "db.sqlite3")) as db, db:
             db.execute("CREATE TABLE owner_records (value TEXT)")
             db.execute("INSERT INTO owner_records VALUES ('keep')")
         self.data[self.app / "db.sqlite3"] = file_state(self.app / "db.sqlite3")
@@ -89,7 +133,7 @@ class ReleaseTests(unittest.TestCase):
 
     def tearDown(self):
         self.assertEqual({p: file_state(p) for p in self.data}, self.data)
-        with sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True) as db:
+        with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
             self.assertEqual(db.execute("SELECT value FROM owner_records").fetchall(), [("keep",)])
 
     def tx(self, failure=None):
@@ -193,8 +237,146 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseError, "does not match"):
             self.tx().run("forward")
 
+    def test_recovery_rechecks_bundle_and_leaves_journal_on_failure(self):
+        first = self.tx("health")
+        with patch.object(first, "restore", side_effect=RuntimeError("process interrupted before recovery")):
+            with self.assertRaisesRegex(RuntimeError, "before recovery"):
+                first.run("forward")
+        fresh = self.tx()
+
+        def bad_bundle():
+            self.assertEqual(fresh.adapter.expected_side, "base")
+            raise ReleaseError("restored bundle does not match")
+
+        with patch.object(fresh.adapter, "health", side_effect=bad_bundle):
+            with self.assertRaisesRegex(ReleaseError, "restored bundle"):
+                fresh.run("recover")
+        self.assertTrue(fresh.journal.is_file())
+        with patch.object(fresh.adapter, "health") as healthy:
+            fresh.run("recover")
+            healthy.assert_called_once()
+        self.assertFalse(fresh.journal.exists())
+
+    def test_backup_gate_refuses_before_any_promotion_write(self):
+        tx = self.tx()
+        with patch.object(tx.adapter, "verify_backup", side_effect=ReleaseError("missing receipt")):
+            with self.assertRaisesRegex(ReleaseError, "missing receipt"):
+                tx.run("forward")
+        tx.verify("base")
+        self.assertEqual(self.identity.read_bytes(), self.before)
+        self.assertFalse(tx.journal.exists())
+        self.assertFalse((self.root / "service.log").exists())
+
+    def test_backup_receipt_requires_fresh_valid_archive_from_starting_release(self):
+        receipt = backup_fixture(self.app, BASE, self.plan["base_tag"])
+        valid = verify_backup_receipt(self.app, receipt, BASE, self.plan["base_tag"], self.root)
+        self.assertEqual(valid["starting_sha"], BASE)
+        with self.assertRaisesRegex(ReleaseError, "starting release"):
+            verify_backup_receipt(self.app, receipt, TARGET, self.plan["target_tag"], self.root)
+        with (receipt.parent / "mladis-runtime-fixture.tar.gz").open("ab") as archive:
+            archive.write(b"corruption")
+        with self.assertRaisesRegex(ReleaseError, "digest"):
+            verify_backup_receipt(self.app, receipt, BASE, self.plan["base_tag"], self.root)
+        backup_fixture(self.app, BASE, self.plan["base_tag"], stamp="20260101T000000Z")
+        with self.assertRaisesRegex(ReleaseError, "preceding hour"):
+            verify_backup_receipt(self.app, receipt, BASE, self.plan["base_tag"], self.root)
+        backup_fixture(self.app, BASE, self.plan["base_tag"], manifest_sha=TARGET)
+        with self.assertRaisesRegex(ReleaseError, "payload does not match"):
+            verify_backup_receipt(self.app, receipt, BASE, self.plan["base_tag"], self.root)
+
+    def local_checkout_fixture(self):
+        # The fixture delta is committed, then the checkout returns to its base.
+        checkout = LocalCheckout(self.app)
+        run = checkout.git
+        run("init", "-q", "-b", "owner")
+        run("config", "user.name", "Fixture")
+        run("config", "user.email", "fixture@example.invalid")
+        notes = self.root / "notes.md"
+        notes.write_text("starting note\n")
+        run("add", "notes.md", "airbnb_agent/" + FIRST)
+        run("commit", "-qm", "base")
+        base = checkout.head()[0]
+        run("switch", "-qc", "reviewed")
+        (self.app / FIRST).write_bytes(b"new code\n")
+        (self.app / FIRST).chmod(0o644)
+        (self.app / SECOND).write_bytes(b"added code\n")
+        run("add", "airbnb_agent/" + FIRST, "airbnb_agent/" + SECOND)
+        run("commit", "-qm", "candidate")
+        target = checkout.head()[0]
+        run("switch", "-q", "owner")
+        self.plan.update(base_sha=base, target_sha=target)
+        self.identity.write_bytes(json_bytes({"release": self.plan["base_tag"], "commit_sha": base}))
+        self.plan["base"][FIRST] = file_state(self.app / FIRST)
+        notes.write_text("staged owner note\n")
+        run("add", "notes.md")
+        notes.write_text("unstaged owner note\n")
+        fresh = self.root / "untracked.txt"
+        fresh.write_text("untracked owner file\n")
+        adapter = self.tx().adapter
+        adapter.capture_checkout = checkout.capture
+        adapter.verify_checkout = checkout.verify
+        adapter.set_checkout = checkout.set
+        return checkout, Transaction(self.app, self.plan, adapter)
+
+    def test_local_forward_and_rollback_preserve_owner_changes_and_refs(self):
+        checkout, tx = self.local_checkout_fixture()
+        run = checkout.git
+        orig = checkout.head()
+        index = run("show", ":notes.md")
+        branches = run("for-each-ref", "refs/heads/")
+        tx.run("forward")
+        self.assertEqual(checkout.head(), [self.plan["target_sha"], None])
+        self.assertEqual(run("diff", "--name-only", "HEAD", "--", "airbnb_agent/" + FIRST,
+                             "airbnb_agent/" + SECOND), b"")
+        tx.run("rollback")
+        self.assertEqual(checkout.head(), orig)
+        self.assertEqual(run("for-each-ref", "refs/heads/"), branches)
+        self.assertEqual(run("show", ":notes.md"), index)
+        self.assertEqual((self.root / "notes.md").read_text(), "unstaged owner note\n")
+        self.assertEqual((self.root / "untracked.txt").read_text(), "untracked owner file\n")
+
+    def test_local_recovery_restores_original_git_and_index(self):
+        checkout, tx = self.local_checkout_fixture()
+        original = checkout.head()
+        with patch.object(tx.adapter, "activate", side_effect=RuntimeError("interrupted")), patch.object(
+            tx, "restore", side_effect=RuntimeError("worker lost")
+        ):
+            with self.assertRaisesRegex(RuntimeError, "worker lost"):
+                tx.run("forward")
+        self.assertEqual(checkout.head(), [self.plan["target_sha"], None])
+        tx.run("recover")
+        self.assertEqual(checkout.head(), original)
+        self.assertEqual(checkout.git("diff", "--cached", "--name-only"), b"notes.md\n")
+
 
 class IntegrationTests(unittest.TestCase):
+    def test_restored_http_bundle_must_match_before_health_passes(self):
+        adapter = Runtime("/fixture/airbnb_agent", "http://127.0.0.1:8000/healthz")
+        tx = type("Plan", (), {"plan": {"base": {
+            "bookings/static/frontend/modern-dashboard/assets/app.js": [digest(b"js"), 0o644],
+            "bookings/static/frontend/modern-dashboard/assets/app.css": [digest(b"css"), 0o644],
+        }}})()
+        adapter.expect_bundle(tx, "base")
+
+        class Response(io.BytesIO):
+            status = 200
+
+        class FixtureHTTP:
+            def open(self, request, timeout):
+                del timeout
+                return Response({
+                    "/healthz": b"ok", "/": (
+                        b'<script src="/static/frontend/modern-dashboard/assets/app.js"></script>'
+                        b'<link href="/static/frontend/modern-dashboard/assets/app.css">'
+                    ),
+                    "/static/frontend/modern-dashboard/assets/app.js": b"js",
+                    "/static/frontend/modern-dashboard/assets/app.css": b"wrong-css",
+                }[request.selector])
+
+        with patch("code_only_runtime.build_opener", return_value=FixtureHTTP()):
+            with self.assertRaisesRegex(ReleaseError, "served css bundle differs"):
+                adapter.health()
+
     @unittest.skipUnless(os.environ.get("MLADIS_TEST_EXACT_PAYLOAD") == "1", "requires the existing Django venv")
     def test_exact_candidate_with_real_django_preflight(self):
         from code_only_runtime import Runtime
@@ -234,10 +416,13 @@ class IntegrationTests(unittest.TestCase):
                 def preflight_failure(self, probe):
                     raise AssertionError(probe.stderr.decode())
 
-            tx = Transaction(mock.app, plan, DisposableAdapter(mock.app, "http://127.0.0.1:8000/healthz"))
+            adapter = DisposableAdapter(mock.app, "http://127.0.0.1:8000/healthz")
+            adapter.backup_receipt = str(backup_fixture(mock.app, baseline, "release/exact-base"))
+            tx = Transaction(mock.app, plan, adapter)
             tx.run("forward")
             candidate.verify(mock.app)
             mock.verify_protected()
+            adapter.backup_receipt = str(backup_fixture(mock.app, CANDIDATE, "release/exact-candidate"))
             tx.run("rollback")
             base.verify(mock.app)
             mock.verify_protected()
