@@ -1,6 +1,7 @@
 """End-to-end fixture for the real Linux adapter; invoked only inside its namespace."""
 
 from contextlib import closing
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 import sqlite3
@@ -11,7 +12,7 @@ from unittest.mock import patch
 
 from code_only_transaction import ReleaseError, json_bytes, remove, replace
 from migration_operational_contract import OperationalAdapter, WriterObservation
-from migration_writer_drain import LinuxWriterControls, LinuxWriterDrain, run
+from migration_writer_drain import LinuxWriterControls, LinuxWriterDrain, run, stop_timeout_microseconds
 
 
 def eventually(probe, seconds=5):
@@ -33,11 +34,12 @@ def refused(operation, *args, expected=None, **kwargs):
     raise AssertionError("unsafe operation was accepted")
 
 
-def build(root, name, condition):
+def build(root, name, condition, *, version_matched=False):
     hosts = ("primary.fixture.invalid", "alias.fixture.invalid")
     controls = LinuxWriterControls(name + "-web.service", name + "-pay.service", tuple(condition.split()),
                                    tuple((f"{host}:18081", 18081, path) for host in hosts
-                                         for path in ("/", "/admin/", "/api/", "/stripe/webhook/")), 10)
+                                         for path in ("/", "/admin/", "/api/", "/stripe/webhook/")),
+                                   45 if version_matched else 10)
     inventory = {"web": controls.web, "scheduled_payments": controls.payment,
                  "manual_and_external": "isolated-fixture-processes"}
 
@@ -51,13 +53,22 @@ def build(root, name, condition):
     return drain, controls, inventory
 
 
-def main(root, name, condition):
-    drain, controls, inventory = build(root, name, condition)
+def main(root, name, condition, *, version_matched):
+    drain, controls, inventory = build(root, name, condition, version_matched=version_matched)
     manifest = "a" * 64
-    if len(sys.argv) == 5:
+    if sys.argv[-1] == "--interrupt":
         drain.acquire_fence(manifest, inventory)
         raise AssertionError("controller should have been interrupted during drain")
     eventually(lambda: controls.ingress_is(200))
+    if version_matched:
+        controls.validate()
+        timeout = controls.inspect(controls.web, "TimeoutStopUSec")["TimeoutStopUSec"]
+        assert stop_timeout_microseconds(timeout) == 90_000_000, timeout
+        invocation = controls.describe(controls.web)["InvocationID"]
+        assert "Starting gunicorn 26.0.0" in run(
+            "journalctl", "--no-pager", "-o", "cat", "_SYSTEMD_INVOCATION_ID=" + invocation,
+        )
+        print(f"PASS: running Gunicorn 26.0.0; loaded stop {timeout}, grace 45s, KillMode=mixed, SIGTERM")
     (root / "unknown").touch()
     refused(drain.acquire_fence, manifest, inventory, expected="manual/external writer inventory")
     assert controls.ingress_is(200)
@@ -86,15 +97,28 @@ def main(root, name, condition):
         assert controls.ingress_is(503)
         assert not (root / "data/pay.log").exists()
         assert in_flight.poll() is None
+        if version_matched:
+            begin = drain.data()["begin"]
+            assert int((root / "data/web.ready").read_text()) in begin["workers"]
+            with closing(HTTPConnection("127.0.0.1", 18081, timeout=2)) as conn:
+                conn.request("POST", "/new-fixture-write", body="synthetic",
+                             headers={"Host": "alias.fixture.invalid:18081"})
+                with conn.getresponse() as response:
+                    assert response.status == 503
+                    assert response.getheader("X-MLADIS-Writer-Admission") == "closed"
         (root / "data/web.finish").touch()
         (root / "data/pay.finish").touch()
         assert in_flight.communicate(timeout=12)[0] == "fixture response"
         assert in_flight.returncode == 0
 
-    resumed, controls, _ = build(root, name, condition)
+    resumed, controls, _ = build(root, name, condition, version_matched=version_matched)
     lease = resumed.acquire_fence(manifest, inventory)
     assert {item.writer for item in resumed.observe(lease)} == set(inventory.values())
     assert len((root / "data/pay.log").read_text().splitlines()) == 1
+    if version_matched:
+        assert controls.web_completed(begin) and controls.idle(controls.web)
+        assert "/new-fixture-write" not in (root / "data/web.log").read_text().splitlines()
+        print("PASS: prior request finished; new POST fenced; exact workers exited normally")
     print("PASS: actual controller SIGKILL, same retained lease, web and payment writers drain cleanly")
 
     # Exercise the real operational contract without applying any migration.
@@ -128,7 +152,6 @@ def main(root, name, condition):
         replace(resumed.grant, original, 0o644)
     run("systemctl", "stop", name + "-probe.service")
     # Transport failure is also a retryable 503, but not a positive closure proof.
-    from http.client import HTTPConnection
     with closing(HTTPConnection("127.0.0.1", 18081, timeout=2)) as conn:
         conn.request("POST", "/stripe/webhook/", headers={"Host": "alias.fixture.invalid:18081"})
         with conn.getresponse() as response:
@@ -159,7 +182,7 @@ def main(root, name, condition):
             return False
 
     eventually(private_health)
-    fresh, _, _ = build(root, name, condition)
+    fresh, _, _ = build(root, name, condition, version_matched=version_matched)
     fresh.reopen(lease, **{**verify, "verify_private_health": private_health})
     assert controls.ingress_is(200)
     assert len((root / "data/pay.log").read_text().splitlines()) == 1
@@ -171,5 +194,7 @@ def main(root, name, condition):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
-    assert len(sys.argv) in (4, 5) and root.name.startswith("mladis-drain.")
-    main(root, *sys.argv[2:4])
+    flags = sys.argv[4:]
+    assert flags in ([], ["--interrupt"], ["--gunicorn-26"], ["--gunicorn-26", "--interrupt"])
+    assert root.name.startswith("mladis-drain.")
+    main(root, *sys.argv[2:4], version_matched="--gunicorn-26" in flags)
