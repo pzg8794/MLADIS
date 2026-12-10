@@ -71,6 +71,9 @@ def main(root, name, condition):
                           stdout=subprocess.PIPE, text=True) as in_flight:
         eventually((root / "data/web.ready").exists)
         eventually((root / "data/pay.ready").exists)
+        print("fixture web state:", controls.describe(controls.web), controls.members(controls.web), flush=True)
+        print("fixture cgroup mounts:", run("findmnt", "-n", "-o", "TARGET,FSTYPE", "-T", "/sys/fs/cgroup"),
+              flush=True)
         with subprocess.Popen([sys.executable, "-B", *sys.argv, "--interrupt"]) as controller:
             try:
                 eventually(lambda: controls.describe(controls.web)["ActiveState"] == "deactivating")
