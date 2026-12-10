@@ -145,3 +145,60 @@ Restricted evidence: [readback record](https://drive.google.com/file/d/1ypPMw8Q-
 Parent, checksum, size, and named-user ACL were verified. No runtime
 state, deposits, permissions, credentials, scheduler, or deployment
 changed. Application candidate remains `0546fb05`.
+
+## Verified Private Release 11 Preparation Backup
+
+Viber authorized VM backup and verification only after Piter's bounded
+request. On 2026-12-10 at 12:07 p.m. ET the exact deployed Release 11
+helper produced a new on-host archive for schema 0033. Release
+`release/2026.12.09-11`, commit `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`, was verified
+before and after via the serving release identity.
+
+- Archive: `10660868` bytes, SHA-256
+  `c7230042c5dad78d28a2cd2bacc7f7346c7772a959ec5df77e4949c737d1bf7b`. Complete gzip readability,
+  safe tar member layout, expected media, SQLite quick check and integrity
+  check passed. The deployed helper's SHA-256 matched Release 11 exactly.
+- Owner-only VM storage: directory mode 0700; archive and release-bound
+  receipt mode 0600. The receiving directory is outside the historical
+  runtime backup directory. The helper's archive manifest reported its
+  Git identity as unknown; the receipt binds it to the verified serving
+  identity and verified archive hash instead. Readback matched.
+- Gunicorn, health, schema, and the active/enabled payment timer were
+  unchanged. All 78 historical archives remained. Local runtime was
+  untouched. No archive, media or database left the VM.
+- [Protected verification metadata and drain plan](https://drive.google.com/file/d/1Uzz0lK4UuQJovGxqC_K6wRaZnatMCcdr/view):
+  `2615` bytes, SHA-256 `add1126e48ccb48489b505669b6623383a5e3587616434f47b62842f3e5906c8`.
+  Parent, size, checksum and named-user ACL verified. No live data in the
+  evidence package.
+
+This is a verified preparation backup, not a G10 release-time pass.
+The SQLite online snapshot and subsequent media copy are not atomic
+together, the current verifier does not accept the private location, and
+its one-hour freshness applies at the eventual release checkpoint. Do
+not weaken that check, move the archive into broad-access storage, or
+restore this snapshot as normal rollback once new writes exist.
+
+### Writer-Drain Plan (Not Executed)
+
+1. Inventory web/Gunicorn writers (including queued callbacks), the
+   timer-triggered payment oneshot, and privileged manual/external
+   writers. Pin identities, exact releases and allowable recovery scope
+   in the manifest. Require a verified retained admission fence for
+   each writer; unknown writers block.
+2. In a separately approved window, stop new web writes with a
+   retryable response and drain existing requests. Verify a reversible
+   gate on payment-service activation without editing or disabling the
+   existing timer configuration; a runtime-only service mask is a
+   proposal, not an approved command. Verify callback retry and payment
+   catch-up before release. Keep manual/external writers out throughout.
+3. After drain, verify the real writer and SQLite checks and a fresh
+   private release-bound backup using an approved destination contract.
+   Keep the fence through migration, health checks and any interruption.
+   Retain schema 0034 once applied and fix forward unless the failure
+   is within the receipt-only fallback's approved scope.
+4. Reopen admission only after explicit post-verification approval;
+   verify scheduler configuration is unchanged. If any writer can
+   start or the fence cannot survive interruption, do not migrate.
+
+No drain, scheduler change, restore, migration, provisioning, or
+deployment was performed. Candidate `0546fb05` remains unchanged.
