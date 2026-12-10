@@ -426,3 +426,44 @@ production controls, full VM reboot/boot ordering, manual/external
 production writers, or Stripe retry/catch-up. The live adapter, G7c
 actual writer fencing and G10c release-time backup remain HOLD. No
 production access, deployment or scheduler changes.
+
+## Concrete Writer-Drain Adapter (Isolated)
+
+Viber approved implementation and isolated verification after `172e05e`.
+The concrete `LinuxWriterDrain` implements the existing writer contract.
+The serving release entrypoint is deliberately unchanged. The root-owned
+positive admission grant replaces the earlier negative marker: the
+loopback checker denies unless the exact grant is present and valid.
+Caddy checks it before proxying; the payment service uses the same check
+as `ExecCondition`. A checker outage prevents upstream traffic but does
+not count as affirmative closure evidence. No payment timer is touched.
+
+The adapter binds a durable lease to the reviewed manifest, exact writer
+inventory, and stopping Gunicorn invocation. It waits for previously
+admitted work and checks effective service configuration, cgroup v2
+population and graceful-stop records. Other writer classes must be
+verified by a separately supplied inventory check; the fixture's
+attestation is not a production inventory. Verification matches the
+original pending journal and database. Reopen requires the release lock,
+explicit approval, journal completion and private destination readback.
+An authorized reopen publishes the open grant only after those checks;
+publication is the commit point. Failed private health retains closure.
+
+[Linux run 48612522669](https://github.com/pzg8794/MLADIS/actions/runs/48612522669)
+passed in 19 seconds at `a60bbf8446e24caf0bd61f1a7c1e915aa63de2ac` on disposable
+Ubuntu 24.04 (Caddy 2.6.2, Gunicorn 20.1.0, systemd 255.4). Verified
+controller SIGKILL, retained lease, graceful web/payment drain, service
+restart, real denial on missing/unreadable/corrupt grant, probe-outage
+behavior, unknown inventory, exact journal proof, and guarded reopening.
+The existing isolated migration regression suite passed 21/21. The Linux
+run used scratch SQLite readback and a synthetic journal, not a live
+migration. Fixture services, staged packages, network namespace, local
+scratch and the one-off workflow trigger were removed. Reproduce using
+the pinned workflow in the tested revision and the retained harness.
+
+[Protected adapter evidence](https://drive.google.com/file/d/127tQP8cwbzz96fURlvYS_8iVMvwfGE_8/view):
+`2120` bytes, SHA-256 `cc279c325d0bd4e5ccbee190432a8fc434bb3966b97d0bdffe78a3ca69ac10da`.
+Verified exact parent, checksum, size and matching named-user-only ACL.
+Production topology, loaded configuration, manual/external writers,
+full boot, provider catch-up and serving-runtime wiring remain unverified.
+Production fencing G7c, fresh backup G10c and release remain HOLD.
