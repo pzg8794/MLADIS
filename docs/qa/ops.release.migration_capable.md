@@ -602,3 +602,12 @@ Exact parent, checksum, size and matching named-user-only ACL read
 back. No configuration, scheduler, serving runtime or release
 change. Production Gunicorn compatibility and writer attribution
 remain unresolved; G7c actual fencing, G10c and G11/G12 remain HOLD.
+
+Viber closeout: **accepted, local parser correction only**. The
+review covered implementation `36ed123`, feature QA `eee3077`,
+recovery index `71d85db`, and matching protected Drive metadata.
+The 55 passing local tests were accepted as worker-attested, not
+independently rerun. The more restrictive ad hoc sandbox blocked
+one disposable backup fixture; the standard 25-test code-only run
+passed with exact Django preflight enabled. No follow-up operational
+change or release authorized.
