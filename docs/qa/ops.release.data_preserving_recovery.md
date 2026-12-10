@@ -123,3 +123,9 @@ backup-only authorization. The verified archive and receipt stay on the
 VM; protected Drive contains sanitized evidence only. The drain was not
 executed, and the final release-time freshness, supported private path
 and durable writer-admission requirements remain open.
+
+The matching [private path and writer-drain QA](https://github.com/pzg8794/MLADIS/blob/0883bf97fee2ef317f3424da81d34212869a0b25/docs/qa/ops.release.migration_capable.md#private-backup-path-and-isolated-writer-drain)
+extends the existing verifier without using real backup data. Synthetic
+private path integration passed; an isolated retained admission fence
+also passed interruption, recovery and explicit reopening. Actual
+writer fencing and fresh release-time backup remain open.
