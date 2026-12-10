@@ -89,3 +89,15 @@ writer state, dependency or artifact drift; inject interruption before
 and after 0034, static collection or startup failure; prove recovery
 preserves newer records and that skipped operations are never invoked.
 No deployment-driver implementation is authorized by this review.
+
+## Scoped Implementation Follow-Up
+
+The owner subsequently approved the full application revision
+`0546fb05a024019cbedfdd32255d747548bac6c5` (G2) and isolated implementation
+of the migration procedure. See the [bounded rehearsal record](https://github.com/pzg8794/MLADIS/blob/da4da8c84d1af91ca9d81046f22a80df1b828278/docs/qa/ops.release.migration_capable.md)
+for the exact tooling revision, 14 migration and 23 code-only passing
+tests, and protected evidence in this same recovery folder.
+
+Viber technical review is requested. No deployable live adapter,
+actual runtime quiescence, provisioning, scheduler change, or release
+authorization is implied by the fixture result.
