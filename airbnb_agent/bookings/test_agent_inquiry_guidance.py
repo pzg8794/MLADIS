@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .agent_faq import LocalAgentFAQService
 from .agent_inquiry_guidance import AgentInquiryGuidance
 from .models import (
     AgentConversation, AgentFAQ, BookableItem, BookingCategory, DamageDeposit,
@@ -29,16 +30,21 @@ class AgentInquiryGuidanceTests(TestCase):
         for stale in ("$200", "Stripe", "PayPal", "complete the secure deposit"):
             self.assertNotIn(stale, text)
 
-    def test_initial_inquiry_faq_projection_answers_both_languages(self):
+    def test_initial_inquiry_has_an_explicit_policy_reply_not_a_fabricated_faq_hit(self):
         with patch("bookings.services._build_openai_client") as build:
-            for message, spanish in ((self.EN, False), (self.ES, True)):
+            for message, spanish in (
+                (self.EN, False), (self.ES, True),
+                ("Will I be charged for sending a booking request?", False),
+                ("¿Se paga el depósito al enviar el formulario?", True),
+            ):
                 with self.subTest(spanish=spanish):
                     response = BookingAgentService(api_key="fixture-key").reply(self.ask(message))
                     self.check_policy(response.reply, spanish=spanish)
                     row = AgentConversation.objects.get(pk=response.conversation_id)
                     self.assertEqual(row.last_agent_reply, response.reply)
-                    self.assertEqual(row.metadata["agent_mode"], "faq")
-                    self.assertIn(row.metadata["faq_category"], ("deposit", "payment"))
+                    self.assertEqual(row.metadata["agent_mode"], "policy")
+                    self.assertNotIn("faq_id", row.metadata)
+                    self.assertNotIn("openai_response_id", row.metadata)
         build.assert_not_called()
 
     def test_seeded_payment_deposit_and_booking_faq_answers_are_projected_not_rewritten(self):
@@ -53,6 +59,52 @@ class AgentInquiryGuidanceTests(TestCase):
                 faq.refresh_from_db()
                 self.assertEqual(faq.answer, old_answer)
 
+    def test_booking_faq_preserves_booking_steps_and_adds_payment_boundary(self):
+        for question, spanish, details in (
+            ("How do I book a stay?", False, ("stay", "dates", "guest count", "name", "email", "phone", "coupon")),
+            ("How do I book a stay? Hola.", True, ("alojamiento", "fechas", "huéspedes", "nombre", "correo", "teléfono", "cupón")),
+        ):
+            with self.subTest(spanish=spanish):
+                reply = BookingAgentService().reply(self.ask(question)).reply
+                self.check_policy(reply, spanish=spanish)
+                for detail in details:
+                    self.assertIn(detail, reply)
+
+    def test_faq_confidence_threshold_is_not_bypassed_for_payment_words(self):
+        faq = AgentFAQ.objects.get(question="Do you accept Stripe or PayPal?")
+        faq.min_score = 1
+        faq.save(update_fields=["min_score"])
+        service = LocalAgentFAQService()
+        self.assertIsNone(service.match("payment penguin ocean violin orange astronomy"))
+        self.assertIsNone(service.match(self.EN))
+        self.assertIsNone(service.match(self.ES))
+        self.assertEqual(service.match(faq.question).id, faq.pk)
+
+    def test_later_refund_cancel_and_mixed_questions_are_not_policy_shortcuts(self):
+        questions = (
+            "Can I pay later after submitting the inquiry?",
+            "I submitted an inquiry. How can I pay after you confirm the quote?",
+            "Does the inquiry charge a card, and how do I cancel my reservation?",
+            "Does the inquiry charge my card and what are the quiet hours?",
+            "Does the inquiry charge a card and pool access?",
+            "Does the inquiry charge my card? Can I bring pets?",
+            "After my inquiry, can I get a refund on my card?",
+            "¿Puedo pagar después de recibir la cotización de la solicitud?",
+            "¿Me cobran al enviar la solicitud y cómo solicito un reembolso?",
+            "¿Mi solicitud cobra la tarjeta? ¿Puedo cancelar mi reserva?",
+        )
+        create = Mock(return_value=completed_openai_response("MLADIS can confirm the terms for your request."))
+        fake = SimpleNamespace(responses=SimpleNamespace(create=create))
+        for question in questions:
+            with self.subTest(question=question):
+                self.assertFalse(AgentInquiryGuidance.is_inquiry_payment_question(question))
+                self.assertIsNone(LocalAgentFAQService().match(question))
+                result = BookingAgentService(api_key="fixture-key", client=fake).reply(self.ask(question))
+                metadata = AgentConversation.objects.get(pk=result.conversation_id).metadata
+                self.assertEqual(metadata["agent_mode"], "openai")
+                self.assertIn(question, create.call_args.kwargs["input"])
+        self.assertEqual(create.call_count, len(questions))
+
     def test_independent_later_payment_and_property_faq_are_not_reclassified(self):
         self.assertFalse(AgentInquiryGuidance.is_inquiry_payment_question("Can I send the payment after you confirm the quote?"))
         faq = AgentFAQ.objects.get(question="Are parties allowed?")
@@ -64,33 +116,43 @@ class AgentInquiryGuidanceTests(TestCase):
     def test_setup_and_provider_fallback_explain_the_inquiry_policy(self, _faq_match):
         create = Mock(side_effect=RuntimeError("Fixture provider failure"))
         fake = SimpleNamespace(responses=SimpleNamespace(create=create))
-        for message, spanish in ((self.EN, False), (self.ES, True)):
+        stay = BookableItem.objects.create(
+            name="Fixture booking stay", category=BookingCategory.STAY,
+            slug="fixture-booking-guidance", short_description="Local test stay.",
+        )
+        for message, spanish in (
+            ("How do I book a stay?", False),
+            ("¿Cómo hago una reserva?", True),
+        ):
             for mode, key in (("setup", ""), ("fallback", "fixture-key")):
                 with self.subTest(mode=mode, spanish=spanish):
-                    result = BookingAgentService(api_key=key, client=fake).reply(self.ask(message))
+                    result = BookingAgentService(api_key=key, client=fake).reply(self.ask(message, item_id=stay.pk))
                     self.check_policy(result.reply, spanish=spanish)
                     self.assertEqual(AgentConversation.objects.get(pk=result.conversation_id).metadata["agent_mode"], mode)
         self.assertEqual(create.call_count, 2)
 
     def test_prompt_prefers_current_policy_and_retains_non_payment_context(self):
         legacy = "After submitting the booking form, complete the $200 authorization hold through Stripe."
+        correct_mixed = "Quiet hours start at 10 PM; damage deposit terms are confirmed separately."
         stay = BookableItem.objects.create(
             name="Fixture stay", category=BookingCategory.STAY, slug="fixture-stay-guidance",
             short_description=legacy, description="Kitchen and dining area.",
         )
         HouseRule.objects.create(item=stay, title="Quiet hours", description="Keep noise down after 10 PM.")
+        HouseRule.objects.create(item=stay, title="Property terms", description=correct_mixed)
         AgentConversation.objects.create(
             item=stay, session_id="policy-fixture", last_user_message="Is the kitchen available?",
-            last_agent_reply=legacy + "\nUse the kitchen during your stay.",
+            last_agent_reply="Use the kitchen during your stay. " + legacy + " Check-in details are sent separately.",
         )
         create = Mock(return_value=completed_openai_response(AgentInquiryGuidance.policy()))
         fake = SimpleNamespace(responses=SimpleNamespace(create=create))
         with (
             patch("bookings.agent_faq.LocalAgentFAQService.match", return_value=None),
-            patch("bookings.services._repo_knowledge_snippets", return_value=(legacy, "Concierge transport by request.")),
-            patch("bookings.services._agent_knowledge_source_snippets", return_value=(legacy, "Wi-Fi is available.")),
+            patch("bookings.services._repo_knowledge_snippets", return_value=("Concierge transport by request. " + legacy,)),
+            patch("bookings.services._agent_knowledge_source_snippets", return_value=(legacy + " Wi-Fi is available.",)),
         ):
-            result = BookingAgentService(api_key="fixture-key", client=fake).reply(self.ask(self.EN, item_id=stay.pk))
+            message = "Does an inquiry charge my card, and what are the quiet hours?"
+            result = BookingAgentService(api_key="fixture-key", client=fake).reply(self.ask(message, item_id=stay.pk))
         self.check_policy(result.reply)
         instructions = create.call_args.kwargs["instructions"]
         self.assertIn("authoritative inquiry policy", instructions)
@@ -98,8 +160,32 @@ class AgentInquiryGuidanceTests(TestCase):
         context = create.call_args.kwargs["input"]
         self.assertIn(AgentInquiryGuidance.NO_PAYMENT, context)
         self.assertNotIn(legacy, context)
-        for fact in ("Quiet hours: Keep noise down after 10 PM.", "Kitchen and dining area.", "Concierge transport by request.", "Wi-Fi is available.", "Use the kitchen during your stay."):
+        for fact in (
+            "Quiet hours: Keep noise down after 10 PM.", correct_mixed, "Kitchen and dining area.",
+            "Concierge transport by request.", "Wi-Fi is available.", "Use the kitchen during your stay.",
+            "Check-in details are sent separately.",
+        ):
             self.assertIn(fact, context)
+
+    def test_context_filter_preserves_valid_separate_payment_and_removes_only_bad_clauses(self):
+        for text, expected in (
+            ("Quiet hours start at 10 PM; damage deposit terms are confirmed separately.",
+             "Quiet hours start at 10 PM; damage deposit terms are confirmed separately."),
+            ("Quiet hours start at 10 PM; the booking form starts checkout; welcome home.",
+             "Quiet hours start at 10 PM; welcome home."),
+            ("Submitting an inquiry does not authorize your card. Any later payment is separate.",
+             "Submitting an inquiry does not authorize your card. Any later payment is separate."),
+            ("Horario de silencio a las 10 PM; al enviar el formulario se cobra un depósito.",
+             "Horario de silencio a las 10 PM"),
+            ("Our house rules apply, and the booking form starts checkout.",
+             "Our house rules apply"),
+            ("The pool is shared; at submission the form charges your card.",
+             "The pool is shared"),
+            ("No charges are collected at submission of an inquiry.",
+             "No charges are collected at submission of an inquiry."),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(AgentInquiryGuidance.context_lines(text), expected)
 
     def test_stock_repository_guidance_does_not_send_legacy_checkout_copy(self):
         context = BookingAgentService()._repo_knowledge_context()

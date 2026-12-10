@@ -21,6 +21,10 @@ class AgentInquiryGuidance:
         "MLADIS revisa la disponibilidad y envía una cotización completa. Cualquier pago "
         "o autorización de depósito posterior es un paso separado según las condiciones confirmadas."
     )
+    BOOKING_STEPS_ES = (
+        "Elige el alojamiento, las fechas y la cantidad de huéspedes. "
+        "Incluye tu nombre, correo y teléfono en el formulario. Si tienes un cupón, puedes agregarlo."
+    )
     _SPANISH = re.compile(
         r"\b(?:hola|cobran?|cobrara|cobro|enviar|envio|solicitud|consulta|autorizan?|"
         r"autoriza|autorizacion|pagar|pago|pagos|tarjeta|deposito|fianza|reserva|"
@@ -28,20 +32,58 @@ class AgentInquiryGuidance:
     )
     _PAYMENT = re.compile(
         r"\b(?:pay(?:ment|ments|ing|s)?|paid|charg(?:e[sd]?|ing)|card|checkout|deposits?|stripe|paypal|"
-        r"authoriz\w*|pago[s]?|pagar|cobr\w*|cargo[s]?|tarjeta|deposito|fianza|autoriz\w*)\b"
+        r"authoriz\w*|pago[s]?|paga(?:n|r|ra)?|cobr\w*|cargo[s]?|tarjeta|deposito|fianza|autoriz\w*)\b"
     )
-    _INQUIRY = re.compile(
-        r"\b(?:inquir(?:y|ies)|submit\w*|send(?:ing)?|booking form|booking starts|once started|"
-        r"booking is started|next step|reservation (?:request|form)|solicitud|consulta|"
-        r"envi\w*|formulario|siguiente paso|al reservar)\b"
+    _SUBMISSION = re.compile(
+        r"\b(?:(?:initial |first )?inquir(?:y|ies)(?: form)?|(?:booking|reservation) (?:form|request)|"
+        r"initial request|solicitud(?: inicial| de reserva)?|consulta inicial|formulario(?: de reserva)?)\b"
     )
-    _LEGACY_MECHANICS = re.compile(
-        r"\b(?:deposit[- ]hold|damage deposit|authorization hold|secure deposit|"
-        r"stripe checkout|paypal|deposito de seguridad|retencion|fianza)\b"
+    _OTHER_PAYMENT = re.compile(
+        r"\b(?:refund(?:s|ed|ing)?|cancel\w*|chargeback\w*|reembolso[s]?|reembolsar|devoluc\w*|"
+        r"already (?:paid|charged|authorized)|existing (?:payment|reservation|hold)|"
+        r"(?:after|once) (?:(?:you |mladis )?confirm\w*|(?:receiv\w* )?(?:the |my |a )?(?:quote|confirmation))|"
+        r"(?:pay|payment) later|later payment|reservation (?:is |was )?confirmed|"
+        r"when (?:is|are) (?:the |my )?(?:payment|payments) due|"
+        r"(?:despues|luego) de (?:la cotizacion|la confirmacion|confirm\w*|recibir (?:la |una )?cotizacion)|"
+        r"ya (?:pague|me cobraron|autorice)|(?:pago|autorizacion) posterior)\b"
     )
-    _GUEST_INQUIRY = re.compile(
-        r"\b(?:inquir(?:y|ies)|(?:booking|reservation) (?:form|request)|"
-        r"initial request|solicitud|consulta|formulario)\b"
+    _OTHER_QUESTION = re.compile(
+        r"\b(?:also|and|or|y|o|ademas)\s+(?:what|when|where|which|how|can|is|are|"
+        r"que|cuando|donde|cual|como|puedo|hay)\b|"
+        r"\b(?:and|or|y|o|ademas)\s+(?:the |las |los )?(?:quiet hours|house rules|check[ -]in|"
+        r"pets|parking|pool|horario de silencio|reglas|mascotas|estacionamiento|piscina)\b"
+    )
+    _SUBMISSION_LINK = re.compile(
+        r"\b(?:submit\w*|send(?:ing)?|the inquiry (?:charge\w*|authoriz\w*|collect\w*|start\w*)|"
+        r"booking starts|once started|booking is started|next step|appears|envi\w*|at submission|"
+        r"(?:inquiry|booking form|reservation request) (?:opens?|triggers?|requires?|starts?)|"
+        r"al recibir (?:la |tu )?solicitud|siguiente paso|aparece)\b"
+    )
+    _AFTER_SUBMISSION = re.compile(
+        r"\b(?:(?:when|after|on|upon|if|by|for) (?:i |you |we )?(?:submit\w*|send\w*)|"
+        r"at submission|(?:on|with) (?:the |my |an? )?(?:initial )?inquiry|"
+        r"al (?:enviar|presentar|mandar)|(?:con|al hacer) (?:la |mi |una )?(?:solicitud|consulta))\b"
+    )
+    _INQUIRY_PAYMENT_EFFECT = re.compile(
+        r"\b(?:inquir(?:y|ies)|(?:booking|reservation) (?:form|request)|solicitud|consulta|formulario)"
+        r"\b(?:\s+[a-z]+){0,3}\s+(?:charg\w*|authoriz\w*|collect\w*|start\w*|"
+        r"cobr\w*|autoriz\w*|requiere|inicia)\b"
+    )
+    _PAYMENT_ACTION = re.compile(
+        r"\b(?:charg\w*|authoriz\w*|collect\w*|hold|checkout|"
+        r"pay\b|paga(?:n|r|ra)?|cobr\w*|autoriz\w*|retencion)\b"
+    )
+    _NON_CONFLICTING = re.compile(
+        r"\b(?:(?:no|never|does not|doesn't|do not|don't|is not|isn't|without)\s+"
+        r"(?:pay\w*|charg\w*|deposits?|authorization|authoriz\w*|checkout|collect\w*|start\w*)|"
+        r"no\s+(?:cobra\w*|genera\w*|autoriz\w*|inicia\w*|requiere)|"
+        r"separat\w*|por separado|paso separado)\b"
+    )
+    _LEGACY_DEPOSIT_LABEL = re.compile(
+        r"^damage deposit\s*:\s*authorization hold through stripe checkout or paypal\.?$"
+    )
+    _CLAUSE_BREAK = re.compile(
+        r"(\n+|;\s*|(?<=[.!?])\s+|,\s+(?:and|but|y|pero)\s+)", re.IGNORECASE
     )
 
     @staticmethod
@@ -61,21 +103,86 @@ class AgentInquiryGuidance:
     @classmethod
     def is_inquiry_payment_question(cls, message):
         text = cls._fold(message)
-        return bool(cls._PAYMENT.search(text) and cls._GUEST_INQUIRY.search(text))
+        return bool(
+            cls._PAYMENT.search(text)
+            and cls._SUBMISSION.search(text)
+            and (
+                cls._AFTER_SUBMISSION.search(text)
+                or cls._INQUIRY_PAYMENT_EFFECT.search(text)
+                or re.search(r"\b(?:submit\w*|send\w*) (?:an? |the |my )?(?:initial )?inquiry\b", text)
+            )
+            and not cls.should_defer_inquiry_faq(message)
+        )
 
     @classmethod
-    def should_project_faq(cls, category, question, answer):
-        return (
-            category in {"booking", "deposit", "payment", "pricing"} and cls.conflicts_in_context(answer)
-        ) or (category == "booking" and cls._fold(question).strip("?") == "how do i book a stay")
+    def should_defer_inquiry_faq(cls, message):
+        text = cls._fold(message)
+        return bool(
+            cls._SUBMISSION.search(text)
+            and (
+                cls._OTHER_PAYMENT.search(text)
+                or (cls._PAYMENT.search(text) and (cls._OTHER_QUESTION.search(text) or text.count("?") > 1))
+            )
+        )
 
     @classmethod
-    def conflicts_in_context(cls, snippet):
+    def is_later_payment_question(cls, message):
+        text = cls._fold(message)
+        return bool(cls._OTHER_PAYMENT.search(text))
+
+    @classmethod
+    def faq_answer(cls, category, question, answer, message):
+        """Project known booking FAQs, preserving confident matching and stored text."""
+        key = cls._fold(question).rstrip("?. ")
+        if category == "booking" and key == "how do i book a stay":
+            steps = cls.BOOKING_STEPS_ES if cls.spanish(message) else cls.context_lines(answer)
+            old_follow_up = "A MLADIS admin reviews availability and confirms the reservation by email."
+            steps = steps.removesuffix(old_follow_up).rstrip()
+            return f"{steps} {cls.policy(message)}".strip()
+        if category not in {"booking", "deposit", "payment", "pricing"}:
+            return answer
+        projected = cls.context_lines(answer)
+        if projected == answer:
+            return answer
+        if cls.is_later_payment_question(message):
+            return None
+        # The historical seeded answers promise specific mechanics without a confirmed quote.
+        if (category, key) in {
+            ("deposit", "how does the damage deposit work"),
+            ("payment", "do you accept stripe or paypal"),
+        }:
+            return cls.policy(message)
+        return f"{projected} {cls.policy(message)}".strip()
+
+    @classmethod
+    def _conflicts_in_context(cls, snippet):
         text = cls._fold(snippet)
-        if not cls._PAYMENT.search(text):
-            return False
-        return bool(cls._LEGACY_MECHANICS.search(text) or cls._INQUIRY.search(text))
+        if cls._LEGACY_DEPOSIT_LABEL.fullmatch(text):
+            return True
+        return bool(
+            cls._PAYMENT.search(text)
+            and cls._PAYMENT_ACTION.search(text)
+            and cls._SUBMISSION_LINK.search(text)
+            and not (cls._NON_CONFLICTING.search(text) or cls._OTHER_PAYMENT.search(text))
+        )
 
     @classmethod
     def context_lines(cls, text):
-        return "\n".join(line for line in text.splitlines() if not cls.conflicts_in_context(line))
+        parts = cls._CLAUSE_BREAK.split(text)
+        kept = []
+        separator = ""
+        dropped = False
+        for i in range(0, len(parts), 2):
+            clause = parts[i]
+            if cls._conflicts_in_context(clause):
+                dropped = True
+                continue
+            if clause:
+                if kept:
+                    if dropped and separator.strip().startswith(","):
+                        separator = "; "
+                    kept.append(separator)
+                kept.append(clause)
+            separator = parts[i + 1] if i + 1 < len(parts) else ""
+            dropped = False
+        return "".join(kept).strip()

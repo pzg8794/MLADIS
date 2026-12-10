@@ -1674,7 +1674,7 @@ class TransactionDocumentService:
 class BookingAgentService:
     """Boundary for the public booking agent and future deeper automation."""
 
-    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup"}
+    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup", "policy"}
 
     def __init__(self, api_key=None, client=None, learned_repository=None):
         self.api_key = api_key if api_key is not None else settings.OPENAI_API_KEY
@@ -1690,6 +1690,9 @@ class BookingAgentService:
         if self._should_guardrail(request, item, topic):
             reply = self._guardrail_reply()
             metadata.update({"agent_mode": "guardrail", "guardrail_reason": "off_topic"})
+        elif AgentInquiryGuidance.is_inquiry_payment_question(request.message):
+            reply = AgentInquiryGuidance.policy(request.message)
+            metadata["agent_mode"] = "policy"
         elif not self.api_key:
             reply = self._setup_reply(item, request.message)
             metadata["agent_mode"] = "setup"
@@ -1751,6 +1754,7 @@ class BookingAgentService:
         if (
             item
             or AgentInquiryGuidance.is_inquiry_payment_question(request.message)
+            or AgentInquiryGuidance.should_defer_inquiry_faq(request.message)
             or QuestionAnalyticsService.is_business_related(request.message, topic=topic)
         ):
             return False
@@ -1942,13 +1946,13 @@ class BookingAgentService:
         )
 
     def _repo_knowledge_context(self):
-        snippets = [snippet for snippet in _repo_knowledge_snippets() if not AgentInquiryGuidance.conflicts_in_context(snippet)]
+        snippets = [clean for snippet in _repo_knowledge_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No additional repository-backed guest guidance loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
 
     def _agent_knowledge_sources_context(self):
-        snippets = [snippet for snippet in _agent_knowledge_source_snippets() if not AgentInquiryGuidance.conflicts_in_context(snippet)]
+        snippets = [clean for snippet in _agent_knowledge_source_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No admin-provided knowledge sources loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
