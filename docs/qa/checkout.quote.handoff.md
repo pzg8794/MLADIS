@@ -1,7 +1,7 @@
 # checkout.quote.handoff
 
 **State:** Locally verified; not deployed. **Owner:** Booking.
-**Application revision:** `d81a1261c822c3b3a6c1433ed60321c67baf8af0`, branch `review/checkout-quote-handoff`.
+**Application revision:** `6058d997d7d6dc07475d20c66a11cf493c25ea7a`, branch `review/checkout-quote-handoff`.
 
 - Staff: Reservations > Send reviewed quote. Review the dates, occupancy, final stay price, fees and deposit terms; then send. A failed email is reported without losing the saved quote.
 - Guest: the linked account or the private email link opens the reviewed stay amount, separate refundable damage deposit hold, and terms. An inquiry or quote does not reserve the stay, collect payment, or create a hold.
@@ -26,3 +26,11 @@ Retries verify the provider's session status; only a confirmed expired session c
 Verification on the new application revision: 36 focused tests, 402 isolated bookings/operations tests, and 34 focused tests with the separate receipt patch applied in a disposable checkout. Django check, migration drift and collectstatic passed. Existing markup and bundle are unchanged by this follow-up.
 
 Restricted Drive evidence: `1eUnycEqhNz0-N1DiBIiy_H2PoDXm2Qgn` (963 bytes, SHA-256 `6f9689f4bc185c54fad0f2ff6c9843f2bb6181ced63e12e5e72f6b3deadc9fbf`; parent and named-user permissions verified). No real provider traffic, guest communications or production changes.
+
+## Payment Status Follow-up
+
+New quote checkout requires the reviewed stay and deposit together. Historical payment callbacks and records still work. Provider intent status, not checkout completion, governs authorization, reconciliation and the user-facing result. Pending intents neither trigger scheduled capture/release nor send authorization confirmations.
+
+The exact application revision passed 404 isolated bookings/operations tests, Django check, migration drift and collectstatic. The focused suite passed 55 tests with the separate receipt patch in a disposable checkout. No schema changes, live payment calls, emails or deployment.
+
+Restricted Drive evidence: `1IOT2Fiy9PmU-IAmABvR-eKG42m4549XS` (769 bytes, SHA-256 `db585f4e38ed9b00c7a71a1b4893ec28fb88c74f36e5e8cac1a6702becb84a32`; parent and named-user permissions verified).
