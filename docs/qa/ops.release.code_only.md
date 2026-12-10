@@ -160,6 +160,32 @@ on HOLD pending independent review.
 | SHA-256 / bytes | `53801ba1ab517dcb7c80713e6f018fc84be08abba784a42c7508385e400fad48` / 731 |
 | Readback | Matching hash, size, feature folder and named-user-only access |
 
+## Actual Runtime Readback
+
+Viber authorized read-only inspection of the exact safety follow-up. On
+2026-12-10 both environments identified release 11
+(`d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`). Local Git HEAD, the
+launcher-owned Gunicorn master and worker, app directory, and loopback
+health matched. The pinned existing VM SSH session confirmed the active
+direct Gunicorn unit, app directory, expected dotenv path, no lifecycle
+hooks, and healthy loopback response. A sudo permission list check passed;
+no restart was requested.
+
+The public read-only smoke matched the release 11 JS/CSS hashes, rule
+coverage and anonymous authorization behavior. The authenticated booking
+agent was not tested. Read-only evidence does not authorize deployment.
+
+The actual VM unit sets only `PYTHONUNBUFFERED=1` inline, which the current
+candidate rejects. Its GCloud instance lookup also requires reauthentication;
+pinned SSH with the existing host key succeeded without credential changes.
+A VM backup archive exists, but no qualifying receipt was found in the
+configured runtime backup directories. No backups or receipts were created
+on either host. These remain release preflight blockers.
+
+Protected evidence key: `ops.release.code_only-2026-12-10-runtime-readback.json`.
+Verified SHA-256 `9df951db7faa317af7fc0aad67e8c2c34d1eaeba0a4d269bfe469e46efe13dd3`,
+1313 bytes and named-user-only access in the matching feature folder.
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py
