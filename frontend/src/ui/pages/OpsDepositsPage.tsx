@@ -413,20 +413,15 @@ function SelectedDepositPanel({
               Request guest action
             </button>
           </div>
-          {selected.receipt.canGenerate && selected.receipt.viewUrl ? (
-            <a className="deposit-v4-action-link" href={selected.receipt.viewUrl}>
-              <FileText size={14} /> Generate receipt
-            </a>
-          ) : (
-            <button
-              className="deposit-v4-action-link"
-              disabled
-              title={selected.receipt.disabledReason}
-              type="button"
-            >
-              <FileText size={14} /> Generate receipt
-            </button>
-          )}
+          <button
+            className="deposit-v4-action-link"
+            aria-describedby="deposit-receipt-unavailable-reason"
+            disabled
+            type="button"
+          >
+            <FileText size={14} /> Receipt unavailable
+          </button>
+          <p id="deposit-receipt-unavailable-reason">{selected.receipt.disabledReason}</p>
         </section>
       </section>
     </aside>

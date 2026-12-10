@@ -4991,10 +4991,7 @@ class OpsFinanceObjectTests(TestCase):
             payment_attempt["payment_url"],
         )
         self.assertFalse(selected["receipt"]["can_generate"])
-        self.assertEqual(
-            selected["receipt"]["disabled_reason"],
-            "Deposit receipt generation will be implemented in a dedicated receipt-document pass.",
-        )
+        self.assertIn("No verified receipt is linked", selected["receipt"]["disabled_reason"])
 
     def test_deposit_action_approve_rejects_without_updating_selected_hold(self):
         self.client.force_login(self.staff)

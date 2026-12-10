@@ -453,8 +453,8 @@ class DepositHoldProjection:
             "download_url": "",
             "can_generate": False,
             "disabled_reason": (
-                "Deposit receipt generation will be implemented in a dedicated "
-                "receipt-document pass."
+                "No verified receipt is linked to this hold. A local status, invoice, or stay payment "
+                "confirmation does not prove a deposit was captured, released, or refunded."
             ),
         }
 
