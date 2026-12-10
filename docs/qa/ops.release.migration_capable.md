@@ -509,3 +509,35 @@ and 4 runtime-readback tests; scratch removal was verified. Existing
 backups and serving environments were not
 accessed. G7c production topology and writer fencing, G10c fresh
 release-time backup, and release remain HOLD.
+
+## Production Writer Inventory and Bindings (Read Only)
+
+Viber accepted the isolated runner at `ffa9f2b` and separately cleared
+unprivileged production readback. Samples on December 10, 2026 at
+2:58:27 and 2:59:11 p.m. ET used the established host-pinned SSH route.
+Release 11 identity and web/proxy process IDs stayed stable within
+each sample. Loopback health returned HTTP 200; a read-only SQLite
+snapshot showed schema 0033 without the reviewed-quote column.
+
+| Control | Observed state and gap |
+| --- | --- |
+| Caddy ingress | The loopback management API returned the loaded HTTP routes. The loopback proxy was present, with no adapter-shaped admission precheck or static maintenance 503 handler. The readable source file corroborated the proxy and lack of a forward-auth directive; the operator could not write it. |
+| Gunicorn | Canonical loopback service active in the expected cgroup. Effective stop is TERM to the control group, with a 90-second stop timeout and no explicit Gunicorn graceful timeout in the unit command. This is not the rehearsed master-first policy. |
+| Payment writer | The existing timer is enabled/waiting and linked to the expected lifecycle oneshot. The job was idle at the sample. No service drop-in or positive-grant execution condition was present. Timer settings were not changed. |
+| Topology | Debian 12, systemd 252, Caddy binary 2.6.2; cgroup v2 and the system slice visible. Web/proxy main processes were in their populated service groups. Idle payment cgroup and effective Gunicorn version not verified. |
+| Other writers | 21 loaded trigger targets inspected; the payment lifecycle service was the only direct app match. Two readable system cron files had no direct matches. The operator crontab was not listed. Descriptor access was denied for 86 of 90 sampled processes; zero **visible** writable SQLite handles is not a writer fence or a complete inventory. |
+| Authority | Read-only policy queries listed Caddy reload and web service start/stop. These commands were not executed. Listing does not establish authority to install the controls or prove they will work. |
+
+The VM does not satisfy the adapter bindings. Verification would still
+require the approved positive grant on web and payment, compatible
+master-first web drain, complete manual/external writer coverage
+including wrappers and other-user schedules, and separately authorized
+effective-control checks. Production boot order and provider catch-up
+were not tested. G7c actual fencing, G10c fresh release-time backup and
+G11/G12 remain HOLD. No runtime configuration, service, admission,
+scheduler, backup, provider or release change.
+
+[Protected readback evidence](https://drive.google.com/file/d/1_k7WMHGkxHfae_53MK8iLPEPw3QLfY2B/view):
+`2868` bytes, SHA-256 `bc56e1f51bc2b8b33892ecbb7b88cafcdaa48e1beacee0b0c2ee82df5be61f92`. Exact
+parent and matching named-user-only permissions read back. No raw
+configuration, credentials, or customer data were retained.
