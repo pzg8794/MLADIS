@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from math import ceil
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
@@ -1251,18 +1252,41 @@ class PaymentsTransactionsService:
         )
         released = standalone_holds.filter(status=DepositStatus.CANCELED)
         authorized = ReservationPaymentHold.objects.filter(status=DepositStatus.REQUIRES_CAPTURE)
-        collected_cents = (paid.aggregate(total=Sum("total_cents"))["total"] or 0) + (
-            captured.aggregate(total=Sum("amount_cents"))["total"] or 0
-        )
-        pending_cents = (pending.aggregate(total=Sum("total_cents"))["total"] or 0) + (
-            pending_holds.aggregate(total=Sum("amount_cents"))["total"] or 0
-        )
         return [
-            {"label": "Total Collected", "value": self._money(collected_cents), "trend": f"{paid.count() + captured.count()} completed records", "tone": "green"},
-            {"label": "Pending Payments", "value": self._money(pending_cents), "trend": f"{pending.count() + pending_holds.count()} open records", "tone": "blue"},
-            {"label": "Released Holds", "value": self._money(released.aggregate(total=Sum("amount_cents"))["total"]), "trend": f"{released.count()} released authorizations", "tone": "orange"},
-            {"label": "Authorized Holds", "value": self._money(authorized.aggregate(total=Sum("amount_cents"))["total"]), "trend": f"{authorized.count()} awaiting capture", "tone": "violet"},
+            self._currency_summary_card("Total Collected", "completed records", "green",
+                                        (paid, "total_cents"), (captured, "amount_cents")),
+            self._currency_summary_card("Pending Payments", "open records", "blue",
+                                        (pending, "total_cents"), (pending_holds, "amount_cents")),
+            self._currency_summary_card("Released Holds", "released authorizations", "orange",
+                                        (released, "amount_cents")),
+            self._currency_summary_card("Authorized Holds", "awaiting capture", "violet",
+                                        (authorized, "amount_cents")),
         ]
+
+    @staticmethod
+    def _currency_summary_card(label, record_label, tone, *sources):
+        totals = {}
+        count = unknown_count = 0
+        for records, amount_field in sources:
+            groups = records.order_by().values("currency").annotate(cents=Sum(amount_field), count=Count("pk"))
+            for group in groups:
+                count += group["count"]
+                code = (group["currency"] or "").strip().upper()
+                if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
+                    unknown_count += group["count"]
+                    continue
+                totals[code] = totals.get(code, 0) + (group["cents"] or 0)
+
+        value = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
+        trend = f"{count} {record_label}"
+        if unknown_count:
+            trend += f"; currency unresolved on {unknown_count}"
+        return {
+            "label": label,
+            "value": value or ("Currency unresolved" if unknown_count else "No records"),
+            "trend": trend,
+            "tone": tone,
+        }
 
     def action(self, transaction_key, action, request=None):
         PaymentTransactionActionService().run(transaction_key, action, request=request)
@@ -1329,10 +1353,6 @@ class PaymentsTransactionsService:
         except (TypeError, ValueError):
             return fallback
         return number if number > 0 else fallback
-
-    @staticmethod
-    def _money(cents):
-        return f"${(cents or 0) / 100:,.2f}"
 
 class DepositHoldOperationsService:
     """DepositHold aggregate service for the operations deposits page."""
