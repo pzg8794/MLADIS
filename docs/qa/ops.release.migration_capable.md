@@ -44,3 +44,26 @@ provisioning are excluded. No package installs or serving changes.
 The prior exact-tree regression counts (434 candidate, 431 fallback) are
 recorded in the parent QA. This rehearsal exercises release tooling rather
 than changing or retesting unrelated application functionality.
+
+## Verified Evidence
+
+- Exact tooling: `66caa76b1e5135423e4855d73005d95db4b84e8e`.
+- 14 migration-entrypoint tests passed in the network/write sandbox and
+  23 existing code-only tests passed in a network-denied sandbox. The
+  latter used a dedicated scratch directory plus the existing
+  `COPYFILE_DISABLE=1` backup fixture setting; macOS Bash's heredoc
+  temporary file creation blocked its first full write-sandbox run.
+- The new tests exercised 0033 forward migration, actual quote and
+  financial-record preservation, interrupt/retry, backup and source
+  drift, stale plan and SQLite identity, writer quiescence, static and
+  health failure, and Django /healthz, home, quote and containment
+  checks. The rehearsal CLI rejects runtime arguments.
+- [Protected evidence](https://drive.google.com/file/d/1bCZPaqIWu8JG8buQLpDdtCPc7zOGH4Hd/view)
+  in the existing recovery folder: `1727` bytes,
+  SHA-256 `2edf1cb3bdcb647875b2da546398071a2c2d3ef1d4dee02228cfc8f9ce2e4774`. Named-user ACL,
+  parent, checksum and size verified on 2026-12-10.
+
+**Hold:** Technical review by Viber and verification of a real runtime
+adapter are separate. The rehearsal does not drain live writers,
+access the VM, verify real target privileges or backups, or authorize a
+deployment. No live migration mode was wired.
