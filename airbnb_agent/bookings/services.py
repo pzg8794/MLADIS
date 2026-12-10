@@ -11,6 +11,7 @@ import re
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import connections, router, transaction
@@ -1523,24 +1524,86 @@ class AdminAccessService:
 class CustomerAccountService:
     """Connects a newly authenticated account to its existing guest records."""
 
+    @staticmethod
+    def _account_email(user):
+        email = (user.email or "").strip().lower()
+        if (not email or get_user_model().objects.filter(email__iexact=email).exclude(pk=user.pk).exists()
+                or CustomerProfile.objects.filter(email__iexact=email, user__isnull=False).exclude(user=user).exists()):
+            return ""
+        return email
+
+    @classmethod
+    def _available_profile(cls, user, *, name, phone):
+        existing = CustomerProfile.objects.filter(user=user).first()
+        if existing:
+            return existing
+        email = cls._account_email(user)
+        if not email:
+            return None
+        candidates = CustomerProfile.objects.filter(email__iexact=email).order_by("pk")
+        if candidates.count() > 1:
+            return None
+        historical = candidates.first()
+        if historical:
+            linked = CustomerProfile.objects.filter(pk=historical.pk, user__isnull=True).update(user=user)
+            if not linked:
+                return None
+            historical.user = user
+            return historical
+        profile, _ = CustomerProfile.objects.get_or_create(
+            user=user, defaults={"email": email, "name": name, "phone": phone, "source": ContactSource.DIRECT},
+        )
+        return profile
+
+    @classmethod
+    def profile_for_inquiry(cls, inquiry):
+        if not inquiry.user_id:
+            associated = CustomerProfile.objects.filter(email__iexact=inquiry.email, user__isnull=False).first()
+            if associated:
+                # A contact address alone must not attach this request to another account.
+                return None
+            return CustomerProfile.find_or_create_for_email(
+                inquiry.email, defaults={"name": inquiry.guest_name, "phone": inquiry.phone},
+            )
+        user = inquiry.user
+        contact_email = inquiry.email.strip()
+        if get_user_model().objects.filter(email__iexact=contact_email).exclude(pk=user.pk).exists() or (
+            CustomerProfile.objects.filter(email__iexact=contact_email, user__isnull=False).exclude(user=user).exists()
+        ):
+            raise ValidationError("Use a contact email that is not associated with another account.")
+        profile = cls._available_profile(user, name=user.get_full_name() or inquiry.guest_name, phone=inquiry.phone)
+        if not profile:
+            raise ValidationError("We could not verify the customer profile for this account. Contact MLADIS for help.")
+        return profile
+
+    @classmethod
+    def reservations(cls, user):
+        owned = Q(user=user) | Q(user__isnull=True, customer_profile__user=user)
+        email = cls._account_email(user)
+        if email:
+            owned |= Q(user__isnull=True, customer_profile__user__isnull=True, email__iexact=email)
+        return BookingInquiry.objects.filter(owned)
+
+    @classmethod
+    def invoices(cls, user):
+        standalone = Q(inquiry__isnull=True, customer_profile__user=user)
+        email = cls._account_email(user)
+        if email:
+            standalone |= Q(
+                inquiry__isnull=True, customer_profile__user__isnull=True, recipient_email__iexact=email,
+            )
+        return Invoice.objects.filter(Q(inquiry__in=cls.reservations(user)) | standalone)
+
     @transaction.atomic
     def link_user(self, user, phone=""):
-        normalized_email = (getattr(user, "email", "") or "").strip().lower()
+        normalized_email = self._account_email(user)
         if not normalized_email:
             return None
 
-        profile = CustomerProfile.find_or_create_for_email(
-            normalized_email,
-            defaults={
-                "name": user.get_full_name() or user.username,
-                "phone": (phone or "").strip(),
-                "source": ContactSource.DIRECT,
-            },
-        )
+        profile = self._available_profile(user, name=user.get_full_name() or user.username, phone=(phone or "").strip())
+        if not profile:
+            return None
         changed = []
-        if profile.user_id != user.id:
-            profile.user = user
-            changed.append("user")
         for field, value in {
             "name": user.get_full_name() or user.username,
             "phone": (phone or "").strip(),
@@ -1551,11 +1614,13 @@ class CustomerAccountService:
         if changed:
             profile.save(update_fields=[*changed, "updated_at"])
 
-        BookingInquiry.objects.filter(email__iexact=normalized_email).update(
+        self.reservations(user).filter(user__isnull=True, email__iexact=normalized_email).update(
             user=user,
             customer_profile=profile,
         )
-        Invoice.objects.filter(recipient_email__iexact=normalized_email).update(customer_profile=profile)
+        self.invoices(user).filter(customer_profile__user__isnull=True, recipient_email__iexact=normalized_email).update(
+            customer_profile=profile,
+        )
         return profile
 
 
@@ -2168,16 +2233,7 @@ class ReservationRequestService:
         return inquiry
 
     def prepare(self, inquiry: BookingInquiry, coupon=None, redeem_coupon=False):
-        inquiry.customer_profile = CustomerProfile.find_or_create_for_email(
-            inquiry.email,
-            defaults={
-                "name": inquiry.guest_name,
-                "phone": inquiry.phone,
-            },
-        )
-        if inquiry.customer_profile and inquiry.user_id and not inquiry.customer_profile.user_id:
-            inquiry.customer_profile.user = inquiry.user
-            inquiry.customer_profile.save(update_fields=["user", "updated_at"])
+        inquiry.customer_profile = CustomerAccountService.profile_for_inquiry(inquiry)
         inquiry.is_blacklist_flagged = bool(
             inquiry.customer_profile and inquiry.customer_profile.segment == ClientSegment.BLACKLISTED
         )

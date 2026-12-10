@@ -481,13 +481,13 @@ class AccountSummaryAPIView(View):
                 status=200,
             )
         reservations = (
-            BookingInquiry.objects.filter(Q(user=request.user) | Q(email__iexact=request.user.email))
+            CustomerAccountService.reservations(request.user)
             .select_related("item", "coupon", "cancellation_policy")
             .prefetch_related("damage_deposits", "payment_holds")
             .order_by("-created_at")
         )
         invoices = (
-            Invoice.objects.filter(Q(recipient_email__iexact=request.user.email) | Q(customer_profile__user=request.user))
+            CustomerAccountService.invoices(request.user)
             .select_related("inquiry", "customer_profile")
             .order_by("-created_at")
         )
@@ -817,18 +817,13 @@ class CustomerDashboardView(LoginRequiredMixin, TemplateView):
         context.update(
             {
                 "reservations": self._reservation_queryset(),
-                "invoices": Invoice.objects.filter(
-                    Q(recipient_email__iexact=self.request.user.email)
-                    | Q(customer_profile__user=self.request.user)
-                ).select_related("inquiry", "customer_profile"),
+                "invoices": CustomerAccountService.invoices(self.request.user).select_related("inquiry", "customer_profile"),
             }
         )
         return context
 
     def _reservation_queryset(self):
-        return BookingInquiry.objects.filter(
-            Q(user=self.request.user) | Q(email__iexact=self.request.user.email)
-        ).select_related("item", "coupon", "cancellation_policy")
+        return CustomerAccountService.reservations(self.request.user).select_related("item", "coupon", "cancellation_policy")
 
 
 class OwnedReservationMixin(LoginRequiredMixin):
@@ -836,9 +831,7 @@ class OwnedReservationMixin(LoginRequiredMixin):
     context_object_name = "reservation"
 
     def get_queryset(self):
-        return BookingInquiry.objects.filter(
-            Q(user=self.request.user) | Q(email__iexact=self.request.user.email)
-        ).select_related("item", "coupon", "cancellation_policy")
+        return CustomerAccountService.reservations(self.request.user).select_related("item", "coupon", "cancellation_policy")
 
 
 class ReservationDetailView(OwnedReservationMixin, DetailView):
@@ -885,7 +878,11 @@ class ReservationUpdateView(OwnedReservationMixin, UpdateView):
         from .services import ReservationRequestService
 
         self.object = form.save(commit=False)
-        ReservationRequestService().prepare(self.object, coupon=self.object.coupon, redeem_coupon=False)
+        try:
+            ReservationRequestService().prepare(self.object, coupon=self.object.coupon, redeem_coupon=False)
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.form_invalid(form)
         self.object.save()
         messages.success(
             self.request, "Reservation request updated with the latest price.", extra_tags="reservation-edit",
@@ -1113,7 +1110,10 @@ class ReservationPaymentContextAPIView(View):
 
         from .services import ReservationRequestService
 
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
+        try:
+            ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
+        except ValidationError as error:
+            return JsonResponse({"ok": False, "message": error.messages[0]}, status=409)
         inquiry.save(
             update_fields=[
                 "subtotal_cents",
@@ -1139,16 +1139,11 @@ class ReservationPaymentContextAPIView(View):
 
     @staticmethod
     def _can_access(request, inquiry):
-        if request.session.get("payment_inquiry_id") == inquiry.id:
-            return True
         if request.user.is_authenticated:
             if request.user.is_staff or request.user.is_superuser:
                 return True
-            if inquiry.user_id == request.user.id:
-                return True
-            if request.user.email and inquiry.email.lower() == request.user.email.lower():
-                return True
-        return False
+            return CustomerAccountService.reservations(request.user).filter(pk=inquiry.pk).exists()
+        return inquiry.user_id is None and request.session.get("payment_inquiry_id") == inquiry.id
 
 
 class ReservationPaymentCheckoutView(View):
