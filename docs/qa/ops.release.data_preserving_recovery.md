@@ -144,3 +144,10 @@ code-only and 4 runtime-readback tests passed.
 was read back under the existing named-user-only recovery folder.
 Actual writer fencing (G7c) and the fresh release-time backup (G10c)
 remain on hold. No VM changes, provider calls, or deployment.
+
+Actual [Caddy, Gunicorn and systemd rehearsal](https://github.com/pzg8794/MLADIS/actions/runs/48609073907)
+passed in disposable Ubuntu at `abca366945e457bea7bd622ecb5f06f7e19cc2dd`.
+The [protected Linux evidence](https://drive.google.com/file/d/10xj_Xd9oL-h8Ec06W3lFN07NNR3YiYQb/view)
+records closure, finish of admitted work, retained fencing, verified
+reopening, and cleanup. No timers, release changes or production access.
+This does not close G7c actual writer fencing or G10c release-time backup.
