@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Test-only job for a disposable GitHub-hosted Ubuntu VM; never a deploy entrypoint.
 set -Eeuo pipefail
-[[ ( $# == 2 || ( $# == 3 && $3 == --adapter ) ) && $1 == --disposable-github-linux && $EUID == 0 ]]
+[[ ( $# == 2 || ( $# == 3 && $3 == --adapter ) ||
+    ( $# == 5 && $3 == --transaction && $5 =~ ^(before|after)$ ) ) &&
+    $1 == --disposable-github-linux && $EUID == 0 ]]
 [[ "$(uname -s)" == Linux && "$(cat /proc/1/comm)" == systemd ]]
 pkg="$(realpath -- "$2")"
 caddy="$pkg/usr/bin/caddy"
@@ -127,13 +129,16 @@ write_unit "$web" "KillMode=mixed" "TimeoutStopSec=16s" "Restart=always" \
 write_unit "$pay" "Type=oneshot" "TimeoutStartSec=25s" \
     "ExecStart=/usr/bin/python3 -B $root/fixture.py"
 printf '[Unit]\nConditionPathExists=!%s/gate/closed\n' "$root" >"$drop/10-fixture-gate.conf"
-if [[ "${3:-}" == --adapter ]]; then
+if [[ "${3:-}" == --adapter || "${3:-}" == --transaction ]]; then
     scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
     install -m 0644 "$scripts/writer_admission.py" "$root/writer_admission.py"
     condition="/usr/bin/python3 -B $root/writer_admission.py $root/gate/admission 0"
     printf '[Service]\nExecCondition=%s\n' "$condition" >"$drop/10-fixture-gate.conf"
     write_unit "$probe" "ExecStart=$condition --probe-port 18083"
     install -d -m 0700 "$root/state" "$root/release"
+    if [[ "$3" == --transaction ]]; then
+        install -m 0600 /dev/null "$root/writers.lock"
+    fi
     printf 'mladis-writers-open-v1\n' >"$root/gate/admission"
     chmod 0644 "$root/gate/admission"
     cat >"$root/Caddyfile" <<'CADDY'
@@ -159,8 +164,17 @@ CADDY
     systemctl daemon-reload
     runuser -u nobody -- env HOME="$root/data" "$caddy" validate --config "$root/Caddyfile" --adapter caddyfile
     systemctl start "$probe" "$web" "$edge"
-    nsenter --net="/run/netns/$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
-        "$root" "$id" "$condition"
+    if [[ "$3" == --transaction ]]; then
+        runner_dir="$(cd "$(dirname "$4")" && pwd -P)"
+        [[ "$runner_dir" == "$pkg/"* && -x "$4" && -f "$runner_dir/../pyvenv.cfg" ]]
+        root_repo="$(cd "$scripts/../.." && pwd -P)"
+        [[ "${GIT_CONFIG_VALUE_0:-}" == "$root_repo" ]]
+        nsenter --net="/run/netns/$id" "$4" -B "$scripts/test_migration_linux_integration.py" \
+            "$root" "$id" "$condition" "$pkg" "$5"
+    else
+        nsenter --net="/run/netns/$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
+            "$root" "$id" "$condition"
+    fi
     exit
 fi
 systemctl daemon-reload

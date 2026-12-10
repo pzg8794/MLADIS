@@ -24,10 +24,6 @@ from rehearse_code_only_release import verify_sandbox
 from test_code_only_release import backup_fixture
 
 
-ROOT = Path(sys.argv[1]).resolve()
-SCRATCH = Path(sys.argv[2]).resolve()
-
-
 def fixture_manifest():
     return {
         "mode": "migration-capable", "base": BASE, "target": CANDIDATE, "fallback": FALLBACK,
@@ -689,6 +685,8 @@ with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=T
 
 
 if __name__ == "__main__":
+    ROOT = Path(sys.argv[1]).resolve()
+    SCRATCH = Path(sys.argv[2]).resolve()
     verify_sandbox(SCRATCH, ROOT)
     if len(sys.argv) == 6:
         _, _, _, fixture, capture, checkpoint = sys.argv

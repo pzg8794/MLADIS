@@ -60,11 +60,16 @@ class LinuxWriterControls:
     payment_condition: tuple[str, ...]
     ingress: tuple[tuple[str, int, str], ...]
     graceful_seconds: int
+    slice_path: str = "/system.slice"
+    web_command: tuple[str, ...] = ()
+    payment_command: tuple[str, ...] = ()
+    namespace: str = ""
 
     def __post_init__(self):
         if (self.web == self.payment
                 or not all(re.fullmatch(r"[\w.-]+\.service", name) for name in (self.web, self.payment))
                 or not self.ingress or not self.payment_condition
+                or not re.fullmatch(r"(?:/[A-Za-z0-9_.-]+\.slice)+", self.slice_path)
                 or self.graceful_seconds <= 0):
             raise ReleaseError("explicit reviewed service and ingress bindings are required")
 
@@ -80,23 +85,33 @@ class LinuxWriterControls:
         return values
 
     def validate(self):
-        web = self.inspect(self.web, "LoadState", "KillMode", "KillSignal", "TimeoutStopUSec",
+        web = self.inspect(self.web, "LoadState", "Slice", "KillMode", "KillSignal", "TimeoutStopUSec",
                            "ExecStart", optional=("ExecStop", "ExecStopPost"))
-        payment = self.inspect(self.payment, "LoadState", "Type", "ExecCondition", "SuccessAction",
+        payment = self.inspect(self.payment, "LoadState", "Slice", "Type", "ExecStart", "ExecCondition", "SuccessAction",
                                optional=("ExecStopPost", "SuccessExitStatus"))
         timeout = re.fullmatch(r"(\d+)s", web["TimeoutStopUSec"])
-        expression = "{ path=" + self.payment_condition[0] + " ; argv[]=" + " ".join(self.payment_condition) + " ;"
+        slice_name = self.slice_path.rsplit("/", 1)[1]
         if (web["LoadState"] != "loaded" or payment["LoadState"] != "loaded"
+                or web["Slice"] != slice_name or payment["Slice"] != slice_name
                 or web["KillMode"] != "mixed" or web["KillSignal"] != "15"
                 or not timeout or int(timeout[1]) <= self.graceful_seconds
                 or not re.search(r"(?:^| )--graceful-timeout " + str(self.graceful_seconds) + r"(?: |$)", web["ExecStart"])
                 or web["ExecStop"] or web["ExecStopPost"]
                 or payment["Type"] != "oneshot" or payment["ExecStopPost"]
                 or payment["SuccessExitStatus"] or payment["SuccessAction"] != "none"
-                or not payment["ExecCondition"].startswith(expression)
-                or payment["ExecCondition"].count("{ path=") != 1
-                or "ignore_errors=no" not in payment["ExecCondition"]):
+                or not self.matches_command(payment["ExecCondition"], self.payment_condition)
+                or self.web_command and not self.matches_command(web["ExecStart"], self.web_command)
+                or self.payment_command and not self.matches_command(payment["ExecStart"], self.payment_command)
+                or self.namespace and any(
+                    self.inspect(unit, "NetworkNamespacePath")["NetworkNamespacePath"] != self.namespace
+                    for unit in (self.web, self.payment)
+                )):
             raise ReleaseError("effective graceful stop or positive payment admission does not match review")
+
+    @staticmethod
+    def matches_command(value, command):
+        prefix = "{ path=" + command[0] + " ; argv[]=" + " ".join(command) + " ;"
+        return value.startswith(prefix) and value.count("{ path=") == 1 and "ignore_errors=no" in value
 
     def ingress_is(self, status):
         for host, port, path in self.ingress:
@@ -116,15 +131,24 @@ class LinuxWriterControls:
         return True
 
     def describe(self, unit):
-        return self.inspect(unit, "ActiveState", "MainPID", "ControlPID", "Job", "Result",
-                            "ExecMainStatus", "InvocationID", "ControlGroup")
+        snapshot = self.inspect(unit, "ActiveState", "MainPID", "ControlPID", "Job", "Result",
+                                "ExecMainStatus", "InvocationID", "ControlGroup")
+        observed = snapshot["ControlGroup"]
+        if (observed and observed != f"{self.slice_path}/{unit}"
+                or not observed and snapshot["ActiveState"] in {"active", "activating", "deactivating"}
+                and (snapshot["MainPID"] != "0" or snapshot["ControlPID"] != "0")):
+            raise ReleaseError("loaded writer cgroup differs from the reviewed topology")
+        return snapshot
 
-    def members(self, unit):
+    def cgroup(self, unit):
         # Read the service cgroup even after systemd clears ControlGroup.
         hierarchy = Path("/sys/fs/cgroup")
         if not (hierarchy / "cgroup.controllers").is_file():
             raise ReleaseError("the system cgroup v2 hierarchy is not visible")
-        path = hierarchy / "system.slice" / unit
+        return hierarchy / self.slice_path.lstrip("/") / unit
+
+    def members(self, unit):
+        path = self.cgroup(unit)
         try:
             return {int(pid) for pid in (path / "cgroup.procs").read_text().split()}
         except FileNotFoundError:
@@ -135,7 +159,7 @@ class LinuxWriterControls:
     def populated(self, unit):
         if self.members(unit):
             return True
-        path = Path("/sys/fs/cgroup/system.slice") / unit
+        path = self.cgroup(unit)
         try:
             events = dict(line.split() for line in (path / "cgroup.events").read_text().splitlines())
         except FileNotFoundError:
@@ -152,8 +176,10 @@ class LinuxWriterControls:
 
     def web_starting_point(self):
         snapshot = self.describe(self.web)
-        workers = self.members(self.web) - {int(snapshot["MainPID"])}
-        if (snapshot["ActiveState"] != "active" or snapshot["ControlGroup"] != f"/system.slice/{self.web}"
+        master = int(snapshot["MainPID"])
+        members = self.members(self.web)
+        workers = members - {master}
+        if (snapshot["ActiveState"] != "active" or master not in members
                 or not re.fullmatch(r"[0-9a-f]{32}", snapshot["InvocationID"]) or not workers):
             raise ReleaseError("cannot identify the Gunicorn invocation and existing workers")
         return {"invocation": snapshot["InvocationID"], "workers": sorted(workers)}
@@ -309,14 +335,28 @@ class LinuxWriterDrain:
                     or file_state(self.journal) is not None
                     or verify_destination() != record["verification"]):
                 raise ReleaseError("explicit approval and destination readback without a pending journal required")
+            if record["phase"] == "opening" and file_state(self.grant) == [digest(OPEN), 0o644]:
+                # The explicit publication already committed. Reconcile by readback,
+                # not by closing and republishing while new work may be admitted.
+                try:
+                    self.controls.validate()
+                    self.inventory(record["inventory"])
+                    if (self.grant.lstat().st_uid != os.geteuid()
+                            or not verify_private_health() or not self.controls.ingress_is(200)
+                            or verify_destination() != record["verification"]):
+                        raise ReleaseError("previously published admission could not be verified")
+                    record["phase"] = "reopened"
+                    self.write(record)
+                    return
+                except BaseException:
+                    replace(self.grant, json_bytes({"closed_for": lease}), 0o644)
+                    raise
             if record["phase"] == "verified":
                 self.check(lease, record)
                 record["phase"] = "opening"
                 self.write(record)
             else:
-                # Resume only under another explicit approval. A previous attempt
-                # may have passed the commit point before recording readback.
-                replace(self.grant, json_bytes({"closed_for": lease}), 0o644)
+                self.closed(record)
             try:
                 self.closed(record)
                 self.controls.validate()

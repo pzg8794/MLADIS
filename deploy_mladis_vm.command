@@ -7,6 +7,7 @@ case "${MLADIS_RELEASE_MODE:-standard}" in
   code-only-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_code_only_release.sh" vm "$@" ;;
   code-only) exec python3 -B "$SCRIPT_DIR/airbnb_agent/scripts/code_only_release.py" vm "$@" ;;
   migration-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_code_only_release.sh" migration "$@" ;;
+  migration-linux-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_writer_drain_linux.sh" "$@" ;;
   *) echo "Unsupported MLADIS_RELEASE_MODE; no deployment attempted." >&2; exit 1 ;;
 esac
 PROJECT_ROOT="$SCRIPT_DIR"

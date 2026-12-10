@@ -10,6 +10,7 @@ import stat
 
 from code_only_release import git, read_app
 from code_only_transaction import ReleaseError, Transaction, digest, file_state, json_bytes, remove, replace, safe_path
+from migration_operational_contract import OperationalAdapter
 
 
 BASE = "d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942"
@@ -158,6 +159,36 @@ class MigrationTransaction(Transaction):
             raise ReleaseError("recovery source has unexpected pending migrations")
         self.set_source(side)
         self.complete(side, database_id)
+
+
+class MigrationReleaseRunner:
+    """Compose the verified release transaction and its retained admission control."""
+
+    def __init__(self, artifacts, manifest, runtime, writer, *, failure_scope=None):
+        self.runtime, self.writer = runtime, writer
+        self.adapter = OperationalAdapter(manifest, runtime, writer, failure_scope=failure_scope)
+        self.transaction = MigrationTransaction(artifacts, self.adapter)
+        if writer.journal != self.transaction.journal:
+            raise ReleaseError("writer fence and release runner must share the original journal")
+
+    def run(self, action):
+        self.transaction.run(action)
+
+    def destination(self):
+        tx = self.transaction
+        current = json.loads(tx.identity.read_bytes())
+        _, _, side = tx.read_identity()
+        tx.verify(side)
+        database_id = self.runtime.database_id()
+        schema = self.runtime.schema(database_id)
+        if (current.get("artifact_sha256") != tx.plan_sha or current.get("schema") != schema
+                or schema != (tx.previous if side == "base" else tx.forward)[:4]):
+            raise ReleaseError("completed release identity, artifacts and schema do not agree")
+        return {"side": side, "database_id": database_id}
+
+    def reopen(self, lease, *, authorized, verify_private_health):
+        self.writer.reopen(lease, authorized=authorized, verify_destination=self.destination,
+                           verify_private_health=verify_private_health)
 
 
 class SQLiteMigrationState:
