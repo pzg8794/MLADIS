@@ -183,3 +183,10 @@ The production stop-time readback needs a compatible adapter parser;
 privileged, wrapper/manual and external writers remain unverified.
 No service or scheduler changes, backup, or deployment. G7c and
 G10c remain HOLD.
+
+The [local stop-timeout parser correction](https://github.com/pzg8794/MLADIS/blob/eee30778043232020fd30a5bd62a72c0ccf30911/docs/qa/ops.release.migration_capable.md#systemd-stop-timeout-compatibility-local)
+accepts the observed 90-second readback without changing the budget
+or the strict graceful-stop margin. All 55 local tests passed.
+[Protected parser evidence](https://drive.google.com/file/d/1JvjgS_M-IawYXXFfTxCN6cwE7u9KYtEq/view)
+was read back with the existing named-user ACL. Production writer
+attribution, effective bindings and release remain HOLD.
