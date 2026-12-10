@@ -15,3 +15,11 @@ Verification scope: disposable SQLite and synthetic receipt states, mocked
 payment regressions, no real charges, guest messages, or provider calls.
 No template build, schema update, account update, runtime changes or release.
 Canonical-local and live user verification remain `NOT_TESTED`.
+
+Implementation and tests: `845610c0e866cd63711bd58956058034ea630680`. Complete isolated suite:
+388 passed with no skips. Django check passed and migration drift was zero.
+
+Protected evidence key:
+`checkout.payment_confirmation.state-2026-12-10-fixture-regression.json`. Readback verified
+`5280ff6357bafaee761b61732d932bf370d5ab0440b91b5d75af9e0e2f865fe9` (881 bytes),
+the matching feature folder, and named-user-only access.
