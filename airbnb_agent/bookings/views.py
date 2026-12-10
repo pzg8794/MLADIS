@@ -1059,7 +1059,7 @@ class DamageDepositSuccessView(View):
             except stripe.StripeError:
                 deposit = None
 
-        if deposit:
+        if deposit and deposit.status in ReservationPaymentHoldService.AUTHORIZED_STATES:
             messages.success(
                 request,
                 f"Your {deposit.display_amount} damage deposit authorization is recorded.",
@@ -1073,7 +1073,7 @@ class DamageDepositSuccessView(View):
                     )
                 )
         else:
-            messages.success(request, "Thanks. Your deposit checkout was completed.")
+            messages.warning(request, "No deposit authorization could be verified yet. Contact MLADIS for help.")
         return redirect(reverse("bookings:home") + "#deposit")
 
 
@@ -1238,9 +1238,10 @@ class ReservationPaymentCheckoutView(View):
         if not ReviewedQuoteService.can_view(request, inquiry):
             return JsonResponse({"ok": False, "message": "This payment hold is not available."}, status=403)
 
-        combined = request.POST.get("payment_choice") == "combined"
+        if request.POST.get("payment_choice") != "combined":
+            return self._rejected(request, inquiry, "Use the reviewed quote checkout for both the stay and deposit.")
         try:
-            inquiry = ReviewedQuoteService.accept_for_checkout(inquiry, request, combined=combined)
+            inquiry = ReviewedQuoteService.accept_for_checkout(inquiry, request)
         except ValidationError as error:
             return self._rejected(request, inquiry, error.messages[0])
         except OperationalError as error:
@@ -1251,10 +1252,7 @@ class ReservationPaymentCheckoutView(View):
             return self._rejected(request, inquiry, "Checkout is busy. Please try again.")
         try:
             service = ReservationPaymentHoldService()
-            if combined:
-                result = service.create_combined_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
-            else:
-                result = service.create_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
+            result = service.create_combined_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
         finally:
             try:
                 ReviewedQuoteService.release_checkout(inquiry)
@@ -1320,7 +1318,7 @@ class ReservationPaymentSuccessView(View):
             except stripe.StripeError:
                 hold = None
 
-        if hold:
+        if hold and hold.status in ReservationPaymentHoldService.AUTHORIZED_STATES:
             messages.success(
                 request,
                 f"Your {hold.display_amount} reservation payment authorization is recorded.",
@@ -1333,7 +1331,7 @@ class ReservationPaymentSuccessView(View):
                         kwargs={"token": hold.inquiry.payment_confirmation_token},
                     )
                 )
-        messages.success(request, "Thanks. Your reservation payment checkout was completed.")
+        messages.warning(request, "No payment authorization could be verified yet. Check your reservation or contact MLADIS.")
         return redirect(reverse("bookings:home") + "#booking")
 
 
@@ -1541,8 +1539,8 @@ class StripeWebhookView(View):
         except (ValueError, stripe.SignatureVerificationError):
             return HttpResponse(status=400)
 
-        DamageDepositService().handle_event(event)
         try:
+            DamageDepositService().handle_event(event)
             ReservationPaymentHoldService().handle_event(event)
         except stripe.StripeError:
             return HttpResponse(status=503)

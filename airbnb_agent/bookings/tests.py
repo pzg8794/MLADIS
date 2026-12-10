@@ -2546,12 +2546,7 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
         STRIPE_SECRET_KEY="sk_test_contract",
     )
     @patch("bookings.services.stripe.checkout.Session.create")
-    def test_reservation_payment_checkout_creates_manual_capture_hold(self, stripe_session_create):
-        stripe_session_create.return_value = SimpleNamespace(
-            id="cs_test_payment",
-            url="https://checkout.stripe.test/session",
-            payment_intent="pi_test_payment",
-        )
+    def test_reviewed_checkout_rejects_stay_only_or_missing_payment_choice(self, stripe_session_create):
         item = BookableItem.objects.create(
             name="3 Bedrooms Vacation Home & Pool G-101",
             slug="g-101-payment",
@@ -2578,21 +2573,18 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
         )
         inquiry_id = inquiry_response.json()["inquiry"]["id"]
 
-        response = self.client.post(
-            reverse("bookings:reservation-payment-checkout"),
-            data=self._reviewed_checkout_data(inquiry_id),
-            HTTP_ACCEPT="application/json",
-            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
-        )
-
-        self.assertEqual(response.status_code, 201)
-        hold = ReservationPaymentHold.objects.get()
-        self.assertEqual(hold.amount_cents, 12000)
-        self.assertEqual(hold.status, DepositStatus.CHECKOUT_CREATED)
-        self.assertTrue(hold.capture_after)
-        kwargs = stripe_session_create.call_args.kwargs
-        self.assertEqual(kwargs["payment_intent_data"]["capture_method"], "manual")
-        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 12000)
+        checkout_data = self._reviewed_checkout_data(inquiry_id)
+        for choice in ({}, {"payment_choice": "stay"}, {"payment_choice": "unknown"}):
+            response = self.client.post(
+                reverse("bookings:reservation-payment-checkout"),
+                data={**checkout_data, **choice},
+                HTTP_ACCEPT="application/json",
+            )
+            self.assertEqual(response.status_code, 409)
+        stripe_session_create.assert_not_called()
+        self.assertFalse(ReservationPaymentHold.objects.exists())
+        self.assertFalse(DamageDeposit.objects.exists())
+        self.assertFalse(BookingInquiry.objects.get(pk=inquiry_id).required_documents_accepted)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -2795,7 +2787,7 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
     def test_damage_deposit_success_sends_test_confirmation_to_guest_and_admin(self, stripe_session_retrieve):
         stripe_session_retrieve.return_value = SimpleNamespace(
             id="cs_test_deposit_complete",
-            payment_intent="pi_test_deposit_complete",
+            payment_intent=SimpleNamespace(id="pi_test_deposit_complete", status="requires_capture"),
             payment_status="unpaid",
             status="complete",
         )
@@ -2852,7 +2844,7 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
     def test_reservation_payment_success_sends_test_confirmation_to_guest_and_admin(self, stripe_session_retrieve):
         stripe_session_retrieve.return_value = SimpleNamespace(
             id="cs_test_payment_complete",
-            payment_intent="pi_test_payment_complete",
+            payment_intent=SimpleNamespace(id="pi_test_payment_complete", status="requires_capture"),
             payment_status="unpaid",
             status="complete",
         )
@@ -5731,7 +5723,7 @@ class DamageDepositAdminTests(TestCase):
             status=DepositStatus.REQUIRES_CAPTURE,
             stripe_payment_intent_id="pi_123",
         )
-        mock_capture.return_value = {"id": "pi_123", "latest_charge": "ch_123"}
+        mock_capture.return_value = {"id": "pi_123", "latest_charge": "ch_123", "status": "succeeded"}
 
         self.admin.capture_selected_deposits(
             self._request(),

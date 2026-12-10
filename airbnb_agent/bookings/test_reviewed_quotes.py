@@ -346,3 +346,57 @@ class ReviewedQuoteHandoffTests(TestCase):
         self.assertEqual(create.call_count, 1)
         self.assertEqual(inquiry.damage_deposits.get().status, DepositStatus.CHECKOUT_CREATED)
         self.assertEqual(inquiry.payment_holds.get().stripe_payment_intent_id, "")
+
+    def test_pending_intents_do_not_trigger_scheduled_capture_or_release(self):
+        hold = ReservationPaymentHold.objects.create(
+            inquiry=self.inquiry, guest_name=self.inquiry.guest_name, email=self.inquiry.email,
+            stripe_payment_intent_id="pi_test_pending_stay", status=DepositStatus.REQUIRES_CAPTURE,
+            capture_after=timezone.now() - timedelta(minutes=1),
+        )
+        ended = BookingInquiry.objects.create(
+            guest_name="Ended fixture", email="ended@example.com",
+            check_in=timezone.localdate() - timedelta(days=3), check_out=timezone.localdate() - timedelta(days=1),
+        )
+        deposit = DamageDeposit.objects.create(
+            inquiry=ended, guest_name=ended.guest_name, email=ended.email,
+            stripe_payment_intent_id="pi_test_pending_deposit", status=DepositStatus.REQUIRES_CAPTURE,
+        )
+        for provider_status in ("processing", "requires_confirmation"):
+            with patch("bookings.services.stripe.PaymentIntent.retrieve", return_value={"status": provider_status}), patch(
+                "bookings.services.stripe.PaymentIntent.capture",
+            ) as capture, patch("bookings.services.stripe.PaymentIntent.cancel") as cancel:
+                self.assertEqual(ReservationPaymentHoldService().process_lifecycle()["captured"], 0)
+                self.assertEqual(DamageDepositService().process_lifecycle()["released"], 0)
+            capture.assert_not_called()
+            cancel.assert_not_called()
+            hold.refresh_from_db()
+            deposit.refresh_from_db()
+            self.assertEqual(hold.status, DepositStatus.CHECKOUT_CREATED)
+            self.assertEqual(deposit.status, DepositStatus.CHECKOUT_CREATED)
+
+    def test_pending_historical_checkout_return_and_event_do_not_claim_authorization(self):
+        for model, service, success in (
+            (DamageDeposit, DamageDepositService, "deposit-success"),
+            (ReservationPaymentHold, ReservationPaymentHoldService, "reservation-payment-success"),
+        ):
+            with self.subTest(model=model):
+                record = model.objects.create(
+                    inquiry=self.inquiry, guest_name=self.inquiry.guest_name, email=self.inquiry.email,
+                    stripe_checkout_session_id="cs_test_historical", status=DepositStatus.CHECKOUT_CREATED,
+                )
+                session = SimpleNamespace(
+                    id="cs_test_historical", mode="payment", status="complete", payment_intent="pi_test_historical",
+                )
+                event = {"type": "checkout.session.completed", "data": {"object": vars(session)}}
+                with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session), patch(
+                    "bookings.services.stripe.PaymentIntent.retrieve", return_value={"status": "processing"},
+                ):
+                    service().handle_event(event)
+                    result = self.client.get(reverse("bookings:" + success), {"session_id": session.id})
+                self.assertEqual(result.status_code, 302)
+                self.assertNotIn("payment-confirmation", result["Location"])
+                record.refresh_from_db()
+                self.assertEqual(record.status, DepositStatus.CHECKOUT_CREATED)
+                self.assertEqual(record.stripe_payment_intent_id, "pi_test_historical")
+                self.assertEqual(len(mail.outbox), 0)
+                record.delete()

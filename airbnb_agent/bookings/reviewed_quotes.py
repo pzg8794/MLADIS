@@ -186,7 +186,7 @@ class ReviewedQuoteService:
 
     @classmethod
     @transaction.atomic
-    def accept_for_checkout(cls, inquiry, request, *, combined):
+    def accept_for_checkout(cls, inquiry, request):
         latest = cls._locked(inquiry.pk)
         quote = latest.reviewed_quote
         revision = quote.get("revision")
@@ -203,14 +203,13 @@ class ReviewedQuoteService:
             latest.damage_deposits.filter(status__in=authorized).exists()
         ):
             raise ValidationError("An authorization already exists. Check your reservation or contact MLADIS.")
-        checkout_kind = "combined" if combined else "stay"
-        if quote.get("checkout_kind", checkout_kind) != checkout_kind:
+        if quote.get("checkout_kind", "combined") != "combined":
             raise ValidationError("A different checkout is already in progress. Contact MLADIS.")
         now = timezone.now()
         if quote.get("checkout_in_progress_until", "") > now.isoformat():
             raise ValidationError("Checkout is opening. Wait a moment and try again.")
         latest.reviewed_quote.setdefault("checkout_started_at", now.isoformat())
-        latest.reviewed_quote["checkout_kind"] = checkout_kind
+        latest.reviewed_quote["checkout_kind"] = "combined"
         latest.reviewed_quote["checkout_in_progress_until"] = (now + timedelta(minutes=2)).isoformat()
         latest.property_rules_accepted_at = now
         latest.damage_terms_accepted_at = now
