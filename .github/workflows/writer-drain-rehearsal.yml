@@ -22,8 +22,9 @@ jobs:
         shell: bash
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          packages="$(mktemp -d "${RUNNER_TEMP:?}/mladis-drain-packages.XXXXXXXX")"
+          packages="$(mktemp -d /var/tmp/mladis-drain-packages.XXXXXXXX)"
           trap 'rm -r -- "$packages"; test ! -e "$packages"' EXIT
+          chmod 0755 "$packages"
           (
             cd "$packages"
             sudo apt-get update -qq

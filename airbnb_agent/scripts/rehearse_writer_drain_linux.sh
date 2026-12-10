@@ -40,6 +40,7 @@ cleanup() {
     (( result == 0 && cleanup_result == 0 ))
 }
 trap cleanup EXIT
+trap 'echo "Fixture command failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 chmod 0755 "$root"
 install -d -m 0755 "$root/gate" "$drop"
@@ -49,11 +50,12 @@ ip -n "$id" link set lo up
 test "$(ip -n "$id" -o link show | wc -l)" = 1
 test -z "$(ip -n "$id" route show)"
 echo "ISOLATION: fixture uses loopback only in a network namespace; no timers or real data"
-"$caddy" version
+HOME="$root" "$caddy" version
 env PYTHONPATH="$pkg/usr/lib/python3/dist-packages" /usr/bin/python3 -B "$gunicorn" --version
 systemctl --version | head -1
 
 cat >"$root/fixture.py" <<'PY'
+import os
 from pathlib import Path
 import time
 
@@ -69,7 +71,7 @@ def wait_for(name):
 def application(environ, start_response):
     path = environ["PATH_INFO"]
     if path == "/hold":
-        (data / "web.ready").touch()
+        (data / "web.ready").write_text(str(os.getpid()))
         wait_for("web.finish")
     with (data / "web.log").open("a") as log:
         print(path, file=log)
@@ -201,7 +203,9 @@ master_stopping() {
 }
 wait_until master_stopping
 [[ "$(systemctl show "$web" -p ActiveState --value)" == deactivating ]]
-for pid in "${workers[@]}"; do kill -0 "$pid"; done
+request_worker="$(cat "$web_ready")"
+[[ " ${workers[*]} " == *" $request_worker "* ]]
+kill -0 "$request_worker"
 [[ ! -s "$root/inflight.status" && ! -e "$root/data/pay.log" ]]
 touch "$root/data/web.finish" "$root/data/pay.finish"
 wait "$inflight"
