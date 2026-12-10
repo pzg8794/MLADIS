@@ -115,6 +115,15 @@ under the established restricted MLadIS QA parent. The private receipt retains
 the provider identifiers and archive digest. Git records the sanitized
 release contract and evidence state, not the protected folder link.
 
+| Verified integration evidence | Value |
+| --- | --- |
+| Implementation revision | `a3f1cb2ec30d170139f9c9559a04123ab395d9ad` |
+| Evidence key | `ops.release.code_only-2026-12-10-integration` |
+| Archive SHA-256 / bytes | `ecf6de600d90404bcb63bf37c287911a4726fd2fdd34acf65e1ec68392436b49` / 1138 |
+| Receipt key | `ops.release.code_only-2026-12-10-integration-receipt.json` |
+| Readback | Archive and receipt hashes, sizes and parent matched; named-user-only access verified |
+| State | LOCAL PASS; release and live provider test HOLD pending independent review |
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py
