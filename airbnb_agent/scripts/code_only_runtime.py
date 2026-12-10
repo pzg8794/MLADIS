@@ -134,28 +134,25 @@ class LocalCheckout:
             self.git("update-ref", "--no-deref", "HEAD", sha, sha)
 
 
-def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
-    """Verify an existing operator-created backup without restoring runtime files."""
-    path = Path(receipt_path)
-    if (not path.is_absolute() or path.resolve(strict=True) != path or file_state(path) is None
-            or path.parent != app / "runtime_backups" or path.stat().st_mode & 0o077):
-        raise ReleaseError("private backup receipt in the existing runtime backup directory is required")
-    receipt = json.loads(path.read_bytes())
-    if not isinstance(receipt, dict):
-        raise ReleaseError("runtime backup receipt must be a JSON object")
-    name = receipt.get("archive", "")
-    if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", name):
+def private_backup_file(app, path):
+    if (not path.is_absolute() or path.parent != app / "runtime_backups"
+            or path.resolve(strict=True) != path):
+        raise ReleaseError("backup evidence must be in the existing runtime backup directory")
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077 or info.st_uid != os.getuid():
+        raise ReleaseError("backup evidence must be an independent private file owned by the operator")
+    return info
+
+
+def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
+    if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", archive.name):
         raise ReleaseError("invalid MLADIS runtime backup reference")
-    archive = path.parent / name
-    info = archive.lstat()
-    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077
-            or info.st_uid != os.getuid() or path.stat().st_uid != os.getuid()):
-        raise ReleaseError("runtime backup is not an independent private file")
+    info = private_backup_file(app, archive)
     with archive.open("rb") as source:
         actual = hashlib.file_digest(source, "sha256").hexdigest()
-        if (not SHA256.fullmatch(str(receipt.get("sha256", ""))) or receipt["sha256"] != actual
-                or receipt.get("bytes") != info.st_size or receipt.get("starting_sha") != sha
-                or receipt.get("starting_tag") != tag):
+        if expected is not None and (not SHA256.fullmatch(str(expected.get("sha256", "")))
+                or expected["sha256"] != actual or expected.get("bytes") != info.st_size
+                or expected.get("starting_sha") != sha or expected.get("starting_tag") != tag):
             raise ReleaseError("backup digest, length or starting release does not match")
         source.seek(0)
         with tempfile.TemporaryDirectory(prefix="backup-check-", dir=scratch) as work:
@@ -200,8 +197,20 @@ def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
             with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
                 if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise ReleaseError("backup SQLite integrity check failed")
-    return {"sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
+    return {"archive": archive.name, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
             "created_at_utc": metadata["created_at_utc"]}
+
+
+def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
+    """Verify an existing operator-created backup without restoring runtime files."""
+    path = Path(receipt_path)
+    private_backup_file(app, path)
+    receipt = json.loads(path.read_bytes())
+    if not isinstance(receipt, dict) or not isinstance(receipt.get("archive"), str):
+        raise ReleaseError("runtime backup receipt must name its archive")
+    if Path(receipt["archive"]).name != receipt["archive"]:
+        raise ReleaseError("runtime backup receipt must name a file, not a path")
+    return inspect_backup_archive(app, path.parent / receipt["archive"], sha, tag, scratch, expected=receipt)
 
 PROBE = """
 from importlib.metadata import PackageNotFoundError, version
@@ -393,11 +402,12 @@ class Systemd(Runtime):
     def validate(self, recovery):
         unit = self.inspect()
         env_files = unit.get("EnvironmentFiles", "")
+        inline = shlex.split(unit.get("Environment", ""))
         allowed_env = {"", f"{self.app}/.env (ignore_errors=no)", f"{self.app}/.env (ignore_errors=yes)"}
         if (unit.get("WorkingDirectory") != str(self.app)
                 or not unit.get("ExecStart", "").startswith("{ path=" + str(self.app / ".venv/bin/gunicorn") + " ;")
                 or "config.wsgi:application" not in unit.get("ExecStart", "")
-                or env_files not in allowed_env or unit.get("Environment")
+                or env_files not in allowed_env or inline not in ([], ["PYTHONUNBUFFERED=1"])
                 or any(unit.get(name) for name in ("ExecStartPre", "ExecStartPost", "ExecStop", "ExecStopPost"))
                 or (not recovery and unit.get("ActiveState") != "active")):
             raise ReleaseError("existing systemd unit is not a verified direct Gunicorn service")

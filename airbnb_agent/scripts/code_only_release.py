@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 from code_only_transaction import ReleaseError, changeable, digest, encoded
 
@@ -119,6 +120,39 @@ def require_checkout(target):
         raise ReleaseError("exact approved release commit is required")
 
 
+def vm_destination(known_hosts):
+    mode = os.environ.get("MLADIS_CODE_ONLY_VM_DESTINATION", "gcloud")
+    if mode == "pinned-ssh":
+        address = str(ipaddress.IPv4Address(os.environ.get("MLADIS_CODE_ONLY_VM_IPV4", "")))
+        fingerprint = os.environ.get("MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT", "")
+        if not re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}", fingerprint):
+            raise ReleaseError("explicit reviewed SSH host fingerprint is required")
+        result = subprocess.check_output(
+            ["/usr/bin/ssh-keygen", "-F", address, "-f", str(known_hosts)], text=True,
+        )
+        rows = [line for line in result.splitlines() if line and not line.startswith("#")]
+        if len(rows) != 1 or rows[0].startswith("@"):
+            raise ReleaseError("pinned SSH requires exactly one direct host key in the trusted file")
+        readback = subprocess.check_output(
+            ["/usr/bin/ssh-keygen", "-l", "-E", "sha256", "-f", "-"], input=rows[0] + "\n", text=True,
+        ).split()
+        if len(readback) < 2 or readback[1] != fingerprint:
+            raise ReleaseError("existing SSH host key does not match the reviewed fingerprint")
+        return address
+    if mode != "gcloud" or any(os.environ.get(name) for name in (
+        "MLADIS_CODE_ONLY_VM_IPV4", "MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT",
+    )):
+        raise ReleaseError("select gcloud or explicit pinned-ssh; no implicit fallback")
+    # Read-only cloud lookup; gcloud compute ssh/scp may provision keys.
+    address = subprocess.check_output([
+        "gcloud", "compute", "instances", "describe", os.getenv("MLADIS_GCE_INSTANCE", "mladis-test-1"),
+        "--project", os.getenv("MLADIS_GCP_PROJECT_ID", "mledis"),
+        "--zone", os.getenv("MLADIS_GCE_ZONE", "us-central1-a"),
+        "--format=value(networkInterfaces[0].accessConfigs[0].natIP)", "--quiet",
+    ], text=True).strip()
+    return str(ipaddress.IPv4Address(address))
+
+
 def invoke_vm(action, plan):
     app = os.getenv("MLADIS_REMOTE_APP_DIR", "/home/pitergarcia/airbnb_agent")
     service = os.getenv("MLADIS_REMOTE_SERVICE", "mladis")
@@ -130,14 +164,27 @@ def invoke_vm(action, plan):
             or not re.fullmatch(r"/[A-Za-z0-9_./-]+/airbnb_agent", app) or ".." in Path(app).parts
             or not re.fullmatch(r"[A-Za-z0-9_-]+", service)):
         raise ReleaseError("existing SSH identity, trusted host file and runtime scope are required")
-    # This lookup is read-only. Standard gcloud compute ssh/scp can provision keys.
-    external_ip = subprocess.check_output([
-        "gcloud", "compute", "instances", "describe", os.getenv("MLADIS_GCE_INSTANCE", "mladis-test-1"),
-        "--project", os.getenv("MLADIS_GCP_PROJECT_ID", "mledis"),
-        "--zone", os.getenv("MLADIS_GCE_ZONE", "us-central1-a"),
-        "--format=value(networkInterfaces[0].accessConfigs[0].natIP)", "--quiet",
-    ], text=True).strip()
-    ipaddress.IPv4Address(external_ip)
+    external_ip = vm_destination(known_hosts)
+    # Do not accept other entries in the original known_hosts file in pinned mode.
+    if os.environ.get("MLADIS_CODE_ONLY_VM_DESTINATION") == "pinned-ssh":
+        pin = os.environ["MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT"]
+        rows = subprocess.check_output(
+            ["/usr/bin/ssh-keygen", "-F", external_ip, "-f", str(known_hosts)], text=True,
+        )
+        pinned = [row for row in rows.splitlines() if row and not row.startswith("#")]
+        if len(pinned) != 1:
+            raise ReleaseError("trusted host file changed before connection")
+        with tempfile.TemporaryDirectory(prefix="mladis-pinned-host-") as directory:
+            snapshot = Path(directory) / "known_hosts"
+            snapshot.write_text(pinned[0] + "\n")
+            snapshot.chmod(0o600)
+            if vm_destination(snapshot) != external_ip or pin != os.environ["MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT"]:
+                raise ReleaseError("trusted host identity changed before connection")
+            return run_vm_ssh(action, plan, app, service, user, key, snapshot, external_ip)
+    return run_vm_ssh(action, plan, app, service, user, key, known_hosts, external_ip)
+
+
+def run_vm_ssh(action, plan, app, service, user, key, known_hosts, external_ip):
     # Send audited source plus the plan over stdin, without a remote tooling install.
     request = {"action": action, "plan": plan, "app": app, "service": service,
                "health": os.getenv("MLADIS_CODE_ONLY_VM_HEALTH", ""),
@@ -156,7 +203,7 @@ def invoke_vm(action, plan):
     python = shlex.quote(app + "/.venv/bin/python")
     subprocess.run([
         "/usr/bin/ssh", "-F", "/dev/null", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-        "-o", "UpdateHostKeys=no", "-o", "GlobalKnownHostsFile=/dev/null",
+        "-o", "UpdateHostKeys=no", "-o", "GlobalKnownHostsFile=/dev/null", "-o", "ClearAllForwardings=yes",
         "-o", f"UserKnownHostsFile={known_hosts}", "-o", "IdentitiesOnly=yes", "-i", str(key),
         f"{user}@{external_ip}", f"{python} -IB -",
     ], input=bootstrap, text=True, check=True)

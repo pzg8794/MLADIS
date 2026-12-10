@@ -194,6 +194,30 @@ Protected evidence key: `ops.release.code_only-2026-12-10-runtime-readback.json`
 Verified SHA-256 `9df951db7faa317af7fc0aad67e8c2c34d1eaeba0a4d269bfe469e46efe13dd3`,
 1313 bytes and named-user-only access in the matching feature folder.
 
+## Runtime Compatibility Follow-up
+
+This fixture-only correction allows precisely `PYTHONUNBUFFERED=1` (or no
+inline assignments). Unexpected inline variables, lifecycle hooks, and
+environment-file overrides still fail closed. No unit edits were made.
+
+The default VM lookup remains `gcloud` and does not fall back. For an
+independently verified existing endpoint, explicitly choose
+`MLADIS_CODE_ONLY_VM_DESTINATION=pinned-ssh`, provide
+`MLADIS_CODE_ONLY_VM_IPV4` and `MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT` from
+the reviewed connection evidence, and use the existing SSH key and trusted
+host file. The controller requires one matching direct key and pins it in
+a private temporary trust file for the connection. Strict host checking
+and the existing exact runtime identity checks still apply. This mode
+does not recover gcloud API credentials.
+
+The backup gate remains in place. The rehearsal runs the existing
+`backup_runtime_state.sh` with umask 077 against disposable SQLite and
+media after recording the verified starting identity. It inspects the
+archive, emits a private receipt with the starting tag/SHA, and reads it
+back through the same promotion gate. The recipe suppresses macOS metadata
+sidecars when archiving. Actual backups and receipts in either running
+environment remain separately gated; no deployment was performed.
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py

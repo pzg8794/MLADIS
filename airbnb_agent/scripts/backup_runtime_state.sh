@@ -83,6 +83,6 @@ media_dir=$MEDIA_DIR
 git_commit=$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null || echo unknown)
 EOF
 
-tar -C "$WORK_DIR" -czf "$ARCHIVE_PATH" "$(basename "$PAYLOAD_DIR")"
+COPYFILE_DISABLE=1 tar -C "$WORK_DIR" -czf "$ARCHIVE_PATH" "$(basename "$PAYLOAD_DIR")"
 
 echo "Created runtime backup: $ARCHIVE_PATH"

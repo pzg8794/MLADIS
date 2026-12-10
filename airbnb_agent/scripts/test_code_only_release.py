@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -17,7 +18,7 @@ import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, verify_backup_receipt
+from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
 from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes
 
 BASE = "1" * 40
@@ -284,6 +285,31 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseError, "payload does not match"):
             verify_backup_receipt(self.app, receipt, BASE, self.plan["base_tag"], self.root)
 
+    def test_existing_backup_script_to_verified_receipt_in_disposable_checkout(self):
+        scripts = self.app / "scripts"
+        scripts.mkdir()
+        script = scripts / "backup_runtime_state.sh"
+        shutil.copyfile(controller.HERE / script.name, script)
+        scratch = self.root / "scratch"
+        scratch.mkdir(mode=0o700)
+        parent = self.app / "runtime_backups"
+        parent.chmod(0o700)
+        before = self.identity.read_bytes()
+        checked_sha, checked_tag = BASE, self.plan["base_tag"]
+        subprocess.run(
+            ["/bin/bash", str(script)], check=True, capture_output=True, umask=0o077, timeout=45,
+            env={**ENV, "PYTHON_BIN": sys.executable, "TMPDIR": str(scratch)},
+        )
+        self.assertEqual(self.identity.read_bytes(), before)
+        archive, = parent.glob("mladis-runtime-*.tar.gz")
+        receipt = parent / "checked.json"
+        receipt.write_bytes(json_bytes(inspect_backup_archive(self.app, archive, checked_sha, checked_tag, scratch)))
+        receipt.chmod(0o600)
+        self.assertEqual(verify_backup_receipt(self.app, receipt, checked_sha, checked_tag, scratch)["starting_sha"], BASE)
+        archive.chmod(0o644)
+        with self.assertRaisesRegex(ReleaseError, "independent private"):
+            verify_backup_receipt(self.app, receipt, checked_sha, checked_tag, scratch)
+
     def local_checkout_fixture(self):
         # The fixture delta is committed, then the checkout returns to its base.
         checkout = LocalCheckout(self.app)
@@ -350,6 +376,50 @@ class ReleaseTests(unittest.TestCase):
 
 
 class IntegrationTests(unittest.TestCase):
+    def test_pinned_ssh_checks_real_existing_key_without_cloud_lookup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key = Path(directory) / "fixture-host"
+            subprocess.run(["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+            fingerprint = subprocess.check_output(
+                ["/usr/bin/ssh-keygen", "-l", "-E", "sha256", "-f", str(key) + ".pub"], text=True,
+            ).split()[1]
+            known = Path(directory) / "known_hosts"
+            known.write_text("192.0.2.123 " + Path(str(key) + ".pub").read_text())
+            with patch.dict(os.environ, {
+                "MLADIS_CODE_ONLY_VM_DESTINATION": "pinned-ssh",
+                "MLADIS_CODE_ONLY_VM_IPV4": "192.0.2.123",
+                "MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT": fingerprint,
+                "MLADIS_CODE_ONLY_SSH_USER": "fixture",
+                "MLADIS_CODE_ONLY_SSH_KEY": str(key),
+                "MLADIS_CODE_ONLY_KNOWN_HOSTS": str(known),
+            }, clear=True):
+                self.assertEqual(controller.vm_destination(known), "192.0.2.123")
+                real_run = subprocess.run
+                used = []
+
+                def capture_ssh(argv, *args, **kwargs):
+                    if argv[0] != "/usr/bin/ssh":
+                        return real_run(argv, *args, **kwargs)
+                    host_file = Path(next(x.split("=", 1)[1] for x in argv if x.startswith("UserKnownHostsFile=")))
+                    self.assertNotEqual(host_file, known)
+                    self.assertEqual(host_file.read_text(), known.read_text())
+                    self.assertIn("StrictHostKeyChecking=yes", argv)
+                    self.assertIn("ClearAllForwardings=yes", argv)
+                    self.assertIn("fixture@192.0.2.123", argv)
+                    used.append(host_file)
+                    return subprocess.CompletedProcess(argv, 0)
+
+                with patch("code_only_release.subprocess.run", side_effect=capture_ssh):
+                    controller.invoke_vm("forward", {"fixture": True})
+                    self.assertEqual(len(used), 1)
+                    self.assertFalse(used[0].exists())
+                with patch.dict(os.environ, {"MLADIS_CODE_ONLY_VM_HOST_FINGERPRINT": "SHA256:" + "A" * 43}):
+                    with self.assertRaisesRegex(ReleaseError, "reviewed fingerprint"):
+                        controller.vm_destination(known)
+                with patch.dict(os.environ, {"MLADIS_CODE_ONLY_VM_DESTINATION": "gcloud"}):
+                    with self.assertRaisesRegex(ReleaseError, "no implicit fallback"):
+                        controller.vm_destination(known)
+
     def test_restored_http_bundle_must_match_before_health_passes(self):
         adapter = Runtime("/fixture/airbnb_agent", "http://127.0.0.1:8000/healthz")
         tx = type("Plan", (), {"plan": {"base": {
@@ -520,6 +590,14 @@ class IntegrationTests(unittest.TestCase):
         with patch.object(adapter, "inspect", return_value={**unit, "ExecStartPre": "provision"}):
             with self.assertRaisesRegex(ReleaseError, "not a verified direct Gunicorn"):
                 adapter.validate(False)
+        with (patch.object(adapter, "inspect", return_value={**unit, "Environment": "PYTHONUNBUFFERED=1"}),
+              patch("code_only_runtime.subprocess.run") as command):
+            adapter.validate(False)
+            command.assert_called_once()
+        for inline in ("PYTHONUNBUFFERED=0", "PYTHONUNBUFFERED=1 DATABASE_URL=unexpected", "PYTHONPATH=/fixture"):
+            with patch.object(adapter, "inspect", return_value={**unit, "Environment": inline}):
+                with self.assertRaisesRegex(ReleaseError, "not a verified direct Gunicorn"):
+                    adapter.validate(False)
 
     def test_local_reloads_only_verified_master(self):
         adapter = LocalGunicorn("/fixture/airbnb_agent", "http://127.0.0.1:8000/healthz", 100)
