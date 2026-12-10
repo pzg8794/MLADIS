@@ -107,3 +107,41 @@ fixture continues reporting missing evidence and rejects cleanly.
 `1367` bytes, SHA-256 `4f2500a6a5c9598e692a739f5c01245378ef293a8c20dff735b695701648a079`;
 checksum, size, parent and named-user permissions read back. The
 original rehearsal evidence remains unchanged.
+
+## Read-Only Runtime Readback (2026-12-10)
+
+Viber independently accepted tooling `a2f3d1c` at the isolated scope
+(G7a/G7b); the actual runtime adapter and writer drain (G7c) remained open.
+The owner then authorized a read-only operational check. Probe revision
+`bf70dc680ddc680128aa75f270f2a7a3564fd53f` passed four tests and ran locally and on the VM
+via the existing host-pinned SSH session with source sent on stdin, not
+installed. The probe never establishes a fence or invokes an activation.
+Google Cloud CLI reauthentication is still needed for the management
+API, but no credential, host key or cloud configuration changes were
+required for this readback.
+
+| Check | Local | VM |
+| --- | --- | --- |
+| Release and schema | Release 11 Git HEAD, healthy canonical listener, SQLite 0033 | Release 11 recorded identity, healthy Gunicorn, SQLite 0033 |
+| Web writer | Listening; not drained | Active; not drained |
+| Scheduled payments | Not independently inventoried | Existing timer enabled and waiting; its oneshot job was idle during the sample and had run that morning |
+| Manual/external writers | Not verified | No matching entries in the login user's crontab; root, external writers and all open processes not fully observable |
+| Backup | Runtime backup directory absent | 78 archives, zero receipt JSONs; newest about 19 hours old and mode 0644; directory not owner-only |
+| Readiness | HOLD | HOLD |
+
+The VM SQLite descriptor snapshot was partial, so zero visible writable
+handles does not prove zero writers or prevent future admission. No
+archive was unpacked, and no fresh backup was created. Prior backup
+evidence remains intact. This is not approval to use the standard driver.
+With the observed active timer and current no-scheduler-change boundary,
+the mutation portion of G7c stays blocked. A separately authorized,
+durable drain for web writers, the existing scheduled payment job, and
+all other writers must be verified before migration. Obtain and verify a
+fresh private target backup bound to the starting release; no fallback
+may use a stale archive as an ordinary rollback.
+
+Restricted evidence: [readback record](https://drive.google.com/file/d/1ypPMw8Q-wnfC5SM-NvTOzvi-vlnya0lj/view),
+`3295` bytes, SHA-256 `761cca283bc9eeb23d2edc3fdd219eb31718dca4a87926eea290d7b9ced4f359`.
+Parent, checksum, size, and named-user ACL were verified. No runtime
+state, deposits, permissions, credentials, scheduler, or deployment
+changed. Application candidate remains `0546fb05`.
