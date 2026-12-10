@@ -116,3 +116,10 @@ confirmed both serving environments remain on release 11 and SQLite
 receipt was present. Writer drain, mutating adapter, fresh backup and
 release authorization remain open. The linked feature QA indexes the
 protected evidence; no backup or deployment was performed.
+
+The subsequent [private VM backup verification and writer-drain plan](https://github.com/pzg8794/MLADIS/blob/59d518b26f2aef80db6ef87832c7037552f22f1b/docs/qa/ops.release.migration_capable.md#verified-private-release-11-preparation-backup)
+records a successful Release 11 preparation backup under separate
+backup-only authorization. The verified archive and receipt stay on the
+VM; protected Drive contains sanitized evidence only. The drain was not
+executed, and the final release-time freshness, supported private path
+and durable writer-admission requirements remain open.
