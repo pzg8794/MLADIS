@@ -1,0 +1,41 @@
+name: Isolated Linux writer-adapter rehearsal
+
+on:
+  push:
+    branches: [review/migration-capable-release]
+    paths:
+      - .github/workflows/writer-adapter-rehearsal.yml
+      - airbnb_agent/scripts/migration_writer_drain.py
+      - airbnb_agent/scripts/writer_admission.py
+      - airbnb_agent/scripts/rehearse_writer_drain_linux.sh
+      - airbnb_agent/scripts/test_writer_drain_linux.py
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exercise the concrete adapter with real service controls
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          packages="$(mktemp -d /var/tmp/mladis-adapter-packages.XXXXXXXX)"
+          trap 'rm -r -- "$packages"; test ! -e "$packages"' EXIT
+          chmod 0755 "$packages"
+          (
+            cd "$packages"
+            sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 update -qq
+            apt-get download caddy gunicorn python3-gunicorn python3-packaging
+            for package in ./*.deb; do
+              dpkg-deb -f "$package" Package Version
+              dpkg-deb -x "$package" unpacked
+            done
+          )
+          sudo env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+            bash airbnb_agent/scripts/rehearse_writer_drain_linux.sh \
+              --disposable-github-linux "$packages/unpacked" --adapter

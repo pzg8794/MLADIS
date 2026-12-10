@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test-only job for a disposable GitHub-hosted Ubuntu VM; never a deploy entrypoint.
 set -Eeuo pipefail
-[[ $# == 2 && $1 == --disposable-github-linux && $EUID == 0 ]]
+[[ ( $# == 2 || ( $# == 3 && $3 == --adapter ) ) && $1 == --disposable-github-linux && $EUID == 0 ]]
 [[ "$(uname -s)" == Linux && "$(cat /proc/1/comm)" == systemd ]]
 pkg="$(realpath -- "$2")"
 caddy="$pkg/usr/bin/caddy"
@@ -12,6 +12,7 @@ id="mladis-drain-${root##*.}"
 web="$id-web.service"
 edge="$id-edge.service"
 pay="$id-pay.service"
+probe="$id-probe.service"
 drop="/run/systemd/system/$pay.d"
 web_ready="$root/data/web.ready"
 pay_ready="$root/data/pay.ready"
@@ -22,10 +23,14 @@ cleanup() {
     if (( result )); then
         journalctl --no-pager -n 40 -u "$web" -u "$edge" -u "$pay" || true
     fi
-    systemctl stop "$edge" "$web" "$pay" || cleanup_result=1
+    for unit in "$edge" "$web" "$pay" "$probe"; do
+        if [[ -f "/run/systemd/system/$unit" ]]; then
+            systemctl stop "$unit" || cleanup_result=1
+        fi
+    done
     systemctl reset-failed "$edge" "$web" "$pay" >/dev/null 2>&1 || true
     for path in "/run/systemd/system/$edge" "/run/systemd/system/$web" \
-                "/run/systemd/system/$pay" "$drop/10-fixture-gate.conf"; do
+                "/run/systemd/system/$pay" "/run/systemd/system/$probe" "$drop/10-fixture-gate.conf"; do
         [[ ! -e "$path" ]] || unlink "$path" || cleanup_result=1
     done
     [[ ! -d "$drop" ]] || rmdir "$drop" || cleanup_result=1
@@ -122,6 +127,42 @@ write_unit "$web" "KillMode=mixed" "TimeoutStopSec=16s" "Restart=always" \
 write_unit "$pay" "Type=oneshot" "TimeoutStartSec=25s" \
     "ExecStart=/usr/bin/python3 -B $root/fixture.py"
 printf '[Unit]\nConditionPathExists=!%s/gate/closed\n' "$root" >"$drop/10-fixture-gate.conf"
+if [[ "${3:-}" == --adapter ]]; then
+    scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+    install -m 0644 "$scripts/writer_admission.py" "$root/writer_admission.py"
+    condition="/usr/bin/python3 -B $root/writer_admission.py $root/gate/admission 0"
+    printf '[Service]\nExecCondition=%s\n' "$condition" >"$drop/10-fixture-gate.conf"
+    write_unit "$probe" "ExecStart=$condition --probe-port 18083"
+    install -d -m 0700 "$root/state" "$root/release"
+    printf 'mladis-writers-open-v1\n' >"$root/gate/admission"
+    chmod 0644 "$root/gate/admission"
+    cat >"$root/Caddyfile" <<'CADDY'
+{
+    admin off
+    auto_https off
+}
+http://primary.fixture.invalid:18081, http://alias.fixture.invalid:18081 {
+    bind 127.0.0.1
+    route {
+        forward_auth 127.0.0.1:18083 {
+            uri /admission
+        }
+        reverse_proxy 127.0.0.1:18082
+    }
+    handle_errors {
+        header Cache-Control no-store
+        header Retry-After 120
+        respond "Maintenance" 503
+    }
+}
+CADDY
+    systemctl daemon-reload
+    runuser -u nobody -- env HOME="$root/data" "$caddy" validate --config "$root/Caddyfile" --adapter caddyfile
+    systemctl start "$probe" "$web" "$edge"
+    ip netns exec "$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
+        "$root" "$id" "$condition"
+    exit
+fi
 systemctl daemon-reload
 systemctl show "$pay" -p DropInPaths --value | grep -Fx "$drop/10-fixture-gate.conf"
 runuser -u nobody -- env HOME="$root/data" "$caddy" validate --config "$root/Caddyfile" --adapter caddyfile
