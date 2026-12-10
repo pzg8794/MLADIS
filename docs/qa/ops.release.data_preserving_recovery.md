@@ -174,3 +174,12 @@ following accepted runner QA `ffa9f2b` confirms Release 11 and schema
 Gunicorn stop is not master-first and the manual/external inventory
 is incomplete. Read-only inspection only. G7c actual writer fencing,
 G10c fresh backup and deployment remain HOLD.
+
+The [prepared writer bindings and targeted readback](https://github.com/pzg8794/MLADIS/blob/cf24053751c44893d97c9e8cde7857af7af021c3/docs/qa/ops.release.migration_capable.md#prepared-writer-bindings-offline)
+record passing Bookworm syntax and Caddy route adaptation, not live
+activation. The [matching protected evidence](https://drive.google.com/file/d/1YqnDXYy_Sl3yvWSRXT3ILB4Y4f5SDrXN/view)
+was verified against the existing folder's exact named-user ACL.
+The production stop-time readback needs a compatible adapter parser;
+privileged, wrapper/manual and external writers remain unverified.
+No service or scheduler changes, backup, or deployment. G7c and
+G10c remain HOLD.
