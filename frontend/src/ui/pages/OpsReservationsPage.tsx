@@ -244,6 +244,7 @@ function ReservationDetailPanel({
         </div>
         <div className="ops-res-v4-mini-actions">
           {selected.guest.profileAdminUrl && <a href={selected.guest.profileAdminUrl}>View profile</a>}
+          {selected.admin.quote_url && <a href={selected.admin.quote_url}>Send reviewed quote</a>}
           {selected.guest.threadUrl && <a href={selected.guest.threadUrl} target="_blank" rel="noreferrer">Message guest</a>}
         </div>
         <section>

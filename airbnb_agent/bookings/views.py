@@ -1,18 +1,22 @@
 import csv
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 from uuid import uuid4
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.sites.models import Site
+from django.core import signing
 from django.core.exceptions import ValidationError
+from django.db import OperationalError
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils import timezone
 from django.templatetags.static import static
@@ -65,6 +69,7 @@ from .models import (
     SiteSettings,
 )
 from .ops_finance import DepositHoldOperationsService, PaymentsTransactionsService
+from .reviewed_quotes import ReviewedQuoteService
 from .guest_services import GuestService
 from .services import (
     AgentAccessContext,
@@ -96,41 +101,6 @@ def _build_openai_client(api_key):
     from openai import OpenAI
 
     return OpenAI(api_key=api_key)
-
-
-def _accept_payment_documents(request, inquiry):
-    if not inquiry:
-        return None
-    wants_json = (
-        request.headers.get("x-requested-with") == "XMLHttpRequest"
-        or "application/json" in request.headers.get("accept", "")
-    )
-    if request.POST.get("property_rules_accepted") != "1" or request.POST.get("damage_terms_accepted") != "1":
-        if wants_json:
-            return JsonResponse(
-                {
-                    "ok": False,
-                    "message": "Please accept the property rules and damage deposit terms before continuing.",
-                },
-                status=400,
-            )
-        messages.error(request, "Please accept the property rules and damage deposit terms before continuing.")
-        return redirect(reverse("bookings:home") + "#booking")
-
-    site_settings = SiteSettings.current()
-    now = timezone.now()
-    update_fields = ["updated_at"]
-    if not inquiry.property_rules_accepted_at:
-        inquiry.property_rules_accepted_at = now
-        update_fields.append("property_rules_accepted_at")
-    if not inquiry.damage_terms_accepted_at:
-        inquiry.damage_terms_accepted_at = now
-        update_fields.append("damage_terms_accepted_at")
-    inquiry.accepted_property_rules_version = site_settings.property_rules_version
-    inquiry.accepted_damage_terms_version = site_settings.damage_terms_version
-    update_fields.extend(["accepted_property_rules_version", "accepted_damage_terms_version"])
-    inquiry.save(update_fields=update_fields)
-    return None
 
 
 class HomePageView(TemplateView):
@@ -537,7 +507,8 @@ class AccountSummaryAPIView(View):
             "status": reservation.get_status_display(),
             "status_code": reservation.status,
             "deposit_status_code": deposit.status if deposit else None,
-            "can_edit": reservation.status in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED},
+            "can_edit": reservation.status in ReviewedQuoteService.ISSUE_STATES
+            and not reservation.reviewed_quote.get("checkout_started_at"),
             "can_cancel": reservation.can_customer_cancel,
             "display_subtotal": reservation.display_subtotal,
             "display_discount": reservation.display_discount,
@@ -549,6 +520,9 @@ class AccountSummaryAPIView(View):
             "coupon_code": reservation.coupon_code,
             "message": reservation.message,
             "detail_url": request.build_absolute_uri(reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk})),
+            "reviewed_quote_url": reverse("bookings:reviewed-quote", args=[reservation.pk])
+            if ReviewedQuoteService.is_owner(request, reservation) and ReviewedQuoteService.is_current(reservation)
+            else "",
             "edit_url": request.build_absolute_uri(reverse("bookings:reservation-edit", kwargs={"pk": reservation.pk})),
             "cancel_url": request.build_absolute_uri(reverse("bookings:reservation-cancel", kwargs={"pk": reservation.pk})),
             "airbnb_url": item.airbnb_embed_url if item else "",
@@ -873,7 +847,8 @@ class ReservationUpdateView(OwnedReservationMixin, UpdateView):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         reservation = self.get_object()
-        if reservation.status not in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED}:
+        if (reservation.status not in ReviewedQuoteService.ISSUE_STATES
+                or reservation.reviewed_quote.get("checkout_started_at")):
             messages.warning(request, "This reservation can no longer be edited. Please contact MLADIS.")
             return redirect(reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk}))
         return super().dispatch(request, *args, **kwargs)
@@ -986,9 +961,8 @@ class DamageDepositCheckoutView(View):
             return render(request, "bookings/home.html", context, status=400)
 
         deposit = form.save(commit=False)
-        document_error = _accept_payment_documents(request, deposit.inquiry)
-        if document_error:
-            return document_error
+        if form.cleaned_data.get("inquiry_id"):
+            return JsonResponse({"ok": False, "message": "Use the reviewed quote to authorize an inquiry deposit."}, status=409)
         deposit.save()
         from .services import get_damage_deposit_service
 
@@ -1111,21 +1085,12 @@ class ReservationPaymentContextAPIView(View):
         if not self._can_access(request, inquiry):
             return JsonResponse({"ok": False, "message": "This payment window is not available."}, status=403)
 
-        from .services import ReservationRequestService
-
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
         request.session["payment_inquiry_id"] = inquiry.id
-        return JsonResponse({"ok": True, "inquiry": BookingInquiryCreateView._inquiry_payload(request, inquiry)})
+        payload = BookingInquiryCreateView._inquiry_payload(request, inquiry)
+        if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
+            payload["quote_state"] = "reviewed"
+            payload["reviewed_quote_url"] = reverse("bookings:reviewed-quote", args=[inquiry.pk])
+        return JsonResponse({"ok": True, "inquiry": payload})
 
     def _inquiry(self, request):
         inquiry_id = request.GET.get("inquiry_id") or request.session.get("payment_inquiry_id")
@@ -1151,27 +1116,158 @@ class ReservationPaymentContextAPIView(View):
         return False
 
 
+class PrivateQuoteView(View):
+    @method_decorator(never_cache)
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        response["Referrer-Policy"] = "no-referrer"
+        response["X-Robots-Tag"] = "noindex"
+        return response
+
+
+class ReviewedQuoteLinkView(PrivateQuoteView):
+    def get(self, request, token):
+        try:
+            inquiry = ReviewedQuoteService.grant_link_access(request, token)
+        except signing.BadSignature:
+            return HttpResponse("This private quote link is expired or no longer current. Contact MLADIS for a new link.", status=404)
+        return redirect("bookings:reviewed-quote", pk=inquiry.pk)
+
+
+class ReviewedQuoteView(PrivateQuoteView):
+    def get(self, request, pk):
+        inquiry = get_object_or_404(BookingInquiry.objects.select_related("item"), pk=pk)
+        if not ReviewedQuoteService.can_view(request, inquiry):
+            raise Http404
+        if ReviewedQuoteService.is_current(inquiry):
+            request.session["reviewed_quote_seen"] = [inquiry.pk, inquiry.reviewed_quote["revision"]]
+        return self.render_quote(request, inquiry)
+
+    @staticmethod
+    def render_quote(request, inquiry, *, error="", status=200):
+        current = ReviewedQuoteService.is_current(inquiry)
+        quote = inquiry.reviewed_quote if current else {}
+        checkout_allowed = current and not (
+            inquiry.payment_holds.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists()
+            or inquiry.damage_deposits.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists()
+        )
+        response = render(request, "bookings/reviewed_quote.html", {
+            "inquiry": inquiry,
+            "quote": quote,
+            "error": error,
+            "checkout_allowed": checkout_allowed,
+            "stay_amount": Decimal(quote.get("stay_cents", 0)) / 100,
+            "deposit_amount": Decimal(quote.get("deposit_cents", 0)) / 100,
+            "authorization_total": Decimal(quote.get("stay_cents", 0) + quote.get("deposit_cents", 0)) / 100,
+        }, status=status)
+        response["Referrer-Policy"] = "no-referrer"
+        response["Cache-Control"] = "no-store, private"
+        return response
+
+
+class ReviewedQuoteForm(forms.Form):
+    review_key = forms.CharField(widget=forms.HiddenInput)
+    stay_amount = forms.DecimalField(
+        label="Final stay amount (including fees and discounts)", min_value=Decimal("0.01"),
+        max_digits=8, decimal_places=2, widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    note = forms.CharField(
+        label="Guest-facing fee breakdown or notes", max_length=1200,
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+    )
+
+
+@method_decorator(ops_staff_required, name="dispatch")
+class SendReviewedQuoteView(PrivateQuoteView):
+    def get(self, request, pk):
+        inquiry = self._inquiry(pk)
+        site = SiteSettings.current()
+        return self._render(request, inquiry, site, ReviewedQuoteForm(initial={
+            "review_key": ReviewedQuoteService.review_key(inquiry, site),
+            "stay_amount": Decimal(inquiry.reservation_payment_cents) / 100,
+            "note": inquiry.reviewed_quote.get("note", ""),
+        }))
+
+    def post(self, request, pk):
+        inquiry = self._inquiry(pk)
+        form = ReviewedQuoteForm(request.POST)
+        if form.is_valid():
+            try:
+                inquiry = ReviewedQuoteService.issue(
+                    inquiry, user=request.user, stay_cents=int(form.cleaned_data["stay_amount"] * 100),
+                    note=form.cleaned_data["note"], review_key=form.cleaned_data["review_key"],
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            except OperationalError as error:
+                from .services import BookingConfirmationService
+
+                if not BookingConfirmationService._is_sqlite_busy(error):
+                    raise
+                form.add_error(None, "The inquiry is busy. Reload and review it before trying again.")
+            else:
+                try:
+                    sent = ReviewedQuoteService.send(inquiry, request)
+                except Exception:
+                    sent = False
+                if sent:
+                    messages.success(request, "Reviewed quote sent to the guest.")
+                else:
+                    messages.error(request, "Quote saved, but the email was not sent. Open this quote and send it again.")
+                return redirect("bookings:ops-reservation-quote", pk=pk)
+        return self._render(request, inquiry, SiteSettings.current(), form, status=422)
+
+    @staticmethod
+    def _inquiry(pk):
+        return get_object_or_404(BookingInquiry.objects.select_related("item", "cancellation_policy"), pk=pk)
+
+    @staticmethod
+    def _render(request, inquiry, site, form, *, status=200):
+        return render(request, "bookings/send_reviewed_quote.html", {
+            "inquiry": inquiry, "form": form, "can_issue": ReviewedQuoteService.can_issue(inquiry),
+            "terms": ReviewedQuoteService.terms(site), "cancellation": ReviewedQuoteService.cancellation(inquiry),
+            "currency": settings.DEPOSIT_CURRENCY, "deposit_amount": Decimal(settings.DEPOSIT_AMOUNT_CENTS) / 100,
+        }, status=status)
+
+
 class ReservationPaymentCheckoutView(View):
     def post(self, request):
         inquiry = self._inquiry(request)
         if not inquiry:
             return JsonResponse({"ok": False, "message": "Reservation request not found."}, status=404)
-        if not ReservationPaymentContextAPIView._can_access(request, inquiry):
+        if not ReviewedQuoteService.can_view(request, inquiry):
             return JsonResponse({"ok": False, "message": "This payment hold is not available."}, status=403)
 
-        from .services import ReservationPaymentHoldService
+        combined = request.POST.get("payment_choice") == "combined"
+        try:
+            inquiry = ReviewedQuoteService.accept_for_checkout(inquiry, request, combined=combined)
+        except ValidationError as error:
+            return self._rejected(request, inquiry, error.messages[0])
+        except OperationalError as error:
+            from .services import BookingConfirmationService
 
-        document_error = _accept_payment_documents(request, inquiry)
-        if document_error:
-            return document_error
-        service = ReservationPaymentHoldService()
-        if request.POST.get("payment_choice") == "combined":
-            result = service.create_combined_checkout_for_inquiry(inquiry, request)
-        else:
-            result = service.create_checkout_for_inquiry(inquiry, request)
+            if not BookingConfirmationService._is_sqlite_busy(error):
+                raise
+            return self._rejected(request, inquiry, "Checkout is busy. Please try again.")
+        try:
+            service = ReservationPaymentHoldService()
+            if combined:
+                result = service.create_combined_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
+            else:
+                result = service.create_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
+        finally:
+            try:
+                ReviewedQuoteService.release_checkout(inquiry)
+            except OperationalError:
+                # The short checkout lease expires even if SQLite is busy during cleanup.
+                pass
         request.session["payment_inquiry_id"] = inquiry.id
         hold = inquiry.payment_holds.order_by("-created_at").first()
         if result.success:
+            if not BookingInquiryCreateView._wants_json(request):
+                response = redirect(result.checkout_url)
+                response["Referrer-Policy"] = "no-referrer"
+                return response
             return JsonResponse(
                 {
                     "ok": True,
@@ -1182,6 +1278,8 @@ class ReservationPaymentCheckoutView(View):
                 },
                 status=201,
             )
+        if not BookingInquiryCreateView._wants_json(request):
+            return self._rejected(request, inquiry, "Checkout could not be opened. Try again or contact MLADIS.")
         return JsonResponse(
             {
                 "ok": False,
@@ -1191,6 +1289,12 @@ class ReservationPaymentCheckoutView(View):
             },
             status=400,
         )
+
+    @staticmethod
+    def _rejected(request, inquiry, message):
+        if BookingInquiryCreateView._wants_json(request):
+            return JsonResponse({"ok": False, "message": message}, status=409)
+        return ReviewedQuoteView.render_quote(request, inquiry, error=message, status=409)
 
     @staticmethod
     def _inquiry(request):
@@ -1235,8 +1339,6 @@ class ReservationPaymentSuccessView(View):
 
 class CombinedPaymentCheckoutView(View):
     def get(self, request, token):
-        from .services import ReservationPaymentHoldService
-
         inquiry = get_object_or_404(
             BookingInquiry.objects.select_related("item"),
             payment_confirmation_token=token,
@@ -1248,13 +1350,12 @@ class CombinedPaymentCheckoutView(View):
             .first()
             or ""
         )
-        if checkout_url.startswith("http") and "/payments/combined-checkout/" not in checkout_url:
+        if (checkout_url.startswith("http") and "/payments/combined-checkout/" not in checkout_url
+                and (not inquiry.reviewed_quote or ReviewedQuoteService.can_view(request, inquiry))):
             return redirect(checkout_url)
-        service = ReservationPaymentHoldService()
-        result = service.create_combined_checkout_for_inquiry(inquiry, request)
-        if result.success and result.checkout_url:
-            return redirect(result.checkout_url)
-        messages.error(request, result.message or "The combined checkout could not be restarted.")
+        if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
+            return redirect("bookings:reviewed-quote", pk=inquiry.pk)
+        messages.error(request, "There is no existing checkout to reopen. Use the reviewed quote or contact MLADIS.")
         return redirect(reverse("bookings:home") + "#booking")
 
 
@@ -2264,6 +2365,10 @@ class OpsReservationStatusAPIView(View):
             return JsonResponse({"error": "Unknown reservation status."}, status=400)
 
         reservation = get_object_or_404(BookingInquiry, pk=pk)
+        if next_status == BookingStatus.QUOTED:
+            return JsonResponse({
+                "error": "Send a reviewed quote to mark this inquiry as quoted.",
+            }, status=409)
         reservation.status = next_status
         try:
             if next_status == BookingStatus.CANCELED and not reservation.canceled_at:

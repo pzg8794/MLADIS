@@ -465,6 +465,7 @@ export class AccountReservation {
     public readonly cancelUrl: string,
     public readonly airbnbUrl: string,
     public readonly createdAt: string,
+    public readonly reviewedQuoteUrl = '',
   ) {}
 }
 

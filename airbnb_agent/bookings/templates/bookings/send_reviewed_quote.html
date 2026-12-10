@@ -1,0 +1,26 @@
+{% extends "bookings/base.html" %}
+{% block title %}Send reviewed quote | MLADIS{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-panel wide">
+    <p><a href="{% url 'bookings:ops-reservations' %}">Back to reservations</a></p>
+    <h1>Send reviewed quote</h1>
+    {% for notice in messages %}<p role="status">{{ notice }}</p>{% endfor %}
+    <p>{{ inquiry.request_key }} &middot; {{ inquiry.item.business_display_name|default:"No stay selected" }}</p>
+    <p>{{ inquiry.check_in }} to {{ inquiry.check_out }} &middot; {{ inquiry.guests }} guest{{ inquiry.guests|pluralize }}</p>
+    <p>Guest: {{ inquiry.email }}</p>
+    <p>Refundable damage deposit hold: {{ deposit_amount|floatformat:2 }} {{ currency|upper }}</p>
+    {% include "bookings/reviewed_quote_terms.html" %}
+    {% if can_issue %}
+      <form class="booking-form" method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="button primary full">Send reviewed quote</button>
+      </form>
+    {% else %}
+      <p>This inquiry cannot receive a new quote in its current state.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

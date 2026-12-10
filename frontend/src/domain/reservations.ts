@@ -116,6 +116,7 @@ export interface ReservationAgentPayload {
 
 export interface ReservationAdminPayload {
   record_url: string;
+  quote_url?: string;
   profile_url: string;
   feedback_url: string;
   can_transition_status: boolean;

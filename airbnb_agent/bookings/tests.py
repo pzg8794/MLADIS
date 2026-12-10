@@ -2396,6 +2396,19 @@ class MarketingAttributionTests(TestCase):
 
 
 class ReservationPricingAndPaymentHoldTests(TestCase):
+    def _reviewed_checkout_data(self, inquiry_id):
+        from .test_reviewed_quotes import issue_fixture_quote, open_fixture_quote
+
+        inquiry = BookingInquiry.objects.get(pk=inquiry_id)
+        inquiry = issue_fixture_quote(inquiry, stay_cents=inquiry.reservation_payment_cents)
+        open_fixture_quote(self.client, inquiry)
+        return {
+            "inquiry_id": inquiry.pk,
+            "quote_revision": inquiry.reviewed_quote["revision"],
+            "property_rules_accepted": "1",
+            "damage_terms_accepted": "1",
+        }
+
     def test_payment_hold_amounts_keep_cent_precision(self):
         deposit = DamageDeposit(amount_cents=99, currency="usd")
         hold = ReservationPaymentHold(amount_cents=99, currency="usd")
@@ -2567,11 +2580,7 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
 
         response = self.client.post(
             reverse("bookings:reservation-payment-checkout"),
-            data={
-                "inquiry_id": inquiry_id,
-                "property_rules_accepted": "1",
-                "damage_terms_accepted": "1",
-            },
+            data=self._reviewed_checkout_data(inquiry_id),
             HTTP_ACCEPT="application/json",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
@@ -2633,10 +2642,8 @@ class ReservationPricingAndPaymentHoldTests(TestCase):
         response = self.client.post(
             reverse("bookings:reservation-payment-checkout"),
             data={
-                "inquiry_id": inquiry_id,
+                **self._reviewed_checkout_data(inquiry_id),
                 "payment_choice": "combined",
-                "property_rules_accepted": "1",
-                "damage_terms_accepted": "1",
             },
             HTTP_ACCEPT="application/json",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",

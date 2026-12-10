@@ -2226,6 +2226,7 @@ function AccountReservationCenter({
       </section>
 
       <footer className="account-v2-center__actions">
+        {reservation.reviewedQuoteUrl && <a href={reservation.reviewedQuoteUrl}><FileText size={16} /> Review quote</a>}
         <a href={reservation.detailUrl}><ReceiptText size={16} /> View details</a>
         {reservation.canEdit && <a href={reservation.editUrl}><PencilLine size={16} /> Edit request</a>}
         {reservation.canCancel && <a href={reservation.cancelUrl}><X size={16} /> Cancel request</a>}

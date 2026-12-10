@@ -1,0 +1,38 @@
+{% extends "bookings/base.html" %}
+{% block title %}Reviewed quote | MLADIS{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+  <section class="auth-panel wide">
+    <h1>Reviewed quote</h1>
+    {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+    {% if quote %}
+      <p>{{ inquiry.request_key }} &middot; {{ inquiry.item.business_display_name }}</p>
+      <p>{{ inquiry.check_in }} to {{ inquiry.check_out }} &middot; {{ inquiry.guests }} guest{{ inquiry.guests|pluralize }}</p>
+      <dl>
+        <dt>Stay amount</dt><dd>{{ stay_amount|floatformat:2 }} {{ quote.currency|upper }}</dd>
+        <dt>Refundable damage deposit hold</dt><dd>{{ deposit_amount|floatformat:2 }} {{ quote.currency|upper }}</dd>
+        <dt>Combined authorization amount</dt><dd>{{ authorization_total|floatformat:2 }} {{ quote.currency|upper }}</dd>
+      </dl>
+      {{ quote.note|linebreaks }}
+      <p>This quote does not reserve the dates. The inquiry and quote do not charge or authorize your card.</p>
+      {% include "bookings/reviewed_quote_terms.html" with terms=quote.terms cancellation=quote.cancellation %}
+      {% if checkout_allowed %}
+        <form class="booking-form" method="post" action="{% url 'bookings:reservation-payment-checkout' %}">
+          {% csrf_token %}
+          <input type="hidden" name="inquiry_id" value="{{ inquiry.pk }}">
+          <input type="hidden" name="quote_revision" value="{{ quote.revision }}">
+          <input type="hidden" name="payment_choice" value="combined">
+          <label><input type="checkbox" name="property_rules_accepted" value="1" required> I accept the reviewed quote and property rules.</label>
+          <label><input type="checkbox" name="damage_terms_accepted" value="1" required> I accept the damage deposit hold terms.</label>
+          <button type="submit" class="button primary full">Continue to checkout</button>
+        </form>
+      {% else %}
+        <p>An authorization is already on record. Check your reservation or contact MLADIS.</p>
+      {% endif %}
+    {% else %}
+      <p>This quote is no longer current. Contact MLADIS for an updated quote.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

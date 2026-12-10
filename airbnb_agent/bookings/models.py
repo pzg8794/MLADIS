@@ -820,6 +820,7 @@ class BookingInquiry(models.Model):
     currency = models.CharField(max_length=3, default="usd")
     is_admin_test = models.BooleanField(default=False)
     marketing_attribution = models.JSONField(default=dict, blank=True)
+    reviewed_quote = models.JSONField(default=dict, blank=True, editable=False)
     is_blacklist_flagged = models.BooleanField(default=False)
     payment_confirmation_token = models.UUIDField(default=uuid4, unique=True, editable=False)
     accepted_damage_terms_version = models.CharField(max_length=32, blank=True)

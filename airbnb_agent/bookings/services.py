@@ -3530,46 +3530,25 @@ class ReservationPaymentHoldService(StripeServiceMixin):
     def __init__(self, api_key=None):
         self._init_stripe(api_key)
 
-    def create_checkout_for_inquiry(self, inquiry: BookingInquiry, request) -> DepositCheckoutResult:
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
+    def create_checkout_for_inquiry(self, inquiry: BookingInquiry, request, *, reviewed_quote) -> DepositCheckoutResult:
         hold = ReservationPaymentHold.objects.filter(inquiry=inquiry).order_by("-created_at").first()
+        if hold and hold.status == DepositStatus.CHECKOUT_CREATED and hold.checkout_url:
+            return DepositCheckoutResult(success=True, message="Checkout already exists.", checkout_url=hold.checkout_url)
         if not hold:
             hold = ReservationPaymentHold(inquiry=inquiry)
 
         hold.item = inquiry.item
         hold.guest_name = inquiry.guest_name
         hold.email = inquiry.email
-        hold.amount_cents = inquiry.reservation_payment_cents
-        hold.currency = inquiry.currency
+        hold.amount_cents = reviewed_quote["stay_cents"]
+        hold.currency = reviewed_quote["currency"]
         hold.payment_provider = DepositProvider.STRIPE
         hold.capture_after = self._capture_after(inquiry)
         hold.save()
 
         return self.create_checkout_session(hold, request)
 
-    def create_combined_checkout_for_inquiry(self, inquiry: BookingInquiry, request) -> DepositCheckoutResult:
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
-
+    def create_combined_checkout_for_inquiry(self, inquiry: BookingInquiry, request, *, reviewed_quote) -> DepositCheckoutResult:
         deposit = (
             DamageDeposit.objects.filter(
                 inquiry=inquiry,
@@ -3589,8 +3568,8 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         deposit.item = inquiry.item
         deposit.guest_name = inquiry.guest_name
         deposit.email = inquiry.email
-        deposit.amount_cents = settings.DEPOSIT_AMOUNT_CENTS
-        deposit.currency = settings.DEPOSIT_CURRENCY
+        deposit.amount_cents = reviewed_quote["deposit_cents"]
+        deposit.currency = reviewed_quote["currency"]
         deposit.payment_provider = DepositProvider.STRIPE
         deposit.notes = self._append_note(
             deposit.notes,
@@ -3617,8 +3596,8 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         hold.item = inquiry.item
         hold.guest_name = inquiry.guest_name
         hold.email = inquiry.email
-        hold.amount_cents = inquiry.reservation_payment_cents
-        hold.currency = inquiry.currency
+        hold.amount_cents = reviewed_quote["stay_cents"]
+        hold.currency = reviewed_quote["currency"]
         hold.payment_provider = DepositProvider.STRIPE
         hold.capture_after = self._capture_after(inquiry)
         hold.notes = self._append_note(
@@ -3776,6 +3755,19 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         )
         if not deposit or not hold:
             return None, None
+        if inquiry.reviewed_quote:
+            from .reviewed_quotes import ReviewedQuoteService
+
+            quote = inquiry.reviewed_quote
+            if (
+                inquiry.status not in {BookingStatus.QUOTED, BookingStatus.CONFIRMED}
+                or quote["stay"] != ReviewedQuoteService.stay(inquiry)
+                or quote["email"] != inquiry.email
+                or quote["deposit_cents"] != deposit.amount_cents
+                or quote["stay_cents"] != hold.amount_cents
+                or quote["currency"] != hold.currency or quote["currency"] != deposit.currency
+            ):
+                return None, None
         idempotency_basis = checkout_session_id or setup_intent_id
 
         if not deposit.stripe_payment_intent_id:
@@ -5131,12 +5123,22 @@ class OpsReservationProjection:
             "agent": self._agent_payload(),
             "admin": {
                 "record_url": self.source_row["record_admin_url"],
+                "quote_url": self._reviewed_quote_url(),
                 "profile_url": self.source_row["profile_admin_url"],
                 "feedback_url": self.source_row["feedback_admin_url"],
                 "can_transition_status": self.record_type == "direct",
             },
             "legacy_row": self._legacy_payload(),
         }
+
+    def _reviewed_quote_url(self):
+        if self.record_type != "direct":
+            return ""
+        from .reviewed_quotes import ReviewedQuoteService
+
+        if not ReviewedQuoteService.can_issue(self.record):
+            return ""
+        return reverse("bookings:ops-reservation-quote", args=[self.record.pk])
 
     def _guest_payload(self):
         return {
