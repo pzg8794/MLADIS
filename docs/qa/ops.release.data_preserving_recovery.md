@@ -129,3 +129,9 @@ extends the existing verifier without using real backup data. Synthetic
 private path integration passed; an isolated retained admission fence
 also passed interruption, recovery and explicit reopening. Actual
 writer fencing and fresh release-time backup remain open.
+
+The [live controls readback and backup checklist](https://github.com/pzg8794/MLADIS/blob/5fc526c77c967cb43464c06545d94f31507ef8ac/docs/qa/ops.release.migration_capable.md#live-drain-controls-and-release-time-backup-read-only)
+verified the Release 11 helper and owner-private VM destination. The
+installed payment unit takes precedence over the proposed runtime-only
+mask, and no retryable ingress gate was observed. A supported writer
+fence and the release-time backup remain open. Read-only only.
