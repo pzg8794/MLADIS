@@ -101,8 +101,35 @@
       "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
     }
   },
+  "inquiry_payment_guidance": {
+    "object": "FairAgent / Booking Inquiry and Payment Policy Guidance",
+    "base_revision": "1cc167acab3ec2a51c4e352294bbc77a28c996e5",
+    "implementation_revision": "ba73574ab20b4b3604cd42b38f794fcbd89f4c2b",
+    "verification_date": "2026-12-09",
+    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "policy": "An initial inquiry does not charge or authorize a payment, collect a deposit, or start checkout. MLADIS reviews availability and sends a complete quote. Any later payment or deposit authorization is separate under confirmed terms.",
+    "paths": "Shared agent policy for provider instructions, workflow and response guide, setup/fallback, and read-time FAQ projection. Conflicting legacy text is filtered where the agent reads it; FAQs, templates and historical records are not rewritten.",
+    "unchanged": "Inquiry and payment execution, checkout routes, auth, UI, config, schema, synthetic exclusion and provider provenance.",
+    "tests": {
+      "new_guidance": 7,
+      "focused": 48,
+      "standalone_sign_in": 9,
+      "full_bookings": 357,
+      "django_check": "PASS",
+      "migration_drift": "NONE",
+      "isolation": "Disposable SQLite, fake provider, isolated lake/static/media, no owner dotenv or Drive mirror, blocked outbound network and DNS."
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-inquiry-guidance-local-qa",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-inquiry-guidance-local-receipt.json",
+      "sha256": "c6b2664037c3f030eca517e513c4b8f91276d6d93d632703eaaaed836e684ac6",
+      "bytes": 1315,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
     "system_operational_acceptance": "HOLD",
-    "next_action": "Viber exact-revision review of the local provenance correction only. No deployment or canary without separate GO. Stale inquiry payment instructions remain a separate scope; live provider behavior is still unverified."
+    "next_action": "Viber exact-revision review of the local inquiry guidance correction only. No deployment or canary. Live provider behavior is still unverified."
   }
 }
