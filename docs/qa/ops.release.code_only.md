@@ -225,6 +225,16 @@ Protected evidence key: `ops.release.code_only-2026-12-10-runtime-compatibility.
 Provider readback matched `5fcea3bd15b1cb642ca538091fff1108b4bbeec35ddd11a5552482dff76a32dc` (993 bytes),
 the feature folder and named-user-only access.
 
+## Operational Baseline
+
+Read-only capacity and isolated full-site regression evidence:
+`ops.release.code_only-2026-12-10-operational-baseline.json`. The protected
+artifact was read back at 959 bytes, SHA-256
+`dc33598feeab6d9ecf8aafa833b2b9231c5a6f76fdcad5ea2e0b9ba456512cc3`, with
+named-user-only access. See the [verification plan](full-site-functional-verification-plan.md)
+for test counts and outstanding gates. Capacity is a point-in-time reading,
+not authorization or proof that a backup succeeded.
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py

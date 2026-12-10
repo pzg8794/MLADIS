@@ -307,6 +307,9 @@ existing Django virtualenv's Python. The harness uses an exact Git object,
 does not start a server, does not install dependencies, emits only test
 summaries, and removes its scratch data.
 
+Protected evidence for the release preflight and baseline is indexed under
+`ops.release.code_only` (see its [feature record](ops.release.code_only.md)).
+
 Current critical work, in order:
 
 1. Follow [ops.release.code_only](ops.release.code_only.md) for protected
