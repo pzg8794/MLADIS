@@ -377,11 +377,14 @@ function SelectedDepositPanel({
         </section>
 
         <section className="deposit-v4-actions">
+          {selected.financialActionsUnavailableReason && (
+            <p id="deposit-financial-action-reason">{selected.financialActionsUnavailableReason}</p>
+          )}
           <button
             className="deposit-v4-primary"
             disabled={!selected.canApprove || busyAction === 'approve'}
+            aria-describedby={selected.financialActionsUnavailableReason ? 'deposit-financial-action-reason' : undefined}
             onClick={() => onAction('approve')}
-            title={!selected.canApprove ? actionDisabledReason : ''}
             type="button"
           >
             {busyAction === 'approve' ? 'Approving...' : 'Approve hold'}
@@ -389,8 +392,8 @@ function SelectedDepositPanel({
           <div>
             <button
               disabled={!selected.canRelease || busyAction === 'release'}
+              aria-describedby={selected.financialActionsUnavailableReason ? 'deposit-financial-action-reason' : undefined}
               onClick={() => onAction('release')}
-              title={!selected.canRelease ? actionDisabledReason : ''}
               type="button"
             >
               {busyAction === 'release' ? 'Releasing...' : 'Release hold'}

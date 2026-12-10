@@ -33,6 +33,10 @@ ACTIVE_HOLD_STATUSES = {
     DepositStatus.REQUIRES_CAPTURE,
 }
 
+DEPOSIT_FINANCIAL_ACTIONS_UNAVAILABLE = (
+    "Approving and releasing holds are unavailable in this workspace. "
+    "These actions require confirmation from the payment provider."
+)
 
 def _payment_quick_action(label, kind, url="", *, action="", icon="invoice", tone="blue", disabled_reason=""):
     payload = {
@@ -291,16 +295,11 @@ class DepositHoldProjection:
 
     @property
     def can_approve(self):
-        return self.record.status in {
-            DepositStatus.NEW,
-            DepositStatus.REQUIRES_CONFIGURATION,
-            DepositStatus.CHECKOUT_CREATED,
-            DepositStatus.REQUIRES_CAPTURE,
-        }
+        return False
 
     @property
     def can_release(self):
-        return self.record.status in ACTIVE_HOLD_STATUSES
+        return False
 
     @property
     def can_request_guest_action(self):
@@ -516,6 +515,7 @@ class DepositHoldProjection:
             "actions": {
                 "can_approve": self.can_approve,
                 "can_release": self.can_release,
+                "financial_actions_unavailable_reason": DEPOSIT_FINANCIAL_ACTIONS_UNAVAILABLE,
                 "can_request_guest_action": self.can_request_guest_action,
             },
         }
@@ -1587,17 +1587,11 @@ class DepositHoldOperationsService:
         ]
 
     def apply_action(self, hold_key, action, actor=None):
+        if action in {"approve", "release"}:
+            raise ValidationError(DEPOSIT_FINANCIAL_ACTIONS_UNAVAILABLE)
         projection = self.get_projection(hold_key)
         record = projection.record
-        if action == "approve":
-            if not projection.can_approve:
-                raise ValidationError("This hold cannot be approved from its current status.")
-            record.status = DepositStatus.REQUIRES_CAPTURE
-        elif action == "release":
-            if not projection.can_release:
-                raise ValidationError("This hold cannot be released from its current status.")
-            record.status = DepositStatus.CANCELED
-        elif action == "request-guest-action":
+        if action == "request-guest-action":
             if not projection.can_request_guest_action:
                 raise ValidationError("Guest action is not available for this hold.")
             stamp = timezone.now().strftime("%Y-%m-%d %H:%M")

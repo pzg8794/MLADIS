@@ -4962,7 +4962,9 @@ class OpsFinanceObjectTests(TestCase):
         self.assertEqual(selected["reservation"]["key"], self.inquiry.request_key)
         self.assertTrue(selected["timeline"])
         self.assertTrue(selected["payment_attempts"])
-        self.assertTrue(selected["actions"]["can_approve"])
+        self.assertFalse(selected["actions"]["can_approve"])
+        self.assertFalse(selected["actions"]["can_release"])
+        self.assertIn("confirmation from the payment provider", selected["actions"]["financial_actions_unavailable_reason"])
 
     def test_deposits_api_exposes_structured_relationships_and_honest_receipt_state(self):
         self.client.force_login(self.staff)
@@ -4994,20 +4996,19 @@ class OpsFinanceObjectTests(TestCase):
             "Deposit receipt generation will be implemented in a dedicated receipt-document pass.",
         )
 
-    def test_deposit_action_approve_updates_selected_hold(self):
+    def test_deposit_action_approve_rejects_without_updating_selected_hold(self):
         self.client.force_login(self.staff)
 
         response = self.client.post(
             reverse("bookings:ops-deposit-hold-action-api", args=[f"damage-{self.deposit.pk}", "approve"])
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         self.deposit.refresh_from_db()
-        self.assertEqual(self.deposit.status, DepositStatus.REQUIRES_CAPTURE)
-        self.assertEqual(response.json()["hold"]["id"], f"damage-{self.deposit.pk}")
-        self.assertEqual(response.json()["hold"]["status"], DepositStatus.REQUIRES_CAPTURE)
+        self.assertEqual(self.deposit.status, DepositStatus.CHECKOUT_CREATED)
+        self.assertFalse(response.json()["ok"])
 
-    def test_deposit_action_release_updates_selected_hold_without_money_capture(self):
+    def test_deposit_action_release_rejects_without_updating_selected_hold(self):
         self.client.force_login(self.staff)
 
         response = self.client.post(
@@ -5017,10 +5018,10 @@ class OpsFinanceObjectTests(TestCase):
             )
         )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         self.hold.refresh_from_db()
-        self.assertEqual(self.hold.status, DepositStatus.CANCELED)
-        self.assertEqual(response.json()["hold"]["status"], DepositStatus.CANCELED)
+        self.assertEqual(self.hold.status, DepositStatus.REQUIRES_CAPTURE)
+        self.assertFalse(response.json()["ok"])
 
     def test_deposit_action_request_guest_action_records_note(self):
         self.deposit.status = DepositStatus.NEW

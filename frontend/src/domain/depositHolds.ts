@@ -73,6 +73,7 @@ export interface DepositReceiptPayload {
 export interface DepositHoldActionsPayload {
   can_approve: boolean;
   can_release: boolean;
+  financial_actions_unavailable_reason?: string;
   can_request_guest_action: boolean;
 }
 
@@ -354,6 +355,7 @@ export class DepositHold {
     public readonly receipt: DepositReceipt,
     public readonly canApprove: boolean,
     public readonly canRelease: boolean,
+    public readonly financialActionsUnavailableReason: string,
     public readonly canRequestGuestAction: boolean,
   ) {}
 
@@ -394,6 +396,7 @@ export class DepositHold {
       DepositReceipt.fromPayload(payload.receipt),
       payload.actions.can_approve,
       payload.actions.can_release,
+      payload.actions.financial_actions_unavailable_reason || '',
       payload.actions.can_request_guest_action,
     );
   }
