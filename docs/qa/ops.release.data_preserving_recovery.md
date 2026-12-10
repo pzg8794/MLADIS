@@ -109,3 +109,10 @@ admission fence is retained, using mocked writer control. The approved
 application revision is unchanged. Actual runtime writer inventory and
 drain, a reviewed live adapter, target backup and release approval
 remain outside this verification.
+
+The [read-only runtime readback](https://github.com/pzg8794/MLADIS/blob/c391127122121b8281173d9dc0ed08507aa6b615/docs/qa/ops.release.migration_capable.md#read-only-runtime-readback-2026-12-10)
+confirmed both serving environments remain on release 11 and SQLite
+0033. The VM payment timer is active, and no qualifying target backup
+receipt was present. Writer drain, mutating adapter, fresh backup and
+release authorization remain open. The linked feature QA indexes the
+protected evidence; no backup or deployment was performed.
