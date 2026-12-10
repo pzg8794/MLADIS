@@ -660,3 +660,31 @@ feature QA `8a155cb`, recovery index `65f5648`, and matching
 protected Drive metadata. The bounded assignment is closed.
 Production fencing, effective bindings, writer attribution,
 release-time backup and deployment are not cleared.
+
+## Effective Live Bindings and Writer Attribution (Read Only)
+
+Viber gave scoped GO after `7d3ca48`. The December 10, 5:28 p.m. ET
+readback used the established host-pinned unprivileged connection.
+Release 11 identity and the web invocation were unchanged between
+the beginning and end of the binding sample.
+
+| Control | Observed result |
+| --- | --- |
+| Caddy | Loaded proxy has no admission precheck or maintenance 503 handler. The draft companion unit, dependency, shared grant and helper were absent. |
+| Gunicorn | The active invocation journal confirmed 26.0.0. Effective venv Gunicorn was loopback-bound, with the expected WSGI target and master cgroup. SIGTERM and the 90-second systemd budget matched. Stop mode was control-group, not mixed; the loaded command had no explicit 45-second grace. |
+| Payment | The lifecycle oneshot was idle and had no effective admission condition. Its existing timer was enabled and waiting and linked to the service. Neither was exercised. |
+| System-wide user entry | Attributed to five package-owned GnuPG sockets and two service targets. Operator-manager readback showed package-owned service executables, no visible drop-ins, and no direct app references. Other user managers were not inspected. |
+| Readable system cron | Eight package-owned files; no direct app reference. The local hook reference was from the unchanged Exim package cron file, and its optional hook was absent. No job executed. |
+| External scope | MLADIS default branch CI has no schedule declaration or production-writer command; repository Actions reported no schedule-triggered runs. This does not cover other repositories, hosts, or project/external schedulers. |
+
+**HOLD.** Effective bindings are absent or differ from the draft.
+Other-user/root schedules, privileged/manual indirect launch paths,
+and external automation remain unverified. A readback cannot prove
+actual fencing. G9 stays partial; G10c and G11/G12 remain on hold.
+
+[Protected readback evidence](https://drive.google.com/file/d/1ApY4TJYI8jK2VNrFpdGkQiZTojcZl2VU/view):
+`3270` bytes, SHA-256 `66fb2a847d0b4c641a0269eae6f89ff0322242d9231e16c89dd62f14921c4167`.
+Verified existing parent and matching named-user-only ACL. Only
+classified evidence was retained. No sudo, service or scheduler
+actions, production writes, provider calls, backup, migration,
+or deployment.
