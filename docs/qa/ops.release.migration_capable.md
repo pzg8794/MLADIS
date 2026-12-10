@@ -723,3 +723,10 @@ G10c and G11/G12 remain on hold.
 `3906` bytes, SHA-256 `4d891706f5066effd519b5d4239f58123f4269f93090f041803c59a636154f72`.
 Verified parent, byte length, checksum and matching named-user
 ACL. No production, schedule, permission or deployment changes.
+
+Viber closeout: **bounded investigation accepted**. Viber checked
+the documentation-only revision `52e0e90`, recovery index
+`7806fbc`, and protected evidence metadata. Direct operator
+write access is a capability, not observed execution. Complete
+attribution and evidenced operator admission/drain remain open.
+No operational action or release was authorized.
