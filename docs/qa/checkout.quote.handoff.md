@@ -1,7 +1,7 @@
 # checkout.quote.handoff
 
 **State:** Locally verified; not deployed. **Owner:** Booking.
-**Application revision:** `6058d997d7d6dc07475d20c66a11cf493c25ea7a`, branch `review/checkout-quote-handoff`.
+**Application revision:** `86aafda2b4f60772a0b5da01bd8dcbfea6c01cbf`, branch `review/checkout-quote-handoff`.
 
 - Staff: Reservations > Send reviewed quote. Review the dates, occupancy, final stay price, fees and deposit terms; then send. A failed email is reported without losing the saved quote.
 - Guest: the linked account or the private email link opens the reviewed stay amount, separate refundable damage deposit hold, and terms. An inquiry or quote does not reserve the stay, collect payment, or create a hold.
@@ -42,3 +42,13 @@ A disposable SQLite database preserved an existing synthetic inquiry through `00
 The full feature changes templates, the committed frontend bundle and schema. It is not eligible for the Python-only deploy path. Any separately authorized release needs the documented standard pipeline, pre-deployment backup and an explicit data-preserving rollback plan. No release was attempted.
 
 Restricted Drive evidence: `1h3bSVxnUObP7-lwRvzfpRxf19ZT_XD66` (545 bytes, SHA-256 `a3b8bc29a1cecfa80f6d679a47b8b17e1b6125ae63a48b10185d90b97410ca43`; parent and named-user permissions verified).
+
+## Integrated Browser Verification
+
+The separate payment receipt patch `934fc1ad5743c614bed0bfd9a9ceba533bd63254` was applied only in a disposable archive of the quote application revision. The combined bookings/operations suite passed 408 tests. Chromium at 1440, 834 and 390 px exercised the public inquiry, staff issuance, simulated email, private guest quote acceptance, mocked Stripe return, actual receipt download and duplicate callback. Account and staff projections agreed with persisted authorization and reservation states.
+
+The real browser exposed a null-Origin CSRF rejection on the staff and guest quote forms. Token redemption keeps `no-referrer`; the private form pages use `same-origin` so normal CSRF validation continues to apply. No CSRF settings or trusted-origin allowances changed.
+
+Current contract: all new reviewed quotes use the stay-plus-deposit checkout. Historical transaction reconciliation remains separate. The different-contact-email inquiry failure is a separate defect: a signed-in guest with an existing linked profile can receive HTTP 500 when submitting with a different email. It was observed on synthetic data and was not changed in this cycle.
+
+Restricted Drive evidence: `1_doscecLoftNE5NhWExekRIssLTSY0mQ` (1136 bytes, SHA-256 `55997e0848b661e96ef0166b58f385f8f70b0bc451ab8f44e38450a1e5f93468`; parent and named-user permissions verified). No live integration or production change.
