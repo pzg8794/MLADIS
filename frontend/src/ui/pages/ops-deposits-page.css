@@ -931,31 +931,17 @@
 
 .deposit-v4-payment article {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  gap: 4px 8px;
+  gap: 5px;
+  min-width: 0;
   align-items: center;
   border: 1px solid var(--deposit-line);
   border-radius: 8px;
   padding: 8px 9px;
 }
 
-.deposit-v4-card-brand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 20px;
-  border: 1px solid #d8e2ef;
-  border-radius: 5px;
-  color: #1d4ed8;
-  background: #ffffff;
-  font-size: 9px;
-  font-style: italic;
-  font-weight: 850;
-}
-
-.deposit-v4-payment article div {
+.deposit-v4-payment article > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
   min-width: 0;
@@ -970,32 +956,20 @@
   white-space: nowrap;
 }
 
+.deposit-v4-payment article dl,
 .deposit-v4-payment article small {
-  display: flex;
-  grid-column: 2 / 4;
-  gap: 14px;
-  align-items: center;
-  overflow: hidden;
+  margin: 0;
   color: var(--deposit-muted);
   font-size: 10px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.deposit-v4-payment article b {
-  color: #52627d;
-  font-size: 10px;
+.deposit-v4-payment article dt {
   font-weight: 700;
 }
 
-.deposit-v4-payment article time {
-  grid-column: 3;
-  grid-row: 1;
-  color: var(--deposit-muted);
-  font-size: 9px;
-  font-weight: 500;
-  white-space: nowrap;
+.deposit-v4-payment article dd {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
 }
 
 .deposit-v4-note p,

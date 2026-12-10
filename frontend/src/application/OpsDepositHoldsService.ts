@@ -15,7 +15,7 @@ export class OpsDepositHoldsService {
   filterDeposits(rows: DepositHold[], query: string, status = ''): DepositHold[] {
     return rows.filter((row) => (
       row.matches(query)
-      && (!status || row.status === status)
+      && (!status || row.statusKey === status)
     ));
   }
 

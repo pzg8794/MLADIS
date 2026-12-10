@@ -51,13 +51,9 @@ export interface DepositTimelinePayload {
 
 export interface DepositPaymentAttemptPayload {
   provider: string;
-  brand: string;
-  method: string;
   status: string;
   status_tone: DepositStatusTone;
-  auth_id: string;
-  amount: DepositMoneyPayload;
-  timestamp: string;
+  references: { type: string; label: string; value: string }[];
   payment_url: string;
   can_open_payment: boolean;
   disabled_reason: string;
@@ -99,6 +95,7 @@ export interface DepositHoldPayload {
   currency: string;
   provider: string;
   status: string;
+  status_key: string;
   status_label: string;
   status_tone: DepositStatusTone;
   checkout_url: string;
@@ -273,13 +270,9 @@ export class DepositTimelineItem {
 export class DepositPaymentAttempt {
   constructor(
     public readonly provider: string,
-    public readonly brand: string,
-    public readonly method: string,
     public readonly status: string,
     public readonly statusTone: DepositStatusTone,
-    public readonly authId: string,
-    public readonly amount: DepositMoney,
-    public readonly timestamp: string,
+    public readonly references: DepositPaymentAttemptPayload['references'],
     public readonly paymentUrl: string,
     public readonly canOpenPayment: boolean,
     public readonly disabledReason: string,
@@ -288,13 +281,9 @@ export class DepositPaymentAttempt {
   static fromPayload(payload: DepositPaymentAttemptPayload): DepositPaymentAttempt {
     return new DepositPaymentAttempt(
       payload.provider,
-      payload.brand,
-      payload.method,
       payload.status,
       payload.status_tone,
-      payload.auth_id,
-      DepositMoney.fromPayload(payload.amount),
-      payload.timestamp,
+      payload.references,
       payload.payment_url,
       payload.can_open_payment,
       payload.disabled_reason,
@@ -338,6 +327,7 @@ export class DepositHold {
     public readonly money: DepositMoney,
     public readonly provider: string,
     public readonly status: string,
+    public readonly statusKey: string,
     public readonly statusLabel: string,
     public readonly statusTone: DepositStatusTone,
     public readonly checkoutUrl: string,
@@ -380,6 +370,7 @@ export class DepositHold {
       DepositMoney.fromPayload(payload.money),
       payload.provider,
       payload.status,
+      payload.status_key,
       payload.status_label,
       payload.status_tone,
       payload.checkout_url,

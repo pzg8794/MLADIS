@@ -69,7 +69,7 @@ function csvCell(value: string | number): string {
 }
 
 function exportDepositLedger(rows: DepositHold[]) {
-  const headings = ['Hold', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Status', 'Requested', 'Provider expiry'];
+  const headings = ['Hold', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Recorded Status', 'Record Created', 'Provider expiry'];
   const body = rows.map((row) => [
     row.holdNumber,
     row.guestName,
@@ -195,10 +195,10 @@ function DepositsTable({
               <th>Reservation</th>
               <th>Listing</th>
               <th>Hold Amount</th>
-              <th>Requested Date <span aria-hidden="true">↓</span></th>
+              <th>Record Created <span aria-hidden="true">↓</span></th>
               <th>Provider expiry</th>
               <th>Risk</th>
-              <th>Status</th>
+              <th>Recorded Status</th>
             </tr>
           </thead>
           <tbody>
@@ -299,7 +299,7 @@ function SelectedDepositPanel({
   busyAction: DepositHoldAction | '';
 }) {
   const firstAttempt = selected.paymentAttempts[0];
-  const actionDisabledReason = `This action is unavailable while the hold is ${selected.statusLabel.toLowerCase()}.`;
+  const actionDisabledReason = 'This action is unavailable for the current recorded status.';
   return (
     <aside className="deposit-v4-detail">
       <section className="deposit-v4-person-card">
@@ -334,18 +334,18 @@ function SelectedDepositPanel({
 
         <section className="deposit-v4-hold-facts">
           <div><small>Hold Amount</small><strong>{selected.money.withCurrency}</strong><StatusBadge label={selected.statusLabel} tone={selected.statusTone} /></div>
-          <div><small>Requested</small><span>{selected.requestedDate} at {selected.requestedTime}</span></div>
+          <div><small>Record created</small><span>{selected.requestedDate} at {selected.requestedTime}</span></div>
           <div><small>Provider expiry</small><span>{selected.expirationDate}{selected.expirationTime && ` at ${selected.expirationTime}`}</span></div>
           {selected.scheduledCaptureLabel && <div><small>Scheduled capture</small><span>{selected.scheduledCaptureLabel}</span></div>}
         </section>
 
         <section className="deposit-v4-timeline">
-          <h3>Authorization Timeline</h3>
+          <h3>Record History</h3>
           <ol>
             {selected.timeline.map((item) => (
               <li className={`deposit-v4-tone--${item.tone}`} key={`${selected.id}-${item.title}`}>
                 <i />
-                <div><strong>{item.title}</strong><small>{item.timestamp}</small></div>
+                <div><strong>{item.title}</strong>{item.timestamp && <small>{item.timestamp}</small>}</div>
                 <p>{item.note}</p>
               </li>
             ))}
@@ -354,28 +354,32 @@ function SelectedDepositPanel({
 
         <section className="deposit-v4-payment">
           <header>
-            <h3>Linked Payment Attempts</h3>
+            <h3>Payment Record</h3>
             {firstAttempt && (
               <a href={firstAttempt.paymentUrl}>
-                {firstAttempt.canOpenPayment ? 'View payment' : 'View payments workspace'}
+                {firstAttempt.canOpenPayment ? 'View linked invoice' : 'View payments workspace'}
               </a>
             )}
           </header>
           {firstAttempt ? (
             <article>
-              <span className="deposit-v4-card-brand">{firstAttempt.brand}</span>
-              <div><strong>{firstAttempt.method}</strong><StatusBadge label={firstAttempt.status} tone={firstAttempt.statusTone} /></div>
-              <time>{firstAttempt.timestamp}</time>
-              <small>Auth ID: {firstAttempt.authId} <b>{firstAttempt.amount.withCurrency}</b></small>
+              <div><strong>{firstAttempt.provider}</strong><StatusBadge label={firstAttempt.status} tone={firstAttempt.statusTone} /></div>
+              {firstAttempt.references.length ? (
+                <dl>
+                  {firstAttempt.references.map((reference) => (
+                    <div key={reference.type}><dt>{reference.label}</dt><dd>{reference.value}</dd></div>
+                  ))}
+                </dl>
+              ) : <small>No provider references recorded.</small>}
             </article>
           ) : (
-            <p className="deposit-v4-muted">No provider attempt has been linked yet.</p>
+            <p className="deposit-v4-muted">No payment record available.</p>
           )}
         </section>
 
         <section className="deposit-v4-note">
-          <h3>Guest Note</h3>
-          <p>{selected.notes || 'No guest note recorded for this hold.'}</p>
+          <h3>Record Notes</h3>
+          <p>{selected.notes || 'No notes recorded for this hold.'}</p>
         </section>
 
         <section className="deposit-v4-actions">

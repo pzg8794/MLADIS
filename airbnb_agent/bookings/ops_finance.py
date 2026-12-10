@@ -240,6 +240,18 @@ def _risk_for_hold(record):
     return {"label": "Low", "tone": "low", "has_warning": False}
 
 
+DEPOSIT_RECORD_STATES = {
+    DepositStatus.NEW: ("New", "review"),
+    DepositStatus.REQUIRES_CONFIGURATION: ("Payment setup required", "review"),
+    DepositStatus.CHECKOUT_CREATED: ("Checkout created", "review"),
+    DepositStatus.REQUIRES_CAPTURE: ("Authorization recorded", "on-hold"),
+    "authorization_unverified": ("Authorization unverified", "review"),
+    DepositStatus.CAPTURED: ("Marked captured", "review"),
+    DepositStatus.CANCELED: ("Canceled", "review"),
+    DepositStatus.FAILED: ("Marked failed", "failed"),
+}
+
+
 @dataclass(frozen=True)
 class DepositHoldProjection:
     record: DamageDeposit | ReservationPaymentHold
@@ -299,12 +311,18 @@ class DepositHoldProjection:
         return f"{minutes}m"
 
     @property
+    def status_key(self):
+        if self.record.status == DepositStatus.REQUIRES_CAPTURE and not self.has_recorded_authorization:
+            return "authorization_unverified"
+        return self.record.status
+
+    @property
     def status_label(self):
-        if self.record.status == DepositStatus.CANCELED:
-            return "Released"
-        if self.record.status == DepositStatus.REQUIRES_CAPTURE:
-            return "On Hold"
-        return self.record.get_status_display()
+        return DEPOSIT_RECORD_STATES.get(self.status_key, ("Unknown state", "review"))[0]
+
+    @property
+    def status_tone(self):
+        return DEPOSIT_RECORD_STATES.get(self.status_key, ("Unknown state", "review"))[1]
 
     @property
     def can_approve(self):
@@ -333,52 +351,37 @@ class DepositHoldProjection:
         return False
 
     def timeline(self):
-        provider = self.record.get_payment_provider_display()
         items = [
             {
-                "title": "Hold requested",
+                "title": "Hold record created",
                 "timestamp": _datetime_label(self.record.created_at),
-                "note": f"Hold initiated via {provider}",
+                "note": "Recorded in MLADIS; no provider event is implied.",
                 "tone": "blue",
-            }
+            },
+            {
+                "title": "Hold record updated",
+                "timestamp": _datetime_label(self.record.updated_at),
+                "note": "Last edit to the record, not a provider event time.",
+                "tone": "blue",
+            },
         ]
-        if self.record.status in {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED, DepositStatus.CANCELED}:
+        status_note = {
+            DepositStatus.REQUIRES_CAPTURE: "The local status has a matching provider reference. Authorization time is not recorded.",
+            "authorization_unverified": "The required provider authorization reference is not recorded.",
+            DepositStatus.CAPTURED: "Provider capture evidence and event time are not verified here.",
+            DepositStatus.CANCELED: "This does not establish a provider release or refund.",
+            DepositStatus.FAILED: "The local state does not establish what failed at the provider.",
+        }.get(self.status_key)
+        if status_note:
             items.append(
                 {
-                    "title": "Authorization approved",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": f"Approved for {self.money.with_currency}",
-                    "tone": "green",
+                    "title": self.status_label,
+                    "timestamp": "",
+                    "note": status_note,
+                    "tone": "red" if self.record.status == DepositStatus.FAILED else "blue",
                 }
             )
-        if self.record.status == DepositStatus.CAPTURED:
-            items.append(
-                {
-                    "title": "Deposit captured",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Captured after documented review.",
-                    "tone": "green",
-                }
-            )
-        elif self.record.status == DepositStatus.CANCELED:
-            items.append(
-                {
-                    "title": "Hold released",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Released or canceled without capture.",
-                    "tone": "green",
-                }
-            )
-        elif self.record.status == DepositStatus.FAILED:
-            items.append(
-                {
-                    "title": "Authorization failed",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Guest or provider action is required.",
-                    "tone": "red",
-                }
-            )
-        elif self.scheduled_capture_at:
+        if self.scheduled_capture_at:
             items.append(
                 {
                     "title": "Scheduled capture",
@@ -389,26 +392,31 @@ class DepositHoldProjection:
             )
         return items
 
+    def provider_references(self):
+        fields = {
+            DepositProvider.STRIPE: (
+                ("stripe_payment_intent_id", "Stripe PaymentIntent ID"),
+                ("stripe_checkout_session_id", "Stripe checkout session ID"),
+            ),
+            DepositProvider.PAYPAL: (
+                ("paypal_authorization_id", "PayPal authorization ID"),
+                ("paypal_order_id", "PayPal order ID"),
+            ),
+        }
+        return [
+            {"type": field, "label": label, "value": value}
+            for field, label in fields.get(self.record.payment_provider, ())
+            if (value := getattr(self.record, field, "").strip())
+        ]
+
     def payment_attempts(self):
-        provider = self.record.get_payment_provider_display()
         linked_invoice = self.linked_invoice
-        auth_id = (
-            getattr(self.record, "stripe_payment_intent_id", "")
-            or getattr(self.record, "paypal_authorization_id", "")
-            or getattr(self.record, "paypal_order_id", "")
-            or getattr(self.record, "stripe_checkout_session_id", "")
-            or "provider-record-pending"
-        )
         return [
             {
-                "provider": provider,
-                "brand": "VISA" if self.record.payment_provider == DepositProvider.STRIPE else "PayPal",
-                "method": "Card authorization" if self.record.payment_provider == DepositProvider.STRIPE else "PayPal authorization",
+                "provider": self.record.get_payment_provider_display(),
                 "status": self.status_label,
-                "status_tone": _status_tone(self.record.status),
-                "auth_id": auth_id,
-                "amount": self.money.to_payload(),
-                "timestamp": _datetime_label(self.record.updated_at),
+                "status_tone": self.status_tone,
+                "references": self.provider_references(),
                 "payment_url": (
                     f"{reverse('bookings:ops-payments')}?"
                     f"{urlencode({'transaction': f'invoice-{linked_invoice.pk}'})}"
@@ -508,8 +516,9 @@ class DepositHoldProjection:
             "currency": self.record.currency.upper(),
             "provider": self.record.get_payment_provider_display(),
             "status": self.record.status,
+            "status_key": self.status_key,
             "status_label": self.status_label,
-            "status_tone": _status_tone(self.record.status),
+            "status_tone": self.status_tone,
             "checkout_url": self.record.checkout_url,
             "notes": (self.record.notes or "")[:300],
             "admin_url": admin_url,
@@ -1542,7 +1551,7 @@ class DepositHoldOperationsService:
             if hold.scheduled_capture_at and hold.scheduled_capture_at <= now + timedelta(days=2)
         ]
         week_ago = now - timedelta(days=7)
-        released = [
+        recent_canceled = [
             hold
             for hold in holds
             if hold.record.status == DepositStatus.CANCELED
@@ -1580,9 +1589,9 @@ class DepositHoldOperationsService:
                     "orange",
                 ),
                 self._metric(
-                    "Canceled This Week",
-                    len(released),
-                    "Marked canceled in the last 7 days",
+                    "Recent Canceled Records",
+                    len(recent_canceled),
+                    "Canceled records updated in the last 7 days",
                     "blue",
                 ),
                 self._metric(
@@ -1611,12 +1620,16 @@ class DepositHoldOperationsService:
     def status_options(self, rows):
         counts = {}
         for row in rows:
-            counts[row["status"]] = counts.get(row["status"], 0) + 1
+            counts[row["status_key"]] = counts.get(row["status_key"], 0) + 1
         return [
             {"value": "", "label": "All", "count": len(rows)},
             *[
                 {"value": value, "label": label, "count": counts.get(value, 0)}
-                for value, label in DepositStatus.choices
+                for value, (label, _) in DEPOSIT_RECORD_STATES.items()
+            ],
+            *[
+                {"value": value, "label": "Unknown state", "count": count}
+                for value, count in counts.items() if value not in DEPOSIT_RECORD_STATES
             ],
         ]
 

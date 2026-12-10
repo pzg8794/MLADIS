@@ -43,7 +43,8 @@ class DepositSummaryIntegrityTests(TestCase):
         )
         self.assertEqual(cards["Pending Requests"]["value"], "2")
         self.assertEqual(cards["Pending Requests"]["caption"], "42.00 EUR, 15.00 USD")
-        self.assertEqual(cards["Canceled This Week"]["value"], "1")
+        self.assertEqual(cards["Recent Canceled Records"]["value"], "1")
+        self.assertEqual(cards["Recent Canceled Records"]["caption"], "Canceled records updated in the last 7 days")
         self.assertEqual(cards["Failed Holds"]["value"], "1")
         self.assertTrue(all(not row["actions"]["can_approve"] and not row["actions"]["can_release"] for row in rows))
 
