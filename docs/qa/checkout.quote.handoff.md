@@ -34,3 +34,11 @@ New quote checkout requires the reviewed stay and deposit together. Historical p
 The exact application revision passed 404 isolated bookings/operations tests, Django check, migration drift and collectstatic. The focused suite passed 55 tests with the separate receipt patch in a disposable checkout. No schema changes, live payment calls, emails or deployment.
 
 Restricted Drive evidence: `1IOT2Fiy9PmU-IAmABvR-eKG42m4549XS` (769 bytes, SHA-256 `db585f4e38ed9b00c7a71a1b4893ec28fb88c74f36e5e8cac1a6702becb84a32`; parent and named-user permissions verified).
+
+## Migration Rehearsal
+
+A disposable SQLite database preserved an existing synthetic inquiry through `0033` → `0034` → `0033`. The forward migration initializes an empty quote. Reversing it drops the quote column and any quote data; code rollback and database rollback are therefore distinct decisions.
+
+The full feature changes templates, the committed frontend bundle and schema. It is not eligible for the Python-only deploy path. Any separately authorized release needs the documented standard pipeline, pre-deployment backup and an explicit data-preserving rollback plan. No release was attempted.
+
+Restricted Drive evidence: `1h3bSVxnUObP7-lwRvzfpRxf19ZT_XD66` (545 bytes, SHA-256 `a3b8bc29a1cecfa80f6d679a47b8b17e1b6125ae63a48b10185d90b97410ca43`; parent and named-user permissions verified).
