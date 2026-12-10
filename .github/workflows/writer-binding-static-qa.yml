@@ -22,7 +22,9 @@ jobs:
         shell: bash
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          docker run --rm -i --volume "$PWD:/source:ro" debian:12 bash -se <<'BOOKWORM'
+          docker run --rm -i --volume "$PWD:/source:ro" \
+            debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75 \
+            bash -se <<'BOOKWORM'
           scratch="$(mktemp -d /tmp/mladis-static.XXXXXXXX)"
           trap 'rm -r -- "$scratch"; test ! -e "$scratch" && echo "PASS: scratch removed"' EXIT
           export HOME="$scratch" LC_ALL=C
@@ -80,6 +82,14 @@ jobs:
           from pathlib import Path
 
           data = json.loads(Path(sys.argv[1]).read_text())
+          def ordered_handlers(routes):
+              for route in routes:
+                  for handler in route.get("handle", []):
+                      if handler["handler"] == "subroute":
+                          yield from ordered_handlers(handler.get("routes", []))
+                      else:
+                          yield handler
+
           def find_routes(node):
               if isinstance(node, dict):
                   if "handle" in node:
@@ -90,22 +100,20 @@ jobs:
                   for value in node:
                       yield from find_routes(value)
 
-          for handlers in find_routes(data):
-              proxies = [item for item in handlers if item["handler"] == "reverse_proxy"]
-              dials = [item["upstreams"][0]["dial"] for item in proxies]
-              if dials == ["127.0.0.1:18183", "127.0.0.1:18082"]:
-                  gate = proxies[0]
-                  break
-          else:
-              raise AssertionError("Admission checker is not ordered before the app proxy")
+          server, = data["apps"]["http"]["servers"].values()
+          proxies = [item for item in ordered_handlers(server["routes"]) if item["handler"] == "reverse_proxy"]
+          dials = [item["upstreams"][0]["dial"] for item in proxies]
+          assert dials == ["127.0.0.1:18183", "127.0.0.1:18082"], dials
+          gate, app = proxies
           request = gate["headers"]["request"]
-          # Caddy can remove a configured default header at adaptation time.
-          assert {"Authorization", "Cookie", "Stripe-Signature"} <= set(request["delete"])
-          assert "X-Forwarded-Uri" not in request.get("set", {})
-          assert gate["rewrite"]["uri"] == "/admission"
+          assert {"Authorization", "Cookie", "Stripe-Signature", "Referer", "X-Forwarded-Uri"} <= set(request["delete"])
+          assert gate["rewrite"] == {"method": "GET", "uri": "/admission?"}, gate["rewrite"]
+          assert "rewrite" not in app and "headers" not in app
+          response_route, = gate["handle_response"]
+          assert response_route["match"]["status_code"] == [2], response_route["match"]
           assert any(
               item.get("handler") == "static_response" and str(item.get("status_code")) == "503"
-              for handlers in find_routes(data) for item in handlers
+              for handlers in find_routes(server["errors"]) for item in handlers
           )
           print("PASS: ordered, sanitized Caddy precheck and maintenance error route")
           PY

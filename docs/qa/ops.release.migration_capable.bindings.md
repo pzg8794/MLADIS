@@ -19,10 +19,11 @@ are draft values; re-read exact local bindings under later authority.
 ```caddy
 (mladis_writer_gate) {
     forward_auth 127.0.0.1:18183 {
-        uri /admission
+        uri /admission?
         header_up -Authorization
         header_up -Cookie
         header_up -Stripe-Signature
+        header_up -Referer
         header_up -X-Forwarded-Uri
     }
 }
@@ -43,9 +44,14 @@ http://writer-binding.example.invalid {
 
 Only the checker emits the affirmative closure header. Do not add it
 to the proxy error response or expose the private health bypass.
+The explicit trailing `?` clears the original query on the probe
+request. These rewrites apply only to the probe, not the app request.
 A checker outage must deny application traffic; a 503 caused by an
 outage is not a successful writer-fence proof. Verify rules and
 exceptions on all actual hosts and all mutation routes separately.
+The current adapter probes ingress over loopback HTTP with an
+explicit Host header. Do not assume an HTTPS redirect or a probe
+under just one host proves that all public app routes are fenced.
 
 ### Shared Admission Checker
 
@@ -143,4 +149,5 @@ privilege changes, service actions or deployment in this assignment.
 References: [Bookworm service semantics](https://manpages.debian.org/bookworm/systemd/systemd.service.5.en.html),
 [Bookworm kill modes](https://manpages.debian.org/bookworm/systemd/systemd.kill.5.en.html),
 [Caddy forward_auth](https://caddyserver.com/docs/caddyfile/directives/forward_auth),
+[Caddy 2.6.2 rewrite](https://github.com/caddyserver/caddy/blob/v2.6.2/modules/caddyhttp/rewrite/rewrite.go),
 [Gunicorn signals](https://gunicorn.org/signals/).
