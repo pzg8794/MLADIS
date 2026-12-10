@@ -5,7 +5,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    BookingInquiry, BookingStatus, DamageDeposit, DepositStatus, ReservationPaymentHold,
+    BookableItem, BookingInquiry, BookingCategory, BookingStatus, DamageDeposit,
+    DepositStatus, ReservationPaymentHold,
 )
 
 
@@ -70,6 +71,10 @@ class PaymentConfirmationStateTests(TestCase):
                             "Total authorized or captured: $240.00 USD")
 
     def test_confirmed_reservation_does_not_imply_payment(self):
+        self.inquiry.item = BookableItem.objects.create(
+            name="Synthetic receipt stay", slug="synthetic-receipt-stay", category=BookingCategory.STAY,
+        )
+        self.inquiry.save(update_fields=["item"])
         self.inquiry.status = BookingStatus.CONFIRMED
         self.inquiry.save(update_fields=["status"])
         response = self.client.get(self.url)
