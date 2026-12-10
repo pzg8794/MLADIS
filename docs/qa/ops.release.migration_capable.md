@@ -67,3 +67,34 @@ than changing or retesting unrelated application functionality.
 adapter are separate. The rehearsal does not drain live writers,
 access the VM, verify real target privileges or backups, or authorize a
 deployment. No live migration mode was wired.
+
+## Operational Adapter Contract (Isolated)
+
+The release engine can also consume reviewed manifest input. The
+contract loads the manifest from an exact Git revision and checks the
+three release tags using the existing local/remote tag resolver. It
+binds the application plan and journal to the manifest checksum. Only
+the pinned forward migration is allowed. The named fallback is selected
+after the migration only via explicit recovery or rollback for an
+approved incident scope. Unknown, quote, and checkout failures keep
+the journal and the upgraded database; they require fix-forward rather
+than an automatic receipt-only rollback.
+
+The manifest requires source-backed writer categories and can cover
+additional writers found in actual runtime inventory. At minimum:
+
+| Writer class | Existing evidence | Required drain and admission evidence |
+| --- | --- | --- |
+| Web | Existing MLADIS Gunicorn service; staff, guest and provider callback writes enter the app | Verified worker drain and no writer admission throughout migration and activation verification |
+| Scheduled payments | `mladis-payment-lifecycle.timer` can run `mladis-payment-lifecycle.service` / `process_payment_lifecycle` | Prove existing runs ended and new runs cannot start; no timer modification, installation or enablement by this tooling |
+| Manual and external | Management, maintenance, sync, or direct SQLite writers; actual processes and launchers not inventoried here | Explicit runtime inventory and proof none can begin writes during the operation; missing or unknown evidence blocks |
+
+The adapter rejects a missing, active, unrecognized, or unfenced writer.
+It requires the original retained fence on recovery, not just an
+instantaneous SQLite probe. It rechecks the fence at migration,
+activation, and before committing identity. A recorded successful health
+check does not itself reopen admission. The reviewed changes only
+implement the adapter contract and exercise it with mock writer control
+and disposable Django state. No code can contact or change a live unit,
+scheduler, credential configuration, or production runtime through the
+new path.

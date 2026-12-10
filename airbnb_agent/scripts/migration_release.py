@@ -17,7 +17,6 @@ CANDIDATE = "0546fb05a024019cbedfdd32255d747548bac6c5"
 FALLBACK = "fd7c33552baf0c42c44aec2e5e0270cf1c66afbd"
 OLD = "0033_sitesettings_homepage_featured_stay"
 NEW = "0034_reviewed_quote"
-MIGRATION = f"bookings/migrations/{NEW}.py"
 BOOKING_TABLE = "bookings_bookinginquiry"
 SIDES = ("base", "target", "fallback")
 
@@ -25,23 +24,30 @@ SIDES = ("base", "target", "fallback")
 class ReleaseArtifacts:
     """Resolve each immutable tree once; the recovery journal pins all three."""
 
-    def __init__(self, root):
+    def __init__(self, root, manifest=None):
         self.files = {}
-        self.plan = {"mode": "migration-rehearsal", "migration": ["bookings", OLD, NEW]}
-        for side, commit in zip(SIDES, (BASE, CANDIDATE, FALLBACK), strict=True):
+        commits, migration = ((BASE, CANDIDATE, FALLBACK), (OLD, NEW)) if manifest is None else (
+            (manifest.base, manifest.target, manifest.fallback), (manifest.previous_migration, manifest.forward_migration),
+        )
+        self.plan = {"mode": "migration-rehearsal", "migration": ["bookings", *migration]}
+        if manifest is not None:
+            self.plan.update(mode="migration-capable", manifest_sha256=manifest.checksum)
+        tags = tuple(f"rehearsal/{side}" for side in SIDES) if manifest is None else manifest.tags
+        for side, commit, tag in zip(SIDES, commits, tags, strict=True):
             tree = git(root, "rev-parse", f"{commit}:airbnb_agent").decode().strip()
             files = {name.removeprefix("airbnb_agent/"): payload for name, payload in read_app(root, commit).items()}
             self.files[side] = files
             self.plan.update({
-                f"{side}_sha": commit, f"{side}_tag": f"rehearsal/{side}",
+                f"{side}_sha": commit, f"{side}_tag": tag,
                 f"{side}_tree": tree, side: {name: [digest(data), mode] for name, (data, mode) in files.items()},
             })
         baseline, target, fallback = (self.files[side] for side in SIDES)
-        if MIGRATION in baseline or target.get(MIGRATION) is None or target[MIGRATION] != fallback.get(MIGRATION):
+        migration_path = f"bookings/migrations/{migration[1]}.py"
+        if migration_path in baseline or target.get(migration_path) is None or target[migration_path] != fallback.get(migration_path):
             raise ReleaseError("pinned migration files do not agree")
         for files in (target, fallback):
             delta = {name for name in baseline.keys() | files.keys() if baseline.get(name) != files.get(name)}
-            if {name for name in delta if name.startswith("bookings/migrations/")} != {MIGRATION}:
+            if {name for name in delta if name.startswith("bookings/migrations/")} != {migration_path}:
                 raise ReleaseError("artifact contains another migration")
             if any(not name.startswith("bookings/") or name not in files for name in delta):
                 raise ReleaseError("artifact changes runtime, dependencies, or an unsupported release path")
@@ -56,6 +62,9 @@ class MigrationTransaction(Transaction):
     def __init__(self, artifacts, adapter):
         self.artifacts = artifacts
         self.configure(adapter.app, artifacts.plan, adapter)
+        _, self.previous, self.forward = self.plan["migration"]
+        if self.plan.get("manifest_sha256") != getattr(adapter, "manifest_sha256", None):
+            raise ReleaseError("application plan and operational adapter approval do not agree")
 
     def verify(self, side, *, partial=False):
         for name in self.artifacts.names:
@@ -78,7 +87,7 @@ class MigrationTransaction(Transaction):
         self.verify(side)
 
     def complete(self, side, database_id):
-        schema = "0033" if side == "base" else "0034"
+        schema = self.previous[:4] if side == "base" else self.forward[:4]
         if self.adapter.schema(database_id) != schema:
             raise ReleaseError("destination is incompatible with the on-disk schema")
         self.adapter.prepare(side, self.plan[side])
@@ -92,6 +101,8 @@ class MigrationTransaction(Transaction):
             "artifact_sha256": self.plan_sha, "schema": schema,
         }), 0o600, scratch=self.state)
         self.adapter.checkpoint("identity-written")
+        if self.plan.get("manifest_sha256"):
+            self.adapter.finish(side, database_id)
         remove(self.journal)
 
     def run_locked(self, action):
@@ -101,7 +112,7 @@ class MigrationTransaction(Transaction):
         with self.adapter.quiesced():
             if has_pending:
                 record = json.loads(self.journal.read_bytes())
-                self.restore(record)
+                self.restore(record, operator_requested=True)
                 return
             _, _, original = self.read_identity()
             expected = {"forward": {"base", "fallback"}, "rollback": {"target"}}[action]
@@ -110,19 +121,23 @@ class MigrationTransaction(Transaction):
             self.verify(original)
             database_id = self.adapter.database_id()
             schema = self.adapter.schema(database_id)
-            if schema != ("0033" if original == "base" else "0034"):
+            if schema != (self.previous[:4] if original == "base" else self.forward[:4]):
                 raise ReleaseError("starting identity and schema do not agree")
             destination = "target" if action == "forward" else "fallback"
+            if action == "rollback" and self.adapter.recovery_side(schema, operator_requested=True) != destination:
+                raise ReleaseError("rollback destination is not approved")
             current = self.adapter.plan_migration(self.artifacts.files[destination], database_id)
-            if current != ([("bookings", NEW, False)] if schema == "0033" else []):
+            if current != ([("bookings", self.forward, False)] if original == "base" else []):
                 raise ReleaseError("the migration plan is not the explicitly approved forward step")
             backup = self.adapter.verify_backup(self, original)
             record = {"plan_sha256": self.plan_sha, "database_id": database_id, "backup": backup}
+            if self.plan.get("manifest_sha256"):
+                record["writer_fence"] = self.adapter.proof()
             replace(self.journal, json_bytes(record), 0o600)
             try:
                 self.set_source(destination)
                 self.adapter.checkpoint("before-migration")
-                if schema == "0033":
+                if original == "base":
                     self.adapter.migrate(database_id)
                 self.adapter.checkpoint("after-migration")
                 self.complete(destination, database_id)
@@ -130,13 +145,15 @@ class MigrationTransaction(Transaction):
                 self.restore(record)
                 raise
 
-    def restore(self, record):
+    def restore(self, record, *, operator_requested=False):
         if record.get("plan_sha256") != self.plan_sha or not record.get("backup"):
             raise ReleaseError("recovery requires the original migration plan and backup receipt")
+        if self.plan.get("manifest_sha256") and record.get("writer_fence") != self.adapter.proof():
+            raise ReleaseError("recovery requires the original retained writer fence")
         self.read_identity()
         self.verify("base", partial=True)
         database_id = record["database_id"]
-        side = {"0033": "base", "0034": "fallback"}[self.adapter.schema(database_id)]
+        side = self.adapter.recovery_side(self.adapter.schema(database_id), operator_requested=operator_requested)
         if self.adapter.plan_migration(self.artifacts.files[side], database_id):
             raise ReleaseError("recovery source has unexpected pending migrations")
         self.set_source(side)
@@ -146,8 +163,10 @@ class MigrationTransaction(Transaction):
 class SQLiteMigrationState:
     """Read the real migration record and column together under a SQLite writer probe."""
 
-    def __init__(self, database):
+    def __init__(self, database, previous=OLD, forward=NEW):
         self.database = Path(database)
+        self.previous = previous
+        self.forward = forward
 
     def database_id(self):
         info = self.database.lstat()
@@ -168,9 +187,9 @@ class SQLiteMigrationState:
                 db.rollback()
         except sqlite3.Error as error:
             raise ReleaseError("SQLite is busy or its migration state is unreadable") from error
-        if OLD not in applied or not columns or ((NEW in applied) != ("reviewed_quote" in columns)):
+        if self.previous not in applied or not columns or ((self.forward in applied) != ("reviewed_quote" in columns)):
             raise ReleaseError("SQLite migration history and quote column disagree")
-        return "0034" if NEW in applied else "0033"
+        return (self.forward if self.forward in applied else self.previous)[:4]
 
 
 @contextmanager

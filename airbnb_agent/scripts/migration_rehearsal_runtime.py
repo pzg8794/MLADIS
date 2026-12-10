@@ -156,6 +156,9 @@ class RehearsalRuntime(SQLiteMigrationState):
     def verify_backup(self, tx, side):
         return verify_backup_receipt(self.app, self.capture, tx.plan[f"{side}_sha"], tx.plan[f"{side}_tag"], tx.state)
 
+    def recovery_side(self, schema, *, operator_requested=False):
+        return {"0033": "base", "0034": "fallback"}[schema]
+
     def migrate(self, database_id):
         if self.writer_fd is None or self.schema(database_id) != "0033":
             raise ReleaseError(f"only the forward {NEW} migration is supported")

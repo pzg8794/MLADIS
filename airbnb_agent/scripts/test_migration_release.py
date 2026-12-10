@@ -13,7 +13,8 @@ import unittest
 from unittest.mock import patch
 
 from code_only_transaction import ReleaseError, digest, file_state, json_bytes
-from migration_release import BASE, CANDIDATE, MigrationTransaction, ReleaseArtifacts, SQLiteMigrationState
+from migration_operational_contract import OperationalAdapter, OperationalManifest, WriterObservation
+from migration_release import BASE, CANDIDATE, FALLBACK, NEW, OLD, MigrationTransaction, ReleaseArtifacts, SQLiteMigrationState
 from migration_rehearsal_runtime import RehearsalRuntime
 from rehearse_code_only_release import verify_sandbox
 from test_code_only_release import backup_fixture
@@ -21,6 +22,41 @@ from test_code_only_release import backup_fixture
 
 ROOT = Path(sys.argv[1]).resolve()
 SCRATCH = Path(sys.argv[2]).resolve()
+
+
+def fixture_manifest():
+    return {
+        "mode": "migration-capable", "base": BASE, "target": CANDIDATE, "fallback": FALLBACK,
+        "migration": ["bookings", OLD, NEW],
+        "tags": {"base": "release/fixture-base", "target": "release/fixture-candidate",
+                 "fallback": "release/fixture-fallback"},
+        "writers": {"web": "fixture-web", "scheduled_payments": "fixture-lifecycle",
+                    "manual_and_external": "fixture-operator-work"},
+        "rollback_scopes": ["ops.deposits.receipt_availability"],
+    }
+
+
+class MockWriterFence:
+    def __init__(self, manifest):
+        self.inventory = dict(manifest.writers)
+        self.active = False
+        self.completed = 0
+        self.id = "fixture-retained-admission"
+        self.observations = [WriterObservation(writer, "drained", True) for writer in self.inventory.values()]
+
+    def acquire_fence(self, manifest_sha, inventory):
+        assert manifest_sha and dict(inventory) == self.inventory
+        self.active = True
+        return self.id
+
+    def observe(self, lease):
+        assert self.active and lease == self.id
+        return self.observations
+
+    def mark_verified(self, lease, side, database_id):
+        assert self.active and lease == self.id
+        assert side in {"base", "target", "fallback"} and database_id
+        self.completed += 1
 
 SYNTHETIC_RECORDS = """
 import json
@@ -304,6 +340,108 @@ with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=T
                 self.assert_state("fallback", "0034")
                 self.assertEqual(calls, ["plan", "migrate", "plan", "prepare", "health"] if failure == "static"
                                  else ["plan", "prepare", "plan", "prepare", "health"])
+
+    def operational(self, *, failure=None):
+        manifest = OperationalManifest.parse(json_bytes(fixture_manifest()))
+        artifacts = ReleaseArtifacts(ROOT, manifest)
+        fence = MockWriterFence(manifest)
+        capture = backup_fixture(self.app, BASE, manifest.tags[0])
+        self.identity.write_bytes(json_bytes({"commit_sha": BASE, "release": manifest.tags[0]}))
+        runtime = RehearsalRuntime(self.scratch, self.app, str(capture), failure=failure)
+        adapter = OperationalAdapter(manifest, runtime, fence)
+        return MigrationTransaction(artifacts, adapter), fence
+
+    def test_operational_manifest_has_scope_and_artifact_identity(self):
+        config = fixture_manifest()
+        with (patch("migration_operational_contract.git", return_value=json_bytes(config)) as git,
+              patch("migration_operational_contract.resolve_tag", side_effect=[BASE, CANDIDATE, FALLBACK])):
+            manifest = OperationalManifest.load(ROOT, "2" * 40, "docs/releases/fixture.json")
+            git.assert_called_once_with(ROOT, "show", f"{'2' * 40}:docs/releases/fixture.json")
+        artifacts = ReleaseArtifacts(ROOT, manifest)
+        self.assertEqual(artifacts.plan["manifest_sha256"], manifest.checksum)
+        self.assertEqual(artifacts.plan["target_sha"], CANDIDATE)
+        with (patch("migration_operational_contract.git", return_value=json_bytes(config)),
+              patch("migration_operational_contract.resolve_tag", return_value=CANDIDATE)):
+            with self.assertRaisesRegex(ReleaseError, "tag does not match"):
+                OperationalManifest.load(ROOT, "2" * 40, "docs/releases/fixture.json")
+        config["writers"].pop("scheduled_payments")
+        with self.assertRaisesRegex(ReleaseError, "invalid operational"):
+            OperationalManifest.parse(json_bytes(config))
+
+    def test_contract_rejects_missing_active_unknown_or_unfenced_writers(self):
+        tx, fence = self.operational()
+        inventory = fence.observations
+        for label, seen in (
+            ("missing", inventory[:-1]),
+            ("unknown writer", [*inventory, WriterObservation("extra-fixture", "drained", True)]),
+            ("active", [*inventory[:-1], WriterObservation(inventory[-1].writer, "active", False)]),
+            ("unknown", [*inventory[:-1], WriterObservation(inventory[-1].writer, "unknown", True)]),
+            ("unfenced", [*inventory[:-1], WriterObservation(inventory[-1].writer, "drained", False)]),
+        ):
+            with self.subTest(label=label):
+                fence.observations = seen
+                with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
+                    tx.run("forward")
+                self.assertFalse(tx.journal.exists())
+                self.assertEqual(self.schema.schema(self.schema.database_id()), "0033")
+                self.assertTrue(fence.active)
+                self.assertEqual(fence.completed, 0)
+
+    def test_operational_rechecks_fence_before_activation(self):
+        tx, fence = self.operational()
+        first = list(fence.observations)
+        observations = iter([first] * 4)
+        with patch.object(fence, "observe", side_effect=lambda lease: next(observations, [])):
+            with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
+                tx.run("forward")
+        self.assertTrue(tx.journal.exists())
+        self.assertTrue(fence.active)
+        self.assertEqual(fence.completed, 0)
+
+    def test_operational_unknown_post_migration_failure_requires_scoped_recovery(self):
+        tx, fence = self.operational(failure="target-health")
+        with self.assertRaisesRegex(ReleaseError, "fix forward"):
+            tx.run("forward")
+        self.assertTrue(tx.journal.exists())
+        self.assertTrue(fence.active)
+        tx.verify("target")
+        self.assertEqual(self.schema.schema(self.schema.database_id()), "0034")
+        written = records(self.database)
+        tx.adapter.failure_scope = "booking.quote_checkout"
+        with self.assertRaisesRegex(ReleaseError, "fix forward"):
+            tx.run("recover")
+        tx.adapter.failure_scope = "ops.deposits.receipt_availability"
+        fence.id = "another-fence"
+        with self.assertRaisesRegex(ReleaseError, "original retained writer fence"):
+            tx.run("recover")
+        fence.id = "fixture-retained-admission"
+        tx.run("recover")
+        tx.verify("fallback")
+        self.assertEqual(records(self.database), written)
+        self.assertEqual(self.schema.schema(self.schema.database_id()), "0034")
+        self.assertFalse(tx.journal.exists())
+        self.assertTrue(fence.active)  # No reopening of admission in this local contract.
+        self.assertEqual(fence.completed, 1)
+
+    def test_operational_identity_write_can_recover_with_same_retained_fence(self):
+        tx, fence = self.operational()
+        def interrupt(label):
+            if label == "identity-written":
+                raise KeyboardInterrupt
+
+        with patch.object(tx.adapter.runtime, "checkpoint", side_effect=interrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                tx.run("forward")
+        self.assertTrue(fence.active)
+        self.assertTrue(tx.journal.exists())
+        self.assertEqual(fence.completed, 0)
+        self.assertEqual(json.loads(self.identity.read_bytes())["commit_sha"], CANDIDATE)
+        tx.adapter.failure_scope = "ops.deposits.receipt_availability"
+        tx.run("recover")
+        tx.verify("fallback")
+        self.assertTrue(fence.active)
+        self.assertFalse(tx.journal.exists())
+        self.assertEqual(fence.completed, 1)
 
 
 if __name__ == "__main__":
