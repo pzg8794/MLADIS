@@ -1,10 +1,13 @@
 """Run via MLADIS_RELEASE_MODE=migration-rehearsal; no live adapter exists."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 import fcntl
+from http.server import BaseHTTPRequestHandler
+from io import BytesIO
 import json
 import os
 from pathlib import Path
+from selectors import DefaultSelector, EVENT_READ
 import shutil
 import sqlite3
 import subprocess
@@ -74,6 +77,9 @@ with (root / "admission.lock").open("rb") as lock:
         sys.exit(75)
     marker.touch(exist_ok=False)
 try:
+    if hold == "queued":
+        print("admitted-not-running", flush=True)
+        sys.stdin.read()
     with sqlite3.connect(database) as db:
         db.execute("BEGIN IMMEDIATE")
         if hold == "yes":
@@ -141,6 +147,67 @@ class ProcessWriterFence:
         if result.returncode != expected:
             raise AssertionError(f"writer outcome was {result.returncode}: {result.stderr}")
         return result.stdout.strip()
+
+    @contextmanager
+    def start_writer(self, writer, event, phase="yes"):
+        """Wait for a known fixture phase and always reap the owned subprocess."""
+        command = self.command(writer, event, hold=True)
+        command[-1] = phase
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True) as running:
+            try:
+                ready = "in-flight" if phase == "yes" else "admitted-not-running"
+                with DefaultSelector() as selector:
+                    selector.register(running.stdout, EVENT_READ)
+                    if not selector.select(timeout=12) or running.stdout.readline().strip() != ready:
+                        raise AssertionError("fixture writer never reached the expected phase")
+                yield
+            finally:
+                # EOF lets the fixture finish normally, even after an assertion.
+                try:
+                    stdout, stderr = running.communicate(input="", timeout=12)
+                except subprocess.TimeoutExpired:
+                    running.kill()
+                    running.communicate()
+                    raise
+                if running.returncode or stdout.strip() != "accepted":
+                    raise AssertionError(f"fixture writer did not finish: {stderr}")
+
+
+class FixtureIngress(BaseHTTPRequestHandler):
+    """Exercise HTTP wire responses in memory; no sockets, Caddy or provider."""
+
+    def setup(self):
+        self.rfile, self.wfile = self.request
+
+    def finish(self):
+        self.wfile.flush()
+
+    def log_message(self, *_args):
+        pass
+
+    def dispatch(self):
+        fence, writer, event = self.client_address
+        if fence.state.exists():
+            status, headers = 503, {"Retry-After": "120", "Cache-Control": "no-store"}
+        elif self.command == "POST":
+            fence.attempt(writer, event, 0)
+            status, headers = 204, {}
+        else:
+            status, headers = 200, {}
+        self.send_response(status)
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.end_headers()
+
+    do_GET = do_POST = dispatch
+
+    @classmethod
+    def request_bytes(cls, fence, writer, method, path, event):
+        incoming = BytesIO(f"{method} {path} HTTP/1.0\r\nHost: fixture.invalid\r\n\r\n".encode())
+        outgoing = BytesIO()
+        cls((incoming, outgoing), (fence, writer, event), None)
+        return outgoing.getvalue()
 
 SYNTHETIC_RECORDS = """
 import json
@@ -543,23 +610,14 @@ with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=T
             runtime = RehearsalRuntime(self.scratch, self.app, str(capture))
             return MigrationTransaction(artifacts, OperationalAdapter(manifest, runtime, adapter, failure_scope=scope))
 
-        with subprocess.Popen(fence.command(web, "existing", hold=True), stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as running:
-            try:
-                self.assertEqual(running.stdout.readline().strip(), "in-flight")
-                tx = transaction(fence)
-                with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
-                    tx.run("forward")
-                self.assertFalse(tx.journal.exists())
-                self.assertEqual(fence.attempt(web, "callback", 75), "retry")
-                self.assertEqual(fence.attempt(payment, "scheduled", 75), "deferred")
-                self.assertEqual(fence.attempt(manual, "manual", 75), "deferred")
-            finally:
-                if running.stdin and not running.stdin.closed:
-                    running.stdin.close()
-                    running.stdin = None
-                _, stderr = running.communicate(timeout=12)
-                self.assertEqual(running.returncode, 0, stderr)
+        with fence.start_writer(web, "existing"):
+            tx = transaction(fence)
+            with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
+                tx.run("forward")
+            self.assertFalse(tx.journal.exists())
+            self.assert_maintenance(fence, web)
+            self.assertEqual(fence.attempt(payment, "scheduled", 75), "deferred")
+            self.assertEqual(fence.attempt(manual, "manual", 75), "deferred")
 
         self.capture = backup_fixture(self.app, BASE, manifest.tags[0], private=True)
         tx = transaction(fence)
@@ -580,16 +638,54 @@ with subprocess.Popen([sys.executable, "-c", "import sys; print('ready', flush=T
         resumed.run("recover")
         resumed.verify("fallback")
         self.assertEqual(self.schema.schema(self.schema.database_id()), "0034")
-        self.assertEqual(resumed_fence.attempt(web, "callback", 75), "retry")
+        self.assert_maintenance(resumed_fence, web)
         with self.assertRaisesRegex(ReleaseError, "cannot reopen"):
             resumed_fence.reopen(approved=False, journal=resumed.journal)
         resumed_fence.reopen(approved=True, journal=resumed.journal)
-        for writer, event in ((web, "callback"), (payment, "scheduled"), (manual, "manual")) * 2:
+        for _ in range(2):
+            response = FixtureIngress.request_bytes(resumed_fence, web, "POST", "/stripe/webhook/", "callback")
+            self.assertTrue(response.startswith(b"HTTP/1.0 204 "))
+        response = FixtureIngress.request_bytes(resumed_fence, web, "GET", "/", "unused")
+        self.assertTrue(response.startswith(b"HTTP/1.0 200 "))
+        for writer, event in ((payment, "scheduled"), (manual, "manual")) * 2:
             self.assertEqual(resumed_fence.attempt(writer, event, 0), "accepted")
         with closing(sqlite3.connect(self.database)) as db:
             self.assertEqual(set(db.execute("SELECT writer,event FROM fixture_events")),
                              {(web, "existing"), (web, "callback"), (payment, "scheduled"), (manual, "manual")})
         self.assertEqual(resumed_fence.scheduler.read_bytes(), scheduler_before)
+
+    def assert_maintenance(self, fence, writer):
+        for method, path in (("GET", "/"), ("POST", "/inquiry"), ("POST", "/stripe/webhook/")):
+            response = FixtureIngress.request_bytes(fence, writer, method, path, "callback")
+            self.assertTrue(response.startswith(b"HTTP/1.0 503 "))
+            self.assertIn(b"\r\nRetry-After: 120\r\n", response)
+            self.assertIn(b"\r\nCache-Control: no-store\r\n", response)
+
+    def test_payment_fence_waits_for_admitted_and_running_jobs_before_forward(self):
+        for phase in ("queued", "yes"):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+                manifest = OperationalManifest.parse(json_bytes(fixture_manifest()))
+                fence = ProcessWriterFence(Path(directory), self.database)
+                timer_before = fence.scheduler.read_bytes()
+                web, payment = (manifest.writers[name] for name in ("web", "scheduled_payments"))
+                runtime = RehearsalRuntime(self.scratch, self.app, str(self.capture))
+                transaction = MigrationTransaction(
+                    ReleaseArtifacts(ROOT, manifest), OperationalAdapter(manifest, runtime, fence))
+                with closing(sqlite3.connect(self.database)) as db, db:
+                    db.execute("CREATE TABLE IF NOT EXISTS fixture_events "
+                               "(writer TEXT, event TEXT, PRIMARY KEY (writer, event))")
+                with fence.start_writer(payment, phase, phase=phase):
+                    with self.assertRaisesRegex(ReleaseError, "retained admission fence"):
+                        transaction.run("forward")
+                    self.assertFalse(transaction.journal.exists())
+                    self.assert_maintenance(fence, web)
+                    self.assertEqual(fence.attempt(payment, "next-tick", 75), "deferred")
+                self.assertEqual(fence.attempt(payment, "next-tick", 75), "deferred")
+                with closing(sqlite3.connect(self.database)) as db:
+                    self.assertEqual(list(db.execute("SELECT event FROM fixture_events WHERE event = ?", (phase,))),
+                                     [(phase,)])
+                    self.assertEqual(list(db.execute("SELECT event FROM fixture_events WHERE event = 'next-tick'")), [])
+                self.assertEqual(fence.scheduler.read_bytes(), timer_before)
 
 
 if __name__ == "__main__":

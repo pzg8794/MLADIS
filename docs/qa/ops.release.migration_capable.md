@@ -294,3 +294,87 @@ Parent, checksum, length and named-user-only ACL read back.
 G7c actual drain and G10c fresh release backup remain HOLD. No privileged
 operation, scheduler change, writer interruption, new backup, application
 change or deployment was performed. Approved app `0546fb05` is unchanged.
+
+## Reversible Web and Payment Drain (Local Rehearsal)
+
+Feature: `ops.release.migration_capable`. Source readback: `5fc526c`.
+Viber cleared the design and isolated rehearsal only. This design is not
+an installed adapter or permission to touch the VM.
+
+### Proposed Admission and Drain
+
+- Use one durable, root-controlled marker as the admission switch for both
+  services. Store it on persistent local storage (not `/run` or a release
+  directory). Make only its existence readable to Caddy; keep lease,
+  journal and evidence private. Create the marker atomically and durably
+  under the operational lock. A missing or unreadable expected gate, a
+  mismatched lease, or incomplete writer inventory invalidates the proof.
+  An interruption never removes the marker.
+- At a separately approved preflight, put the marker check before every
+  public upstream path, including aliases, admin, API and the Stripe
+  webhook. The proposed Caddy `route` places a `file` matcher with a fixed
+  root and marker filename ahead of the existing proxy: if present,
+  return `503` with `Retry-After: 120` and `Cache-Control: no-store`, no
+  redirect or successful webhook acknowledgment. Validate the effective
+  loaded routes and read the status from each origin/alias; do not add
+  a public health bypass. Holding a closed response before the listener
+  is stopped gives clients a retryable signal rather than a proxy error.
+- After closure, drain Gunicorn through a verified master-first graceful
+  stop, then prove no remaining master, workers, or queued connections,
+  and no uncontrolled direct listener or restart. Gunicorn master TERM
+  and the observed systemd `KillMode=control-group` are not equivalent:
+  the latter signals the entire cgroup. A separately approved,
+  effectively validated master-first service policy (for example
+  `KillMode=mixed` with systemd stop timeout beyond the effective Gunicorn
+  grace period) is needed before trusting the drain. A timeout, forced
+  kill, unidentified writer or failed ingress check keeps both gates
+  closed and stops the release rather than counting as a clean drain.
+- Replace the ineffective runtime mask proposal with a drop-in on the
+  existing payment **service**: `[Unit]` with
+  `ConditionPathExists=!<absolute-marker-path>`. This is a template,
+  not an installed file. The timer stays enabled and untouched. Check
+  effective drop-in and marker visibility before trusting it. Conditions
+  affect admission, not existing jobs: wait for both an activation that
+  already passed the condition and an active job to finish normally.
+  Read back service state, pending jobs and cgroup/process absence.
+  Explicitly close all direct/manual/external paths that bypass the
+  service, or refuse to issue a writer proof.
+
+### Recovery and Reopening
+
+1. Revalidate the retained lease, marker, closed ingress and all writer
+   classes under the existing operational contract. An incomplete drain
+   is not backup-ready. A separately authorized fresh backup comes only
+   after drain and remains subject to the existing release-time checklist.
+2. On failure or interruption, keep the marker and the transaction
+   journal. Use the existing schema-aware recovery path and verify the
+   selected artifact, runtime identity, database and private health
+   from loopback without invoking write paths; never clear the fence as
+   a shortcut. A restart or successful recovery is not authorization
+   to reopen.
+3. Reopen under the same lock only after explicit authorization,
+   verified release identity and journal completion. Read back the site
+   and payment admission. Keep the normal timer unchanged; reconcile due
+   lifecycle work and missed callbacks using existing supported paths,
+   verify outcomes and never blindly replay provider actions. A fixture
+   proves deduplication for synthetic IDs only. Stripe documents retry
+   after failed deliveries; this procedure does not assume the provider
+   honors the precise `Retry-After` delay or proves live catch-up.
+
+References: [Caddy route ordering](https://caddyserver.com/docs/caddyfile/directives/route),
+[file matcher](https://caddyserver.com/docs/caddyfile/matchers#file),
+[Gunicorn master signals](https://gunicorn.org/signals/),
+[systemd kill modes](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html),
+[unit conditions](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#ConditionPathExists=)
+and [Stripe retry and delivery behavior](https://docs.stripe.com/webhooks#event-delivery-behaviors).
+
+### Isolated Scope
+
+The existing network-denied migration rehearsal exercises HTTP request
+and response bytes in memory, child processes and disposable SQLite.
+It deliberately does not install or execute Caddy, Gunicorn, systemd,
+or Stripe controls. The simulated atomic admission lock is not a
+claim that those programs share a lock: a later authorized check must
+account for already-admitted work, reload/boot order, marker visibility,
+uncontrolled writers, and exact effective service behavior. Production
+actual drain G7c and release-time backup G10c remain HOLD.
