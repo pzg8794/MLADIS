@@ -152,6 +152,14 @@ and reject absent, stale, broken or wrong-release backup evidence. Real
 service adapters are not invoked. Release and live-provider checks remain
 on HOLD pending independent review.
 
+| Safety follow-up evidence | Value |
+| --- | --- |
+| Implementation revision | `cea5061894ef1be9480e86bf2f9acea743c8a577` |
+| Isolated release suite | 21 passed, no skips; exact application payload and mocked service adapters |
+| Protected evidence key | `ops.release.code_only-2026-12-10-safety-followup.json` |
+| SHA-256 / bytes | `53801ba1ab517dcb7c80713e6f018fc84be08abba784a42c7508385e400fad48` / 731 |
+| Readback | Matching hash, size, feature folder and named-user-only access |
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py
