@@ -109,10 +109,9 @@ ExecStart=/usr/bin/true --graceful-timeout 45
 ```
 
 Do not shorten the observed 90-second systemd budget. Debian systemd
-may render 90 seconds as `1min 30s`; the accepted adapter currently
-recognizes only a seconds scalar. Do not wire the VM to a parser that
-rejects this verified-safe stop budget. Normalize the readback in a
-separately reviewed tooling change or use verified typed metadata.
+may render 90 seconds as `1min 30s`. The [local parser correction](ops.release.migration_capable.md#systemd-stop-timeout-compatibility-local)
+accepts both forms with the same strict stop-versus-graceful check.
+The correction does not validate or authorize the effective VM binding.
 
 ### Payment Service Drop-In
 

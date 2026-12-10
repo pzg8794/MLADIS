@@ -566,11 +566,11 @@ but its CLI unavailable; one system-wide user unit config entry was
 not classified. This does not exclude wrapper, manual, privileged,
 or out-of-band writers. Release 11 remains the observed runtime.
 The service user and Gunicorn binary were read back; installed
-Gunicorn 26.0.0 was not the earlier fixture version. The accepted
-adapter's seconds-only check will reject the observed `1min 30s`
-systemd stop timeout; correct the readback separately rather than
-shortening the timeout. The real routes, Gunicorn argv, boot behavior
-and writer inventory are not verified for activation.
+Gunicorn 26.0.0 was not the earlier fixture version. At this
+checkpoint the adapter's seconds-only check rejected the observed
+`1min 30s` readback. See the later local parser correction below.
+The real routes, Gunicorn argv, boot behavior and writer inventory
+are not verified for activation.
 
 [Protected evidence](https://drive.google.com/file/d/1YqnDXYy_Sl3yvWSRXT3ILB4Y4f5SDrXN/view):
 `2794` bytes, SHA-256 `bf3683904a38163b7289c10e1dd9003f3bbc533b9fb890522f648aa8c52f4feb`.
@@ -578,3 +578,27 @@ Verified original recovery folder and matching named-user-only ACL.
 G7c actual writer fencing, G10c release-time backup and release remain
 HOLD. No production writes, installation, scheduler or service
 changes, provider calls, backup, migration, or deployment.
+
+## Systemd Stop Timeout Compatibility (Local)
+
+Viber cleared a parser-only correction after `cf24053` / `90112f6`.
+Implementation `36ed123e74ccbffe562bcb43c5ce0838a277a3fe` makes
+`LinuxWriterControls.validate()` compare supported finite seconds
+and minutes/seconds readback in integer microseconds. `90s` and
+`1min 30s` compare identically; the stop window must still strictly
+exceed the Gunicorn graceful window. Missing, malformed, ambiguous,
+infinite and insufficient values fail closed. The 90-second budget
+and the draft 45-second graceful timeout were not changed.
+
+Local tests: 5 writer-control, 21 network-isolated migration, 25
+code-only (including exact Django preflight), and 4 runtime readback;
+all passed. The new tests reproduce the failure and exercise the
+real validation method with synthetic systemctl output. No new live
+or isolated systemd service setup was performed.
+
+[Protected parser evidence](https://drive.google.com/file/d/1JvjgS_M-IawYXXFfTxCN6cwE7u9KYtEq/view):
+`2385` bytes, SHA-256 `3421170642ffe3a84568b088ad72aa13581c80b2823e74165e55e739d9258036`.
+Exact parent, checksum, size and matching named-user-only ACL read
+back. No configuration, scheduler, serving runtime or release
+change. Production Gunicorn compatibility and writer attribution
+remain unresolved; G7c actual fencing, G10c and G11/G12 remain HOLD.
