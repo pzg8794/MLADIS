@@ -108,8 +108,9 @@ export interface DepositHoldPayload {
   created_at: string;
   created_label: string;
   requested: { date: string; time: string; label: string };
-  expires_at: string;
+  expires_at: string | null;
   expiration: { date: string; time: string; label: string; time_left: string };
+  scheduled_capture?: { at: string; label: string } | null;
   risk: string;
   risk_tone: DepositRiskTone;
   has_warning: boolean;
@@ -138,6 +139,7 @@ export interface DepositHoldsSnapshotPayload {
   status_options: DepositStatusOptionPayload[];
   rows: DepositHoldPayload[];
   expiring_holds: ExpiringHoldPayload[];
+  scheduled_captures?: ExpiringHoldPayload[];
   admin_url: string;
   generated_at: string;
 }
@@ -347,6 +349,7 @@ export class DepositHold {
     public readonly expirationDate: string,
     public readonly expirationTime: string,
     public readonly expirationTimeLeft: string,
+    public readonly scheduledCaptureLabel: string,
     public readonly risk: string,
     public readonly riskTone: DepositRiskTone,
     public readonly hasWarning: boolean,
@@ -388,6 +391,7 @@ export class DepositHold {
       payload.expiration.date,
       payload.expiration.time,
       payload.expiration.time_left,
+      payload.scheduled_capture?.label || '',
       payload.risk,
       payload.risk_tone,
       payload.has_warning,
@@ -463,6 +467,7 @@ export class DepositHoldsSnapshot {
     public readonly statusOptions: DepositStatusOption[],
     public readonly rows: DepositHold[],
     public readonly expiringHolds: ExpiringDepositHold[],
+    public readonly scheduledCaptures: ExpiringDepositHold[],
     public readonly adminUrl: string,
     public readonly generatedAt: string,
   ) {}
@@ -473,6 +478,7 @@ export class DepositHoldsSnapshot {
       payload.status_options.map(DepositStatusOption.fromPayload),
       payload.rows.map(DepositHold.fromPayload),
       payload.expiring_holds.map(ExpiringDepositHold.fromPayload),
+      (payload.scheduled_captures || []).map(ExpiringDepositHold.fromPayload),
       payload.admin_url,
       payload.generated_at,
     );

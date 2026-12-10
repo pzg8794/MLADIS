@@ -280,15 +280,15 @@ class DepositHoldProjection:
         return next(iter(self.inquiry.invoices.all()), None)
 
     @property
-    def expires_at(self):
-        capture_after = getattr(self.record, "capture_after", None)
-        return capture_after or self.record.created_at + timedelta(days=2)
+    def scheduled_capture_at(self):
+        if self.has_recorded_authorization and self.source == "stay" and self.record.payment_provider == DepositProvider.STRIPE:
+            return self.record.capture_after
+        return None
 
-    @property
-    def time_left(self):
-        remaining = self.expires_at - timezone.now()
+    def capture_schedule_label(self, now):
+        remaining = self.scheduled_capture_at - now
         if remaining.total_seconds() <= 0:
-            return "Expired"
+            return "Due for capture"
         days = remaining.days
         hours = remaining.seconds // 3600
         minutes = (remaining.seconds % 3600) // 60
@@ -378,12 +378,12 @@ class DepositHoldProjection:
                     "tone": "red",
                 }
             )
-        else:
+        elif self.scheduled_capture_at:
             items.append(
                 {
-                    "title": "Hold expires",
-                    "timestamp": _datetime_label(self.expires_at),
-                    "note": "Auto-release unless extended or captured through the provider.",
+                    "title": "Scheduled capture",
+                    "timestamp": _datetime_label(self.scheduled_capture_at),
+                    "note": "MLADIS schedule; provider expiry is not recorded.",
                     "tone": "orange",
                 }
             )
@@ -521,13 +521,17 @@ class DepositHoldProjection:
                 "time": _time_label(self.record.created_at),
                 "label": _datetime_label(self.record.created_at),
             },
-            "expires_at": self.expires_at.isoformat(),
+            "expires_at": None,
             "expiration": {
-                "date": _date_label(self.expires_at),
-                "time": _time_label(self.expires_at),
-                "label": _datetime_label(self.expires_at),
-                "time_left": self.time_left,
+                "date": "Not recorded",
+                "time": "",
+                "label": "Provider expiry not recorded",
+                "time_left": "",
             },
+            "scheduled_capture": {
+                "at": self.scheduled_capture_at.isoformat(),
+                "label": _datetime_label(self.scheduled_capture_at),
+            } if self.scheduled_capture_at else None,
             "risk": risk["label"],
             "risk_tone": risk["tone"],
             "has_warning": risk["has_warning"],
@@ -1529,11 +1533,15 @@ class DepositHoldOperationsService:
         return sorted([*damage, *stay], key=lambda item: item.record.created_at, reverse=True)
 
     def snapshot_payload(self, request):
+        now = timezone.now()
         holds = self.projections()
         rows = [hold.to_row_payload(request) for hold in holds]
         active = [hold for hold in holds if hold.record.status in ACTIVE_HOLD_STATUSES]
-        expiring = [hold for hold in active if hold.expires_at <= timezone.now() + timedelta(days=2)]
-        week_ago = timezone.now() - timedelta(days=7)
+        due_for_capture = [
+            hold for hold in active
+            if hold.scheduled_capture_at and hold.scheduled_capture_at <= now + timedelta(days=2)
+        ]
+        week_ago = now - timedelta(days=7)
         released = [
             hold
             for hold in holds
@@ -1561,8 +1569,14 @@ class DepositHoldOperationsService:
                 ),
                 self._metric(
                     "Expiry Attention",
-                    len(expiring),
-                    "Expired or due within the next 48 hours",
+                    "Unknown",
+                    "Provider expiry not recorded",
+                    "orange",
+                ),
+                self._metric(
+                    "Capture Schedule",
+                    len(due_for_capture),
+                    "Due now or within the next 48 hours",
                     "orange",
                 ),
                 self._metric(
@@ -1580,17 +1594,18 @@ class DepositHoldOperationsService:
             ],
             "status_options": self.status_options(rows),
             "rows": rows,
-            "expiring_holds": [
+            "expiring_holds": [],
+            "scheduled_captures": [
                 {
                     "id": hold.key,
                     "guest": hold.record.guest_name,
                     "listing": hold.item.business_display_name if hold.item else "Flexible MLADIS stay",
-                    "time_left": hold.time_left,
+                    "time_left": hold.capture_schedule_label(now),
                 }
-                for hold in sorted(expiring or active[:3], key=lambda item: item.expires_at)[:7]
+                for hold in sorted(due_for_capture, key=lambda item: item.scheduled_capture_at)[:7]
             ],
             "admin_url": reverse("admin:bookings_damagedeposit_changelist"),
-            "generated_at": timezone.now().isoformat(),
+            "generated_at": now.isoformat(),
         }
 
     def status_options(self, rows):

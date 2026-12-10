@@ -69,7 +69,7 @@ function csvCell(value: string | number): string {
 }
 
 function exportDepositLedger(rows: DepositHold[]) {
-  const headings = ['Hold', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Status', 'Requested', 'Expiration'];
+  const headings = ['Hold', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Status', 'Requested', 'Provider expiry'];
   const body = rows.map((row) => [
     row.holdNumber,
     row.guestName,
@@ -196,7 +196,7 @@ function DepositsTable({
               <th>Listing</th>
               <th>Hold Amount</th>
               <th>Requested Date <span aria-hidden="true">↓</span></th>
-              <th>Expiration</th>
+              <th>Provider expiry</th>
               <th>Risk</th>
               <th>Status</th>
             </tr>
@@ -265,15 +265,16 @@ function DepositsTable({
   );
 }
 
-function ExpiringSoonPanel({ holds, onSelect }: { holds: ExpiringDepositHold[]; onSelect: (id: string) => void }) {
+function CaptureSchedulePanel({ holds, onSelect }: { holds: ExpiringDepositHold[]; onSelect: (id: string) => void }) {
   const visibleHolds = holds.slice(0, 3);
   return (
     <section className="deposit-v4-expiring">
       <header>
-        <h2><Clock3 size={17} /> Expiry Attention</h2>
-        <a href="/ops/deposits/">View all ({holds.length})</a>
+        <h2><Clock3 size={17} /> Capture schedule</h2>
+        {holds.length > 0 && <span>{holds.length} listed</span>}
       </header>
       <div>
+        {visibleHolds.length === 0 && <p className="deposit-v4-muted">No upcoming or overdue scheduled captures.</p>}
         {visibleHolds.map((item) => (
           <article key={item.id} onClick={() => onSelect(item.id)}>
             <i />
@@ -334,7 +335,8 @@ function SelectedDepositPanel({
         <section className="deposit-v4-hold-facts">
           <div><small>Hold Amount</small><strong>{selected.money.withCurrency}</strong><StatusBadge label={selected.statusLabel} tone={selected.statusTone} /></div>
           <div><small>Requested</small><span>{selected.requestedDate} at {selected.requestedTime}</span></div>
-          <div><small>Expires</small><span>{selected.expirationDate} at {selected.expirationTime} <em>({selected.expirationTimeLeft})</em></span></div>
+          <div><small>Provider expiry</small><span>{selected.expirationDate}{selected.expirationTime && ` at ${selected.expirationTime}`}</span></div>
+          {selected.scheduledCaptureLabel && <div><small>Scheduled capture</small><span>{selected.scheduledCaptureLabel}</span></div>}
         </section>
 
         <section className="deposit-v4-timeline">
@@ -555,7 +557,7 @@ export function OpsDepositsPage() {
         <div className="deposit-v4-metric-grid">
           {snapshot.summaryCards.map((metric) => <DepositMetricCard metric={metric} key={metric.label} />)}
         </div>
-        <ExpiringSoonPanel holds={snapshot.expiringHolds} onSelect={selectVisibleHold} />
+        <CaptureSchedulePanel holds={snapshot.scheduledCaptures} onSelect={selectVisibleHold} />
       </section>
 
       <section className={`deposit-v4-workspace ${selected ? 'deposit-v4-workspace--detail-open' : 'deposit-v4-workspace--no-detail'}`}>
