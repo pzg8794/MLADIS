@@ -71,9 +71,9 @@ test -z "$(ip -n "$id" route show)"
 echo "ISOLATION: fixture uses loopback only in a network namespace; no timers or real data"
 HOME="$root" "$caddy" version
 if [[ "${3:-}" == --gunicorn-26 ]]; then
-    version="$(env PYTHONPATH="$gunicorn_path" /usr/bin/python3 -B -m gunicorn.app.wsgiapp --version)"
-    [[ "$version" == "gunicorn (version 26.0.0)" ]]
-    printf '%s\n' "$version"
+    version="$(env PYTHONPATH="$gunicorn_path" /usr/bin/python3 -B -c 'import gunicorn; print(gunicorn.__version__)')"
+    [[ "$version" == "26.0.0" ]]
+    printf 'Gunicorn package version: %s\n' "$version"
 else
     env PYTHONPATH="$gunicorn_path" /usr/bin/python3 -B "$gunicorn" --version
 fi
