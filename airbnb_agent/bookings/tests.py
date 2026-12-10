@@ -4934,7 +4934,7 @@ class OpsFinanceObjectTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "$0.99 USD")
-        self.assertContains(response, "Total authorized today")
+        self.assertContains(response, "Total authorized or captured")
         self.assertNotContains(response, "Total paid today")
 
     def test_payment_action_unsupported_returns_400(self):

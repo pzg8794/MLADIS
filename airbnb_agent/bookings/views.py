@@ -1292,6 +1292,7 @@ class CombinedPaymentSuccessView(View):
         return redirect(reverse("bookings:home") + "#booking")
 
 
+@method_decorator(never_cache, name="dispatch")
 class PaymentConfirmationView(View):
     template_name = "bookings/payment_confirmation.html"
 
@@ -1312,7 +1313,16 @@ class PaymentConfirmationView(View):
     def _context(self, request, inquiry):
         deposit = self._preferred_record(inquiry.damage_deposits.all())
         hold = self._preferred_record(inquiry.payment_holds.all())
-        authorization_records = [record for record in (hold, deposit) if record]
+        authorization_records = [
+            record for record in (hold, deposit)
+            if record and record.status in (DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED)
+        ]
+        if any(record.status == DepositStatus.REQUIRES_CAPTURE for record in authorization_records):
+            payment_heading = "Payment authorization recorded"
+        elif authorization_records:
+            payment_heading = "Payment captured"
+        else:
+            payment_heading = "No payment authorization recorded"
         authorization_total_cents = sum(record.amount_cents for record in authorization_records)
         authorization_currency = authorization_records[0].currency if authorization_records else inquiry.currency
         confirmation_url = request.build_absolute_uri(
@@ -1326,6 +1336,8 @@ class PaymentConfirmationView(View):
             "inquiry": inquiry,
             "deposit": deposit,
             "hold": hold,
+            "payment_heading": payment_heading,
+            "has_payment": bool(authorization_records),
             "authorization_total": f"${authorization_total_cents / 100:,.2f} {authorization_currency.upper()}",
             "confirmation_url": confirmation_url,
             "download_url": f"{confirmation_url}?download=1",
@@ -1356,6 +1368,7 @@ class PaymentConfirmationView(View):
         hold = context["hold"]
         lines = [
             "MLADIS payment confirmation",
+            context["payment_heading"],
             "",
             f"Reference: {inquiry.request_key}",
             f"Guest: {inquiry.guest_name}",
@@ -1363,11 +1376,12 @@ class PaymentConfirmationView(View):
             f"Stay: {inquiry.item.business_display_name if inquiry.item else 'Flexible / help me choose'}",
             f"Dates: {inquiry.check_in} to {inquiry.check_out}",
             f"Guests: {inquiry.guests}",
-            f"Reservation payment hold: {hold.display_amount if hold else inquiry.display_reservation_payment}",
-            f"Reservation payment status: {hold.get_status_display() if hold else 'Pending'}",
-            f"Damage deposit hold: {deposit.display_amount if deposit else inquiry.display_deposit}",
-            f"Damage deposit status: {deposit.get_status_display() if deposit else 'Pending'}",
-            f"Total authorized: {context['authorization_total']}",
+            f"Reservation status: {inquiry.get_status_display()}",
+            f"Reservation payment hold: {hold.display_amount if hold else 'Not recorded'}",
+            f"Reservation payment status: {hold.get_status_display() if hold else 'Not recorded'}",
+            f"Damage deposit hold: {deposit.display_amount if deposit else 'Not recorded'}",
+            f"Damage deposit status: {deposit.get_status_display() if deposit else 'Not recorded'}",
+            f"Total authorized or captured: {context['authorization_total']}",
             "",
             f"Confirmation URL: {context['confirmation_url']}",
         ]

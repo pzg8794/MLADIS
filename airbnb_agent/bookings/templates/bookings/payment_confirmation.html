@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ inquiry.request_key }} | Payment confirmed | {{ site_settings.site_name }}</title>
+  <title>{{ inquiry.request_key }} | {{ payment_heading }} | {{ site_settings.site_name }}</title>
   <style>
     :root {
       color-scheme: light;
@@ -374,12 +374,14 @@
 <body>
   <main class="confirmation-shell">
     <section class="success-hero" aria-labelledby="confirmation-title">
+      {% if has_payment %}
       <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="success-mark">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
       </div>
-      <h1 id="confirmation-title">Payment authorization confirmed!</h1>
-      <p>Your payment method was authorized and your reservation is confirmed.<br>We&rsquo;ve sent the details to your email.</p>
+      {% endif %}
+      <h1 id="confirmation-title">{{ payment_heading }}</h1>
+      <p>Reservation status: {{ inquiry.get_status_display }}</p>
     </section>
 
     <section class="confirmation-card stay-card" aria-label="Reservation summary">
@@ -400,12 +402,13 @@
         <h2>Payment summary</h2>
       </div>
       <div class="summary-lines">
-        <p><span>MLADIS stay payment hold</span><b>{% if hold %}{{ hold.display_amount }}{% else %}{{ inquiry.display_reservation_payment }}{% endif %}</b></p>
-        <p><span>MLADIS refundable damage deposit</span><b>{% if deposit %}{{ deposit.display_amount }}{% else %}{{ inquiry.display_deposit }}{% endif %}</b></p>
-        <div class="summary-total"><span>Total authorized today</span><b>{{ authorization_total }}</b></div>
+        <p><span>MLADIS stay payment hold</span><b>{% if hold %}{{ hold.display_amount }} ({{ hold.get_status_display }}){% else %}Not recorded{% endif %}</b></p>
+        <p><span>MLADIS refundable damage deposit</span><b>{% if deposit %}{{ deposit.display_amount }} ({{ deposit.get_status_display }}){% else %}Not recorded{% endif %}</b></p>
+        <div class="summary-total"><span>Total authorized or captured</span><b>{{ authorization_total }}</b></div>
       </div>
     </section>
 
+    {% if has_payment %}
     <section class="confirmation-card share-card" aria-label="Share confirmation">
       <div class="share-heading">
         <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></span>
@@ -423,6 +426,7 @@
       </div>
       <p class="privacy-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>This link is private and can only be opened by people you share it with.</p>
     </section>
+    {% endif %}
 
     <a class="done-button" href="{% url 'bookings:dashboard' %}">Done <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 12 2 2 4-5"></path></svg></a>
     <a class="details-link" href="{% url 'bookings:dashboard' %}">View booking details <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
