@@ -121,7 +121,10 @@ class LinuxWriterControls:
 
     def members(self, unit):
         # Read the service cgroup even after systemd clears ControlGroup.
-        path = Path("/sys/fs/cgroup/system.slice") / unit
+        hierarchy = Path("/sys/fs/cgroup")
+        if not (hierarchy / "cgroup.controllers").is_file():
+            raise ReleaseError("the system cgroup v2 hierarchy is not visible")
+        path = hierarchy / "system.slice" / unit
         try:
             return {int(pid) for pid in (path / "cgroup.procs").read_text().split()}
         except FileNotFoundError:
@@ -129,11 +132,23 @@ class LinuxWriterControls:
                 raise ReleaseError("writer cgroup cannot be read")
             return set()
 
+    def populated(self, unit):
+        if self.members(unit):
+            return True
+        path = Path("/sys/fs/cgroup/system.slice") / unit
+        try:
+            events = dict(line.split() for line in (path / "cgroup.events").read_text().splitlines())
+        except FileNotFoundError:
+            if path.exists():
+                raise ReleaseError("writer cgroup population cannot be verified")
+            return False
+        return events.get("populated") != "0"
+
     def idle(self, unit):
         snapshot = self.describe(unit)
         return (snapshot["ActiveState"] == "inactive" and snapshot["MainPID"] == snapshot["ControlPID"] == "0"
                 and snapshot["Job"] in {"", "0"} and snapshot["Result"] == "success"
-                and snapshot["ExecMainStatus"] == "0" and not self.members(unit))
+                and snapshot["ExecMainStatus"] == "0" and not self.populated(unit))
 
     def web_starting_point(self):
         snapshot = self.describe(self.web)
