@@ -653,3 +653,10 @@ No production access, scheduler change, provisioning, provider
 call, live backup, migration or deployment. Effective live
 bindings and complete writer attribution remain unverified.
 Actual fencing (G7c), fresh backup (G10c), and release remain HOLD.
+
+Viber closeout: **accepted, isolated Gunicorn 26.0.0 rehearsal only**.
+Viber reviewed the exact workflow, run and job logs, Git ancestry,
+feature QA `8a155cb`, recovery index `65f5648`, and matching
+protected Drive metadata. The bounded assignment is closed.
+Production fencing, effective bindings, writer attribution,
+release-time backup and deployment are not cleared.
