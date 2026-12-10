@@ -328,3 +328,19 @@ Current critical work, in order:
 4. Continue the role-based operator workspace and responsive browser
    inventory from the existing CSV. Do not mark the site fully functional
    while required user, provider or runtime evidence is missing.
+
+## Next Blocking Guest Workflow
+
+`checkout.quote.handoff`: on exact `085961d4`, an isolated end-to-end fixture
+submitted an inquiry as a guest, set its status to Quoted through the staff
+API, and reopened the account and payment context as the original guest.
+The account showed Quoted but returned no quote or checkout fields; no new
+locmem mail was sent; the payment context still said "requested". No payment
+or deposit was created. This demonstrates an in-app handoff gap, not the
+absence of manual quotes sent outside MLADIS.
+
+Before changing payment entry, verify the intended owner workflow for quote
+issuance, how reviewed amounts survive later rate changes, and the guest's
+owned route to the reviewed quote. Keep initial inquiry payment-free. Do not
+reconnect the old payment modal or expose a pay button based solely on the
+Quoted status. The separate receipt projection fix does not close this issue.
