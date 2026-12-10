@@ -467,3 +467,45 @@ Verified exact parent, checksum, size and matching named-user-only ACL.
 Production topology, loaded configuration, manual/external writers,
 full boot, provider catch-up and serving-runtime wiring remain unverified.
 Production fencing G7c, fresh backup G10c and release remain HOLD.
+
+## Complete Isolated Release Runner
+
+Viber accepted `0e28edf` and cleared disposable transaction integration.
+The existing deploy entrypoint's explicit `migration-linux-rehearsal`
+mode exits into the Linux fixture before the deployment code is reached.
+It composes `MigrationReleaseRunner`, `OperationalAdapter`,
+`MigrationTransaction`, and `LinuxWriterDrain`. The normal and code-only
+paths are unchanged; no mode binds this adapter to a serving runtime.
+
+[Linux run 48625296610](https://github.com/pzg8794/MLADIS/actions/runs/48625296610)
+passed both matrix jobs at `f04b2c39d404f6c15617a832323d44610a464920`:
+
+- The whole pinned 0033-to-0034 Django transaction used the existing
+  backup verifier on scratch data only. A pre-migration interruption
+  recovered the base at 0033; a post-migration interruption refused an
+  unrelated incident scope and selected the bounded fallback at 0034.
+  Both retained the original lease, journal proof and data.
+- Normal forward migration and explicit, schema-preserving rollback
+  passed with the new reviewed quote, original database identity,
+  synthetic dotenv and media preserved. Pinned application bytes and
+  collected static assets were checked by the existing runner.
+- The loaded systemd commands, condition and network namespace were
+  checked. Slice/namespace drift and unknown inventory were rejected;
+  the actual cgroup v2 population check detected a nested writer
+  even when the parent had no direct members.
+- Before grant publication, a resumed reopen required explicit
+  approval. After publication but before the final record, an
+  authorized reconciliation verified the retained destination and
+  health without a second publication. Failed authorized reconciliation
+  restored the closed grant. Pending journals block reopening.
+
+[Protected integration evidence](https://drive.google.com/file/d/1JaqSgJum1CrDKXSYepyYGRybT-cOTd1Z/view):
+`2159` bytes, SHA-256 `de2c327121572ca1fd6713faa768d49c7d09cd24d1c96fa9e41ea1659cd18e79`. Expected parent and exact
+named-user ACL verified. The runner verified removal of fixture units,
+processes, namespace, scratch and dependency trees. The temporary CI
+trigger was removed; the exact runnable workflow is pinned at the
+tested revision. The local regressions passed 21 migration, 25 code-only,
+and 4 runtime-readback tests; scratch removal was verified. Existing
+backups and serving environments were not
+accessed. G7c production topology and writer fencing, G10c fresh
+release-time backup, and release remain HOLD.
