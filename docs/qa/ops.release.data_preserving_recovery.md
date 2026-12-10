@@ -101,3 +101,11 @@ tests, and protected evidence in this same recovery folder.
 Viber technical review is requested. No deployable live adapter,
 actual runtime quiescence, provisioning, scheduler change, or release
 authorization is implied by the fixture result.
+
+Viber accepted the bounded rehearsal and requested a manifest and
+writer-drain contract. The [isolated contract follow-up](https://github.com/pzg8794/MLADIS/blob/178f8529e70259d7b6b7b325947f41009b132d92/docs/qa/ops.release.migration_capable.md)
+passed 19 tests. It adds scoped recovery and proof that the same
+admission fence is retained, using mocked writer control. The approved
+application revision is unchanged. Actual runtime writer inventory and
+drain, a reviewed live adapter, target backup and release approval
+remain outside this verification.
