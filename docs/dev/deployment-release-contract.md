@@ -208,9 +208,10 @@ A deployment is incomplete without this report.
 
 ### Isolated code-only rehearsal
 
-See [ops.release.code_only](../qa/ops.release.code_only.md) for the rehearsal
-entrypoints and verification boundaries. The rehearsal is not a forward
-release or a supported live rollback command.
+See [ops.release.code_only](../qa/ops.release.code_only.md) for the isolated
+rehearsal, integrated command contract, and recovery boundaries. Do not
+invoke the real code-only adapters until exact release approval and runtime
+configuration verification.
 
 Every release must have a rollback target.
 

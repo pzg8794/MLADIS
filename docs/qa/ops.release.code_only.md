@@ -19,7 +19,7 @@ MLADIS_RELEASE_MODE=code-only-rehearsal bash run_mladis_live.command
 ```
 
 Each entrypoint exits through the same rehearsal before entering its normal
-path. Unknown modes, including `code-only`, are rejected. The explicit
+path. Unknown modes are rejected. The explicit
 rehearsal selects a mock VM or mock local runtime, not a destination supplied
 by the caller. The launcher clears inherited runtime variables and uses a
 temporary home. The OS sandbox denies network access and writes outside
@@ -47,13 +47,87 @@ Both entrypoints print a sanitized JSON result. Feature evidence key:
 `ops.release.code_only-2026-12-10-isolated-rehearsal`. No runtime data or
 private evidence is needed to reproduce the result.
 
+## Code-only integration
+
+Both entrypoints dispatch `MLADIS_RELEASE_MODE=code-only` with exactly one
+action: `forward`, `rollback`, or `recover`. Standard mode is unchanged.
+This is an interface for later approved use, not a release authorization.
+
+- Require a clean tooling checkout, its exact independently reviewed HEAD
+  (`MLADIS_CODE_ONLY_TOOLING_SHA`), an exact approved release commit
+  (`MLADIS_CODE_ONLY_RELEASE_SHA`), and explicit authorization
+  (`MLADIS_CODE_ONLY_AUTHORIZED=1`). Review and execution must be separate.
+- Supply `MLADIS_RELEASE_TAG` and `MLADIS_ROLLBACK_TAG`. The committed release
+  manifest must state the release tag, deployment commit, exact rollback tag,
+  ``Release mode: `code-only```, and
+  ``Reviewed app commit: `<full SHA>```. Local and origin tag objects and peeled
+  SHAs must match. The review and release app bytes must match. The tooling
+  revision is not part of the application payload.
+- This pilot only adds or replaces reviewed Python modules in the Booking
+  object. It rejects changed dependencies, migrations, static assets,
+  settings, service units, launchers, and scheduler configuration. It checks
+  installed dependency compatibility, SQLite migration history and the
+  affected table, Django model drift, starting runtime source bytes, and the
+  served public asset hashes. The legacy collected CSS image hash rewrite is
+  normalized as in the public critical smoke.
+- VM uses the existing project and instance lookup, pinned SSH host
+  verification and an existing key, then the existing direct Gunicorn
+  systemd unit. Required operator inputs are `MLADIS_CODE_ONLY_SSH_USER`,
+  `MLADIS_CODE_ONLY_SSH_KEY`, `MLADIS_CODE_ONLY_KNOWN_HOSTS`, and
+  `MLADIS_CODE_ONLY_VM_HEALTH` (the verified loopback health URL). It does
+  not use gcloud SSH/SCP key provisioning. Unexpected systemd hooks or
+  environment configuration are rejected.
+- Local requires `MLADIS_CODE_ONLY_LOCAL_APP`,
+  `MLADIS_CODE_ONLY_LOCAL_MASTER_PID` and `MLADIS_CODE_ONLY_LOCAL_HEALTH`.
+  Reloads only a verified existing non-preloaded launcher-owned Gunicorn
+  master and checks worker replacement. It does not restart the tunnel, use
+  an alternate port, or change Git refs in the owner checkout. Initial
+  identity comes from the verified baseline Git HEAD if no runtime identity
+  exists; later runtime identities are stored separately in the app.
+
+## Recovery
+
+Only one code-only transaction may own a runtime at a time. A private
+journal records the original release identity and exact plan hash before
+the first code replacement. Individual files and identity use atomic
+replacement and directory sync. A failed activation restores the previous
+source, verifies the restarted service, and leaves the original identity.
+If the process is interrupted, do not re-run forward: use `recover` through
+the same entrypoint with the same plan, target, and rollback refs. Recovery
+refuses files not matching either reviewed state, does not restore the
+database, and can be retried if service recovery fails. Do not run standard
+deploy or edit tracked runtime code concurrently. Runtime journaling does
+not make the in-place multi-file switch atomic to concurrent readers.
+
+The 15 integration tests use disposable SQLite, media, config, backups and
+owner files. A real child process is killed after replacing one file and
+again after writing the target identity. A fresh process restores release 11
+fixtures in both cases. Command-level adapters and systemd/Gunicorn are
+mocked. The Git test uses a disposable repository and local remote. No real
+release tags, manifests, deployment, or provisioning are performed.
+The exact-payload test runs the new transaction with the 13 reviewed changes
+in `085961d4`, real Django and read-only schema checks, and synthetic service
+activation. Set `MLADIS_TEST_EXACT_PAYLOAD=1` and use the existing app
+virtualenv's Python to enable this test; it is skipped by plain Python.
+
+Protected Drive binding uses the matching `ops.release.code_only` feature ID
+under the established restricted MLadIS QA parent. The private receipt retains
+the provider identifiers and archive digest. Git records the sanitized
+release contract and evidence state, not the protected folder link.
+
+```bash
+/usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  python3 -B airbnb_agent/scripts/test_code_only_release.py
+```
+
 ## Limits and release gate
 
 No VM, tunnel, running process, scheduler, credential, provider, or production
 data is accessed or changed by the rehearsal. No service process starts:
 restarts are mocked, and health uses Django's test client rather than a live
-HTTP endpoint. This verifies rollback logic against a synthetic failure, not
-recovery from process loss or interrupted filesystem writes. There is no
-live adapter and no release tag or manifest created. A separate Viber review
-is required before extending the tooling; promotion requires an exact release
-GO and a supported live procedure with verified runtime identities.
+HTTP endpoint. The entrypoint adapters have not been executed on the canonical
+Mac or VM. Their actual unit, SSH access, worker reload behavior, static
+support, and ability to produce matching runtime identities must be verified
+before release. This does not prove recovery from arbitrary filesystem or
+hardware failure. No release tags or manifests were created. Deployment and
+live provider testing remain on HOLD.

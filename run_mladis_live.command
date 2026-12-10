@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${MLADIS_RELEASE_MODE:-standard}" in
   standard) ;;
   code-only-rehearsal) exec bash "$SCRIPT_DIR/airbnb_agent/scripts/rehearse_code_only_release.sh" local "$@" ;;
+  code-only) exec python3 -B "$SCRIPT_DIR/airbnb_agent/scripts/code_only_release.py" local "$@" ;;
   *) echo "Unsupported MLADIS_RELEASE_MODE; no local runtime changes attempted." >&2; exit 1 ;;
 esac
 APP_DIR="$SCRIPT_DIR/airbnb_agent"

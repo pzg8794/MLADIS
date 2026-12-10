@@ -1,0 +1,293 @@
+"""Adapters for the existing Gunicorn runtimes; no bootstrap commands."""
+
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+from urllib.error import URLError
+from urllib.parse import urlsplit
+from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
+
+from code_only_transaction import ReleaseError, Transaction, decoded, digest, file_state, replace, safe_path
+
+STATIC_DIR = "frontend/modern-dashboard/assets"
+STAY_IMAGE = re.compile(rb'url\("?(/static/frontend/modern-dashboard/stays/stay-6br)(?:\.[a-f0-9]+)?\.jpg"?\)')
+SMOKE_HEADERS = {"DNT": "1", "Sec-GPC": "1", "Cookie": "mladis_analytics_consent=denied"}
+
+PROBE = """
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+import socket
+import sys
+from pip._vendor.packaging.requirements import Requirement
+from dotenv import load_dotenv
+
+def offline(*args, **kwargs):
+    raise RuntimeError("network is disabled during the Django release compatibility probe")
+
+socket.socket.connect = offline
+socket.socket.connect_ex = offline
+socket.getaddrinfo = offline
+
+for line in Path("requirements.txt").read_text().splitlines():
+    if not line.strip() or line.lstrip().startswith("#"):
+        continue
+    req = Requirement(line)
+    try:
+        if not req.specifier.contains(version(req.name), prereleases=True):
+            raise SystemExit("incompatible installed requirement")
+    except PackageNotFoundError:
+        raise SystemExit("missing installed requirement")
+
+app = Path.cwd()
+source_db = Path(sys.argv[1]).resolve()
+load_dotenv(source_db.parent / ".env")
+from django.conf import settings
+from django.core.management import call_command
+
+db = settings.DATABASES["default"]
+if (set(settings.DATABASES) != {"default"} or db["ENGINE"] != "django.db.backends.sqlite3"
+        or Path(db["NAME"]).resolve() not in {source_db, app / "db.sqlite3"}
+        or set(db.get("OPTIONS", {}))):
+    raise SystemExit("unsupported database configuration")
+db.update(NAME=source_db.as_uri() + "?mode=ro", OPTIONS={"uri": True})
+if Path(settings.STATIC_ROOT) != app / "staticfiles":
+    raise SystemExit("unexpected static configuration")
+
+import django
+django.setup()
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+executor = MigrationExecutor(connection)
+executor.loader.check_consistent_history(connection)
+if (executor.migration_plan(executor.loader.graph.leaf_nodes())
+        or set(executor.loader.applied_migrations) != set(executor.loader.graph.nodes)):
+    raise SystemExit("database migration history differs from candidate")
+
+from bookings.models import AgentConversation
+with connection.cursor() as cursor:
+    actual = {item.name for item in connection.introspection.get_table_description(
+        cursor, AgentConversation._meta.db_table,
+    )}
+    if actual != {field.column for field in AgentConversation._meta.local_concrete_fields}:
+        raise SystemExit("AgentConversation SQLite columns differ from candidate")
+call_command("check", verbosity=0)
+call_command("makemigrations", check=True, dry_run=True, verbosity=0)
+"""
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, *_args, **_kwargs):
+        return None
+
+
+class Runtime:
+    def __init__(self, app, health):
+        self.app = Path(app)
+        self.python = self.app / ".venv/bin/python"
+        self.url = health
+        self.bundle = None
+        parsed = urlsplit(health)
+        if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1"}
+                or not parsed.port or parsed.path != "/healthz" or parsed.username or parsed.password
+                or parsed.query or parsed.fragment):
+            raise ReleaseError("specify the documented runtime's loopback /healthz URL and port")
+
+    def baseline_identity(self):
+        return None
+
+    def after_file(self):
+        pass
+
+    def health(self):
+        opener = build_opener(ProxyHandler({}), NoRedirects())
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                with opener.open(Request(self.url, headers=SMOKE_HEADERS), timeout=2) as response:
+                    if response.status == 200 and response.read(16) == b"ok":
+                        if self.bundle is not None:
+                            self.verify_bundle()
+                        return
+            except (URLError, TimeoutError, ConnectionError):
+                pass
+            time.sleep(0.25)
+        raise ReleaseError("activated service did not return the expected health response")
+
+    def preflight(self, tx, side):
+        dotenv, db = (self.app / name for name in (".env", "db.sqlite3"))
+        if any(path.is_symlink() or not path.is_file() for path in (dotenv, db)) or not self.python.is_file():
+            raise ReleaseError("existing dotenv, SQLite database and virtualenv are required")
+        config_state = file_state(dotenv)
+        self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
+                       for kind in ("js", "css")}
+        env = {"PATH": "/usr/bin:/bin", "DJANGO_SETTINGS_MODULE": "config.settings",
+               "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
+        if subprocess.run([str(self.python), "-IBm", "pip", "--isolated", "check"],
+                          env=env, capture_output=True, timeout=30).returncode:
+            raise ReleaseError("existing dependencies failed pip check")
+        with tempfile.TemporaryDirectory(prefix="preflight-", dir=tx.state) as path:
+            stage = Path(path)
+            for rel, (_, mode) in tx.plan[side].items():
+                target = stage / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                delta = tx.plan["delta"].get(rel)
+                if delta:
+                    replace(target, decoded(delta[0 if side == "base" else 1]), mode)
+                else:
+                    shutil.copyfile(safe_path(self.app, rel), target)
+            preflight_env = {**env, "HOME": str(stage), "TMPDIR": str(stage)}
+            probe = subprocess.run(
+                [str(self.python), "-Bs", "-c", PROBE, str(db)], cwd=stage,
+                env=preflight_env, capture_output=True, timeout=60,
+            )
+            if probe.returncode:
+                self.preflight_failure(probe)
+        if file_state(dotenv) != config_state:
+            raise ReleaseError("runtime dotenv changed during preflight")
+        self.health()
+
+    def preflight_failure(self, _probe):
+        # Child diagnostics may contain private configuration values.
+        raise ReleaseError("Django compatibility preflight failed; no release files were changed")
+
+    def verify_bundle(self):
+        opener = build_opener(ProxyHandler({}), NoRedirects())
+        origin = self.url.rsplit("/", 1)[0]
+        with opener.open(Request(origin + "/", headers=SMOKE_HEADERS), timeout=5) as response:
+            shell = response.read(2_000_000).decode()
+        for kind, expected in self.bundle.items():
+            match = re.search(r'(?:src|href)="(/static/' + STATIC_DIR +
+                              r'/app(?:\.[0-9a-f]+)?\.' + kind + r')(?:\?[^"]*)?"', shell)
+            if not match:
+                raise ReleaseError(f"served {kind} bundle is missing")
+            with opener.open(Request(origin + match[1], headers=SMOKE_HEADERS), timeout=5) as response:
+                content = response.read(10_000_000)
+            if kind == "css":
+                content = STAY_IMAGE.sub(rb"url(\1.jpg)", content)
+            if digest(content) != expected:
+                raise ReleaseError(f"served {kind} bundle differs from the reviewed app")
+
+
+class Systemd(Runtime):
+    def __init__(self, app, service, health):
+        super().__init__(app, health)
+        self.service = service
+
+    def inspect(self):
+        keys = ("WorkingDirectory", "ExecStart", "ExecStartPre", "ExecStartPost", "ExecStop", "ExecStopPost",
+                "EnvironmentFiles", "Environment", "ActiveState", "MainPID")
+        result = subprocess.check_output(
+            ["systemctl", "show", self.service, *[f"--property={key}" for key in keys]], text=True,
+        )
+        return dict(line.split("=", 1) for line in result.splitlines() if "=" in line)
+
+    def validate(self, recovery):
+        unit = self.inspect()
+        env_files = unit.get("EnvironmentFiles", "")
+        allowed_env = {"", f"{self.app}/.env (ignore_errors=no)", f"{self.app}/.env (ignore_errors=yes)"}
+        if (unit.get("WorkingDirectory") != str(self.app)
+                or not unit.get("ExecStart", "").startswith("{ path=" + str(self.app / ".venv/bin/gunicorn") + " ;")
+                or "config.wsgi:application" not in unit.get("ExecStart", "")
+                or env_files not in allowed_env or unit.get("Environment")
+                or any(unit.get(name) for name in ("ExecStartPre", "ExecStartPost", "ExecStop", "ExecStopPost"))
+                or (not recovery and unit.get("ActiveState") != "active")):
+            raise ReleaseError("existing systemd unit is not a verified direct Gunicorn service")
+        subprocess.run(["sudo", "-n", "-l", "systemctl", "restart", self.service],
+                       check=True, capture_output=True, timeout=15)
+
+    def activate(self):
+        previous_pid = self.inspect().get("MainPID")
+        subprocess.run(["sudo", "-n", "systemctl", "restart", self.service], check=True, timeout=45)
+        unit = self.inspect()
+        if unit.get("ActiveState") != "active" or unit.get("MainPID") in (None, "0", previous_pid):
+            raise ReleaseError("systemd did not report a new active service master")
+
+
+class LocalGunicorn(Runtime):
+    def __init__(self, app, health, master_pid):
+        super().__init__(app, health)
+        self.master_pid = master_pid
+        self.initial_process = None
+
+    def process_identity(self):
+        result = subprocess.check_output(
+            ["ps", "-p", str(self.master_pid), "-o", "uid=,ppid=,lstart=,command="],
+            text=True,
+        ).strip().split(maxsplit=7)
+        if len(result) != 8 or int(result[0]) != os.getuid():
+            raise ReleaseError("Gunicorn master owner could not be verified")
+        command = result[7]
+        bind = urlsplit(self.url).netloc
+        expected = [str(self.app / ".venv/bin/gunicorn"), "config.wsgi:application", "--bind", bind]
+        if shlex.split(command)[1:] != expected or (self.app / "gunicorn.conf.py").exists():
+            raise ReleaseError("local Gunicorn command does not match the canonical launcher")
+        environment = subprocess.check_output(["ps", "eww", "-p", str(self.master_pid), "-o", "command="], text=True)
+        if (command not in environment or not re.search(r"\bPATH=", environment)
+                or re.search(r"(?:^|\s)(?:GUNICORN_CMD_ARGS|PYTHONPATH|PYTHONHOME|DJANGO_SETTINGS_MODULE|DATABASE_URL)=",
+                             environment)):
+            raise ReleaseError("local Gunicorn has unverified code or configuration overrides")
+        parent = subprocess.check_output(["ps", "-p", result[1], "-o", "command="], text=True)
+        if not re.fullmatch(r"(?:/bin/)?bash (?:\./|[^\n]*/)?run_mladis_live\.command", parent.strip()):
+            raise ReleaseError("local Gunicorn master is not owned by the canonical launcher")
+        cwd = subprocess.check_output(
+            ["/usr/sbin/lsof", "-a", "-p", str(self.master_pid), "-d", "cwd", "-Fn"], text=True,
+        ).splitlines()
+        if "n" + str(self.app) not in cwd:
+            raise ReleaseError("local Gunicorn working directory does not match the release checkout")
+        return result
+
+    def workers(self):
+        result = subprocess.run(["pgrep", "-P", str(self.master_pid)], capture_output=True, text=True)
+        if result.returncode not in (0, 1):
+            raise ReleaseError("could not enumerate local Gunicorn workers")
+        return set(result.stdout.split())
+
+    def validate(self, recovery):
+        self.initial_process = self.process_identity()
+        if not self.workers() and not recovery:
+            raise ReleaseError("no existing Gunicorn workers to reload")
+
+    def baseline_identity(self):
+        clean = subprocess.check_output(
+            ["git", "-C", str(self.app.parent), "status", "--porcelain", "--untracked-files=no", "--", "airbnb_agent"],
+        )
+        if clean:
+            raise ReleaseError("canonical local app checkout has owner changes")
+        return subprocess.check_output(
+            ["git", "-C", str(self.app.parent), "rev-parse", "HEAD"], text=True,
+        ).strip()
+
+    def activate(self):
+        identity = self.process_identity()
+        if self.initial_process is not None and identity != self.initial_process:
+            raise ReleaseError("local Gunicorn master changed since preflight")
+        previous = self.workers()
+        os.kill(self.master_pid, signal.SIGHUP)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            workers = self.workers()
+            if workers and not workers & previous:
+                return
+            time.sleep(0.25)
+        raise ReleaseError("Gunicorn did not replace the previous worker generation")
+
+
+def vm_request(request):
+    app, service, health = (request[key] for key in ("app", "service", "health"))
+    Transaction(app, request["plan"], Systemd(app, service, health)).run(request["action"])
+
+
+def local_request(action, plan):
+    app = os.environ.get("MLADIS_CODE_ONLY_LOCAL_APP", "")
+    health = os.environ.get("MLADIS_CODE_ONLY_LOCAL_HEALTH", "")
+    pid = int(os.environ.get("MLADIS_CODE_ONLY_LOCAL_MASTER_PID", "0"))
+    if pid <= 1 or not app:
+        raise ReleaseError("canonical app directory and existing Gunicorn master PID are required")
+    Transaction(app, plan, LocalGunicorn(app, health, pid)).run(action)

@@ -1,0 +1,188 @@
+"""Code-only controller for the existing MLADIS release and launcher entrypoints."""
+
+import argparse
+import io
+import ipaddress
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+import subprocess
+import sys
+import tarfile
+
+from code_only_transaction import ReleaseError, changeable, digest, encoded
+
+TAG = r"(?:release|hotfix|rollback)/[A-Za-z0-9][A-Za-z0-9._-]*"
+SHA = r"[0-9a-f]{40}"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args])
+
+
+def resolve_tag(root, tag):
+    if not re.fullmatch(TAG, tag):
+        raise ReleaseError("invalid release tag")
+    ref = "refs/tags/" + tag
+    tagged = git(root, "rev-parse", "--verify", ref).decode().strip()
+    sha = git(root, "rev-parse", "--verify", ref + "^{commit}").decode().strip()
+    remote = {name: value for value, name in
+              map(str.split, git(root, "ls-remote", "--exit-code", "origin", ref, ref + "^{}").decode().splitlines())}
+    if remote.get(ref) != tagged or remote.get(ref + "^{}", remote.get(ref)) != sha:
+        raise ReleaseError("release tag on origin does not match the local tag object and commit")
+    return sha
+
+
+def manifest(root, release, tag, rollback_tag):
+    names = git(root, "ls-tree", "-r", "--name-only", release, "docs/releases").decode().splitlines()
+    matches = []
+    for name in names:
+        data = git(root, "show", f"{release}:{name}").decode().splitlines()
+        if f"Release tag: `{tag}`" in data:
+            matches.append(data)
+    if len(matches) != 1:
+        raise ReleaseError("exactly one committed release manifest must identify the deployment tag")
+    lines = matches[0]
+    required = {
+        f"Rollback tag: `{rollback_tag}`", "Release mode: `code-only`",
+    }
+    if not required <= set(lines) or not {
+        f"Deployment commit: `{tag}^{{commit}}`", f"Deployment commit: `{release}`",
+    } & set(lines):
+        raise ReleaseError("manifest does not attest this code-only release and rollback")
+    found = [m[1] for line in lines if (m := re.fullmatch(r"Reviewed app commit: `(" + SHA + r")`", line))]
+    if len(found) != 1:
+        raise ReleaseError("manifest must identify exactly one reviewed application commit")
+    return found[0]
+
+
+def read_app(root, revision):
+    files = {}
+    raw = git(root, "-c", "tar.umask=0022", "archive", "--format=tar", revision, "airbnb_agent")
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as stream:
+        for member in stream:
+            if member.isdir():
+                continue
+            full_name = member.name
+            if (not member.isfile() or not full_name.startswith("airbnb_agent/")
+                    or ".." in Path(full_name).parts or full_name in files):
+                raise ReleaseError("release archive contains an unsupported path")
+            files[full_name] = (stream.extractfile(member).read(), stat.S_IMODE(member.mode))
+    return files
+
+
+def build_plan(root, base_tag, target_tag):
+    if base_tag == target_tag:
+        raise ReleaseError("release and rollback tags must differ")
+    base, target = (resolve_tag(root, tag) for tag in (base_tag, target_tag))
+    reviewed = manifest(root, target, target_tag, base_tag)
+    if git(root, "rev-parse", "--verify", reviewed + "^{commit}").decode().strip() != reviewed:
+        raise ReleaseError("reviewed application commit is not available")
+    # No alternate migration, dependency, static, settings, scheduler or frontend inputs.
+    for left, right, permitted in ((reviewed, target, False), (base, target, True)):
+        for change in git(root, "diff", "--name-only", "--no-renames", "-z", left, right).decode().split("\0"):
+            if not change or change.startswith("docs/"):
+                continue
+            if not (permitted and change.startswith("airbnb_agent/") and changeable(change[len("airbnb_agent/"):])):
+                raise ReleaseError(f"incompatible release input: {change}")
+    first, last = (read_app(root, revision) for revision in (base, target))
+    if read_app(root, reviewed) != last:
+        raise ReleaseError("packaged application differs from the reviewed commit")
+    changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
+    if not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
+        raise ReleaseError("release must add or replace reviewed booking Python files only")
+
+    def snapshot(files):
+        return {name[len("airbnb_agent/"):]: [digest(data), mode] for name, (data, mode) in files.items()}
+
+    return {
+        "base_sha": base, "target_sha": target, "reviewed_sha": reviewed,
+        "base_tag": base_tag, "target_tag": target_tag,
+        "base": snapshot(first), "target": snapshot(last),
+        "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
+                  for n in changed},
+    }
+
+
+def require_checkout(target):
+    if git(ROOT, "status", "--porcelain", "--untracked-files=all"):
+        raise ReleaseError("release tooling checkout is not clean")
+    # The tooling and application are separate revisions; neither is inferred from a branch name.
+    expected = os.environ.get("MLADIS_CODE_ONLY_TOOLING_SHA", "")
+    if not re.fullmatch(SHA, expected) or git(ROOT, "rev-parse", "HEAD").decode().strip() != expected:
+        raise ReleaseError("exact reviewed tooling HEAD is required")
+    if os.environ.get("MLADIS_CODE_ONLY_RELEASE_SHA") != target:
+        raise ReleaseError("exact approved release commit is required")
+
+
+def invoke_vm(action, plan):
+    app = os.getenv("MLADIS_REMOTE_APP_DIR", "/home/pitergarcia/airbnb_agent")
+    service = os.getenv("MLADIS_REMOTE_SERVICE", "mladis")
+    user = os.getenv("MLADIS_CODE_ONLY_SSH_USER", "")
+    key = Path(os.environ.get("MLADIS_CODE_ONLY_SSH_KEY", ""))
+    known_hosts = Path(os.environ.get("MLADIS_CODE_ONLY_KNOWN_HOSTS", ""))
+    if (not re.fullmatch(r"[a-z_][a-z0-9_-]*", user) or not key.is_absolute() or not key.is_file()
+            or not known_hosts.is_absolute() or not known_hosts.is_file()
+            or not re.fullmatch(r"/[A-Za-z0-9_./-]+/airbnb_agent", app) or ".." in Path(app).parts
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", service)):
+        raise ReleaseError("existing SSH identity, trusted host file and runtime scope are required")
+    # This lookup is read-only. Standard gcloud compute ssh/scp can provision keys.
+    external_ip = subprocess.check_output([
+        "gcloud", "compute", "instances", "describe", os.getenv("MLADIS_GCE_INSTANCE", "mladis-test-1"),
+        "--project", os.getenv("MLADIS_GCP_PROJECT_ID", "mledis"),
+        "--zone", os.getenv("MLADIS_GCE_ZONE", "us-central1-a"),
+        "--format=value(networkInterfaces[0].accessConfigs[0].natIP)", "--quiet",
+    ], text=True).strip()
+    ipaddress.IPv4Address(external_ip)
+    # Send audited source plus the plan over stdin, without a remote tooling install.
+    request = {"action": action, "plan": plan, "app": app, "service": service,
+               "health": os.getenv("MLADIS_CODE_ONLY_VM_HEALTH", "")}
+    modules = {name: (HERE / (name + ".py")).read_text() for name in
+               ("code_only_transaction", "code_only_runtime")}
+    bootstrap = (
+        "import sys, types\n"
+        + "sources = " + repr(modules) + "\n"
+        + "for name, source in sources.items():\n"
+          "    module = types.ModuleType(name)\n"
+          "    sys.modules[name] = module\n"
+          "    exec(compile(source, name, 'exec'), module.__dict__)\n"
+        + "module.vm_request(" + repr(request) + ")\n"
+    )
+    python = shlex.quote(app + "/.venv/bin/python")
+    subprocess.run([
+        "/usr/bin/ssh", "-F", "/dev/null", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+        "-o", "UpdateHostKeys=no", "-o", "GlobalKnownHostsFile=/dev/null",
+        "-o", f"UserKnownHostsFile={known_hosts}", "-o", "IdentitiesOnly=yes", "-i", str(key),
+        f"{user}@{external_ip}", f"{python} -IB -",
+    ], input=bootstrap, text=True, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("role", choices=("vm", "local"))
+    parser.add_argument("action", choices=("forward", "rollback", "recover"))
+    args = parser.parse_args()
+    if os.environ.get("MLADIS_CODE_ONLY_AUTHORIZED") != "1":
+        raise ReleaseError("explicit authorization is required; no runtime was contacted")
+    for setting in ("MLADIS_DEPLOY_PRUNE", "MLADIS_RELOAD_CADDY", "MLADIS_FORCE_INSTALL",
+                    "MLADIS_FORCE_NPM_INSTALL", "MLADIS_COLLECTSTATIC"):
+        if os.environ.get(setting, "0") not in {"", "0"}:
+            raise ReleaseError(f"{setting} is incompatible with a code-only release")
+    plan = build_plan(ROOT, os.environ.get("MLADIS_ROLLBACK_TAG", ""), os.environ.get("MLADIS_RELEASE_TAG", ""))
+    require_checkout(plan["target_sha"])
+    if args.role == "vm":
+        invoke_vm(args.action, plan)
+    else:
+        from code_only_runtime import local_request
+        local_request(args.action, plan)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ReleaseError, OSError, ValueError, subprocess.SubprocessError) as error:
+        raise SystemExit(f"Code-only release stopped: {error}")

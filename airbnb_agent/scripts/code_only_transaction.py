@@ -1,0 +1,258 @@
+"""Apply a reviewed Python-only release without writing any runtime data."""
+
+import base64
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import tempfile
+
+
+class ReleaseError(RuntimeError):
+    pass
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def encoded(data):
+    return base64.b64encode(data).decode("ascii")
+
+
+def decoded(data):
+    return base64.b64decode(data, validate=True)
+
+
+def json_bytes(value):
+    return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def file_state(path):
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(mode) or path.stat().st_nlink != 1:
+        raise ReleaseError(f"not an independent regular file: {path.name}")
+    return [digest(path.read_bytes()), stat.S_IMODE(mode)]
+
+
+def sync_dir(directory):
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def replace(path, content, mode, *, scratch=None):
+    fd, name = tempfile.mkstemp(prefix=".pending-", dir=scratch or path.parent)
+    pending = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            os.fchmod(output.fileno(), mode)
+            output.write(content)
+            output.flush()
+            # Avoid accepting a timestamp-based .pyc for a same-size replacement.
+            if path.suffix == ".py" and path.exists():
+                before = path.stat().st_mtime_ns
+                after = os.fstat(output.fileno()).st_mtime_ns
+                if before // 10**9 == after // 10**9:
+                    os.utime(output.fileno(), ns=(after, after + 10**9))
+            os.fsync(output.fileno())
+        pending.replace(path)
+        sync_dir(path.parent)
+        if scratch is not None and scratch != path.parent:
+            sync_dir(scratch)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def remove(path):
+    path.unlink()
+    sync_dir(path.parent)
+
+
+def safe_path(app, name):
+    rel = PurePosixPath(name)
+    if rel.is_absolute() or ".." in rel.parts or str(rel) != name or name == ".":
+        raise ReleaseError("invalid release path")
+    current = app
+    for part in rel.parts[:-1]:
+        current /= part
+        if current.is_symlink() or not current.is_dir():
+            raise ReleaseError(f"symlink or missing release directory: {name}")
+    return current / rel.name
+
+
+def changeable(name):
+    return bool(re.fullmatch(r"bookings/[a-z][a-z0-9_]*\.py", name)) and name not in {
+        "bookings/apps.py", "bookings/admin.py", "bookings/urls.py", "bookings/middleware.py",
+        "bookings/signals.py", "bookings/social_auth.py", "bookings/adapters.py",
+    }
+
+
+class Transaction:
+    IDENTITY = ".mladis-release-identity.json"
+
+    def __init__(self, app, plan, adapter):
+        self.app = Path(app)
+        if not self.app.is_absolute() or self.app.resolve(strict=True) != self.app or self.app.name != "airbnb_agent":
+            raise ReleaseError("runtime path must be the canonical nonsymlink app directory")
+        self.plan = plan
+        self.adapter = adapter
+        self.state = self.app / ".mladis-code-only"
+        self.identity = self.app / self.IDENTITY
+        self.journal = self.state / "pending.json"
+        self.plan_sha = digest(json_bytes(plan))
+        if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
+            raise ReleaseError("invalid release delta")
+        if any(not changeable(name) for name in plan["delta"]):
+            raise ReleaseError("only reviewed booking Python changes are supported")
+        changed = {name for name in plan["base"].keys() | plan["target"].keys()
+                   if plan["base"].get(name) != plan["target"].get(name)}
+        if changed != set(plan["delta"]):
+            raise ReleaseError("inconsistent release delta")
+        for name, value in plan["delta"].items():
+            if name not in plan["target"] or digest(decoded(value[1])) != plan["target"][name][0]:
+                raise ReleaseError("invalid target content")
+            if (name in plan["base"]) != (value[0] is not None):
+                raise ReleaseError("missing rollback content")
+            if value[0] is not None and digest(decoded(value[0])) != plan["base"][name][0]:
+                raise ReleaseError("invalid rollback content")
+
+    def verify(self, side, *, partial=False):
+        state = self.plan[side]
+        delta = self.plan["delta"]
+        for name in self.plan["base"].keys() | self.plan["target"].keys():
+            observed = file_state(safe_path(self.app, name))
+            allowed = [state.get(name)]
+            if partial and name in delta:
+                allowed = [self.plan["base"].get(name), self.plan["target"].get(name)]
+            if observed not in allowed:
+                raise ReleaseError(f"unexpected source or owner file: {name}")
+
+    def read_identity(self):
+        state = file_state(self.identity)
+        if state is None:
+            if self.adapter.baseline_identity() != self.plan["base_sha"]:
+                raise ReleaseError("no verified starting runtime identity")
+            return None, None, "base"
+        content = self.identity.read_bytes()
+        data = json.loads(content)
+        for side in ("base", "target"):
+            if (data.get("commit_sha") == self.plan[f"{side}_sha"]
+                    and data.get("release") == self.plan[f"{side}_tag"]):
+                return encoded(content), state[1], side
+        raise ReleaseError("runtime identity does not match either release")
+
+    def set_source(self, side):
+        for name, value in sorted(self.plan["delta"].items()):
+            path = safe_path(self.app, name)
+            target = self.plan[side].get(name)
+            if file_state(path) == target:
+                continue
+            if target is None:
+                remove(path)
+            else:
+                replace(path, decoded(value[0 if side == "base" else 1]), target[1], scratch=self.state)
+            self.adapter.after_file()
+        self.verify(side)
+
+    def restore_identity(self, content, mode):
+        if content is None:
+            if self.identity.exists():
+                remove(self.identity)
+        else:
+            replace(self.identity, decoded(content), mode, scratch=self.state)
+
+    def restore(self, record):
+        if record["plan_sha256"] != self.plan_sha:
+            raise ReleaseError("recovery requires the exact original release plan")
+        content, mode, original = record["identity"]
+        # A first local forward may be interrupted before writing any identity.
+        # The original absence was journaled under lock after baseline verification.
+        if file_state(self.identity) is not None or content is not None:
+            current, _, side = self.read_identity()
+            if current != content and side != record["destination"]:
+                raise ReleaseError("identity changed outside the recorded transaction")
+        self.verify(original, partial=True)
+        self.set_source(original)
+        self.adapter.activate()
+        self.adapter.health()
+        self.restore_identity(content, mode)
+        remove(self.journal)
+
+    def collect_pending_files(self):
+        # Only this release engine writes these files in its private directory.
+        for path in self.state.glob(".pending-*"):
+            if file_state(path) is not None:
+                remove(path)
+
+    def run(self, action):
+        if action not in {"forward", "rollback", "recover"}:
+            raise ReleaseError("unknown code-only action")
+        self.state.mkdir(mode=0o700, exist_ok=True)
+        stat_result = self.state.lstat()
+        if (not stat.S_ISDIR(stat_result.st_mode) or stat_result.st_uid != os.getuid()
+                or stat.S_IMODE(stat_result.st_mode) != 0o700):
+            raise ReleaseError("release journal directory is not private and owned by this operator")
+        sync_dir(self.app)
+        fd = os.open(self.state / "lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            lock_stat = os.fstat(fd)
+            if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_nlink != 1:
+                raise ReleaseError("release lock is not an independent file")
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise ReleaseError("another release holds the runtime lock") from error
+            self.collect_pending_files()
+            self.run_locked(action)
+        finally:
+            os.close(fd)
+
+    def run_locked(self, action):
+        pending = file_state(self.journal)
+        if pending is not None:
+            if action != "recover":
+                raise ReleaseError("unfinished release; run recover with the exact original plan")
+            self.adapter.validate(recovery=True)
+            self.restore(json.loads(self.journal.read_bytes()))
+            return
+        if action == "recover":
+            raise ReleaseError("no interrupted release to recover")
+        identity = self.read_identity()
+        original, destination = ("base", "target") if action == "forward" else ("target", "base")
+        if identity[2] != original:
+            raise ReleaseError("wrong starting release identity")
+        self.verify(original)
+        self.adapter.validate(recovery=False)
+        self.adapter.preflight(self, destination)
+        self.adapter.validate(recovery=False)
+        self.verify(original)
+        if self.read_identity() != identity:
+            raise ReleaseError("starting identity changed during preflight")
+        record = {"plan_sha256": self.plan_sha, "identity": identity, "destination": destination}
+        replace(self.journal, json_bytes(record), 0o600)
+        try:
+            self.set_source(destination)
+            self.adapter.activate()
+            self.adapter.health()
+            self.verify(destination)
+            payload = {
+                "release": self.plan[f"{destination}_tag"],
+                "commit_sha": self.plan[f"{destination}_sha"],
+                "rollback_target": self.plan[f"{original}_tag"],
+                "artifact_sha256": self.plan_sha,
+            }
+            replace(self.identity, json_bytes(payload), 0o644, scratch=self.state)
+        except Exception:
+            self.restore(record)
+            raise
+        # Journal removal is the durable commit point. Interrupted recovery is repeatable.
+        remove(self.journal)

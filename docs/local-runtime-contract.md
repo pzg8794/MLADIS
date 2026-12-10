@@ -14,6 +14,9 @@ This is the only normal local startup path.
 
 The opt-in [code-only rehearsal](qa/ops.release.code_only.md) never starts,
 stops, reloads, or changes this canonical runtime.
+The separately gated code-only promotion mode uses the verified existing
+Gunicorn master and leaves the tunnel and provisioning state alone. It is
+not approved for the canonical runtime by the isolated verification alone.
 
 ## Canonical URLs
 
