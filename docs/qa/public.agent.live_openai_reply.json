@@ -106,7 +106,7 @@
     "base_revision": "1cc167acab3ec2a51c4e352294bbc77a28c996e5",
     "implementation_revision": "ba73574ab20b4b3604cd42b38f794fcbd89f4c2b",
     "verification_date": "2026-12-09",
-    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "status": "SUPERSEDED_AFTER_REVIEW_HOLD",
     "policy": "An initial inquiry does not charge or authorize a payment, collect a deposit, or start checkout. MLADIS reviews availability and sends a complete quote. Any later payment or deposit authorization is separate under confirmed terms.",
     "paths": "Shared agent policy for provider instructions, workflow and response guide, setup/fallback, and read-time FAQ projection. Conflicting legacy text is filtered where the agent reads it; FAQs, templates and historical records are not rewritten.",
     "unchanged": "Inquiry and payment execution, checkout routes, auth, UI, config, schema, synthetic exclusion and provider provenance.",
@@ -128,8 +128,32 @@
       "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
     }
   },
+  "inquiry_guidance_regression_correction": {
+    "base_revision": "d918f7e87a9daa0c3a3e9f6ab60df81e63c69db8",
+    "implementation_revision": "a6bf5a410c6e36910e06c131ae7ed6e938a3ceb4",
+    "status": "LOCAL_PASS_AWAITING_EXACT_REVIEW",
+    "deployment": "HOLD",
+    "verification_date": "2026-12-09",
+    "scope": "Booking steps preserved; ordinary FAQ confidence checks retained; clear initial payment questions use policy mode, never fabricated FAQ or provider attribution; later and mixed questions retain normal processing. Contradictory clauses are filtered without dropping adjacent property facts or correct later-payment guidance.",
+    "tests": {
+      "focused": 52,
+      "standalone_sign_in": 9,
+      "full_bookings": 361,
+      "django_check": "PASS",
+      "migration_drift": "NONE",
+      "isolation": "Disposable SQLite, lake, static and media; mock provider, network/DNS blocked, no owner dotenv or Drive mirror."
+    },
+    "evidence": {
+      "provider": "google_drive",
+      "key": "public.agent.live_openai_reply-2026-12-09-guidance-regression-local-qa",
+      "receipt_key": "public.agent.live_openai_reply-2026-12-09-guidance-regression-local-receipt.json",
+      "sha256": "c4a8228d9379a921944c88264fb623909e120a155631effbbe22b627f4965e52",
+      "bytes": 1248,
+      "status": "HASH_LENGTH_AND_PERMISSIONS_VERIFIED"
+    }
+  },
   "state": {
     "system_operational_acceptance": "HOLD",
-    "next_action": "Viber exact-revision review of the local inquiry guidance correction only. No deployment or canary. Live provider behavior is still unverified."
+    "next_action": "Independent review of the superseding regression correction only. No deployment or live test. An initial-payment policy reply cannot verify a live provider response."
   }
 }
