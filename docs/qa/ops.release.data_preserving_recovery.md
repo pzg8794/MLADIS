@@ -190,3 +190,11 @@ or the strict graceful-stop margin. All 55 local tests passed.
 [Protected parser evidence](https://drive.google.com/file/d/1JvjgS_M-IawYXXFfTxCN6cwE7u9KYtEq/view)
 was read back with the existing named-user ACL. Production writer
 attribution, effective bindings and release remain HOLD.
+
+The [isolated Gunicorn 26.0.0 writer-drain rehearsal](https://github.com/pzg8794/MLADIS/blob/8a155cb457d03c9d683bcef64570605532e85ab7/docs/qa/ops.release.migration_capable.md#gunicorn-2600-writer-drain-isolated)
+passed at the loaded 90/45-second budgets: admitted work completed,
+new work stayed fenced, original workers exited cleanly, and
+reopening required explicit verification. [Protected evidence](https://drive.google.com/file/d/1-Ft6tmO-lRpt4att6Hp00walWm477eM0/view)
+matches the existing named-user binding. The Ubuntu runner matched
+the Gunicorn version only; it did not verify effective production
+bindings or complete writer attribution. No timer changes or release.
