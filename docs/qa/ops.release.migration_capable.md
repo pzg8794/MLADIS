@@ -688,3 +688,10 @@ Verified existing parent and matching named-user-only ACL. Only
 classified evidence was retained. No sudo, service or scheduler
 actions, production writes, provider calls, backup, migration,
 or deployment.
+
+Viber closeout: **read-only investigation accepted**. Viber checked
+the docs-only QA revision `1a4c1b6`, recovery index `813e299`,
+and exact protected Drive metadata. Production observations are
+worker-attested. Complete writer attribution remains blocked;
+effective production binding, actual fencing, fresh backup and
+release are still on hold. No operational action authorized.
