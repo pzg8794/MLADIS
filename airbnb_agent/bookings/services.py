@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlencode
 
+from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -1461,7 +1462,7 @@ class AdminAccessService:
     """Promotes known owner/admin emails after password or social login."""
 
     def apply_to_user(self, user):
-        if not user or not getattr(user, "email", ""):
+        if not user or not user.is_active or not CustomerAccountService.verified_account_email(user):
             return None
 
         access = AdminAccess.objects.filter(email__iexact=user.email, is_active=True).first()
@@ -1533,6 +1534,13 @@ class CustomerAccountService:
         return email
 
     @classmethod
+    def verified_account_email(cls, user):
+        email = cls._account_email(user)
+        if email and EmailAddress.objects.filter(user=user, email__iexact=email, verified=True).exists():
+            return email
+        return ""
+
+    @classmethod
     def _available_profile(cls, user, *, name, phone):
         existing = CustomerProfile.objects.filter(user=user).first()
         if existing:
@@ -1544,14 +1552,18 @@ class CustomerAccountService:
         if candidates.count() > 1:
             return None
         historical = candidates.first()
-        if historical:
+        if historical and cls.verified_account_email(user):
             linked = CustomerProfile.objects.filter(pk=historical.pk, user__isnull=True).update(user=user)
             if not linked:
                 return None
             historical.user = user
             return historical
         profile, _ = CustomerProfile.objects.get_or_create(
-            user=user, defaults={"email": email, "name": name, "phone": phone, "source": ContactSource.DIRECT},
+            user=user, defaults={
+                # A temporary own-account profile must not claim a historical address.
+                "email": "" if historical else email,
+                "name": name, "phone": phone, "source": ContactSource.DIRECT,
+            },
         )
         return profile
 
@@ -1579,7 +1591,7 @@ class CustomerAccountService:
     @classmethod
     def reservations(cls, user):
         owned = Q(user=user) | Q(user__isnull=True, customer_profile__user=user)
-        email = cls._account_email(user)
+        email = cls.verified_account_email(user)
         if email:
             owned |= Q(user__isnull=True, customer_profile__user__isnull=True, email__iexact=email)
         return BookingInquiry.objects.filter(owned)
@@ -1587,7 +1599,7 @@ class CustomerAccountService:
     @classmethod
     def invoices(cls, user):
         standalone = Q(inquiry__isnull=True, customer_profile__user=user)
-        email = cls._account_email(user)
+        email = cls.verified_account_email(user)
         if email:
             standalone |= Q(
                 inquiry__isnull=True, customer_profile__user__isnull=True, recipient_email__iexact=email,
@@ -1596,7 +1608,7 @@ class CustomerAccountService:
 
     @transaction.atomic
     def link_user(self, user, phone=""):
-        normalized_email = self._account_email(user)
+        normalized_email = self.verified_account_email(user)
         if not normalized_email:
             return None
 
@@ -1614,10 +1626,12 @@ class CustomerAccountService:
         if changed:
             profile.save(update_fields=[*changed, "updated_at"])
 
-        self.reservations(user).filter(user__isnull=True, email__iexact=normalized_email).update(
-            user=user,
-            customer_profile=profile,
+        history = self.reservations(user).filter(user__isnull=True, email__iexact=normalized_email)
+        history.filter(Q(customer_profile__isnull=True) | Q(customer_profile=profile)).update(
+            user=user, customer_profile=profile,
         )
+        # Preserve historical CRM/consent links when the account already has its own profile.
+        history.exclude(customer_profile=profile).update(user=user)
         self.invoices(user).filter(customer_profile__user__isnull=True, recipient_email__iexact=normalized_email).update(
             customer_profile=profile,
         )

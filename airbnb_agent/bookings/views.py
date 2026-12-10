@@ -800,12 +800,12 @@ class SignUpView(CreateView):
     success_url = reverse_lazy("bookings:dashboard")
 
     def form_valid(self, form):
-        from .services import AdminAccessService
+        from allauth.account.models import EmailAddress
 
         response = super().form_valid(form)
-        CustomerAccountService().link_user(self.object, phone=form.cleaned_data.get("phone", ""))
-        AdminAccessService().apply_to_user(self.object)
+        address = EmailAddress.objects.create(user=self.object, email=self.object.email, primary=True, verified=False)
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
+        address.send_confirmation(self.request, signup=True)
         return response
 
 

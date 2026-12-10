@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
@@ -8,20 +7,10 @@ from .repositories import WorkItemRepository
 
 
 class WorkboardAccessPolicy:
-    def __init__(self):
-        self.owner_emails = {email.lower() for email in getattr(settings, "MLADIS_WORKBOARD_OWNER_EMAILS", [])}
-        self.owner_usernames = {name.lower() for name in getattr(settings, "MLADIS_WORKBOARD_OWNER_USERNAMES", [])}
-
     def can_manage(self, user):
         if not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
             return False
-        # Any active staff member may access the workboard.
-        if getattr(user, "is_staff", False):
-            return True
-        # Fallback: configured owner emails / usernames also grant access.
-        email = (getattr(user, "email", "") or "").lower()
-        username = (getattr(user, "username", "") or "").lower()
-        return bool(email and email in self.owner_emails) or bool(username and username in self.owner_usernames)
+        return bool(getattr(user, "is_staff", False))
 
     def require_owner(self, user):
         if not self.can_manage(user):

@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -73,6 +74,8 @@ class InquiryCustomerIdentityTests(TestCase):
             check_in=self.today + timedelta(days=3), check_out=self.today + timedelta(days=4),
         )
         self.client.force_login(self.other)
+        self.assertEqual(self.summary()["reservations"], [])
+        EmailAddress.objects.create(user=self.other, email=self.other.email, verified=True, primary=True)
         self.assertEqual([r["id"] for r in self.summary()["reservations"]], [historical.pk])
         self.assertEqual(self.summary()["invoices"], [])
         self.assertEqual(self.client.get(reverse("bookings:reservation-detail", args=[own.pk])).status_code, 404)

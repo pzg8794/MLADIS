@@ -3988,7 +3988,8 @@ class AccountReservationTests(TestCase):
             404,
         )
 
-    def test_signup_reuses_existing_guest_profile_and_links_reservations(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_verified_registration_reuses_existing_profile_and_links_reservations(self):
         email = "future-guest@example.com"
         profile = CustomerProfile.objects.create(
             name="Future Guest",
@@ -4023,6 +4024,18 @@ class AccountReservationTests(TestCase):
         user = get_user_model().objects.get(username="future-guest")
         profile.refresh_from_db()
         reservation.refresh_from_db()
+        self.assertIsNone(profile.user_id)
+        self.assertIsNone(reservation.user_id)
+        self.assertEqual(self.client.get(reverse("bookings:account-summary-api")).json()["reservations"], [])
+        address = EmailAddress.objects.get(user=user)
+        self.assertFalse(address.verified)
+        confirmation = address.send_confirmation(signup=True)
+        result = self.client.post(reverse("account_confirm_email", args=[confirmation.key]))
+        self.assertIn(result.status_code, (200, 302))
+        address.refresh_from_db()
+        self.assertTrue(address.verified)
+        profile.refresh_from_db()
+        reservation.refresh_from_db()
         self.assertEqual(CustomerProfile.objects.filter(email__iexact=email).count(), 1)
         self.assertEqual(profile.user, user)
         self.assertEqual(reservation.user, user)
@@ -4054,12 +4067,15 @@ class AccountReservationTests(TestCase):
         self.assertEqual(profile.segment, ClientSegment.VIP)
         self.assertIn("Provisioned agent admin", output.getvalue())
 
-    def test_seeded_admin_email_gets_staff_access_after_signup(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_unknown_account_does_not_gain_privileges_without_verified_address(self):
+        admin_email = "staff-grant@example.com"
+        AdminAccess.objects.create(name="Fixture staff", email=admin_email)
         response = self.client.post(
             reverse("bookings:signup"),
             data={
                 "username": "piter-owner",
-                "email": "garciapiterz@gmail.com",
+                "email": admin_email,
                 "first_name": "Piter",
                 "last_name": "Garcia",
                 "phone": "631-575-4841",
@@ -4070,27 +4086,16 @@ class AccountReservationTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         user = get_user_model().objects.get(username="piter-owner")
-        self.assertTrue(AdminAccess.objects.filter(email="garciapiterz@gmail.com", is_active=True).exists())
-        self.assertTrue(user.is_staff)
-        self.assertTrue(user.is_superuser)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
 
-    def test_seeded_diana_admin_email_gets_staff_access_after_signup(self):
-        response = self.client.post(
-            reverse("bookings:signup"),
-            data={
-                "username": "diana-owner",
-                "email": "GarciaBDianaS@gmail.com",
-                "first_name": "Diana",
-                "last_name": "Garcia",
-                "phone": "555-0105",
-                "password1": "A-strong-pass-2026!",
-                "password2": "A-strong-pass-2026!",
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
-        user = get_user_model().objects.get(username="diana-owner")
-        self.assertTrue(AdminAccess.objects.filter(email="garciabdianas@gmail.com", is_active=True).exists())
+    def test_verified_authorized_account_can_receive_staff_grant_on_login(self):
+        email = "verified-staff@example.com"
+        AdminAccess.objects.create(name="Fixture staff", email=email)
+        user = get_user_model().objects.create_user("verified-staff", email=email)
+        EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
+        self.client.force_login(user)
+        user.refresh_from_db()
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
 

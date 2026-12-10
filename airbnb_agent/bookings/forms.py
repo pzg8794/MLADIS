@@ -313,6 +313,12 @@ class SignUpForm(UserCreationForm):
             field.widget.attrs.setdefault("class", "form-control")
             field.widget.attrs.setdefault("data-field", field_name)
 
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(_("Use another email or sign in to your existing account."))
+        return email
+
 
 class ReservationManageForm(forms.ModelForm):
     class Meta:

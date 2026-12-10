@@ -5,10 +5,10 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.models import SocialApp
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 
-from .models import CustomerProfile
 from .social_auth import is_provider_configured, sync_social_apps_from_env
 
 
@@ -22,28 +22,10 @@ def _apply_admin_access(user):
 
 
 class MLADISAccountAdapter(DefaultAccountAdapter):
-    def save_user(self, request, user, form, commit=True):
-        user = super().save_user(request, user, form, commit=commit)
-        _apply_admin_access(user)
-        self._sync_profile(user)
-        return user
-
     def should_send_confirmation_mail(self, request, email_address, signup):
         if email_address.email.endswith(f"@{GENERATED_SOCIAL_EMAIL_DOMAIN}"):
             return False
         return super().should_send_confirmation_mail(request, email_address, signup)
-
-    def _sync_profile(self, user):
-        if not user.email:
-            return
-        CustomerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "email": user.email,
-                "name": user.get_full_name() or user.username,
-            },
-        )
-
 
 class MLADISSocialAccountAdapter(DefaultSocialAccountAdapter):
     def get_app(self, request, provider, client_id=None):
@@ -85,14 +67,18 @@ class MLADISSocialAccountAdapter(DefaultSocialAccountAdapter):
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form=form)
         _apply_admin_access(user)
-        CustomerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "email": user.email,
-                "name": user.get_full_name() or user.username,
-            },
-        )
+        from .services import CustomerAccountService
+
+        CustomerAccountService().link_user(user)
         return user
+
+    def can_authenticate_by_email(self, login, email):
+        if not super().can_authenticate_by_email(login, email) or not self._is_provider_email_verified(login, email):
+            return False
+        owners = list(get_user_model().objects.filter(email__iexact=email, is_active=True)[:2])
+        if len(owners) != 1 or get_user_model().objects.filter(email__iexact=email).exclude(pk=owners[0].pk).exists():
+            return False
+        return EmailAddress.objects.filter(user=owners[0], email__iexact=email, verified=True).exists()
 
     def _sync_sociallogin_email(self, sociallogin, provider_email=""):
         user = getattr(sociallogin, "user", None)
@@ -136,19 +122,20 @@ class MLADISSocialAccountAdapter(DefaultSocialAccountAdapter):
             return False
 
         normalized_email = email.strip().lower()
-        for email_address in getattr(sociallogin, "email_addresses", []) or []:
-            if email_address.email.strip().lower() == normalized_email and email_address.verified:
-                return True
-
         extra_data = getattr(account, "extra_data", {}) or {}
-        provider = account.provider
-        trusted_flags = (
-            extra_data.get("email_verified"),
-            extra_data.get("verified_email"),
-            extra_data.get("verified"),
-        )
-        if provider in {"google", "github", "microsoft"}:
-            return any(self._provider_flag_is_true(flag) for flag in trusted_flags)
+        if account.provider == "google":
+            return (
+                (extra_data.get("email") or "").strip().lower() == normalized_email
+                and any(
+                    self._provider_flag_is_true(extra_data.get(flag))
+                    for flag in ("email_verified", "verified_email")
+                )
+            )
+        if account.provider == "github":
+            return any(
+                address.verified and address.email.strip().lower() == normalized_email
+                for address in getattr(sociallogin, "email_addresses", []) or []
+            )
         return False
 
     def _provider_flag_is_true(self, value):

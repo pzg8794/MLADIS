@@ -69,17 +69,17 @@ class WorkboardAccessPolicyTests(TestCase):
         u = self._user(is_staff=True)
         self.assertTrue(self._policy().can_manage(u))
 
-    def test_owner_email_can_manage(self):
+    def test_owner_email_alone_cannot_manage(self):
         u = self._user(email="owner@example.com")
-        self.assertTrue(self._policy().can_manage(u))
+        self.assertFalse(self._policy().can_manage(u))
 
-    def test_owner_email_is_case_insensitive(self):
+    def test_owner_email_case_does_not_grant_access(self):
         u = self._user(email="OWNER@EXAMPLE.COM")
-        self.assertTrue(self._policy().can_manage(u))
+        self.assertFalse(self._policy().can_manage(u))
 
-    def test_owner_username_can_manage(self):
+    def test_owner_username_alone_cannot_manage(self):
         u = self._user(username="the-owner")
-        self.assertTrue(self._policy().can_manage(u))
+        self.assertFalse(self._policy().can_manage(u))
 
     def test_non_staff_non_owner_cannot_manage(self):
         u = self._user(email="stranger@example.com", username="stranger")
