@@ -611,3 +611,45 @@ independently rerun. The more restrictive ad hoc sandbox blocked
 one disposable backup fixture; the standard 25-test code-only run
 passed with exact Django preflight enabled. No follow-up operational
 change or release authorized.
+
+## Gunicorn 26.0.0 Writer Drain (Isolated)
+
+Viber cleared only a version-matched writer-drain rehearsal after
+`06bc91c`. The [passing Linux run](https://github.com/pzg8794/MLADIS/actions/runs/48659682988)
+tested `265eb9a2f988d6ecd902d91d34584020a2fb91b4`. Runner: disposable Ubuntu
+24.04, systemd 255.4, Caddy 2.6.2, loopback-only network. The
+[official Gunicorn 26.0.0 wheel](https://pypi.org/project/gunicorn/26.0.0/#files)
+was checksum-verified before unpacking, and the actual service
+startup journal confirmed its version.
+
+- The accepted adapter verified the loaded `KillMode=mixed`,
+  SIGTERM, `1min 30s` stop budget and 45-second Gunicorn grace.
+- Admitted synthetic web and payment work finished normally. The
+  two original workers exited without force; a new POST received
+  the marked maintenance 503 without reaching the app. Unknown
+  writers were refused, and controller interruption retained the
+  same lease.
+- Missing, invalid and unreadable grants denied new work. Probe
+  outage did not qualify as positive fence proof. Reopening was
+  refused without authorization, correct journal/destination state
+  or healthy private readback, then succeeded with verified state.
+- Fixture services, processes, namespace, scratch and packages
+  were removed; no fixture timer or migration. Five local parser
+  tests and shell syntax passed. The branch-only CI trigger was
+  removed; its exact definition remains in the tested commit.
+
+Initial run `48659563909` stopped before fixture service startup
+because the version guard expected the console-script label from
+a Python-module invocation. Cleanup succeeded; the passing run
+independently checked the imported package and the startup journal.
+No adapter, deploy entrypoint, unit configuration or budget changed
+outside the fixture. This matches the Gunicorn version, not the
+production Debian/systemd combination or effective binds/argv.
+
+[Protected rehearsal evidence](https://drive.google.com/file/d/1-Ft6tmO-lRpt4att6Hp00walWm477eM0/view):
+`2608` bytes, SHA-256 `bbc781e65592ad036e88a1e34c3d8e6abc8bcdeb8d02fb100e949727a719c468`.
+Verified parent, checksum, size and matching named-user-only ACL.
+No production access, scheduler change, provisioning, provider
+call, live backup, migration or deployment. Effective live
+bindings and complete writer attribution remain unverified.
+Actual fencing (G7c), fresh backup (G10c), and release remain HOLD.
