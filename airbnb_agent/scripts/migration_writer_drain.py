@@ -332,8 +332,7 @@ class LinuxWriterDrain:
         with lock(self.journal.parent / "lock"), self.held():
             record = self.data()
             if (not authorized or record["lease"] != lease or record["phase"] not in {"verified", "opening"}
-                    or file_state(self.journal) is not None
-                    or verify_destination() != record["verification"]):
+                    or file_state(self.journal) is not None):
                 raise ReleaseError("explicit approval and destination readback without a pending journal required")
             if record["phase"] == "opening" and file_state(self.grant) == [digest(OPEN), 0o644]:
                 # The explicit publication already committed. Reconcile by readback,
@@ -351,6 +350,8 @@ class LinuxWriterDrain:
                 except BaseException:
                     replace(self.grant, json_bytes({"closed_for": lease}), 0o644)
                     raise
+            if verify_destination() != record["verification"]:
+                raise ReleaseError("destination readback does not match verified release")
             if record["phase"] == "verified":
                 self.check(lease, record)
                 record["phase"] = "opening"

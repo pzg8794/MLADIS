@@ -8,7 +8,7 @@ import subprocess
 import sys
 from unittest.mock import patch
 
-from code_only_transaction import file_state, json_bytes, replace
+from code_only_transaction import ReleaseError, file_state, json_bytes, replace
 from migration_operational_contract import OperationalManifest
 from migration_rehearsal_runtime import RehearsalRuntime
 from migration_release import MigrationReleaseRunner, ReleaseArtifacts
@@ -85,7 +85,7 @@ class Fixture:
         try:
             return run("curl", "--noproxy", "*", "-fsS", "--max-time", "2",
                        "http://127.0.0.1:18082/") == "fixture response"
-        except Exception:
+        except ReleaseError:
             return False
 
     def reopen(self, runner, lease, *, authorized=True):
@@ -189,6 +189,16 @@ def main(fixture, name, boundary):
     assert resumed.writer.data()["phase"] == "opening" and resumed.writer.data()["lease"] == lease
     assert fixture.control.ingress_is(200 if boundary == "after" else 503)
     refused(fixture.reopen, resumed, lease, authorized=False)
+    if boundary == "after":
+        def failed_readback():
+            raise ReleaseError("injected readback failure")
+
+        # A failed authorized reconciliation must close an already-published grant.
+        with patch.object(resumed, "destination", side_effect=failed_readback):
+            refused(fixture.reopen, resumed, lease, expected="injected readback failure")
+        assert fixture.control.ingress_is(503)
+        child("publication", 86)
+        assert fixture.control.ingress_is(200)
     with patch("migration_writer_drain.replace", wraps=replace) as writes:
         fixture.reopen(resumed, lease)
         publications = [call for call in writes.call_args_list if call.args[0] == resumed.writer.grant]
