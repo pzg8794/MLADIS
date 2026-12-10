@@ -9,8 +9,8 @@ from django.db import DEFAULT_DB_ALIAS, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import BookingCategory, BookingInquiry, BookingStatus, DepositStatus, SiteSettings
-from .services import BookingConfirmationService, BookingEmailService, StayAvailabilityService
+from .models import BookingCategory, BookingInquiry, BookingStatus, SiteSettings
+from .services import BookingConfirmationService, BookingEmailService, ReservationPaymentHoldService, StayAvailabilityService
 
 
 class ReviewedQuoteService:
@@ -53,7 +53,7 @@ class ReviewedQuoteService:
     def can_issue(cls, inquiry):
         return (
             inquiry.status in cls.ISSUE_STATES and not inquiry.is_admin_test
-            and not inquiry.reviewed_quote.get("checkout_started_at")
+            and inquiry.reviewed_quote.get("checkout_in_progress_until", "") <= timezone.now().isoformat()
         )
 
     @staticmethod
@@ -71,7 +71,7 @@ class ReviewedQuoteService:
 
     @classmethod
     @transaction.atomic
-    def issue(cls, inquiry, *, user, stay_cents, note, review_key):
+    def issue(cls, inquiry, *, user, stay_cents, note, review_key, request=None):
         if not (user.is_active and user.is_staff):
             raise ValidationError("Only staff can issue a quote.")
         inquiry = cls._locked(inquiry.pk)
@@ -85,10 +85,9 @@ class ReviewedQuoteService:
             raise ValidationError("A positive stay amount and configured deposit are required.")
         if any(not part.strip() for document in cls.terms(site).values() for part in document):
             raise ValidationError("Configure the property rules and deposit terms before sending.")
-        if inquiry.payment_holds.exclude(status__in=[DepositStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.FAILED]).exists() or (
-            inquiry.damage_deposits.exclude(status__in=[DepositStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.FAILED]).exists()
-        ):
-            raise ValidationError("This inquiry already has a checkout or payment record.")
+        payment = ReservationPaymentHoldService()
+        if not payment.retire_reviewed_checkout_for_requote(inquiry, request):
+            raise ValidationError("A checkout or authorization is still active or needs reconciliation. No new quote was issued.")
         inquiry.reviewed_quote = {
             "revision": uuid4().hex,
             "issued_at": timezone.now().isoformat(),
@@ -128,6 +127,26 @@ class ReviewedQuoteService:
     def terms_are_current(cls, inquiry, site):
         quote = inquiry.reviewed_quote
         return quote["terms"] == cls.terms(site) and quote["cancellation"] == cls.cancellation(inquiry)
+
+    @classmethod
+    def validate_authorization(cls, inquiry, *, allow_confirmed=False):
+        quote = inquiry.reviewed_quote
+        statuses = {BookingStatus.QUOTED, BookingStatus.CONFIRMED} if allow_confirmed else {BookingStatus.QUOTED}
+        if (not quote or inquiry.status not in statuses or inquiry.is_admin_test
+                or quote["stay"] != cls.stay(inquiry) or quote["email"] != inquiry.email):
+            raise ValidationError("This quote is no longer current.")
+        if not cls.terms_are_current(inquiry, SiteSettings.current()):
+            raise ValidationError("The terms changed. Contact MLADIS for an updated quote.")
+        if (inquiry.reservation_payment_cents != quote["stay_cents"]
+                or inquiry.deposit_cents != quote["deposit_cents"] or inquiry.currency != quote["currency"]):
+            raise ValidationError("The amounts changed. Contact MLADIS for an updated quote.")
+        if allow_confirmed and (
+            not quote.get("checkout_started_at") or not inquiry.required_documents_accepted
+            or inquiry.accepted_property_rules_version != quote["terms"]["rules"][1]
+            or inquiry.accepted_damage_terms_version != quote["terms"]["deposit"][1]
+        ):
+            raise ValidationError("The current quote terms have not been accepted.")
+        cls._check_stay(inquiry)
 
     @classmethod
     def send(cls, inquiry, request):
@@ -178,13 +197,10 @@ class ReviewedQuoteService:
             raise ValidationError("Open the current reviewed quote before starting checkout.")
         if request.POST.get("property_rules_accepted") != "1" or request.POST.get("damage_terms_accepted") != "1":
             raise ValidationError("Accept the reviewed quote, property rules and deposit terms before continuing.")
-        if not cls.terms_are_current(latest, SiteSettings.current()):
-            raise ValidationError("The terms changed. Contact MLADIS for an updated quote.")
-        if latest.reservation_payment_cents != quote["stay_cents"] or latest.deposit_cents != quote["deposit_cents"] or latest.currency != quote["currency"]:
-            raise ValidationError("The amounts changed. Contact MLADIS for an updated quote.")
-        cls._check_stay(latest)
-        if latest.payment_holds.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists() or (
-            latest.damage_deposits.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists()
+        cls.validate_authorization(latest)
+        authorized = ReservationPaymentHoldService.AUTHORIZED_STATES
+        if latest.payment_holds.filter(status__in=authorized).exists() or (
+            latest.damage_deposits.filter(status__in=authorized).exists()
         ):
             raise ValidationError("An authorization already exists. Check your reservation or contact MLADIS.")
         checkout_kind = "combined" if combined else "stay"

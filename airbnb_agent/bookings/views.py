@@ -1195,7 +1195,7 @@ class SendReviewedQuoteView(PrivateQuoteView):
             try:
                 inquiry = ReviewedQuoteService.issue(
                     inquiry, user=request.user, stay_cents=int(form.cleaned_data["stay_amount"] * 100),
-                    note=form.cleaned_data["note"], review_key=form.cleaned_data["review_key"],
+                    note=form.cleaned_data["note"], review_key=form.cleaned_data["review_key"], request=request,
                 )
             except ValidationError as error:
                 form.add_error(None, error)
@@ -1337,24 +1337,27 @@ class ReservationPaymentSuccessView(View):
         return redirect(reverse("bookings:home") + "#booking")
 
 
-class CombinedPaymentCheckoutView(View):
+class CombinedPaymentCheckoutView(PrivateQuoteView):
     def get(self, request, token):
         inquiry = get_object_or_404(
             BookingInquiry.objects.select_related("item"),
             payment_confirmation_token=token,
         )
-        checkout_url = (
-            inquiry.payment_holds.exclude(checkout_url="")
-            .order_by("-created_at")
-            .values_list("checkout_url", flat=True)
-            .first()
-            or ""
-        )
-        if (checkout_url.startswith("http") and "/payments/combined-checkout/" not in checkout_url
-                and (not inquiry.reviewed_quote or ReviewedQuoteService.can_view(request, inquiry))):
-            return redirect(checkout_url)
-        if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
-            return redirect("bookings:reviewed-quote", pk=inquiry.pk)
+        if inquiry.status not in {BookingStatus.CANCELED, BookingStatus.DECLINED}:
+            if not inquiry.reviewed_quote or ReviewedQuoteService.can_view(request, inquiry):
+                authorized = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+                if inquiry.payment_holds.filter(status__in=authorized).exists() and (
+                    inquiry.damage_deposits.filter(status__in=authorized).exists()
+                    or inquiry.reviewed_quote.get("checkout_kind") == "stay"
+                ):
+                    return redirect("bookings:payment-confirmation", token=token)
+            if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
+                try:
+                    ReviewedQuoteService.validate_authorization(inquiry)
+                except ValidationError:
+                    pass
+                else:
+                    return redirect("bookings:reviewed-quote", pk=inquiry.pk)
         messages.error(request, "There is no existing checkout to reopen. Use the reviewed quote or contact MLADIS.")
         return redirect(reverse("bookings:home") + "#booking")
 
@@ -1371,13 +1374,13 @@ class CombinedPaymentSuccessView(View):
         if session_id:
             try:
                 deposit, hold = service.finalize_combined_checkout_session(session_id, request=request)
-            except stripe.StripeError as error:
-                messages.error(request, f"Stripe could not finish the combined authorization: {error}")
+            except (stripe.StripeError, OperationalError):
+                messages.error(request, "Checkout could not finish. Try again or contact MLADIS.")
         elif setup_intent_id:
             try:
                 deposit, hold = service.finalize_combined_setup_intent(setup_intent_id, request=request)
-            except stripe.StripeError as error:
-                messages.error(request, f"Stripe could not finish the combined authorization: {error}")
+            except (stripe.StripeError, OperationalError):
+                messages.error(request, "Checkout could not finish. Try again or contact MLADIS.")
 
         record = hold or deposit
         if record and record.inquiry_id:
@@ -1539,7 +1542,16 @@ class StripeWebhookView(View):
             return HttpResponse(status=400)
 
         DamageDepositService().handle_event(event)
-        ReservationPaymentHoldService().handle_event(event)
+        try:
+            ReservationPaymentHoldService().handle_event(event)
+        except stripe.StripeError:
+            return HttpResponse(status=503)
+        except OperationalError as error:
+            from .services import BookingConfirmationService
+
+            if not BookingConfirmationService._is_sqlite_busy(error):
+                raise
+            return HttpResponse(status=503)
         DonationService().handle_event(event)
         return HttpResponse(status=200)
 

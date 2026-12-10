@@ -3,6 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
+import stripe
+
 from django.contrib.auth import get_user_model
 from django.core import mail, signing
 from django.test import Client, TestCase, override_settings
@@ -10,9 +12,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    BookableItem, BookingCategory, BookingInquiry, BookingStatus, DamageDeposit, ReservationPaymentHold, SiteSettings,
+    BookableItem, BookingCategory, BookingInquiry, BookingStatus, DamageDeposit, DepositStatus, ReservationPaymentHold,
+    SiteSettings,
 )
 from .reviewed_quotes import ReviewedQuoteService
+from .services import DamageDepositService, ReservationPaymentHoldService
 
 
 def issue_fixture_quote(inquiry, *, stay_cents=17825):
@@ -28,7 +32,10 @@ def open_fixture_quote(client, inquiry):
     return client.get(reverse("bookings:reviewed-quote-link", args=[token]), follow=True)
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEPOSIT_AMOUNT_CENTS=20000)
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEPOSIT_AMOUNT_CENTS=20000,
+    STRIPE_SECRET_KEY="sk_test_quote",
+)
 class ReviewedQuoteHandoffTests(TestCase):
     def setUp(self):
         self.stay = BookableItem.objects.create(
@@ -139,7 +146,6 @@ class ReviewedQuoteHandoffTests(TestCase):
         inquiry.refresh_from_db()
         self.assertIn("checkout_started_at", inquiry.reviewed_quote)
         self.assertTrue(inquiry.required_documents_accepted)
-        self.assertFalse(ReviewedQuoteService.can_issue(inquiry))
 
     @patch("bookings.reviewed_quotes.send_mail", side_effect=RuntimeError("fixture transport failed"))
     def test_email_failure_is_visible_and_quote_remains_available_to_retry(self, _send):
@@ -179,3 +185,164 @@ class ReviewedQuoteHandoffTests(TestCase):
         self.assertEqual(result.status_code, 409)
         self.assertIn("terms changed", result.json()["message"])
         self.assert_no_payment()
+
+    def create_checkout(self, inquiry, *, session_id="cs_test_lifecycle"):
+        open_fixture_quote(self.client, inquiry)
+        with patch("bookings.services.stripe.Customer.create", return_value=SimpleNamespace(id="cus_test_lifecycle")), patch(
+            "bookings.services.stripe.checkout.Session.create",
+            return_value=SimpleNamespace(id=session_id, url="https://checkout.stripe.test/lifecycle"),
+        ) as create:
+            response = self.client.post(self.checkout_url, self.checkout_data(inquiry), HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 201)
+        return create.call_args.kwargs["metadata"]
+
+    def test_old_checkout_link_does_not_reopen_stored_provider_url(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        self.create_checkout(inquiry)
+        retry = reverse("bookings:combined-payment-checkout", args=[inquiry.payment_confirmation_token])
+        self.assertRedirects(self.client.get(retry), self.quote_url, fetch_redirect_response=False)
+        for status in (BookingStatus.CANCELED, BookingStatus.DECLINED):
+            BookingInquiry.objects.filter(pk=inquiry.pk).update(status=status)
+            with self.subTest(status=status):
+                self.assertNotIn("checkout.stripe.test", self.client.get(retry)["Location"])
+                self.assertNotEqual(self.client.get(retry)["Location"], self.quote_url)
+
+    def test_expired_checkout_restarts_and_preserves_old_payment_records(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        self.create_checkout(inquiry)
+        with patch(
+            "bookings.services.stripe.checkout.Session.retrieve", return_value=SimpleNamespace(status="expired"),
+        ):
+            self.create_checkout(inquiry, session_id="cs_test_lifecycle_replacement")
+        for records in (inquiry.damage_deposits, inquiry.payment_holds):
+            self.assertEqual(records.get(stripe_checkout_session_id="cs_test_lifecycle").status, DepositStatus.CANCELED)
+            self.assertEqual(
+                records.get(stripe_checkout_session_id="cs_test_lifecycle_replacement").status, DepositStatus.CHECKOUT_CREATED,
+            )
+
+    def test_safe_staff_requote_rejects_open_session_and_accepts_expired_one(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        self.create_checkout(inquiry)
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=SimpleNamespace(status="open")):
+            result = self.send_quote()
+        self.assertContains(result, "still active or needs reconciliation", status_code=422)
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=SimpleNamespace(status="expired")):
+            self.assertContains(self.send_quote(), "Reviewed quote sent to the guest.")
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.payment_holds.get().status, DepositStatus.CANCELED)
+        self.assertEqual(self.client.get(self.quote_url).status_code, 404)
+
+    def test_interrupted_checkout_reuses_same_idempotency_key_and_open_session(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        open_fixture_quote(self.client, inquiry)
+        data = self.checkout_data(inquiry)
+        session = SimpleNamespace(id="cs_test_retry", status="open", url="https://checkout.stripe.test/retry")
+        with patch("bookings.services.stripe.Customer.create", return_value=SimpleNamespace(id="cus_test_retry")), patch(
+            "bookings.services.stripe.checkout.Session.create",
+            side_effect=[stripe.APIConnectionError("fixture interruption"), session],
+        ) as create, patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session):
+            for code in (400, 201, 201):
+                self.assertEqual(self.client.post(self.checkout_url, data, HTTP_ACCEPT="application/json").status_code, code)
+        self.assertEqual(create.call_count, 2)
+        requests = [call.kwargs for call in create.call_args_list]
+        self.assertEqual(requests[0], requests[1])
+        self.assertEqual(inquiry.damage_deposits.count(), 1)
+        self.assertEqual(inquiry.payment_holds.count(), 1)
+
+    def test_uncertain_or_completed_session_does_not_create_a_replacement(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        self.create_checkout(inquiry)
+        with patch("bookings.services.stripe.checkout.Session.retrieve", side_effect=[
+            stripe.APIConnectionError("fixture provider unavailable"), SimpleNamespace(status="complete"),
+        ]), patch("bookings.services.stripe.checkout.Session.create") as create:
+            for _ in range(2):
+                response = self.client.post(self.checkout_url, self.checkout_data(inquiry), HTTP_ACCEPT="application/json")
+                self.assertEqual(response.status_code, 400)
+        create.assert_not_called()
+        self.assertEqual(inquiry.payment_holds.count(), 1)
+        self.assertEqual(inquiry.damage_deposits.count(), 1)
+
+    def combined_fixture(self, inquiry):
+        metadata = self.create_checkout(inquiry)
+        session = SimpleNamespace(status="complete", setup_intent="seti_fixture", metadata=metadata)
+        setup = SimpleNamespace(
+            id="seti_fixture", status="succeeded", payment_method="pm_fixture", customer="cus_fixture", metadata=metadata,
+        )
+        return session, setup
+
+    def test_final_authorization_checks_inventory_for_callback_and_webhook(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        session, setup = self.combined_fixture(inquiry)
+        BookingInquiry.objects.create(
+            item=inquiry.item, check_in=inquiry.check_in, check_out=inquiry.check_out, guest_name="Other fixture",
+            email="other@example.com", status=BookingStatus.CONFIRMED,
+        )
+        event = {"type": "checkout.session.completed", "data": {"object": {
+            "id": "cs_test_lifecycle", "mode": "setup", "setup_intent": setup.id,
+        }}}
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session), patch(
+            "bookings.services.stripe.SetupIntent.retrieve", return_value=setup,
+        ), patch("bookings.services.stripe.PaymentIntent.create") as create:
+            self.assertIsNone(DamageDepositService().handle_event(event))
+            self.assertIsNone(ReservationPaymentHoldService().handle_event(event))
+            self.assertIsNone(DamageDepositService().sync_checkout_session("cs_test_lifecycle"))
+            self.assertIsNone(ReservationPaymentHoldService().sync_checkout_session("cs_test_lifecycle"))
+            self.assertEqual(
+                ReservationPaymentHoldService().finalize_combined_checkout_session("cs_test_lifecycle"), (None, None),
+            )
+        create.assert_not_called()
+        self.assertEqual(inquiry.damage_deposits.get().status, DepositStatus.CHECKOUT_CREATED)
+        self.assertEqual(inquiry.payment_holds.get().status, DepositStatus.CHECKOUT_CREATED)
+
+    def test_final_authorization_rechecks_terms_and_cancellation(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        session, setup = self.combined_fixture(inquiry)
+        site = SiteSettings.current()
+        original = site.damage_terms_body
+        site.damage_terms_body += " Revised fixture terms."
+        site.save(update_fields=["damage_terms_body"])
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session), patch(
+            "bookings.services.stripe.SetupIntent.retrieve", return_value=setup,
+        ), patch("bookings.services.stripe.PaymentIntent.create") as create:
+            service = ReservationPaymentHoldService()
+            self.assertEqual(service.finalize_combined_checkout_session("cs_test_lifecycle"), (None, None))
+            site.damage_terms_body = original
+            site.save(update_fields=["damage_terms_body"])
+            inquiry.cancel()
+            self.assertEqual(service.finalize_combined_checkout_session("cs_test_lifecycle"), (None, None))
+        create.assert_not_called()
+
+    def test_partial_authorization_resumes_without_duplicate_payment(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        session, setup = self.combined_fixture(inquiry)
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session), patch(
+            "bookings.services.stripe.SetupIntent.retrieve", return_value=setup,
+        ), patch("bookings.services.stripe.PaymentIntent.create", side_effect=[
+            SimpleNamespace(id="pi_test_deposit", status="requires_capture"),
+            stripe.APIConnectionError("fixture interruption"),
+            SimpleNamespace(id="pi_test_stay", status="requires_capture"),
+        ]) as create:
+            service = ReservationPaymentHoldService()
+            with self.assertRaises(stripe.APIConnectionError):
+                service.finalize_combined_checkout_session("cs_test_lifecycle")
+            self.assertEqual(inquiry.damage_deposits.get().status, DepositStatus.REQUIRES_CAPTURE)
+            deposit, hold = service.finalize_combined_setup_intent(setup.id)
+            self.assertEqual(deposit.stripe_payment_intent_id, "pi_test_deposit")
+            self.assertEqual(hold.stripe_payment_intent_id, "pi_test_stay")
+            service.finalize_combined_checkout_session("cs_test_lifecycle")
+        self.assertEqual(create.call_count, 3)
+        self.assertEqual(create.call_args_list[1].kwargs["idempotency_key"], create.call_args_list[2].kwargs["idempotency_key"])
+
+    def test_pending_deposit_is_not_treated_as_authorized(self):
+        inquiry = issue_fixture_quote(self.inquiry)
+        session, setup = self.combined_fixture(inquiry)
+        with patch("bookings.services.stripe.checkout.Session.retrieve", return_value=session), patch(
+            "bookings.services.stripe.SetupIntent.retrieve", return_value=setup,
+        ), patch("bookings.services.stripe.PaymentIntent.create", return_value=SimpleNamespace(
+            id="pi_test_pending", status="processing",
+        )) as create:
+            with self.assertRaises(stripe.StripeError):
+                ReservationPaymentHoldService().finalize_combined_checkout_session("cs_test_lifecycle")
+        self.assertEqual(create.call_count, 1)
+        self.assertEqual(inquiry.damage_deposits.get().status, DepositStatus.CHECKOUT_CREATED)
+        self.assertEqual(inquiry.payment_holds.get().stripe_payment_intent_id, "")
