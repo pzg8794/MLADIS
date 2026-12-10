@@ -4037,7 +4037,8 @@ class AccountReservationTests(TestCase):
         profile.refresh_from_db()
         reservation.refresh_from_db()
         self.assertEqual(CustomerProfile.objects.filter(email__iexact=email).count(), 1)
-        self.assertEqual(profile.user, user)
+        self.assertIsNone(profile.user_id)
+        self.assertEqual(CustomerProfile.objects.get(user=user).phone, "202-555-0186")
         self.assertEqual(reservation.user, user)
         self.assertEqual(reservation.customer_profile, profile)
 
@@ -4098,6 +4099,28 @@ class AccountReservationTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    @patch("allauth.account.models.EmailAddress.send_confirmation", side_effect=OSError("fixture mail failure"))
+    def test_registration_retains_own_phone_and_can_recover_from_mail_failure(self, send):
+        email = "registration-fixture@example.com"
+        historical = CustomerProfile.objects.create(
+            email=email, phone="202-555-0101", marketing_consent_status=MarketingConsentStatus.OPTED_OUT,
+        )
+        with self.assertLogs("bookings.views", level="WARNING"):
+            result = self.client.post(reverse("bookings:signup"), {
+                "username": "registration-fixture", "email": email, "phone": "202-555-0120",
+                "password1": "Fixture-password-2026!", "password2": "Fixture-password-2026!",
+            })
+        self.assertRedirects(result, reverse("account_email"), fetch_redirect_response=False)
+        send.assert_called_once()
+        user = get_user_model().objects.get(username="registration-fixture")
+        self.assertEqual(CustomerProfile.objects.get(user=user).phone, "202-555-0120")
+        self.assertFalse(EmailAddress.objects.get(user=user).verified)
+        historical.refresh_from_db()
+        self.assertIsNone(historical.user_id)
+        self.assertEqual(historical.phone, "202-555-0101")
+        self.assertEqual(historical.marketing_consent_status, MarketingConsentStatus.OPTED_OUT)
 
     @override_settings(SOCIAL_AUTH_HIDDEN_UNCONFIGURED_PROVIDERS=[])
     def test_login_page_renders_social_account_options(self):
@@ -4465,6 +4488,46 @@ class SocialAccountAdapterTests(TestCase):
         self.assertEqual(sociallogin.user.pk, existing_user.pk)
         self.assertTrue(sociallogin.email_addresses[0].verified)
         self.assertEqual(sociallogin._did_authenticate_by_email, "garciabdianas@gmail.com")
+
+    def test_email_association_requires_matching_proof_and_unique_local_owner(self):
+        email = "social-proof@example.com"
+        user = get_user_model().objects.create_user("social-proof", email=email)
+        request = self.factory.get("/oauth/google/login/callback/")
+        sociallogin = SocialLogin(
+            user=get_user_model()(),
+            account=SocialAccount(provider="google", uid="synthetic-subject", extra_data={"email": email, "email_verified": True}),
+            provider=GoogleProvider(request, app=SocialApp(provider="google")),
+        )
+        adapter = MLADISSocialAccountAdapter()
+        adapter.populate_user(request, sociallogin, {"email": email})
+        self.assertFalse(adapter.can_authenticate_by_email(sociallogin, email))
+        EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
+        self.assertTrue(adapter.can_authenticate_by_email(sociallogin, email))
+        sociallogin.account.extra_data["email_verified"] = False
+        self.assertFalse(adapter.can_authenticate_by_email(sociallogin, email))
+        sociallogin.account.extra_data.update(email_verified=True, email="changed@example.com")
+        self.assertFalse(adapter.can_authenticate_by_email(sociallogin, email))
+        sociallogin.account.extra_data["email"] = email
+        get_user_model().objects.create_user("synthetic-duplicate", email=email.upper())
+        self.assertFalse(adapter.can_authenticate_by_email(sociallogin, email))
+        self.assertFalse(SocialAccount.objects.exists())
+
+    def test_linked_provider_subject_remains_associated_when_email_changes(self):
+        user = get_user_model().objects.create_user("linked-fixture", email="linked@example.com")
+        SocialAccount.objects.create(user=user, provider="google", uid="linked-subject-fixture")
+        request = self.factory.get("/oauth/google/login/callback/")
+        sociallogin = SocialLogin(
+            user=get_user_model()(),
+            account=SocialAccount(provider="google", uid="linked-subject-fixture", extra_data={"email": "changed@example.com"}),
+            provider=GoogleProvider(request, app=SocialApp(provider="google")),
+        )
+        MLADISSocialAccountAdapter().populate_user(request, sociallogin, {"email": "changed@example.com"})
+        sociallogin.lookup()
+        self.assertEqual(sociallogin.user.pk, user.pk)
+        self.assertIsNone(sociallogin._did_authenticate_by_email)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "linked@example.com")
+        self.assertFalse(user.is_staff)
 
     def test_social_signup_generates_safe_username_for_new_google_user(self):
         request = self.factory.get("/oauth/google/login/callback/")

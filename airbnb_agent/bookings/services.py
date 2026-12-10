@@ -1540,6 +1540,14 @@ class CustomerAccountService:
             return email
         return ""
 
+    @staticmethod
+    def save_signup_contact(user, phone):
+        phone = (phone or "").strip()
+        if phone:
+            CustomerProfile.objects.get_or_create(
+                user=user, defaults={"name": user.get_full_name() or user.username, "phone": phone},
+            )
+
     @classmethod
     def _available_profile(cls, user, *, name, phone):
         existing = CustomerProfile.objects.filter(user=user).first()

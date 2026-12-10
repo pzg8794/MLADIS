@@ -1,6 +1,8 @@
 import csv
 import json
+import logging
 from datetime import date, timedelta
+from smtplib import SMTPException
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -90,6 +92,7 @@ ops_staff_required = user_passes_test(
     lambda user: user.is_active and user.is_staff,
     login_url=reverse_lazy("bookings:login"),
 )
+logger = logging.getLogger(__name__)
 
 
 def _build_openai_client(api_key):
@@ -804,8 +807,17 @@ class SignUpView(CreateView):
 
         response = super().form_valid(form)
         address = EmailAddress.objects.create(user=self.object, email=self.object.email, primary=True, verified=False)
+        CustomerAccountService.save_signup_contact(self.object, form.cleaned_data.get("phone", ""))
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
-        address.send_confirmation(self.request, signup=True)
+        try:
+            address.send_confirmation(self.request, signup=True)
+        except (SMTPException, OSError):
+            logger.warning("Signup verification email delivery failed.")
+            messages.warning(
+                self.request,
+                "Your account was created, but we couldn't send your verification email. You can request another one.",
+            )
+            return redirect("account_email")
         return response
 
 
