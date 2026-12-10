@@ -159,3 +159,11 @@ systemd; the migration regression suite passed 21/21.
 records actual fail-closed admission, retained lease and guarded reopen.
 No serving-entrypoint integration, production access, scheduler changes
 or deployment. G7c actual production fencing and G10c remain HOLD.
+
+The [complete isolated runner matrix](https://github.com/pzg8794/MLADIS/actions/runs/48625296610)
+passed at `f04b2c39d404f6c15617a832323d44610a464920`. It used the concrete Linux
+writer adapter with the full 0033-to-0034 transaction, original lease
+and journal, approved fallback, and guarded publication recovery.
+[Protected runner evidence](https://drive.google.com/file/d/1JaqSgJum1CrDKXSYepyYGRybT-cOTd1Z/view)
+was verified under the existing recovery folder. No production access,
+scheduler changes, or deployment; production gates remain HOLD.
