@@ -151,3 +151,11 @@ The [protected Linux evidence](https://drive.google.com/file/d/10xj_Xd9oL-h8Ec06
 records closure, finish of admitted work, retained fencing, verified
 reopening, and cleanup. No timers, release changes or production access.
 This does not close G7c actual writer fencing or G10c release-time backup.
+
+The [concrete writer adapter Linux run](https://github.com/pzg8794/MLADIS/actions/runs/48612522669)
+passed at `a60bbf8446e24caf0bd61f1a7c1e915aa63de2ac` with real Caddy, Gunicorn and
+systemd; the migration regression suite passed 21/21.
+[Protected evidence](https://drive.google.com/file/d/127tQP8cwbzz96fURlvYS_8iVMvwfGE_8/view)
+records actual fail-closed admission, retained lease and guarded reopen.
+No serving-entrypoint integration, production access, scheduler changes
+or deployment. G7c actual production fencing and G10c remain HOLD.
