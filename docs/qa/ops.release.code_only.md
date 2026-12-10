@@ -218,6 +218,13 @@ back through the same promotion gate. The recipe suppresses macOS metadata
 sidecars when archiving. Actual backups and receipts in either running
 environment remain separately gated; no deployment was performed.
 
+Compatibility revision: `ebf976cb197be0e01b402f7023a82198afbbe43d`. All 23 isolated tests
+passed with no skips, including the exact app payload, pinned transport
+command fixture, and disposable backup/receipt verification.
+Protected evidence key: `ops.release.code_only-2026-12-10-runtime-compatibility.json`.
+Provider readback matched `5fcea3bd15b1cb642ca538091fff1108b4bbeec35ddd11a5552482dff76a32dc` (993 bytes),
+the feature folder and named-user-only access.
+
 ```bash
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   python3 -B airbnb_agent/scripts/test_code_only_release.py
