@@ -880,3 +880,51 @@ the native capture fixture, ledger and protected Drive metadata. Viber
 accepted the offline comparison, the unresolved provider cause, and the
 existing readiness hold. Local test execution and cleanup remain
 worker-attested. No retry or new execution was authorized.
+
+## Native HTTPS Retry: WSS Authority Verified for Observed Session
+
+**AUTHORITY VERIFIED for this observed test session only.** Viber cleared
+one native HTTPS metadata retry on unchanged application
+`e07114776f8f84d54a32bda3e8046355f8b55084`. The pinned Stripe CLI 1.56.2
+[native authorizer](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripeauth/client.go#L67-L105)
+and [native requester](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripe/client.go#L145-L196)
+issued one POST to `api.stripe.com:443/v1/stripecli/sessions`. HTTP 200
+returned this sanitized authority:
+
+- Scheme: `wss`
+- Host: `stripecli-ws-nw.stripe.com`
+- Port: `443`
+
+The public [Stripe Dashboard login](https://dashboard.stripe.com/login)
+HTTPS Content-Security-Policy independently listed the exact host.
+The API TLS identity and the provider-supplied authority are established.
+The WSS peer certificate, destination stability, and subscription scope
+are **not tested**: the returned host was never dialed, and the checklist
+does not treat this observed host as a permanent mapping.
+
+Before credential loading, ten offline controls passed per run on three
+runs, covering native request/parity, test-key-only input, one exchange,
+redirect denial, pinned peer and TLS hostname/chain rejection, and
+sanitized success/error output. macOS denied new IPv4/IPv6 sockets in
+the Go worker and allowed an inherited fixture stream. For the authorized
+request a clean supervisor handed it one socket pinned to a public
+address resolved for the exact API hostname; the Go worker independently
+matched the socket peer and verified TLS before sending the native POST.
+One transport round trip and one TLS dial were recorded, without a proxy,
+automatic retry, forwarding URL or telemetry path. The earlier HTTP 400
+cause remains unresolved; this success does not isolate a causal header.
+
+The disabled readiness checklist above is superseded **only for evidence
+of this session's authority**. Do not copy it into a broker config or
+authorize a provider-capable build or connection without a separate GO.
+No signing secret, session ID, complete WSS URL, path or query was retained.
+The tagged offline fixture, runtime and broker were not modified.
+Active readiness, same-session binding, signed delivery, checkout and
+release stay on **HOLD**. No WSS connection, subscription, events,
+transactions, production access or deployment.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-native-https-authority-2026-12-11.json`.
+Readback verified the exact parent, five matching named-user grants,
+1,779 bytes and SHA-256
+`a504a8b2c682039e2629266114cd58c14fdd6569684bde4cdc6aa79d71fa2771`.
