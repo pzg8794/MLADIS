@@ -438,3 +438,48 @@ above are unchanged. The acknowledgment does not verify delivery to the
 other review thread or authorize production access, release publication, or
 deployment. Live preflight is pending; Stripe remains on HOLD pending the
 support response. No rehearsal rerun or evidence replacement was needed.
+
+## Incremental SDLC Continuation — Booking CTA CSS
+
+Piter directed restoration of the established small-change cycle:
+**work → review → test → deploy → repeat**. Viber's earlier indefinite
+release hold for this accepted CSS correction is superseded by a conditional
+technical GO to finish this single release through the existing code-only
+procedure. This does not authorize a batch release or bypass any runtime gate.
+
+Active object: `public.booking.accessibility`.
+Reviewed app: `5f858fd40e6ad176574f69e7097d427302067b50`.
+Expected serving baseline and rollback: `release/2026.12.11-1`,
+`1e8cfadb1fd614d58d9de9c211ba25b788962d79`.
+Accepted tooling: `cf7da1e102ca0d36d5366004920302d2c2a72ab2`;
+retain the accepted 27-test rehearsal and five recovery scenarios.
+
+Continue as one delivery task, not a sequence of requests for Viber approval:
+
+1. Use the documented existing access lane to verify the current serving
+   baseline, exact CSS-only payload, unchanged JS/image dependencies and
+   collected manifest. If the baseline has changed, stop this release and
+   reconcile the exact delta before proceeding.
+2. Prepare the single reviewed release manifest/tag and exact rollback ref
+   using the existing release contract. Verify a qualifying private runtime
+   backup and receipt at activation, refreshing if necessary.
+3. With the existing release authorization and preflight gates satisfied,
+   activate only the accepted CSS correction using the documented code-only
+   entrypoint. Do not include other pending application changes, migrations,
+   Stripe work, or new infrastructure. Do not request another routine Viber
+   GO between successful steps.
+4. Verify live identity, exact served CSS and unchanged JS, public and
+   loopback health, booking CTA contrast and keyboard focus at desktop,
+   tablet and mobile sizes. Preserve sanitized screenshots and technical
+   assertions in the existing Git/Drive records. If activation or functional
+   smoke fails, use the existing recovery/rollback procedure and verify
+   restoration; report the actual blocker.
+5. Record the outcome in the existing feature ledger. Only after this
+   release is verified (or safely rolled back with a concrete blocker),
+   advance to the next independently scoped improvement from the current
+   stable baseline. Do not accumulate unrelated fixes into one deployment.
+
+Stripe support remains a separate dependency and does not block this
+release. All historical evidence and prior scope-specific restrictions
+remain preserved. This entry is a delivery instruction, not evidence that
+a live preflight, backup, tag publication or deployment has occurred.
