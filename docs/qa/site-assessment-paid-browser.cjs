@@ -65,6 +65,7 @@ async function draft(guest, label, slug, dates) {
   for (const [key,value] of Object.entries({guest_name:'Fixture '+label,email,phone:'2025550114',check_in:dates[0],check_out:dates[1],guests:'2'})) {
     await inquiry.locator('[name='+key+']').fill(value);
   }
+  await inquiry.getByText(/no conflict appears in MLADIS records/i).waitFor();
   const submit = inquiry.getByRole('button',{name:'Send request'});
   const invalid = await inquiry.evaluate(f=>[...f.querySelectorAll(':invalid')].map(field=>[field.name,field.validationMessage]));
   assert.deepEqual(invalid,[],JSON.stringify(invalid));
