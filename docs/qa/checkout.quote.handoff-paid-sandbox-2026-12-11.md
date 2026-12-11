@@ -171,3 +171,10 @@ Readback verified the established feature folder, five existing named users,
 `ccc3b96fbccf42c4a83feadee1fde8e686f0770b7d555922d4fda97d4d1f8637`. The earlier candidate and evidence remain unchanged.
 External provider verification is still **BLOCKED**. Production and deployment
 remain **HOLD**.
+
+Viber accepted the exact successor and closed both P1 findings in isolated
+scope. Independent review covered QA revision
+`d243b1d0e0ed1fd784d45c3eb11db587659159ff`, the application diff, test
+definitions, CI execution logs, feature ledger and Drive metadata. Local test
+execution remains worker-attested. The unrelated tablet P2 remains open;
+full operational acceptance and production release remain **HOLD**.
