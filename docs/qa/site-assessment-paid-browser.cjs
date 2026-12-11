@@ -52,8 +52,8 @@ async function draft(guest, label, slug, dates) {
   const data = {username:'quote-'+label, email, first_name:'Fixture', last_name:label, password1:secret, password2:secret};
   for (const [key, value] of Object.entries(data)) await form.locator('[name='+key+']').fill(value);
   await Promise.all([guest.waitForURL('**/accounts/'),form.getByRole('button',{name:'Create account'}).click()]);
-  await guest.goto(origin+'/stays/'+slug+'/');
-  await guest.waitForResponse(r=>r.url()===origin+'/api/account/summary/' && r.ok()).catch(()=>null);
+  await Promise.all([guest.waitForResponse(r=>r.url()===origin+'/api/account/summary/' && r.ok()),
+    guest.goto(origin+'/stays/'+slug+'/')]);
   const consent = guest.getByRole('button',{name:'Necessary only'});
   if (await consent.isVisible()) await consent.click();
   const inquiry = guest.locator('#booking form.public-booking-form');
@@ -158,7 +158,7 @@ async function verifyStaff(page, ref, label) {
   for (const [area,title] of [['reservations','Reservations Workspace'],['payments','Payments & Transactions'],['deposits','Deposits & Holds']]) {
     await run(label+'.staff.'+area,async()=>{
       await page.goto(origin+'/ops/'+area+'/?search='+encodeURIComponent(ref));
-      await page.getByRole('heading',{name:title}).waitFor();
+      await page.getByRole('heading',{name:title,exact:false}).first().waitFor();
       if (area==='reservations') await page.getByPlaceholder(/search by guest name/i).fill('Fixture '+label);
       if (area==='payments') await page.getByRole('textbox',{name:/search/i}).first().fill('Fixture '+label);
       if (area==='deposits') await page.getByRole('textbox',{name:'Search deposits'}).fill('Fixture '+label);
@@ -166,6 +166,10 @@ async function verifyStaff(page, ref, label) {
       await row.first().waitFor();
       const text = await row.first().innerText();
       report.staff[label+':'+area] = text;
+      if (area==='reservations') {
+        await row.first().click();
+        await page.locator('.ops-res-v4-detail').waitFor();
+      }
       if (area==='payments') assert.match(text,/317\.25/);
       if (area==='deposits') assert.match(text,/200\.00/);
       await visual(page,label+'-staff-'+area);
@@ -174,7 +178,7 @@ async function verifyStaff(page, ref, label) {
   }
 }
 (async()=>{
-  browser=await chromium.launch();
+  browser=await chromium.launch(process.env.MLADIS_CHROMIUM ? {executablePath:process.env.MLADIS_CHROMIUM} : {});
   try {
     const staff=await setup(1440,1000);
     await login(staff,'qa-admin','/ops/reservations/');
