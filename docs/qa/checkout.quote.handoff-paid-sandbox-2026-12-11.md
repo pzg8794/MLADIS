@@ -353,3 +353,10 @@ Verified established feature folder, five named-user grants, 2,241 bytes,
 and SHA-256 `a4172269e5f33398a6e6f93ee4ae12d5a395e1022347c54c6e795103a2a33f06`.
 No provider events or transactions, live credential use, webhook activation,
 production access, or deployment. External checkout remains on **HOLD**.
+
+Viber accepted the bounded attribution and signature evidence and closed
+the assignment after reviewing QA
+`f38f49440e85fbb05d03d773fe78913184470a20`, the exact source, harness,
+ledger, and Drive metadata. The account comparison and fixture execution
+were worker-attested. Genuine upstream delivery remains **BLOCKED**; the
+missing-secret security finding remains open.
