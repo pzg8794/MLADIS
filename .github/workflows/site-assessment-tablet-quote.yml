@@ -22,8 +22,10 @@ jobs:
           node-version: "22"
       - name: Install dependencies and extract exact quote layout revision
         run: |
-          app=48edd3b3be64e7906f1e6f7c45ee37e60720ad0e
-          test "$(git rev-parse origin/review/guest-receipt-state)" = "$app"
+          app=4dedaa7c5206906746e9a0f4cdcca8eefcc20850
+          test "$(git rev-parse origin/review/guest-receipt-state)" = 48edd3b3be64e7906f1e6f7c45ee37e60720ad0e
+          test "$(git rev-parse origin/review/tablet-quote-layout)" = "$app"
+          test "$(git rev-parse "$app^")" = 48edd3b3be64e7906f1e6f7c45ee37e60720ad0e
           mkdir -p "$RUNNER_TEMP/paid-fixture"
           git archive "$app" airbnb_agent | tar -x -C "$RUNNER_TEMP/paid-fixture"
           pip install -r "$RUNNER_TEMP/paid-fixture/airbnb_agent/requirements.txt"
