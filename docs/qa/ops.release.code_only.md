@@ -483,3 +483,30 @@ Stripe support remains a separate dependency and does not block this
 release. All historical evidence and prior scope-specific restrictions
 remain preserved. This entry is a delivery instruction, not evidence that
 a live preflight, backup, tag publication or deployment has occurred.
+
+### Production Result
+
+**Verified stable baseline: `release/2026.12.11-2` at `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.**
+Activated using exact tooling `cf7da1e102ca0d36d5366004920302d2c2a72ab2` at
+13:04:24 UTC on 2026-12-11. The annotated release tag object is
+`2ca30062862ca2dee638e0cc916ca9ae8dd2b30c`. Its manifest-only child preserves the reviewed
+application, and the runner changed only the compiled CSS bundle and its
+collected static mapping. Rollback remains `release/2026.12.11-1`.
+
+The private pre-deployment backup was bound to the rollback release,
+captured at 13:03:53 UTC, and verified for media and SQLite integrity.
+Both archive and receipt were mode `0600` and remain on the VM.
+MLADIS and Caddy stayed active after activation with no pending journal.
+Origin and public HTTPS passed health and served `app.c0c6550e48d5.css`
+with SHA-256 `b5ec5cee7ed1fbb09f7c6aeeb2f11336f108a9f591f94084332c4142b58fc45a`. The existing
+`app.54e70f04e2f3.js` matched its prior hash and the rollback CSS remains
+on disk.
+
+The public home and G-101 passed all six desktop/tablet/mobile browser
+checks. Text contrast was 5.36:1 with a visible focus indicator and
+working keyboard activation; no axe violations, uncaught browser errors,
+overflow, or inquiry/payment submissions. This is targeted QA.
+
+Protected QA evidence: `public.booking.accessibility-release-2026.12.11-2-live-qa.zip`, 4912684 bytes, SHA-256
+`3400a88ab54cc19b687939f713cfec4b7f95ef2c7a5f88be728f3bbf40961885`, verified with the same five named grants.
+No accepted rehearsal was repeated. Stripe remains on HOLD.
