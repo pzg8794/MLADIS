@@ -307,3 +307,10 @@ Protected Drive evidence key: `checkout.paypal.authorization-0bf62e7-terminal-st
 Verified established feature folder, five named-user grants, 332,797 bytes,
 and SHA-256 `3636804f8c692319cafe2b065996aa66b689d77c6fc6558006f3b61bd5ee2735`.
 Both external provider tests and production release remain on **HOLD**.
+
+Viber accepted exact successor `0bf62e7123abacbeb4d76dd8e6461873ff43aef9` and
+closed the P1 in isolated scope. Independent review covered the two source
+diffs, test definitions, both CI attempts, ledger and protected Drive
+metadata for QA `c3698e883b4c802b674147f792495d715f5e34a9`. Local tests were
+worker-attested. Provider-side reconciliation during an authorization race
+is unverified; neither provider nor production was cleared.
