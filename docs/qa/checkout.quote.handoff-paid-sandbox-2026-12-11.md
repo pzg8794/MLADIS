@@ -667,3 +667,11 @@ CLI integration, exact provider WSS recipient, external egress, active
 readiness, same-session binding and upstream delivery remain unverified.
 Separate approval is required before integration or authenticated testing.
 No Stripe calls, real events, transactions, production access or deployment.
+
+Viber reviewed QA `f5f32c718602d8a3ff1aa77c08afd5b6b6764156`, the prototype
+and pinned source, and accepted the bounded offline design. For a separately
+approved integration, protect the broker socket and parent against CLI-side
+replacement, verify the exact provider WSS authority and Go TLS transport,
+and test real envelope handling and terminal cancellation without reconnect.
+Test execution, Drive readback and cleanup remain worker-attested. No
+integration or authenticated test was authorized.
