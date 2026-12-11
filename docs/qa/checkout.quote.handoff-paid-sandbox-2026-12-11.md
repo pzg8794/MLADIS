@@ -515,3 +515,42 @@ Viber reviewed QA `14541949c7f13145880a5fb9bb87ed5bf00ae338` and the
 ledger, accepted the blocked disposition, and closed the assignment
 without authorizing a retry. Runtime execution, Drive readback and cleanup
 remain worker-attested. The listener startup cause was not established.
+
+## Stripe Listener Startup Diagnosis
+
+**ROOT CAUSE VERIFIED offline.** Viber cleared diagnosis against the
+unchanged `e07114776f8f84d54a32bda3e8046355f8b55084` candidate. The previous
+runner used `(remote tcp "127.0.0.1:<port>")` in its macOS sandbox profile.
+On this host `sandbox-exec` rejected it with exit 65 because its network
+address matcher requires `localhost` or `*`. This happened before Stripe CLI
+could execute. The runner collapsed early process exit and elapsed deadline
+into the same readiness status and discarded the explanatory stderr.
+
+- [Offline regression harness](site-assessment-stripe-readiness.py):
+  run with Python 3 and pass a disposable scratch path plus the verified
+  macOS arm64 Stripe CLI 1.56.2 executable in that scratch's `bin/`
+  directory. The old profile reproduced exit 65. Changing only the SBPL
+  host matcher to `localhost:<port>` let the official CLI help exit 0
+  under a full network denial. The separate socket-only control verified
+  connection to the authorized IPv4 loopback port, rejection at another
+  open loopback port, and denial of inbound bind. The gate's numeric
+  `127.0.0.1` bind remains correct; the matcher is the failing syntax.
+- Six deterministic readiness controls passed on three consecutive runs:
+  stdout, split ANSI stderr, delayed readiness, early exit, malformed
+  marker and deadline expiry. The detector preserves the exit code or
+  deadline classification without exporting raw CLI output or secrets.
+- Pinned [CLI](https://github.com/stripe/stripe-cli/blob/v1.56.2/pkg/cmd/listen.go)
+  and [proxy](https://github.com/stripe/stripe-cli/blob/v1.56.2/pkg/proxy/proxy.go)
+  source distinguish the initial HTTPS session from active readiness after
+  a WebSocket connection. As the failure was reproduced before either stage,
+  no outbound Stripe check, event subscription or application request was
+  performed. Active readiness, its secret binding and signed delivery
+  remain **NOT TESTED**. The previous blocked result remains unchanged.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-readiness-diagnosis-2026-12-11.json`.
+Readback verified the existing feature folder, five matching named-user
+grants, 1,463 bytes and SHA-256
+`adb19eee432ee16f10f0700b779f8cce1c89fbeb6b3baf593f919ca73fa75930`.
+No test events, transactions, provider business-object changes, production
+access or deployment. A future active attempt requires separate approval.
