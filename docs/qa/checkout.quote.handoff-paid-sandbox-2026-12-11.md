@@ -821,3 +821,56 @@ and disabled checklist, independently verified the protected Drive
 metadata, and accepted the blocked result. Offline and HTTPS execution
 and cleanup remain worker-attested. Assignment closed without retry or
 active execution authorization.
+
+## Offline Diagnosis of the Session HTTP 400
+
+**REQUEST DIFFERENCES VERIFIED; PROVIDER CAUSE UNRESOLVED.** Viber cleared
+offline comparison only for unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084` and Stripe CLI 1.56.2 commit
+`762069895e072ffb6bdb6a5fc88de8b1ab7b3d16`. The original HTTP 400 body
+was not read or retained. The prior request was reconstructed from its
+task implementation using synthetic placeholders, not a saved wire log.
+
+| Area | Prior discovery vs. native CLI for a plain test key |
+| --- | --- |
+| Method and body | Match: POST to `api.stripe.com/v1/stripecli/sessions`, form encoding, and identical single-feature form bytes with the same device name: `device_name` and `websocket_features[]=webhooks`. The native authorizer repeats the array key for multiple features. With no forwarding, no optional forwarding or filter form fields were sent. |
+| Credential handling | Match for the plain API-key path: Bearer authentication, no explicit Stripe account context or livemode header. Native OAK credentials additionally set `Stripe-Context` and `Stripe-Livemode`; this is a different credential path, not missing fields for a plain key. No real credentials were inspected or substituted. |
+| API version | Different: discovery supplied `Stripe-Version: 2019-03-14`; native session authorizer supplies no lock to that version. The constant exists elsewhere in the CLI but is not attached to this request. |
+| Client identification | Different: native Go requester sets `User-Agent` and `X-Stripe-Client-User-Agent`; the hand-built request omitted both. |
+| Compression and transport | Native sets `Accept-Encoding: identity`; prior discovery omitted it. Discovery pinned one public address, verified the API hostname over TLS, and disabled proxy, redirects and retries. The stock Go client is proxy-aware, and the listen command does not set its explicit no-follow option. These are source findings, not evidence of an infrastructure failure. |
+
+The [native authorizer](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripeauth/client.go#L67-L123)
+and [requester](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripe/client.go#L145-L196)
+were exercised unchanged by the
+[sanitized capture fixture](site-assessment-stripe-session-capture_test.go).
+It ran in a macOS child allowed to connect only to a task-owned Unix
+socket, with no Stripe networking, keychain, proxy or real key.
+Three runs passed with five local requests each: secret-only success,
+secret-only typed 400 with no retry, synthetic OAK 400, non-JSON 400,
+and native array form repetition. The race-detector run passed. The
+native authorizer normally attaches the error body and parsed code to
+its error object; the fixture emits only assertions, not that body.
+The fixture response does not model Stripe acceptance or a provider
+rejection reason.
+
+Reproduce by copying the fixture to `pkg/stripeauth/` in disposable
+pinned CLI source, using Go 1.27.3 and previously staged upstream
+dependencies. Give build home, caches and `TMPDIR` task-owned paths,
+and disable dependency egress during tests with `GOPROXY=off`,
+`GOSUMDB=off`, `GOTOOLCHAIN=local` and `GOENV=off`. Run
+`go test -mod=readonly -run '^TestMLADISSessionCapture$' -count=3 ./pkg/stripeauth`
+and the same test with `-race -count=1` (`CGO_ENABLED=1` for race).
+
+**Disposition:** Version selection, client identification or endpoint
+validation could explain the rejection, but none is proven. The form
+encoding and absent OAK context are not demonstrated mismatches on the
+plain key path. Do not alter or substitute credentials, assume dropping
+the version header is a fix, or relax the previous safety controls.
+Exact WSS authority remains unverified; no retry, WSS connection, active
+binding, event, production access or deploy.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-http400-offline-diagnosis-2026-12-11.json`.
+Readback verified exact parent, five matching named-user grants, 1,851 bytes
+and SHA-256
+`24a70ae7988e6fd17108c6bea8650e2a6e5f18126065f7f9e0463120715f43c0`.
