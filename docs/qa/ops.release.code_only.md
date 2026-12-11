@@ -355,3 +355,35 @@ Readback: 2838 bytes; SHA-256
 feature folder and its same five named users were verified, with no broader
 grants. The archive and operative receipt remain only on the VM; only
 sanitized evidence was mirrored to Drive. Stripe remains on HOLD.
+
+## Sign-Out Release: Production Activation
+
+2026-12-11 11:51:06 UTC. Owner GO and Viber technical GO applied to
+`release/2026.12.11-1` at `1e8cfadb1fd614d58d9de9c211ba25b788962d79`.
+The existing pinned VM code-only entrypoint completed from the exact
+reviewed tooling checkout `9accdd204cd8e07ac89dbc4608ea1071f3d62e6f`.
+The verified Release 11 backup was 365 seconds old on recheck and
+qualified again inside the release runner; no refresh was needed.
+
+VM identity agrees with Git and identifies `release/2026.12.09-11` as
+rollback. Caddy and MLADIS are active, and no recovery journal is pending.
+Loopback and public HTTPS home, health and HTML-referenced JS all returned
+HTTP 200. The actual filename is `app.54e70f04e2f3.js` (the earlier
+manifest/evidence spelling had an extra trailing `c`). Both serving paths
+returned the verified candidate SHA-256
+`0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca`.
+The Release 11 fingerprint remains on disk.
+
+Real browser sign-out passed at 1440, 834 and 390 px. Each run logged in
+with a synthetic non-staff account, clicked the CSRF-backed logout, saw
+302 to home, verified the original SQLite session was gone, and observed
+sign-in with the return path on revisiting the account. No uncaught JS
+errors or horizontal overflow. All temporary QA accounts and their active
+sessions were removed. No local runtime change, migration, provider work,
+booking or payment; Stripe stays on HOLD.
+
+Protected QA evidence key: `account.authentication.logout-release-2026.12.11-1-live-qa.zip`.
+Readback: 1065616 bytes and SHA-256
+`ba93987125d75c9d6eb2686f5c47789fe5b951622d3f2aefab81e82fe00730f2`.
+Contains sanitized results and one signed-out screenshot per viewport.
+The backup and operative receipt remain only on the VM.
