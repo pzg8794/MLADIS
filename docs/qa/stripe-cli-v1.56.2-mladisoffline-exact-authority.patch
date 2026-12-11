@@ -1,0 +1,296 @@
+diff --git a/internal/mladisguard/fixture.go b/internal/mladisguard/fixture.go
+index 2d9e28c..8dd253c 100644
+--- a/internal/mladisguard/fixture.go
++++ b/internal/mladisguard/fixture.go
+@@ -11,6 +11,7 @@ import (
+ 	"net"
+ 	"net/netip"
+ 	"net/url"
++	"strings"
+ 	"time"
+ 
+ 	log "github.com/sirupsen/logrus"
+@@ -21,10 +22,34 @@ import (
+ )
+ 
+ const (
+-	apiAuthority = "api.fixture.invalid:443"
+-	wsAuthority  = "stream.fixture.invalid:443"
++	apiHost      = stripe.MLADISFixtureAPIHost
++	wsHost       = "stripecli-ws-nw.stripe.com"
++	apiAuthority = apiHost + ":443"
++	wsAuthority  = wsHost + ":443"
+ )
+ 
++type endpoint string
++
++const (
++	apiEndpoint endpoint = "api"
++	wsEndpoint  endpoint = "wss"
++)
++
++func (e endpoint) host() string {
++	switch e {
++	case apiEndpoint:
++		return apiHost
++	case wsEndpoint:
++		return wsHost
++	default:
++		return ""
++	}
++}
++
++func (e endpoint) allows(authority string) bool {
++	return e.host() != "" && authority == e.host()+":443"
++}
++
+ var errDenied = errors.New("fixture transport denied")
+ 
+ type target struct {
+@@ -37,22 +62,22 @@ type broker struct {
+ 	api, stream target
+ }
+ 
+-func (b broker) connect(ctx context.Context, authority string) (*tls.Conn, error) {
+-	var dest target
+-	var name string
+-	switch authority {
+-	case apiAuthority:
+-		dest, name = b.api, "api.fixture.invalid"
+-	case wsAuthority:
+-		dest, name = b.stream, "stream.fixture.invalid"
+-	default:
++func (b broker) connect(ctx context.Context, e endpoint, authority string) (*tls.Conn, error) {
++	if !e.allows(authority) {
+ 		return nil, errDenied
+ 	}
++	var dest target
++	switch e {
++	case apiEndpoint:
++		dest = b.api
++	case wsEndpoint:
++		dest = b.stream
++	}
+ 	if !dest.addr.Addr().IsLoopback() || dest.addr.Port() == 0 || dest.roots == nil {
+ 		return nil, errDenied
+ 	}
+ 	dialer := tls.Dialer{Config: &tls.Config{
+-		ServerName: name, RootCAs: dest.roots, MinVersion: tls.VersionTLS12,
++		ServerName: e.host(), RootCAs: dest.roots, MinVersion: tls.VersionTLS12,
+ 	}}
+ 	conn, err := dialer.DialContext(ctx, "tcp", dest.addr.String())
+ 	if err != nil {
+@@ -77,7 +102,8 @@ func (b broker) serve(ctx context.Context, client net.Conn) {
+ 	if err != nil {
+ 		return
+ 	}
+-	upstream, err := b.connect(ctx, string(line[:len(line)-1]))
++	role, authority, _ := strings.Cut(string(line[:len(line)-1]), " ")
++	upstream, err := b.connect(ctx, endpoint(role), authority)
+ 	if err != nil {
+ 		_, _ = io.WriteString(client, "deny\n")
+ 		return
+@@ -100,8 +126,8 @@ func (b broker) serve(ctx context.Context, client net.Conn) {
+ 	<-done
+ }
+ 
+-func dialBroker(ctx context.Context, path, authority, expected string) (net.Conn, error) {
+-	if authority != expected {
++func dialBroker(ctx context.Context, path, authority string, e endpoint) (net.Conn, error) {
++	if !e.allows(authority) {
+ 		return nil, errDenied
+ 	}
+ 	conn, err := (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "unix", path)
+@@ -111,7 +137,7 @@ func dialBroker(ctx context.Context, path, authority, expected string) (net.Conn
+ 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+ 	defer stop()
+ 	_ = conn.SetDeadline(time.Now().Add(4 * time.Second))
+-	if _, err := io.WriteString(conn, authority+"\n"); err != nil {
++	if _, err := io.WriteString(conn, string(e)+" "+authority+"\n"); err != nil {
+ 		_ = conn.Close()
+ 		return nil, errDenied
+ 	}
+@@ -133,7 +159,7 @@ func dialBroker(ctx context.Context, path, authority, expected string) (net.Conn
+ // dialer with two fixture identities. There is no provider-capable mode.
+ func Run(ctx context.Context, socket string, ready func()) error {
+ 	client := stripe.NewMLADISFixtureClient(func(ctx context.Context, _, addr string) (net.Conn, error) {
+-		return dialBroker(ctx, socket, addr, apiAuthority)
++		return dialBroker(ctx, socket, addr, apiEndpoint)
+ 	})
+ 	quiet := &log.Logger{Out: io.Discard}
+ 	auth := stripeauth.NewClient(client, &stripeauth.Config{Log: quiet})
+@@ -152,7 +178,7 @@ func Run(ctx context.Context, socket string, ready func()) error {
+ 	wsClient := websocket.NewClient(u.String(), session.WebSocketID, session.WebSocketAuthorizedFeature,
+ 		&websocket.Config{Log: quiet, Dialer: websocket.MLADISFixtureDialer(
+ 			func(ctx context.Context, _, addr string) (net.Conn, error) {
+-				return dialBroker(ctx, socket, addr, wsAuthority)
++				return dialBroker(ctx, socket, addr, wsEndpoint)
+ 			},
+ 		)})
+ 	return wsClient.RunMLADISFixtureReadiness(ctx, ready)
+diff --git a/internal/mladisguard/fixture_test.go b/internal/mladisguard/fixture_test.go
+index f9c5aa2..c3c8670 100644
+--- a/internal/mladisguard/fixture_test.go
++++ b/internal/mladisguard/fixture_test.go
+@@ -135,7 +135,7 @@ func sessionReply(t *testing.T, authRequests *atomic.Int32, wsURL string) http.H
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		authRequests.Add(1)
+ 		if r.Method != http.MethodPost || r.URL.Path != "/v1/stripecli/sessions" ||
+-			r.TLS == nil || r.TLS.ServerName != "api.fixture.invalid" ||
++			r.TLS == nil || r.TLS.ServerName != apiHost || r.Host != apiAuthority ||
+ 			r.Header.Get("Authorization") != "" {
+ 			t.Error("fixture HTTPS request escaped its identity or sent credentials")
+ 		}
+@@ -152,7 +152,7 @@ func wireFixture(t *testing.T, kind string, sockets, dataBack, pongs *atomic.Int
+ 	t.Helper()
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		sockets.Add(1)
+-		if r.TLS == nil || r.TLS.ServerName != "stream.fixture.invalid" ||
++		if r.TLS == nil || r.TLS.ServerName != wsHost || r.Host != wsAuthority ||
+ 			r.Header.Get("Websocket-Id") != "fixture-session" ||
+ 			r.URL.RawQuery != "websocket_feature=webhooks" || r.URL.Path != "/listen" {
+ 			t.Error("fixture WSS handshake lost expected session or SNI")
+@@ -231,10 +231,12 @@ func TestOfflineGuardWire(t *testing.T) {
+ 	for _, kind := range []string{"snapshot", "thin", "malformed", "binary", "fragment", "oversize", "close", "cancel", "cancel-race"} {
+ 		t.Run(kind, func(t *testing.T) {
+ 			var auth, sockets, dataBack, pongs atomic.Int32
+-			_, ap := fixtureTLS(t, "api.fixture.invalid", sessionReply(t, &auth, "wss://"+wsAuthority+"/listen"))
+-			_, stream := fixtureTLS(t, "stream.fixture.invalid", wireFixture(t, kind, &sockets, &dataBack, &pongs))
++			_, ap := fixtureTLS(t, apiHost, sessionReply(t, &auth, "wss://"+wsAuthority+"/listen"))
++			_, stream := fixtureTLS(t, wsHost, wireFixture(t, kind, &sockets, &dataBack, &pongs))
+ 			path := privateBroker(t, broker{api: ap, stream: stream})
+ 			child := sandboxed(t, path, readinessBinary(t), path)
++			proxy := "http://127.0.0.1:1"
++			child.Env = append(child.Env, "HTTPS_PROXY="+proxy, "HTTP_PROXY="+proxy, "ALL_PROXY="+proxy)
+ 			var out []byte
+ 			var err error
+ 			if kind == "cancel" || kind == "cancel-race" {
+@@ -273,15 +275,26 @@ func TestOfflineGuardWire(t *testing.T) {
+ }
+ 
+ func TestOfflineGuardDeniedTransport(t *testing.T) {
+-	for _, kind := range []string{"wrong-name", "untrusted", "unknown-wss", "plaintext-ws", "redirect"} {
++	for _, kind := range []string{
++		"wrong-name", "untrusted", "wrong-wss-name", "untrusted-wss", "unknown-wss",
++		"wss-lookalike", "wss-port", "wss-role-swap", "plaintext-ws", "redirect", "wss-redirect",
++	} {
+ 		t.Run(kind, func(t *testing.T) {
+-			var auth atomic.Int32
+-			name, route := "api.fixture.invalid", "wss://"+wsAuthority+"/listen"
++			var auth, upgrades atomic.Int32
++			name, streamName, route := apiHost, wsHost, "wss://"+wsAuthority+"/listen"
+ 			switch kind {
+ 			case "wrong-name":
+ 				name = "different.fixture.invalid"
++			case "wrong-wss-name":
++				streamName = "different.fixture.invalid"
+ 			case "unknown-wss":
+-				route = "wss://unapproved.fixture.invalid:443/listen"
++				route = "wss://stripecli-ws.stripe.com:443/listen"
++			case "wss-lookalike":
++				route = "wss://" + wsHost + ".fixture.invalid:443/listen"
++			case "wss-port":
++				route = "wss://" + wsHost + ":444/listen"
++			case "wss-role-swap":
++				route = "wss://" + apiAuthority + "/listen"
+ 			case "plaintext-ws":
+ 				route = "ws://" + wsAuthority + "/listen"
+ 			}
+@@ -289,14 +302,21 @@ func TestOfflineGuardDeniedTransport(t *testing.T) {
+ 			if kind == "redirect" {
+ 				handler = func(w http.ResponseWriter, r *http.Request) {
+ 					auth.Add(1)
+-					http.Redirect(w, r, "https://api.fixture.invalid:443/retry", http.StatusTemporaryRedirect)
++					http.Redirect(w, r, "https://"+apiAuthority+"/retry", http.StatusTemporaryRedirect)
+ 				}
+ 			}
+ 			_, ap := fixtureTLS(t, name, handler)
+ 			if kind == "untrusted" {
+ 				ap.roots = x509.NewCertPool()
+ 			}
+-			path := privateBroker(t, broker{api: ap})
++			_, stream := fixtureTLS(t, streamName, func(w http.ResponseWriter, r *http.Request) {
++				upgrades.Add(1)
++				http.Redirect(w, r, "https://"+apiAuthority+"/retry", http.StatusTemporaryRedirect)
++			})
++			if kind == "untrusted-wss" {
++				stream.roots = x509.NewCertPool()
++			}
++			path := privateBroker(t, broker{api: ap, stream: stream})
+ 			child := sandboxed(t, path, readinessBinary(t), path)
+ 			out, err := child.CombinedOutput()
+ 			var exit *exec.ExitError
+@@ -310,6 +330,41 @@ func TestOfflineGuardDeniedTransport(t *testing.T) {
+ 			if got := auth.Load(); got != want {
+ 				t.Fatalf("unexpected requests: %d", got)
+ 			}
++			wantUpgrades := int32(0)
++			if kind == "wss-redirect" {
++				wantUpgrades = 1
++			}
++			if got := upgrades.Load(); got != wantUpgrades {
++				t.Fatalf("unexpected upgrade requests: %d", got)
++			}
++		})
++	}
++}
++
++func TestOfflineGuardBrokerRejectsAuthority(t *testing.T) {
++	noHTTP := func(http.ResponseWriter, *http.Request) { t.Error("unexpected HTTP request") }
++	_, ap := fixtureTLS(t, apiHost, noHTTP)
++	_, stream := fixtureTLS(t, wsHost, noHTTP)
++	path := privateBroker(t, broker{api: ap, stream: stream})
++	for _, request := range []string{
++		"api " + wsAuthority, "wss " + apiAuthority, "unknown " + wsAuthority,
++		"wss *.stripe.com:443", "wss " + wsHost + ".fixture.invalid:443",
++		"wss " + wsHost + ":444", "wss " + wsHost, "wss  " + wsAuthority,
++		"wss " + wsAuthority + " extra", wsAuthority,
++	} {
++		t.Run(request, func(t *testing.T) {
++			conn, err := net.DialTimeout("unix", path, time.Second)
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer conn.Close()
++			_ = conn.SetDeadline(time.Now().Add(time.Second))
++			_, _ = fmt.Fprintln(conn, request)
++			var reply [5]byte
++			n, err := io.ReadFull(conn, reply[:])
++			if err != nil || string(reply[:n]) != "deny\n" {
++				t.Fatalf("broker did not reject request: %q %v", reply[:n], err)
++			}
+ 		})
+ 	}
+ }
+@@ -343,7 +398,7 @@ func TestSandboxProbe(t *testing.T) {
+ 	}
+ 	defer conn.Close()
+ 	_ = conn.SetDeadline(time.Now().Add(time.Second))
+-	_, _ = fmt.Fprintln(conn, "api.fixture.invalid.evil.invalid:443")
++	_, _ = fmt.Fprintln(conn, "api "+apiHost+".fixture.invalid:443")
+ 	var reply [5]byte
+ 	if _, err := io.ReadFull(conn, reply[:]); err != nil || string(reply[:]) != "deny\n" {
+ 		t.Fatal("broker accepted an unapproved authority")
+diff --git a/pkg/stripe/client.go b/pkg/stripe/client.go
+index 738e5d8..3594646 100644
+--- a/pkg/stripe/client.go
++++ b/pkg/stripe/client.go
+@@ -143,6 +143,9 @@ type RequestPerformer interface {
+ 	PerformRequest(ctx context.Context, method, path string, params string, configure func(*http.Request) error) (*http.Response, error)
+ }
+ 
++// MLADISFixtureAPIHost is the synthetic TLS identity for the offline client.
++const MLADISFixtureAPIHost = "api.stripe.com"
++
+ // NewMLADISFixtureClient uses a broker-verified TLS stream, never the default
+ // dialer, environment proxy or redirect handling. No credentials are loaded.
+ func NewMLADISFixtureClient(dialTLS func(context.Context, string, string) (net.Conn, error)) *Client {
+@@ -150,7 +153,7 @@ func NewMLADISFixtureClient(dialTLS func(context.Context, string, string) (net.C
+ 		dialTLS = denyFixtureDial
+ 	}
+ 	return &Client{
+-		BaseURL: &url.URL{Scheme: "https", Host: "api.fixture.invalid:443"},
++		BaseURL: &url.URL{Scheme: "https", Host: MLADISFixtureAPIHost + ":443"},
+ 		httpClient: &http.Client{
+ 			Transport: &http.Transport{
+ 				DialContext:       denyFixtureDial,

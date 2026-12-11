@@ -934,3 +934,44 @@ ledger and independently verified protected Drive metadata. Viber accepted
 the authority for the observed session only. HTTPS execution, public
 policy corroboration, offline tests and cleanup remain worker-attested.
 No broker activation or further execution was authorized.
+
+## Offline Zero-Event Broker: Exact Observed WSS Authority
+
+**OFFLINE VERIFIED.** Viber cleared the exact authority as a synthetic
+TLS identity only for unchanged application
+`e07114776f8f84d54a32bda3e8046355f8b55084`. On pinned CLI source
+`762069895e072ffb6bdb6a5fc88de8b1ab7b3d16`, apply the
+[unchanged fixture patch](stripe-cli-v1.56.2-mladisoffline.patch), then
+`git apply --check` and `git apply` the separate
+[exact-authority delta](stripe-cli-v1.56.2-mladisoffline-exact-authority.patch).
+Use the offline build and test commands in the earlier integration section.
+
+- The requester and Unix broker check the exact role and authority:
+  `api` to `api.stripe.com:443` and `wss` to
+  `stripecli-ws-nw.stripe.com:443`. The broker connects only to the
+  numeric loopback targets supplied by the harness. Each uses a synthetic
+  TLS root and verifies its own hostname. The WSS path `/listen` is
+  fixture-only, not provider routing information.
+- Loopback tests assert both HTTP Host and TLS SNI. They reject alternate
+  authorities, lookalikes, wildcards, port changes, role swaps, invalid
+  TLS trust or hostname, and redirects, with no proxy fallback. The
+  existing socket confinement and zero-budget pre-ACK guard still pass
+  their wire cases, including terminal close, no data reply and no reconnect.
+- Three offline runs passed: 105 broker, 51 WebSocket, 381 Stripe
+  requester, and 27 Stripe auth test/subtest pass records, with no failures
+  or skips. The broker race run passed. A clean exact upstream archive with
+  both patches rebuilt a byte-identical Go 1.27.3 darwin/arm64 binary.
+
+Delta SHA-256:
+`d02a704d9fa13e6cae42e204d65bc84b52a952885ac647b7fd5a5788a3f0313e`.
+Fixture binary SHA-256:
+`b253f26b5e166d7ef84693bf5bbdb14a4a503c95edfc248fedc83a4d98f08082`.
+
+Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-offline-exact-authority-2026-12-11.json`.
+Verified the exact parent, five matching named-user grants, 2,366 bytes,
+and SHA-256 `57e8b20657769bc09c30ac2c950bb89ab71a52c59a9c23aa0edb12f08dac8b5a`.
+
+Actual provider listener readiness, same-session binding and signed delivery
+remain **HOLD**. The observed authority is not a permanent provider mapping.
+No provider DNS, Stripe calls, credentials, provider events, transactions,
+production access or deployment occurred. No application code changed.
