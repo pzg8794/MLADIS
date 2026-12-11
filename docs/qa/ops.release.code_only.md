@@ -387,3 +387,45 @@ Readback: 1065616 bytes and SHA-256
 `ba93987125d75c9d6eb2686f5c47789fe5b951622d3f2aefab81e82fe00730f2`.
 Contains sanitized results and one signed-out screenshot per viewport.
 The backup and operative receipt remain only on the VM.
+
+## Exact Frontend Profile: Booking CTA CSS
+
+2026-12-11. **Isolated rehearsal PASS; release GO pending.** This tooling
+extension supports `public.booking.accessibility` at
+`5f858fd40e6ad176574f69e7097d427302067b50` over
+`release/2026.12.11-1` at `1e8cfadb1fd614d58d9de9c211ba25b788962d79`.
+Tooling implementation: `cf7da1e102ca0d36d5366004920302d2c2a72ab2`.
+The application candidate is unchanged. The existing sign-out profile
+and the Python-only lane remain constrained to their existing contracts.
+
+The existing controller selects `booking-css-5f858fd` only for that
+exact reviewed/rollback pair. The preflight checks the one compiled CSS
+delta, the unchanged JS, the existing collected image and corresponding
+manifest mappings. The adapter substitutes only the known Django
+rewrite for `stay-6br.581af208b2c5.jpg` before fingerprinting the CSS.
+It journals the old and new manifest bytes and adds only the new CSS
+fingerprint to collected static. It does not run collectstatic against a
+serving runtime. The unchanged sign-out JS and exact CSS URLs and served
+bytes must both match after activation and recovery. No arbitrary URLs,
+CSS dependencies or profiles are accepted by this extension.
+
+| Isolated verification | Result |
+| --- | --- |
+| Real Django collectstatic reference | Exact files and bytes matched: `app.9fa9a8f2d1d5.css` to `app.c0c6550e48d5.css` |
+| Django/WhiteNoise and Gunicorn HTTP | Forward served candidate CSS with unchanged `app.54e70f04e2f3.js`; explicit rollback restored baseline CSS and manifest, removed only the candidate fingerprint |
+| Interruption recovery | 4 forward SIGKILL points recovered to baseline; 1 interrupted rollback recovered to the verified target before retry restored baseline |
+| Rejections and preservation | Wrong reviewed input, stale workers, collected collision, changed image and unexpected compressed target rejected; protected SQLite bytes/row, media, dotenv and pre-existing collected files preserved |
+| Code-only regression | 4 frontend tests (including 2 existing sign-out tests) and all 23 existing release tests passed; no skips in the successful runs |
+
+The frontend rehearsal used local Git remotes and TCP loopback 8179 only.
+The 23-test backend rerun denied network access and enabled
+`MLADIS_TEST_EXACT_PAYLOAD=1`. The initial combined invocation's strict
+macOS write filter rejected Bash's temporary here-document during the
+existing backup test; the backend-only rerun passed without a code change.
+No production contact, VM backup, release tag/manifest, deploy or Stripe
+activity. Live runtime preflight and release authorization remain separate.
+
+Protected evidence key: `ops.release.code_only-5f858fd-css-rehearsal-2026-12-11.json`.
+Verified 4821 bytes and SHA-256
+`c23858cc20968b5611798eabd2ace4da42e4e2d7d647ff85caf6a66480df17fe`, in the
+existing `ops.release.code_only` folder with the same five named users.
