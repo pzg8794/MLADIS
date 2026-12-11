@@ -178,3 +178,42 @@ scope. Independent review covered QA revision
 definitions, CI execution logs, feature ledger and Drive metadata. Local test
 execution remains worker-attested. The unrelated tablet P2 remains open;
 full operational acceptance and production release remain **HOLD**.
+
+## P2 Tablet Quote Layout Recheck
+
+Feature ID: `checkout.quote.tablet_layout`. Viber authorized a layout-only
+successor from `48edd3b3be64e7906f1e6f7c45ee37e60720ad0e`. Candidate
+`4dedaa7c5206906746e9a0f4cdcca8eefcc20850` is on `review/tablet-quote-layout`.
+The accepted P1 branch is unchanged.
+
+The guest quote form fit the tablet viewport. Its shared footer did not:
+the footer's flex navigation did not wrap above the existing 720px breakpoint,
+and its final link extended to x=850 in an 834px viewport, with terms closed
+or open. The quote page now opts into footer link wrapping. No overflow is
+hidden, and no policy, quote, consent, payment or receipt behavior changed.
+
+The existing Chromium sandbox checks document width and descendant bounds,
+opens every quote disclosure by keyboard, checks the visibility and bounds
+of both consent checkboxes and the checkout button, then completes the
+existing synthetic journeys. Exact measurements (viewport -> document):
+
+| Viewport | Before | After |
+| --- | --- | --- |
+| Desktop | 1440 -> 1440 | 1440 -> 1440 |
+| Tablet | 834 -> 850 | 834 -> 834 |
+| Mobile | 390 -> 390 | 390 -> 390 |
+
+[Baseline run 48730588236](https://github.com/pzg8794/MLADIS/actions/runs/48730588236),
+job 149798670657, QA `f8aaa0417dba10db2e28960d13aff15b7d70e80a`: 56 PASS, one expected tablet failure.
+[Candidate run 48730898919](https://github.com/pzg8794/MLADIS/actions/runs/48730898919),
+job 149799696146, QA `34d37c3d8d768b032ed70877527fb4dfb43615e2`: 57 PASS, no failures or
+uncaught browser errors. Tested quote, consent, simulated authorization,
+receipt and cancellation checks remain passing. Local isolated Django:
+442 tests passed, Django check and collectstatic passed, no migration drift.
+
+Protected Drive evidence key: `checkout.quote.tablet_layout-4dedaa7-2026-12-11.zip`.
+Named-user ACL, established checkout feature folder, 3,503,252 bytes, and
+SHA-256 `9409ae48b2e0ec503a15f3318bc6c16a07a4c8b6f64202a020c717fee52064e8` verified. The archive includes before/after
+screenshots, browser measurements and execution logs. Actual external
+provider verification remains **BLOCKED**. Production access and deployment
+remain **HOLD**.
