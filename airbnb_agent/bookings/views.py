@@ -1390,7 +1390,7 @@ class CombinedPaymentSuccessView(View):
         record = hold or deposit
         if record and record.inquiry_id:
             request.session["payment_inquiry_id"] = record.inquiry_id
-            messages.success(request, "Payment confirmed. Your MLADIS reservation authorization is recorded.")
+            messages.success(request, "Your stay and deposit authorizations are recorded. See your reservation status below.")
             return redirect(
                 reverse(
                     "bookings:payment-confirmation",
@@ -1404,6 +1404,7 @@ class CombinedPaymentSuccessView(View):
 class PaymentConfirmationView(View):
     template_name = "bookings/payment_confirmation.html"
 
+    @method_decorator(never_cache)
     def get(self, request, token):
         inquiry = get_object_or_404(
             BookingInquiry.objects.select_related("item").prefetch_related("damage_deposits", "payment_holds"),
@@ -1423,26 +1424,44 @@ class PaymentConfirmationView(View):
     def _context(self, request, inquiry):
         deposit = self._preferred_record(inquiry.damage_deposits.all())
         hold = self._preferred_record(inquiry.payment_holds.all())
-        authorization_records = [record for record in (hold, deposit) if record]
-        authorization_total_cents = sum(record.amount_cents for record in authorization_records)
-        authorization_currency = authorization_records[0].currency if authorization_records else inquiry.currency
+        booking_status, booking_detail = self._guest_booking_status(inquiry)
+        transaction_lines = [
+            self._guest_transaction_line("Stay payment", hold),
+            self._guest_transaction_line("Damage deposit", deposit),
+        ]
+        totals = []
+        for status, label in (
+            (DepositStatus.REQUIRES_CAPTURE, "Total currently authorized"),
+            (DepositStatus.CAPTURED, "Total recorded as captured"),
+        ):
+            amounts = {}
+            for record in (hold, deposit):
+                if record and record.status == status:
+                    currency = record.currency.upper()
+                    amounts[currency] = amounts.get(currency, 0) + record.amount_cents
+            totals.extend(
+                {"label": label, "amount": f"${Decimal(cents).scaleb(-2):,.2f} {currency}"}
+                for currency, cents in sorted(amounts.items())
+            )
         confirmation_url = request.build_absolute_uri(
             reverse("bookings:payment-confirmation", kwargs={"token": inquiry.payment_confirmation_token})
         )
         share_text = (
-            f"{inquiry.request_key} payment confirmation for "
+            f"{inquiry.request_key} payment statement for "
             f"{inquiry.item.business_display_name if inquiry.item else 'MLADIS reservation'}: {confirmation_url}"
         )
         return {
             "inquiry": inquiry,
-            "deposit": deposit,
-            "hold": hold,
-            "authorization_total": f"${authorization_total_cents / 100:,.2f} {authorization_currency.upper()}",
+            "booking_status": booking_status,
+            "booking_detail": booking_detail,
+            "booking_confirmed": inquiry.status == BookingStatus.CONFIRMED,
+            "transaction_lines": transaction_lines,
+            "transaction_totals": totals,
             "confirmation_url": confirmation_url,
             "download_url": f"{confirmation_url}?download=1",
             "mailto_url": "mailto:?" + urlencode(
                 {
-                    "subject": f"{inquiry.request_key} MLADIS payment confirmation",
+                    "subject": f"{inquiry.request_key} MLADIS payment statement",
                     "body": share_text,
                 }
             ),
@@ -1450,6 +1469,36 @@ class PaymentConfirmationView(View):
             "sms_url": "sms:?" + urlencode({"body": share_text}),
             "site_settings": SiteSettings.current(),
         }
+
+    @staticmethod
+    def _guest_booking_status(inquiry):
+        if inquiry.status == BookingStatus.CONFIRMED:
+            return "Reservation confirmed", "MLADIS has confirmed your reservation."
+        if inquiry.status == BookingStatus.CANCELED:
+            return "Reservation canceled", "See the recorded stay payment and damage deposit statuses below."
+        if inquiry.status == BookingStatus.DECLINED:
+            return "Reservation declined", "This request did not become a confirmed reservation."
+        return (
+            "Reservation pending confirmation",
+            "MLADIS has not confirmed your reservation. Payment authorization does not reserve the dates.",
+        )
+
+    @staticmethod
+    def _guest_transaction_line(label, record):
+        if not record:
+            return {"label": label, "status": "Not recorded", "amount": ""}
+        status = {
+            DepositStatus.REQUIRES_CAPTURE: "Authorized (hold open)",
+            DepositStatus.CAPTURED: "Captured",
+            DepositStatus.CHECKOUT_CREATED: "Authorization pending",
+            DepositStatus.REQUIRES_CONFIGURATION: "Payment unavailable",
+            DepositStatus.FAILED: "Authorization failed",
+            DepositStatus.NEW: "Not authorized",
+        }.get(record.status, record.get_status_display())
+        if record.status == DepositStatus.CANCELED:
+            has_provider_record = record.stripe_payment_intent_id or getattr(record, "paypal_authorization_id", "")
+            status = "Authorization canceled or released" if has_provider_record else "Canceled (no authorization recorded)"
+        return {"label": label, "status": status, "amount": record.display_amount}
 
     @staticmethod
     def _preferred_record(records):
@@ -1463,9 +1512,9 @@ class PaymentConfirmationView(View):
     @staticmethod
     def _download_body(context):
         inquiry = context["inquiry"]
-        deposit = context["deposit"]
-        hold = context["hold"]
         if context.get("ops_receipt"):
+            deposit = context["deposit"]
+            hold = context["hold"]
             return "\n".join([
                 "MLADIS payment confirmation", context["payment_heading"], "",
                 f"Reference: {inquiry.request_key}",
@@ -1478,21 +1527,24 @@ class PaymentConfirmationView(View):
                 "",
             ])
         lines = [
-            "MLADIS payment confirmation",
+            "MLADIS payment statement",
             "",
             f"Reference: {inquiry.request_key}",
+            f"Reservation status: {context['booking_status']}",
+            context["booking_detail"],
             f"Guest: {inquiry.guest_name}",
             f"Email: {inquiry.email}",
             f"Stay: {inquiry.item.business_display_name if inquiry.item else 'Flexible / help me choose'}",
             f"Dates: {inquiry.check_in} to {inquiry.check_out}",
             f"Guests: {inquiry.guests}",
-            f"Reservation payment hold: {hold.display_amount if hold else inquiry.display_reservation_payment}",
-            f"Reservation payment status: {hold.get_status_display() if hold else 'Pending'}",
-            f"Damage deposit hold: {deposit.display_amount if deposit else inquiry.display_deposit}",
-            f"Damage deposit status: {deposit.get_status_display() if deposit else 'Pending'}",
-            f"Total authorized: {context['authorization_total']}",
+            *(
+                f"{line['label']}: {line['status']}"
+                + (f" | {line['amount']}" if line["amount"] else "")
+                for line in context["transaction_lines"]
+            ),
+            *(f"{total['label']}: {total['amount']}" for total in context["transaction_totals"]),
             "",
-            f"Confirmation URL: {context['confirmation_url']}",
+            f"Statement URL: {context['confirmation_url']}",
         ]
         return "\n".join(lines)
 
