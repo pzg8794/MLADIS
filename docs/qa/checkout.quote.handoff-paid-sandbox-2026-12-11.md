@@ -217,3 +217,9 @@ SHA-256 `9409ae48b2e0ec503a15f3318bc6c16a07a4c8b6f64202a020c717fee52064e8` verif
 screenshots, browser measurements and execution logs. Actual external
 provider verification remains **BLOCKED**. Production access and deployment
 remain **HOLD**.
+
+Viber accepted exact successor `4dedaa7c5206906746e9a0f4cdcca8eefcc20850` and
+closed this layout defect for the isolated sandbox. Both remote executions
+were independently reviewed. The reviewed Git evidence was
+`bd6d43662da69f58ff33f6e664677d513ff682a9`. The accepted P1 candidate
+and all production and provider holds remain unchanged.
