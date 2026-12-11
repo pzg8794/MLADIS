@@ -752,3 +752,66 @@ confirmed the protected Drive metadata. Viber accepted the fixture-only
 integration and closed the assignment. Test execution, the binary rebuild,
 and cleanup remain worker-attested. No authenticated test, provider-capable
 extension or new execution was authorized.
+
+## WSS Authority Discovery and Disabled Readiness Checklist
+
+**BLOCKED: exact session authority not established.** Viber cleared
+discovery and preparation only for unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084` and pinned Stripe CLI source
+`762069895e072ffb6bdb6a5fc88de8b1ab7b3d16`.
+
+- [Stripe CLI session source](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripeauth/client.go#L67-L105)
+  and its [response schema](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripeauth/messages.go)
+  show that the CLI obtains its destination from the session response,
+  not a fixed WebSocket hostname. The unauthenticated
+  [Stripe Dashboard](https://dashboard.stripe.com/login) HTTPS response's
+  Content-Security-Policy lists four Stripe CLI WSS hosts. It corroborates
+  their public attribution but does not distinguish which host this test
+  account would receive. The existing sanitized records contain no exact
+  session authority. Do not use historical issue reports to fill that gap.
+- Exercised 11 offline URL extraction controls. Sent one conditionally
+  approved HTTPS-only session metadata request to the exact API
+  `api.stripe.com:443`, with certificate and hostname verification,
+  a single pinned public connection, no forwarding target, proxy,
+  redirect or retry, and the previously approved test credential.
+  Stripe returned HTTP 400; the error body was not read or retained.
+  No WSS authority was observed. The HTTP error's cause is unknown.
+  No second attempt, WSS dial, subscription or delivery occurred.
+
+**Readiness checklist, prepared but disabled:**
+
+- [ ] Obtain the exact session WSS authority from authoritative evidence,
+  independently attribute the exact host, and review any change rather than
+  auto-allowlisting a new host. A session response alone does not prove
+  the WSS peer's TLS identity or hostname stability.
+- [ ] Review a provider-capable successor of the accepted fixture-only
+  patch before execution. Keep exact `api.stripe.com:443` and a separately
+  vetted WSS authority in distinct broker roles; deny unknown addresses,
+  redirects, insecure TLS, arbitrary ports, proxy fallback and DNS drift.
+  Preserve direct IPv4/IPv6 denial and protecting the broker socket and
+  its parent from CLI-side replacement. Verify certificate chain and
+  exact hostname before any WebSocket upgrade.
+- [ ] Keep zero event allowance and no forwarding target. Abort after the
+  first application data frame header, before payload logging, dispatch,
+  acknowledgement or retention. Stop on the first error, deadline or
+  unexpected frame; no reconnect. The fixture verified this locally,
+  not the provider's subscription scope.
+- [ ] For a separately authorized run, bind the returned secret directly
+  from that same session in memory to exact archived Django with disposable
+  SQLite, captured mail, no Stripe API key and no Django egress. Compare
+  it in memory only, require a real WSS readiness signal, and terminate
+  and reap the guarded listener and broker. Use only a sanitized readiness
+  and binding result, with zero application requests or business changes.
+- [ ] Obtain separate GO for any further session discovery, provider-capable
+  implementation or active execution. No permission for any of those is
+  carried forward from the completed discovery attempt.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-wss-authority-prep-2026-12-11.json`.
+Readback verified exact parent, five matching named-user grants, 1,043 bytes
+and SHA-256
+`44ea53aba48d010d937571ed830fb2aa3d0b978949d2a1f30e431633a22ff7de`.
+No credentials, raw session metadata, account or session identifiers, or
+session URL were retained. Broker settings, fixture patch, and application
+were unchanged. Active readiness, same-session binding, genuine delivery,
+external checkout and release stay on **HOLD**.
