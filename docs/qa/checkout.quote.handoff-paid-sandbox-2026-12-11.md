@@ -675,3 +675,73 @@ replacement, verify the exact provider WSS authority and Go TLS transport,
 and test real envelope handling and terminal cancellation without reconnect.
 Test execution, Drive readback and cleanup remain worker-attested. No
 integration or authenticated test was authorized.
+
+## Offline Integration into Stripe CLI 1.56.2
+
+**OFFLINE INTEGRATION VERIFIED, FIXTURE ONLY.** Viber cleared a bounded
+integration for unchanged MLADIS
+`e07114776f8f84d54a32bda3e8046355f8b55084`. Apply the
+[fixture patch](stripe-cli-v1.56.2-mladisoffline.patch) only to Stripe CLI
+v1.56.2 source `762069895e072ffb6bdb6a5fc88de8b1ab7b3d16`.
+Upstream copyright (c) Stripe; modified for MLADIS offline QA.
+The [unmodified upstream license](stripe-cli-v1.56.2-LICENSE.txt) is included.
+
+- The `mladisoffline` build tag substitutes a fixture-only entry point for
+  the stock CLI entry point. It uses the pinned Go session HTTP requester
+  and shared Gorilla WebSocket dial path with brokered TLS. It cannot load
+  credentials or use a provider authority, proxy fallback, update path or
+  forwarding target. The Go broker accepts only the two exact fixture
+  authorities and pre-bound loopback addresses, verifies TLS trust and
+  SNI, and rejects unauthorized authority or an unapproved session URL.
+  HTTPS redirects are not followed. The macOS child may connect to exactly
+  the broker's Unix socket, with all other network and filesystem writes
+  denied. This was tested with real sockets and TLS, not mocked clients.
+- The zero-budget guard calls Gorilla's actual control-frame-aware reader
+  with a size limit. The first application-data header closes the session
+  without reading its body. The guarded path never starts stock raw payload
+  logging, dispatch, ACK or reconnect pumps. Ping/pong, snapshot, thin,
+  malformed, binary, fragmented, oversized, close and cancellation paths
+  (including a cancellation/data race) were exercised in loopback.
+  Tests assert one request and one WebSocket connection on established
+  sessions, no application-data replies, sanitized output, and teardown.
+- Fixture tests denied wrong hostname, untrusted certificate, unapproved or
+  plaintext WSS, HTTPS redirects, direct IPv4/IPv6, another Unix socket,
+  socket unlink/rename, and parent rename. The broker test checks denial
+  of a lookalike authority before any TLS dial.
+
+Reproduce with a checksum-verified Go 1.27.3 darwin/arm64 toolchain,
+dependency cache verified against upstream `go.sum`, and private scratch
+paths for Go caches and `TMPDIR`. For build and execution, set
+`GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOENV=off` after staging
+dependencies from the Go module proxy; no Stripe destinations were used.
+
+```sh
+git apply --check /path/to/stripe-cli-v1.56.2-mladisoffline.patch
+git apply /path/to/stripe-cli-v1.56.2-mladisoffline.patch
+CGO_ENABLED=0 go build -mod=readonly -tags mladisoffline -trimpath -buildvcs=false \
+  -o "$TMPDIR/mladis-stripe-fixture" ./cmd/stripe
+export MLADIS_FIXTURE_BINARY="$TMPDIR/mladis-stripe-fixture"
+CGO_ENABLED=0 go test -mod=readonly -count=3 \
+  ./internal/mladisguard ./pkg/websocket ./pkg/stripe ./pkg/stripeauth
+CGO_ENABLED=1 go test -mod=readonly -race ./internal/mladisguard
+```
+
+All four suites passed three runs: 54 integration, 51 WebSocket, 381
+Stripe and 27 Stripe auth Go test/subtest pass records. The focused race
+run passed. Applying the retained patch to a clean exact archive rebuilt
+the byte-identical tagged binary. Patch SHA-256
+`a153d676ae8925f6f88cca1df0a3fe1de6cdcf0d5597533dda6e4bf1c4ac795e`;
+darwin/arm64 binary SHA-256
+`e69435da75444d35925d6597f484e661c53bcca43fae823e2008007ff14c3707`.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-offline-cli-integration-2026-12-11.json`.
+Readback verified exact parent, five matching named-user grants, 1,952 bytes
+and SHA-256
+`77dc882efd2aea0a176a429a0320585355467779624c6c3abfc3a920e61a2179`.
+
+The official WSS authority is unprovisioned. The patch does not establish
+real Stripe-specific egress or provider-side subscription isolation, and
+does not implement any one-event permit. Actual provider readiness,
+signing-secret binding and delivery remain untested. No Stripe calls,
+credentials, provider events, transactions, production access or release.

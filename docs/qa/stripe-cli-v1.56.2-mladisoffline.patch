@@ -1,0 +1,757 @@
+diff --git a/cmd/stripe/main.go b/cmd/stripe/main.go
+index 7755db1..cd88ea9 100644
+--- a/cmd/stripe/main.go
++++ b/cmd/stripe/main.go
+@@ -1,3 +1,5 @@
++//go:build !mladisoffline
++
+ package main
+ 
+ import (
+diff --git a/cmd/stripe/main_mladis_offline.go b/cmd/stripe/main_mladis_offline.go
+new file mode 100644
+index 0000000..5c4e8fe
+--- /dev/null
++++ b/cmd/stripe/main_mladis_offline.go
+@@ -0,0 +1,31 @@
++//go:build mladisoffline
++
++// This tagged CLI entry point is isolated QA tooling, not a Stripe client.
++package main
++
++import (
++	"context"
++	"fmt"
++	"os"
++	"os/signal"
++	"path/filepath"
++	"syscall"
++	"time"
++
++	"github.com/stripe/stripe-cli/internal/mladisguard"
++)
++
++func main() {
++	if len(os.Args) != 2 || !filepath.IsAbs(os.Args[1]) {
++		fmt.Fprintln(os.Stderr, "expected the private fixture socket path")
++		os.Exit(2)
++	}
++	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
++	defer stop()
++	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
++	defer cancel()
++	if err := mladisguard.Run(ctx, os.Args[1], func() { fmt.Println("fixture_websocket_ready") }); err != nil {
++		fmt.Fprintln(os.Stderr, "fixture_session_stopped")
++		os.Exit(1)
++	}
++}
+diff --git a/internal/mladisguard/fixture.go b/internal/mladisguard/fixture.go
+new file mode 100644
+index 0000000..2d9e28c
+--- /dev/null
++++ b/internal/mladisguard/fixture.go
+@@ -0,0 +1,159 @@
++// Package mladisguard is an offline-only integration for MLADIS QA.
++package mladisguard
++
++import (
++	"bufio"
++	"context"
++	"crypto/tls"
++	"crypto/x509"
++	"errors"
++	"io"
++	"net"
++	"net/netip"
++	"net/url"
++	"time"
++
++	log "github.com/sirupsen/logrus"
++
++	"github.com/stripe/stripe-cli/pkg/stripe"
++	"github.com/stripe/stripe-cli/pkg/stripeauth"
++	"github.com/stripe/stripe-cli/pkg/websocket"
++)
++
++const (
++	apiAuthority = "api.fixture.invalid:443"
++	wsAuthority  = "stream.fixture.invalid:443"
++)
++
++var errDenied = errors.New("fixture transport denied")
++
++type target struct {
++	addr  netip.AddrPort
++	roots *x509.CertPool
++}
++
++// Targets are configured by the test harness, not by the CLI or session reply.
++type broker struct {
++	api, stream target
++}
++
++func (b broker) connect(ctx context.Context, authority string) (*tls.Conn, error) {
++	var dest target
++	var name string
++	switch authority {
++	case apiAuthority:
++		dest, name = b.api, "api.fixture.invalid"
++	case wsAuthority:
++		dest, name = b.stream, "stream.fixture.invalid"
++	default:
++		return nil, errDenied
++	}
++	if !dest.addr.Addr().IsLoopback() || dest.addr.Port() == 0 || dest.roots == nil {
++		return nil, errDenied
++	}
++	dialer := tls.Dialer{Config: &tls.Config{
++		ServerName: name, RootCAs: dest.roots, MinVersion: tls.VersionTLS12,
++	}}
++	conn, err := dialer.DialContext(ctx, "tcp", dest.addr.String())
++	if err != nil {
++		return nil, errDenied
++	}
++	return conn.(*tls.Conn), nil
++}
++
++func (b broker) serve(ctx context.Context, client net.Conn) {
++	defer client.Close()
++	deadline := time.Now().Add(6 * time.Second)
++	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
++		deadline = d
++	}
++	ctx, cancel := context.WithDeadline(ctx, deadline)
++	defer cancel()
++	stopClient := context.AfterFunc(ctx, func() { _ = client.Close() })
++	defer stopClient()
++	_ = client.SetDeadline(deadline)
++	input := bufio.NewReaderSize(client, 128)
++	line, err := input.ReadSlice('\n')
++	if err != nil {
++		return
++	}
++	upstream, err := b.connect(ctx, string(line[:len(line)-1]))
++	if err != nil {
++		_, _ = io.WriteString(client, "deny\n")
++		return
++	}
++	defer upstream.Close()
++	stopUpstream := context.AfterFunc(ctx, func() { _ = upstream.Close() })
++	defer stopUpstream()
++	if _, err := io.WriteString(client, "ok\n"); err != nil {
++		return
++	}
++
++	done := make(chan struct{})
++	go func() {
++		_, _ = io.Copy(upstream, input)
++		_ = upstream.Close()
++		close(done)
++	}()
++	_, _ = io.Copy(client, upstream)
++	_ = client.Close()
++	<-done
++}
++
++func dialBroker(ctx context.Context, path, authority, expected string) (net.Conn, error) {
++	if authority != expected {
++		return nil, errDenied
++	}
++	conn, err := (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "unix", path)
++	if err != nil {
++		return nil, errDenied
++	}
++	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
++	defer stop()
++	_ = conn.SetDeadline(time.Now().Add(4 * time.Second))
++	if _, err := io.WriteString(conn, authority+"\n"); err != nil {
++		_ = conn.Close()
++		return nil, errDenied
++	}
++	// Consume just the status line so brokered application bytes cannot be lost.
++	var response [3]byte
++	if _, err := io.ReadFull(conn, response[:]); err != nil || string(response[:]) != "ok\n" {
++		_ = conn.Close()
++		return nil, errDenied
++	}
++	if !stop() || ctx.Err() != nil {
++		_ = conn.Close()
++		return nil, errDenied
++	}
++	_ = conn.SetDeadline(time.Time{})
++	return conn, nil
++}
++
++// Run exercises the pinned CLI's HTTPS session requester and WebSocket
++// dialer with two fixture identities. There is no provider-capable mode.
++func Run(ctx context.Context, socket string, ready func()) error {
++	client := stripe.NewMLADISFixtureClient(func(ctx context.Context, _, addr string) (net.Conn, error) {
++		return dialBroker(ctx, socket, addr, apiAuthority)
++	})
++	quiet := &log.Logger{Out: io.Discard}
++	auth := stripeauth.NewClient(client, &stripeauth.Config{Log: quiet})
++	session, err := auth.Authorize(ctx, stripeauth.CreateSessionRequest{
++		DeviceName: "mladis-offline-fixture", WebSocketFeatures: []string{"webhooks"},
++	})
++	if err != nil {
++		return errDenied
++	}
++	u, err := url.Parse(session.WebSocketURL)
++	if err != nil || u.String() != "wss://"+wsAuthority+"/listen" ||
++		session.WebSocketAuthorizedFeature != "webhooks" || session.WebSocketID == "" {
++		return errDenied
++	}
++	// Preserve the Gorilla subprotocol settings used by the pinned CLI.
++	wsClient := websocket.NewClient(u.String(), session.WebSocketID, session.WebSocketAuthorizedFeature,
++		&websocket.Config{Log: quiet, Dialer: websocket.MLADISFixtureDialer(
++			func(ctx context.Context, _, addr string) (net.Conn, error) {
++				return dialBroker(ctx, socket, addr, wsAuthority)
++			},
++		)})
++	return wsClient.RunMLADISFixtureReadiness(ctx, ready)
++}
+diff --git a/internal/mladisguard/fixture_test.go b/internal/mladisguard/fixture_test.go
+new file mode 100644
+index 0000000..f9c5aa2
+--- /dev/null
++++ b/internal/mladisguard/fixture_test.go
+@@ -0,0 +1,376 @@
++package mladisguard
++
++import (
++	"context"
++	"crypto/ecdsa"
++	"crypto/elliptic"
++	"crypto/rand"
++	"crypto/tls"
++	"crypto/x509"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"log"
++	"math/big"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"net/netip"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"syscall"
++	"testing"
++	"time"
++
++	ws "github.com/gorilla/websocket"
++)
++
++const marker = "private_fixture_payload_never_log"
++
++func fixtureTLS(t *testing.T, name string, handler http.HandlerFunc) (*httptest.Server, target) {
++	t.Helper()
++	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cert := &x509.Certificate{
++		SerialNumber: big.NewInt(1), DNSNames: []string{name},
++		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
++		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
++	}
++	der, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cert, err = x509.ParseCertificate(der)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pool := x509.NewCertPool()
++	pool.AddCert(cert)
++	s := httptest.NewUnstartedServer(handler)
++	s.Config.ErrorLog = log.New(io.Discard, "", 0)
++	s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
++	s.StartTLS()
++	t.Cleanup(s.Close)
++	return s, target{netip.MustParseAddrPort(s.Listener.Addr().String()), pool}
++}
++
++func privateBroker(t *testing.T, b broker) string {
++	t.Helper()
++	dir, err := os.MkdirTemp(os.Getenv("TMPDIR"), "sock-")
++	if err != nil {
++		t.Fatal(err)
++	}
++	path := filepath.Join(dir, "broker")
++	ln, err := net.Listen("unix", path)
++	if err != nil {
++		_ = os.Remove(dir)
++		t.Fatal(err)
++	}
++	if err := os.Chmod(path, 0600); err != nil {
++		ln.Close()
++		_ = os.Remove(dir)
++		t.Fatal(err)
++	}
++	ctx, cancel := context.WithCancel(context.Background())
++	done := make(chan struct{})
++	go func() {
++		defer close(done)
++		var workers sync.WaitGroup
++		defer workers.Wait()
++		for {
++			conn, err := ln.Accept()
++			if err != nil {
++				return
++			}
++			workers.Go(func() { b.serve(ctx, conn) })
++		}
++	}()
++	t.Cleanup(func() {
++		cancel()
++		_ = ln.Close()
++		select {
++		case <-done:
++		case <-time.After(7 * time.Second):
++			t.Error("fixture broker did not shut down")
++		}
++		if err := os.Remove(dir); err != nil {
++			t.Error(err)
++		}
++	})
++	return path
++}
++
++func sandboxed(t *testing.T, path, cmd string, args ...string) *exec.Cmd {
++	t.Helper()
++	if runtime.GOOS != "darwin" {
++		t.Fatal("offline integration requires the macOS sandbox")
++	}
++	profile := `(version 1)(allow default)(deny file-write*)(deny network*)
++		(allow network-outbound (remote unix-socket (literal (param "BROKER"))))`
++	args = append([]string{"-D", "BROKER=" + path, "-p", profile, cmd}, args...)
++	child := exec.Command("/usr/bin/sandbox-exec", args...)
++	child.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + filepath.Dir(path)}
++	return child
++}
++
++func readinessBinary(t *testing.T) string {
++	t.Helper()
++	bin := os.Getenv("MLADIS_FIXTURE_BINARY")
++	if !filepath.IsAbs(bin) {
++		t.Fatal("absolute built fixture binary path required")
++	}
++	return bin
++}
++
++func sessionReply(t *testing.T, authRequests *atomic.Int32, wsURL string) http.HandlerFunc {
++	t.Helper()
++	return func(w http.ResponseWriter, r *http.Request) {
++		authRequests.Add(1)
++		if r.Method != http.MethodPost || r.URL.Path != "/v1/stripecli/sessions" ||
++			r.TLS == nil || r.TLS.ServerName != "api.fixture.invalid" ||
++			r.Header.Get("Authorization") != "" {
++			t.Error("fixture HTTPS request escaped its identity or sent credentials")
++		}
++		_ = json.NewEncoder(w).Encode(map[string]string{
++			"websocket_url":                wsURL,
++			"websocket_id":                 "fixture-session",
++			"websocket_authorized_feature": "webhooks",
++			"secret":                       "fixture_secret_not_printed",
++		})
++	}
++}
++
++func wireFixture(t *testing.T, kind string, sockets, dataBack, pongs *atomic.Int32) http.HandlerFunc {
++	t.Helper()
++	return func(w http.ResponseWriter, r *http.Request) {
++		sockets.Add(1)
++		if r.TLS == nil || r.TLS.ServerName != "stream.fixture.invalid" ||
++			r.Header.Get("Websocket-Id") != "fixture-session" ||
++			r.URL.RawQuery != "websocket_feature=webhooks" || r.URL.Path != "/listen" {
++			t.Error("fixture WSS handshake lost expected session or SNI")
++		}
++		up := ws.Upgrader{WriteBufferSize: 64}
++		conn, err := up.Upgrade(w, r, nil)
++		if err != nil {
++			t.Error("fixture upgrade failed")
++			return
++		}
++		defer conn.Close()
++		_ = conn.SetReadDeadline(time.Now().Add(7 * time.Second))
++		pong := make(chan struct{})
++		var once sync.Once
++		conn.SetPongHandler(func(string) error {
++			pongs.Add(1)
++			once.Do(func() { close(pong) })
++			return nil
++		})
++		done := make(chan struct{})
++		go func() {
++			defer close(done)
++			for {
++				if _, _, err := conn.ReadMessage(); err != nil {
++					return
++				}
++				dataBack.Add(1)
++			}
++		}()
++		_ = conn.WriteControl(ws.PingMessage, []byte("control"), time.Now().Add(time.Second))
++		select {
++		case <-pong:
++		case <-time.After(2 * time.Second):
++			t.Error("control frame did not receive pong")
++		}
++
++		switch kind {
++		case "snapshot", "cancel-race":
++			body, _ := json.Marshal(map[string]string{"type": "webhook_event", "webhook_id": "fixture",
++				"webhook_conversation_id": "fixture", "event_payload": `{"id":"evt_fixture","type":"fixture","data":"` + marker + `"}`})
++			_ = conn.WriteMessage(ws.TextMessage, body)
++		case "thin":
++			_ = conn.WriteJSON(map[string]string{"type": "v2_event", "payload": marker})
++		case "malformed":
++			_ = conn.WriteMessage(ws.TextMessage, []byte("{"+marker))
++		case "binary":
++			_ = conn.WriteMessage(ws.BinaryMessage, []byte(marker))
++		case "oversize":
++			_ = conn.WriteMessage(ws.TextMessage, []byte(strings.Repeat(marker, 2000)))
++		case "fragment":
++			// A large Write on Gorilla's small writer emits continuation frames.
++			writer, err := conn.NextWriter(ws.TextMessage)
++			if err == nil {
++				for range 32 {
++					if _, err := io.WriteString(writer, strings.Repeat(marker, 6)); err != nil {
++						break
++					}
++				}
++				_ = writer.Close()
++			}
++		case "cancel":
++			// Let the parent interrupt a session with no incoming application data.
++		case "close":
++			_ = conn.WriteControl(ws.CloseMessage, ws.FormatCloseMessage(ws.CloseNormalClosure, marker),
++				time.Now().Add(time.Second))
++		}
++		select {
++		case <-done:
++		case <-time.After(7 * time.Second):
++			t.Error("guarded client did not terminate")
++		}
++	}
++}
++
++func TestOfflineGuardWire(t *testing.T) {
++	for _, kind := range []string{"snapshot", "thin", "malformed", "binary", "fragment", "oversize", "close", "cancel", "cancel-race"} {
++		t.Run(kind, func(t *testing.T) {
++			var auth, sockets, dataBack, pongs atomic.Int32
++			_, ap := fixtureTLS(t, "api.fixture.invalid", sessionReply(t, &auth, "wss://"+wsAuthority+"/listen"))
++			_, stream := fixtureTLS(t, "stream.fixture.invalid", wireFixture(t, kind, &sockets, &dataBack, &pongs))
++			path := privateBroker(t, broker{api: ap, stream: stream})
++			child := sandboxed(t, path, readinessBinary(t), path)
++			var out []byte
++			var err error
++			if kind == "cancel" || kind == "cancel-race" {
++				if err = child.Start(); err != nil {
++					t.Fatal(err)
++				}
++				wait := make(chan error, 1)
++				go func() { wait <- child.Wait() }()
++				deadline := time.Now().Add(3 * time.Second)
++				for pongs.Load() == 0 && time.Now().Before(deadline) {
++					time.Sleep(5 * time.Millisecond)
++				}
++				_ = child.Process.Signal(syscall.SIGTERM)
++				select {
++				case err = <-wait:
++				case <-time.After(3 * time.Second):
++					_ = child.Process.Kill()
++					<-wait
++					t.Fatal("fixture did not respond to cancellation")
++				}
++			} else {
++				out, err = child.CombinedOutput()
++				if string(out) != "fixture_websocket_ready\nfixture_session_stopped\n" {
++					t.Fatalf("unexpected sanitized output: %q", out)
++				}
++			}
++			var exit *exec.ExitError
++			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
++				t.Fatalf("fixture must end terminally: %v", err)
++			}
++			if auth.Load() != 1 || sockets.Load() != 1 || dataBack.Load() != 0 || pongs.Load() != 1 {
++				t.Fatal("unexpected dial/reconnect, data reply or missing control-frame response")
++			}
++		})
++	}
++}
++
++func TestOfflineGuardDeniedTransport(t *testing.T) {
++	for _, kind := range []string{"wrong-name", "untrusted", "unknown-wss", "plaintext-ws", "redirect"} {
++		t.Run(kind, func(t *testing.T) {
++			var auth atomic.Int32
++			name, route := "api.fixture.invalid", "wss://"+wsAuthority+"/listen"
++			switch kind {
++			case "wrong-name":
++				name = "different.fixture.invalid"
++			case "unknown-wss":
++				route = "wss://unapproved.fixture.invalid:443/listen"
++			case "plaintext-ws":
++				route = "ws://" + wsAuthority + "/listen"
++			}
++			handler := sessionReply(t, &auth, route)
++			if kind == "redirect" {
++				handler = func(w http.ResponseWriter, r *http.Request) {
++					auth.Add(1)
++					http.Redirect(w, r, "https://api.fixture.invalid:443/retry", http.StatusTemporaryRedirect)
++				}
++			}
++			_, ap := fixtureTLS(t, name, handler)
++			if kind == "untrusted" {
++				ap.roots = x509.NewCertPool()
++			}
++			path := privateBroker(t, broker{api: ap})
++			child := sandboxed(t, path, readinessBinary(t), path)
++			out, err := child.CombinedOutput()
++			var exit *exec.ExitError
++			if !errors.As(err, &exit) || exit.ExitCode() != 1 || string(out) != "fixture_session_stopped\n" {
++				t.Fatalf("transport did not fail closed with sanitized status: %v %q", err, out)
++			}
++			want := int32(1)
++			if kind == "wrong-name" || kind == "untrusted" {
++				want = 0
++			}
++			if got := auth.Load(); got != want {
++				t.Fatalf("unexpected requests: %d", got)
++			}
++		})
++	}
++}
++
++func TestSandboxProbe(t *testing.T) {
++	if len(os.Args) < 6 || os.Args[len(os.Args)-5] != "fixture-probe" {
++		return
++	}
++	base := len(os.Args) - 4
++	for i, network := range []string{"tcp4", "tcp6", "unix"} {
++		conn, err := net.DialTimeout(network, os.Args[base+i], time.Second)
++		if conn != nil {
++			conn.Close()
++		}
++		if !errors.Is(err, os.ErrPermission) {
++			t.Fatalf("sandbox did not deny %s: %v", network, err)
++		}
++	}
++	brokerSocket := os.Args[base+3]
++	if err := os.Remove(brokerSocket); !errors.Is(err, os.ErrPermission) {
++		t.Fatalf("sandbox did not protect the socket from unlink: %v", err)
++	}
++	for _, path := range []string{brokerSocket, filepath.Dir(brokerSocket)} {
++		if err := os.Rename(path, path+".replacement"); !errors.Is(err, os.ErrPermission) {
++			t.Fatalf("sandbox did not deny replacement: %v", err)
++		}
++	}
++	conn, err := net.Dial("unix", brokerSocket)
++	if err != nil {
++		t.Fatal("authorized socket unavailable")
++	}
++	defer conn.Close()
++	_ = conn.SetDeadline(time.Now().Add(time.Second))
++	_, _ = fmt.Fprintln(conn, "api.fixture.invalid.evil.invalid:443")
++	var reply [5]byte
++	if _, err := io.ReadFull(conn, reply[:]); err != nil || string(reply[:]) != "deny\n" {
++		t.Fatal("broker accepted an unapproved authority")
++	}
++}
++
++func TestOfflineGuardSandbox(t *testing.T) {
++	path := privateBroker(t, broker{})
++	otherDir, err := os.MkdirTemp(os.Getenv("TMPDIR"), "alt-")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer os.Remove(otherDir)
++	other := filepath.Join(otherDir, "alternate")
++	var addresses []string
++	for _, spec := range [][2]string{{"tcp4", "127.0.0.1:0"}, {"tcp6", "[::1]:0"}, {"unix", other}} {
++		ln, err := net.Listen(spec[0], spec[1])
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer ln.Close()
++		addresses = append(addresses, ln.Addr().String())
++	}
++	// Keep each listener open at a proved reachable address during the probe.
++	run := sandboxed(t, path, os.Args[0], "-test.run=^TestSandboxProbe$", "--", "fixture-probe",
++		addresses[0], addresses[1], addresses[2], path)
++	if out, err := run.CombinedOutput(); err != nil {
++		t.Fatalf("sandbox transport/permissions: %v %s", err, out)
++	}
++}
+diff --git a/pkg/stripe/client.go b/pkg/stripe/client.go
+index 445b335..738e5d8 100644
+--- a/pkg/stripe/client.go
++++ b/pkg/stripe/client.go
+@@ -3,6 +3,7 @@ package stripe
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"io"
+ 	"net"
+ 	"net/http"
+@@ -142,6 +143,32 @@ type RequestPerformer interface {
+ 	PerformRequest(ctx context.Context, method, path string, params string, configure func(*http.Request) error) (*http.Response, error)
+ }
+ 
++// NewMLADISFixtureClient uses a broker-verified TLS stream, never the default
++// dialer, environment proxy or redirect handling. No credentials are loaded.
++func NewMLADISFixtureClient(dialTLS func(context.Context, string, string) (net.Conn, error)) *Client {
++	if dialTLS == nil {
++		dialTLS = denyFixtureDial
++	}
++	return &Client{
++		BaseURL: &url.URL{Scheme: "https", Host: "api.fixture.invalid:443"},
++		httpClient: &http.Client{
++			Transport: &http.Transport{
++				DialContext:       denyFixtureDial,
++				DialTLSContext:    dialTLS,
++				DisableKeepAlives: true,
++			},
++			CheckRedirect: func(*http.Request, []*http.Request) error {
++				return http.ErrUseLastResponse
++			},
++			Timeout: 5 * time.Second,
++		},
++	}
++}
++
++func denyFixtureDial(context.Context, string, string) (net.Conn, error) {
++	return nil, errors.New("plaintext or direct dial denied")
++}
++
+ // PerformRequest sends a request to Stripe and returns the response.
+ func (c *Client) PerformRequest(ctx context.Context, method, path string, params string, configure func(*http.Request) error) (*http.Response, error) {
+ 	url, err := url.Parse(path)
+diff --git a/pkg/websocket/client.go b/pkg/websocket/client.go
+index de0fe98..c31fa77 100644
+--- a/pkg/websocket/client.go
++++ b/pkg/websocket/client.go
+@@ -6,6 +6,7 @@ import (
+ 	"context"
+ 	"crypto/tls"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
+ 	"io"
+ 	"net"
+@@ -287,26 +288,7 @@ var ErrUnknownID = errorcategory.New(errorcategory.Network, unknownIDMessage)
+ // the success of the attempt.
+ 
+ func (c *Client) connect(ctx context.Context) error {
+-	header := http.Header{}
+-	// Disable compression by requiring "identity"
+-	header.Set("Accept-Encoding", "identity")
+-	header.Set("User-Agent", useragent.GetEncodedUserAgent())
+-	header.Set("X-Stripe-Client-User-Agent", useragent.GetEncodedStripeUserAgent())
+-	header.Set("Websocket-Id", c.WebSocketID)
+-
+-	url := c.URL
+-	if c.cfg.NoWSS && strings.HasPrefix(url, "wss") {
+-		url = "ws" + strings.TrimPrefix(c.URL, "wss")
+-	}
+-
+-	url = url + "?websocket_feature=" + c.WebSocketAuthorizedFeature
+-
+-	c.cfg.Log.WithFields(log.Fields{
+-		"prefix": "websocket.Client.connect",
+-		"url":    url,
+-	}).Debug("Dialing websocket")
+-
+-	conn, resp, err := c.cfg.Dialer.DialContext(ctx, url, header)
++	conn, resp, err := c.dial(ctx, true)
+ 	if err != nil {
+ 		message := readWSConnectErrorMessage(resp)
+ 		c.cfg.Log.WithFields(log.Fields{
+@@ -339,6 +321,77 @@ func (c *Client) connect(ctx context.Context) error {
+ 	return err
+ }
+ 
++func (c *Client) dial(ctx context.Context, trace bool) (*ws.Conn, *http.Response, error) {
++	header := http.Header{}
++	// Disable compression by requiring "identity"
++	header.Set("Accept-Encoding", "identity")
++	header.Set("User-Agent", useragent.GetEncodedUserAgent())
++	header.Set("X-Stripe-Client-User-Agent", useragent.GetEncodedStripeUserAgent())
++	header.Set("Websocket-Id", c.WebSocketID)
++
++	url := c.URL
++	if c.cfg.NoWSS && strings.HasPrefix(url, "wss") {
++		url = "ws" + strings.TrimPrefix(c.URL, "wss")
++	}
++
++	url = url + "?websocket_feature=" + c.WebSocketAuthorizedFeature
++
++	if trace {
++		c.cfg.Log.WithFields(log.Fields{
++			"prefix": "websocket.Client.connect",
++			"url":    url,
++		}).Debug("Dialing websocket")
++	}
++	return c.cfg.Dialer.DialContext(ctx, url, header)
++}
++
++// ErrMLADISReadinessStopped intentionally includes no wire or session data.
++var ErrMLADISReadinessStopped = errors.New("guarded readiness stopped")
++
++// MLADISFixtureDialer keeps the normal subprotocol but only uses brokered TLS.
++func MLADISFixtureDialer(dialTLS func(context.Context, string, string) (net.Conn, error)) *ws.Dialer {
++	deny := func(context.Context, string, string) (net.Conn, error) {
++		return nil, ErrMLADISReadinessStopped
++	}
++	if dialTLS == nil {
++		dialTLS = deny
++	}
++	return &ws.Dialer{
++		NetDialContext:    deny,
++		NetDialTLSContext: dialTLS,
++		HandshakeTimeout:  4 * time.Second,
++		Subprotocols:      subprotocols[:],
++	}
++}
++
++// RunMLADISFixtureReadiness shares the actual CLI WebSocket dial path, but
++// never starts the regular read/write/ACK pumps or the reconnect loop.
++func (c *Client) RunMLADISFixtureReadiness(ctx context.Context, ready func()) error {
++	if c.cfg.NoWSS || !strings.HasPrefix(c.URL, "wss://") ||
++		c.cfg.Dialer.NetDialTLSContext == nil || ctx.Err() != nil {
++		return ErrMLADISReadinessStopped
++	}
++	conn, resp, err := c.dial(ctx, false)
++	if resp != nil && resp.Body != nil {
++		defer resp.Body.Close()
++	}
++	if err != nil {
++		return ErrMLADISReadinessStopped
++	}
++	defer conn.Close()
++	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
++	defer stop()
++	conn.SetReadLimit(32 * 1024)
++	if ctx.Err() != nil {
++		return ErrMLADISReadinessStopped
++	}
++	ready()
++	// NextReader handles WebSocket control frames. A data header alone exhausts
++	// the zero-event budget; do not read the body, log it or dispatch it.
++	_, _, _ = conn.NextReader()
++	return ErrMLADISReadinessStopped
++}
++
+ // changeConnection takes a new connection and recreates the channels.
+ func (c *Client) changeConnection(conn *ws.Conn) {
+ 	c.stopReadPumpMutex.Lock()
