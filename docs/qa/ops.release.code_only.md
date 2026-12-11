@@ -6,24 +6,22 @@ Piter directed Viber to lead the existing incremental cycle: work, review,
 test, deploy, verify, then repeat. Historical stage-specific holds below do
 not create a new approval requirement for a later accepted individual change.
 
-- Verified stable baseline and rollback: `release/2026.12.11-2`,
+- Verified stable baseline: `release/2026.12.11-3`,
+  `442c19fbe63a154e794ebf99807ef29a380a284e`. Rollback: `release/2026.12.11-2`,
   `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
-- Single active application delivery: sign-in feedback
-  `a72237eb45ef6147204e76344b10c9276e7050f7`.
+- Completed single-change release: sign-in feedback
+  `a72237eb45ef6147204e76344b10c9276e7050f7`. See the activation below.
 - Exact template delivery support is implemented and tested in tooling
   `a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88`; 30 release tests passed.
-- The established deployment owner continues the existing preflight, private
-  backup, individual release, live verification and local parity steps.
-  No additional routine Viber approval is required. Preserve the runtime
+- The established deployment owner completed preflight, private backup,
+  individual release, live verification and local parity. Preserve the runtime
   lock, exact baseline check and recovery behavior; an actual failed gate
   stops only the affected delivery.
 - The approved MLADIS infrastructure pilot is complete and has already
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-This is implementation and delivery direction. Sign-in production activation
-has not been observed in this record. Do not start a second production
-executor or combine the separate tablet layout finding with this release.
+The separate sign-in layout defect remains open and was not deployed.
 
 ## Historical Initial Rehearsal
 
@@ -695,3 +693,25 @@ while preserving owner edits. Use release 2026.12.11-2 for rollback.
 Record the actual live outcome before advancing the next application fix.
 No release tag, production activation, Stripe action or owner-runtime
 change was performed by this tooling task.
+
+### Sign-In Feedback: Verified Activation
+
+Viber's recorded technical GO at `775a1eaa0a1f30d8f677fbe672aacd17b09e295a`
+cleared exact app `a72237e` and exact adapter `a7f16ff`. The metadata-only
+release tag `release/2026.12.11-3` (object `8175807b1f3f8ff27b1378dacd74f0cdf47a4fe0`) peels to
+`442c19fbe63a154e794ebf99807ef29a380a284e`. The runner verified all 210 application paths and the
+two-file template/test delta. No migrations, provisioning, static build,
+scheduler changes or Stripe calls ran.
+
+At `20261211T192607Z` a fresh private rollback backup (10664165 bytes)
+was captured with media, private archive/receipt modes, and SQLite quick_check
+PASS. After activation, the origin and public health passed, runtime identity
+and unchanged static hashes matched, and the recovery journal was clear.
+
+The three live browser widths passed rejection, retry and logout. Local
+checked out the same release and served matching sign-in feedback after
+reloading the existing launcher-owned Gunicorn workers. Styled page clipping
+at 834 and 390 px remains tracked under `account.authentication.login_layout`.
+Synthetic canaries were removed; the required private backup remains on the VM.
+Protected QA evidence: `account.authentication.login_feedback-release-2026.12.11-3-live-qa.zip`, 3575915 bytes,
+SHA-256 `9b9e937b4656f9854208be179a363497c2ae5de121243837ae532eeccc655da3`.
