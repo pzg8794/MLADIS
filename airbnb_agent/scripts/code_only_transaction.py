@@ -1,4 +1,4 @@
-"""Apply a reviewed Python-only release without writing any runtime data."""
+"""Apply a reviewed code-only release without writing application data."""
 
 import base64
 import fcntl
@@ -9,6 +9,17 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import tempfile
+
+FRONTEND_PROFILE = "logout-ef124fa"
+FRONTEND_BASE = "d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942"
+FRONTEND_REVIEWED = "ef124fabcfcd295da544b68eefe52ef06926d68b"
+FRONTEND_SOURCE = "frontend/src/ui/pages/PublicSitePage.tsx"
+FRONTEND_ASSET = "frontend/modern-dashboard/assets/app.js"
+FRONTEND_JS = "bookings/static/" + FRONTEND_ASSET
+FRONTEND_DIGESTS = {
+    "base": "f533d740d1e8f998ab4db151179d9410922ba542cdf601d65a6bf1f668a7484b",
+    "target": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca",
+}
 
 
 class ReleaseError(RuntimeError):
@@ -111,7 +122,15 @@ class Transaction:
         self.plan_sha = digest(json_bytes(plan))
         if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
             raise ReleaseError("invalid release delta")
-        if any(not changeable(name) for name in plan["delta"]):
+        profile = plan.get("profile")
+        self.frontend = profile == FRONTEND_PROFILE
+        if self.frontend:
+            if ((plan["base_sha"], plan["reviewed_sha"]) != (FRONTEND_BASE, FRONTEND_REVIEWED)
+                    or set(plan["delta"]) != {FRONTEND_JS}
+                    or any(plan[side].get(FRONTEND_JS) != [sha, 0o644]
+                           for side, sha in FRONTEND_DIGESTS.items())):
+                raise ReleaseError("frontend release requires the exact reviewed bundle and rollback")
+        elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")
         changed = {name for name in plan["base"].keys() | plan["target"].keys()
                    if plan["base"].get(name) != plan["target"].get(name)}
@@ -182,14 +201,21 @@ class Transaction:
                 raise ReleaseError("identity changed outside the recorded transaction")
         self.verify(original, partial=True)
         self.adapter.verify_checkout(record["checkout"], original, partial=True)
+        if self.frontend:
+            self.adapter.verify_static(self, record["static"], original, partial=True)
         self.adapter.expect_bundle(self, original)
         self.set_source(original)
+        if self.frontend:
+            self.adapter.set_static(self, record["static"], original)
         self.adapter.set_checkout(record["checkout"], original, restoring=True)
         self.adapter.activate()
         self.adapter.health()
-        self.restore_identity(content, mode)
         self.verify(original)
+        if self.frontend:
+            self.adapter.finish_static(self, original)
+            self.adapter.verify_static(self, record["static"], original)
         self.adapter.verify_checkout(record["checkout"], original)
+        self.restore_identity(content, mode)
         remove(self.journal)
 
     def collect_pending_files(self):
@@ -238,6 +264,8 @@ class Transaction:
         self.verify(original)
         self.adapter.validate(recovery=False)
         checkout = self.adapter.capture_checkout(self.plan, identity)
+        if self.frontend:
+            static = self.adapter.prepare_static(self, original)
         self.adapter.preflight(self, destination)
         backup = self.adapter.verify_backup(self, original)
         self.adapter.validate(recovery=False)
@@ -247,13 +275,22 @@ class Transaction:
             raise ReleaseError("starting identity changed during preflight")
         record = {"plan_sha256": self.plan_sha, "identity": identity, "destination": destination,
                   "checkout": checkout, "backup": backup}
+        if self.frontend:
+            self.adapter.verify_static(self, static, original)
+            record["static"] = static
         replace(self.journal, json_bytes(record), 0o600)
         try:
             self.set_source(destination)
+            if self.frontend:
+                self.adapter.set_static(self, static, destination)
+                self.adapter.expect_bundle(self, destination)
             self.adapter.set_checkout(checkout, destination)
             self.adapter.activate()
             self.adapter.health()
             self.verify(destination)
+            if self.frontend:
+                self.adapter.finish_static(self, destination)
+                self.adapter.verify_static(self, static, destination)
             self.adapter.verify_checkout(checkout, destination)
             payload = {
                 "release": self.plan[f"{destination}_tag"],

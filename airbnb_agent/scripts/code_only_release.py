@@ -13,7 +13,10 @@ import sys
 import tarfile
 import tempfile
 
-from code_only_transaction import ReleaseError, changeable, digest, encoded
+from code_only_transaction import (
+    FRONTEND_BASE, FRONTEND_PROFILE, FRONTEND_REVIEWED, FRONTEND_SOURCE, FRONTEND_JS,
+    ReleaseError, changeable, digest, encoded,
+)
 
 TAG = r"(?:release|hotfix|rollback)/[A-Za-z0-9][A-Za-z0-9._-]*"
 SHA = r"[0-9a-f]{40}"
@@ -83,18 +86,30 @@ def build_plan(root, base_tag, target_tag):
     reviewed = manifest(root, target, target_tag, base_tag)
     if git(root, "rev-parse", "--verify", reviewed + "^{commit}").decode().strip() != reviewed:
         raise ReleaseError("reviewed application commit is not available")
-    # No alternate migration, dependency, static, settings, scheduler or frontend inputs.
-    for left, right, permitted in ((reviewed, target, False), (base, target, True)):
-        for change in git(root, "diff", "--name-only", "--no-renames", "-z", left, right).decode().split("\0"):
-            if not change or change.startswith("docs/"):
-                continue
-            if not (permitted and change.startswith("airbnb_agent/") and changeable(change[len("airbnb_agent/"):])):
+    def inputs(left, right):
+        names = git(root, "diff", "--name-only", "--no-renames", "-z", left, right).decode().split("\0")
+        return sorted(name for name in names if name and not name.startswith("docs/"))
+
+    unexpected = inputs(reviewed, target)
+    if unexpected:
+        raise ReleaseError(f"incompatible release input: {unexpected[0]}")
+    changes = inputs(base, target)
+    frontend = (base, reviewed) == (FRONTEND_BASE, FRONTEND_REVIEWED)
+    if frontend:
+        if changes != sorted((FRONTEND_SOURCE, "airbnb_agent/" + FRONTEND_JS)):
+            raise ReleaseError("frontend release is not the exact reviewed logout change")
+    else:
+        for change in changes:
+            if not (change.startswith("airbnb_agent/") and changeable(change[len("airbnb_agent/"):])):
                 raise ReleaseError(f"incompatible release input: {change}")
     first, last = (read_app(root, revision) for revision in (base, target))
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
+    if frontend:
+        if changed != ["airbnb_agent/" + FRONTEND_JS]:
+            raise ReleaseError("frontend release must replace only the reviewed app.js")
+    elif not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
         raise ReleaseError("release must add or replace reviewed booking Python files only")
 
     def snapshot(files):
@@ -103,6 +118,7 @@ def build_plan(root, base_tag, target_tag):
     return {
         "base_sha": base, "target_sha": target, "reviewed_sha": reviewed,
         "base_tag": base_tag, "target_tag": target_tag,
+        **({"profile": FRONTEND_PROFILE} if frontend else {}),
         "base": snapshot(first), "target": snapshot(last),
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},

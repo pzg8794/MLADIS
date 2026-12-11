@@ -20,12 +20,42 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 
-from code_only_transaction import ReleaseError, Transaction, decoded, digest, file_state, replace, safe_path
+from code_only_transaction import (
+    FRONTEND_ASSET, FRONTEND_JS, FRONTEND_PROFILE, ReleaseError, Transaction,
+    decoded, digest, encoded, file_state, remove, replace, safe_path,
+)
 
 STATIC_DIR = "frontend/modern-dashboard/assets"
 STAY_IMAGE = re.compile(rb'url\("?(/static/frontend/modern-dashboard/stays/stay-6br)(?:\.[a-f0-9]+)?\.jpg"?\)')
 SMOKE_HEADERS = {"DNT": "1", "Sec-GPC": "1", "Cookie": "mladis_analytics_consent=denied"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
+STATIC_MANIFEST = "staticfiles/staticfiles.json"
+
+
+def frontend_names(plan):
+    return {
+        side: FRONTEND_ASSET[:-3] + "." + hashlib.md5(decoded(blob), usedforsecurity=False).hexdigest()[:12] + ".js"
+        for side, blob in zip(("base", "target"), plan["delta"][FRONTEND_JS], strict=True)
+    }
+
+
+def frontend_manifest(content, source, destination):
+    manifest = json.loads(content)
+    if (not isinstance(manifest, dict) or set(manifest) != {"paths", "version", "hash"}
+            or manifest["version"] != "1.1" or not isinstance(manifest["paths"], dict)
+            or manifest["paths"].get(FRONTEND_ASSET) != source):
+        raise ReleaseError("collected static manifest does not identify the starting app.js")
+
+    def hash_paths():
+        return hashlib.md5(json.dumps(sorted(manifest["paths"].items())).encode(), usedforsecurity=False).hexdigest()[:12]
+
+    if manifest["hash"] != hash_paths() or json.dumps(manifest).encode() != content:
+        raise ReleaseError("collected static manifest is not the expected Django format")
+    if any(value == destination for key, value in manifest["paths"].items() if key != FRONTEND_ASSET):
+        raise ReleaseError("another static manifest entry uses the reviewed app.js path")
+    manifest["paths"][FRONTEND_ASSET] = destination
+    manifest["hash"] = hash_paths()
+    return json.dumps(manifest).encode()
 
 
 class LocalCheckout:
@@ -285,6 +315,7 @@ class Runtime:
         self.python = self.app / ".venv/bin/python"
         self.url = health
         self.bundle = None
+        self.frontend_bundle = None
         self.backup_receipt = backup_receipt
         parsed = urlsplit(health)
         if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1"}
@@ -311,6 +342,63 @@ class Runtime:
     def expect_bundle(self, tx, side):
         self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
                        for kind in ("js", "css")}
+        self.frontend_bundle = frontend_names(tx.plan)[side] if getattr(tx, "frontend", False) else None
+
+    def prepare_static(self, tx, side):
+        names = frontend_names(tx.plan)
+        other = "target" if side == "base" else "base"
+        manifest = safe_path(self.app, STATIC_MANIFEST)
+        state = file_state(manifest)
+        if state is None or manifest.stat().st_size > 2_000_000:
+            raise ReleaseError("existing collected static manifest is required")
+        content = manifest.read_bytes()
+        alternate = frontend_manifest(content, names[side], names[other])
+        record = {"mode": state[1], side: encoded(content), other: encoded(alternate)}
+        self.verify_static(tx, record, side)
+        return record
+
+    def verify_static(self, tx, record, side, partial=False):
+        names = frontend_names(tx.plan)
+        base = decoded(record["base"])
+        target = decoded(record["target"])
+        if frontend_manifest(base, names["base"], names["target"]) != target:
+            raise ReleaseError("journal contains an unexpected static manifest delta")
+        manifest = file_state(safe_path(self.app, STATIC_MANIFEST))
+        allowed = {name: [digest(data), record["mode"]] for name, data in (("base", base), ("target", target))}
+        if manifest not in (list(allowed.values()) if partial else [allowed[side]]):
+            raise ReleaseError("static manifest changed outside the reviewed transaction")
+        for key, name in names.items():
+            path = safe_path(self.app, "staticfiles/" + name)
+            expected = tx.plan[key][FRONTEND_JS]
+            allowed = [None, expected] if key == "target" and partial else [
+                None if side == "base" and key == "target" else expected
+            ]
+            if file_state(path) not in allowed:
+                raise ReleaseError("collected app.js does not match the reviewed bytes or expected absence")
+            if key == "target" and any(os.path.lexists(str(path) + suffix) for suffix in (".gz", ".br")):
+                raise ReleaseError("unexpected encoded copy of the target app.js")
+
+    def set_static(self, tx, record, side):
+        names = frontend_names(tx.plan)
+        path = safe_path(self.app, "staticfiles/" + names["target"])
+        manifest = safe_path(self.app, STATIC_MANIFEST)
+        if side == "target" and file_state(path) is None:
+            replace(path, decoded(tx.plan["delta"][FRONTEND_JS][1]), 0o644, scratch=tx.state)
+            self.after_file()
+        content = decoded(record[side])
+        if file_state(manifest) != [digest(content), record["mode"]]:
+            replace(manifest, content, record["mode"], scratch=tx.state)
+            self.after_file()
+
+    def finish_static(self, tx, side):
+        # Old workers may still serve the target URL until baseline activation finishes.
+        if side == "base":
+            path = safe_path(self.app, "staticfiles/" + frontend_names(tx.plan)["target"])
+            if file_state(path) is not None:
+                if file_state(path) != tx.plan["target"][FRONTEND_JS]:
+                    raise ReleaseError("refusing to remove an unexpected collected asset")
+                remove(path)
+                self.after_file()
 
     def verify_backup(self, tx, side):
         return verify_backup_receipt(
@@ -337,7 +425,7 @@ class Runtime:
         if any(path.is_symlink() or not path.is_file() for path in (dotenv, db)) or not self.python.is_file():
             raise ReleaseError("existing dotenv, SQLite database and virtualenv are required")
         config_state = file_state(dotenv)
-        self.expect_bundle(tx, side)
+        self.expect_bundle(tx, ("base" if side == "target" else "target") if tx.frontend else side)
         env = {"PATH": "/usr/bin:/bin", "DJANGO_SETTINGS_MODULE": "config.settings",
                "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
         if subprocess.run([str(self.python), "-IBm", "pip", "--isolated", "check"],
@@ -375,10 +463,13 @@ class Runtime:
             shell = response.read(2_000_000).decode()
         for kind, expected in self.bundle.items():
             match = re.search(r'(?:src|href)="(/static/' + STATIC_DIR +
-                              r'/app(?:\.[0-9a-f]+)?\.' + kind + r')(?:\?[^"]*)?"', shell)
+                              r'/app(?:\.[0-9a-f]+)?\.' + kind + r')((?:\?[^"]*)?)"', shell)
             if not match:
                 raise ReleaseError(f"served {kind} bundle is missing")
-            with opener.open(Request(origin + match[1], headers=SMOKE_HEADERS), timeout=5) as response:
+            if kind == "js" and self.frontend_bundle and match[1] != "/static/" + self.frontend_bundle:
+                raise ReleaseError("served HTML does not reference the expected fingerprinted app.js")
+            url = match[1] + (match[2] if self.frontend_bundle else "")
+            with opener.open(Request(origin + url, headers=SMOKE_HEADERS), timeout=5) as response:
                 content = response.read(10_000_000)
             if kind == "css":
                 content = STAY_IMAGE.sub(rb"url(\1.jpg)", content)
@@ -508,6 +599,8 @@ def vm_request(request):
 
 
 def local_request(action, plan):
+    if plan.get("profile") == FRONTEND_PROFILE:
+        raise ReleaseError("this frontend profile requires the static-manifest VM lane")
     app = os.environ.get("MLADIS_CODE_ONLY_LOCAL_APP", "")
     health = os.environ.get("MLADIS_CODE_ONLY_LOCAL_HEALTH", "")
     pid = int(os.environ.get("MLADIS_CODE_ONLY_LOCAL_MASTER_PID", "0"))

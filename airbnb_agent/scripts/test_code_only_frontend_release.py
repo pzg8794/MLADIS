@@ -1,0 +1,259 @@
+"""Exact logout-release rehearsal using disposable Git, SQLite and loopback HTTP."""
+
+from contextlib import closing
+import io
+import json
+import os
+from pathlib import Path
+import signal
+import sqlite3
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+
+import code_only_release as controller
+import code_only_transaction as transaction
+from code_only_runtime import Runtime, STATIC_MANIFEST, frontend_names, local_request
+from code_only_transaction import FRONTEND_BASE, FRONTEND_DIGESTS, FRONTEND_JS, FRONTEND_REVIEWED
+from code_only_transaction import ReleaseError, Transaction, file_state, json_bytes
+from test_code_only_release import backup_fixture
+
+
+BASE_TAG = "release/fixture-11"
+TARGET_TAG = "release/fixture-logout"
+HEALTH = "http://127.0.0.1:8179/healthz"
+
+
+class FixtureRuntime(Runtime):
+    def __init__(self, app, master, receipt, fault=""):
+        super().__init__(app, HEALTH, receipt)
+        self.python = Path(sys.executable)
+        self.master = master
+        self.fault = fault
+        self.writes = 0
+
+    def validate(self, recovery):
+        os.kill(self.master, 0)
+
+    def activate(self):
+        if self.fault == "stale-activation":
+            self.fault = ""
+            return
+
+        def workers():
+            return set(subprocess.run(["pgrep", "-P", str(self.master)], capture_output=True,
+                                      text=True, timeout=2).stdout.split())
+
+        previous = workers()
+        os.kill(self.master, signal.SIGHUP)
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            fresh = workers()
+            if fresh and not (fresh & previous):
+                return
+            time.sleep(0.05)
+        raise ReleaseError("fixture Gunicorn worker did not reload")
+
+    def after_file(self):
+        self.writes += 1
+        if self.fault == f"kill-write-{self.writes}":
+            os.kill(os.getpid(), signal.SIGKILL)
+
+
+def worker(app, master, action, receipt, fault):
+    plan = json.load(sys.stdin)
+    if fault == "kill-after-identity":
+        original_remove = transaction.remove
+
+        def interrupt(path):
+            if path.name == "pending.json":
+                os.kill(os.getpid(), signal.SIGKILL)
+            original_remove(path)
+
+        transaction.remove = interrupt
+    try:
+        Transaction(app, plan, FixtureRuntime(app, int(master), receipt, fault)).run(action)
+    except ReleaseError as exc:
+        sys.exit(str(exc))
+
+
+class FrontendRehearsal(unittest.TestCase):
+    def git(self, root, *args):
+        return controller.git(root, *args).decode().strip()
+
+    def setUp(self):
+        storage = tempfile.TemporaryDirectory(prefix="logout-release-test-")
+        self.addCleanup(storage.cleanup)
+        self.root = Path(storage.name).resolve()
+        self.repo = self.root / "source"
+        self.git(self.root, "clone", "-q", "--shared", "--no-checkout", str(controller.ROOT), str(self.repo))
+        self.git(self.repo, "config", "user.email", "fixture@example.invalid")
+        self.git(self.repo, "config", "user.name", "Fixture")
+        self.git(self.repo, "init", "-q", "--bare", str(self.root / "remote"))
+        self.git(self.repo, "remote", "set-url", "origin", str(self.root / "remote"))
+        self.git(self.repo, "tag", BASE_TAG, FRONTEND_BASE)
+        self.git(self.repo, "checkout", "-q", "--detach", FRONTEND_REVIEWED)
+        self.manifest = self.repo / "docs/releases/fixture-logout.md"
+        self.manifest.write_text(
+            f"Release tag: `{TARGET_TAG}`\nDeployment commit: `{TARGET_TAG}^{{commit}}`\n"
+            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{FRONTEND_REVIEWED}`\n"
+        )
+        self.git(self.repo, "add", str(self.manifest))
+        self.git(self.repo, "commit", "-qm", "Fixture release metadata only")
+        self.git(self.repo, "tag", TARGET_TAG)
+        self.git(self.repo, "push", "-q", "origin", f"refs/tags/{BASE_TAG}", f"refs/tags/{TARGET_TAG}")
+        self.plan = controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
+
+    def test_plan_does_not_allow_other_frontend_inputs(self):
+        source = self.repo / "frontend/src/ui/pages/PublicSitePage.tsx"
+        source.write_bytes(source.read_bytes() + b"\n")
+        self.git(self.repo, "commit", "-qam", "Unreviewed frontend variation")
+        self.git(self.repo, "tag", "-f", TARGET_TAG)
+        self.git(self.repo, "push", "-q", "origin", f"+refs/tags/{TARGET_TAG}")
+        with self.assertRaisesRegex(ReleaseError, "incompatible release input"):
+            controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
+        tampered = {**self.plan, "reviewed_sha": "0" * 40}
+        self.app = self.root / "airbnb_agent"
+        self.app.mkdir()
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed bundle"):
+            Transaction(self.app, tampered, None)
+        with self.assertRaisesRegex(ReleaseError, "static-manifest VM lane"):
+            local_request("forward", self.plan)
+
+    def work(self, action, receipt="", fault=""):
+        return subprocess.run(
+            [sys.executable, "-B", __file__, "worker", str(self.app), str(self.service.pid), action, str(receipt), fault],
+            input=json.dumps(self.plan), text=True, capture_output=True, timeout=75,
+        )
+
+    def require_result(self, action, receipt="", fault="", code=0, message=None):
+        result = self.work(action, receipt, fault)
+        self.assertEqual(result.returncode, code, result.stderr)
+        if message:
+            self.assertIn(message, result.stderr)
+
+    def test_exact_static_activation_rollback_and_recovery(self):
+        data = controller.git(self.repo, "archive", FRONTEND_BASE, "airbnb_agent")
+        with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
+            baseline.extractall(self.root, filter="data")
+        self.app = (self.root / "airbnb_agent").resolve()
+        env = {**os.environ, "DEBUG": "False", "ALLOWED_HOSTS": "127.0.0.1",
+               "SECRET_KEY": "isolated-release-test", "SITE_DOMAIN": "127.0.0.1:8179",
+               "ACCOUNT_DEFAULT_HTTP_PROTOCOL": "http"}
+        dotenv = self.app / ".env"
+        dotenv.write_text("DEBUG=False\nALLOWED_HOSTS=127.0.0.1\nSECRET_KEY=isolated-release-test\n")
+        for args in (("migrate", "--noinput"), ("collectstatic", "--noinput")):
+            subprocess.run([sys.executable, "-B", "manage.py", *args, "--verbosity=0"],
+                           cwd=self.app, env=env, check=True, timeout=70)
+        subprocess.run(
+            [sys.executable, "-B", "manage.py", "shell", "-c",
+             "from bookings.models import SiteSettings; from bookings.social_auth import sync_social_apps_from_env; "
+             "SiteSettings.current(); sync_social_apps_from_env()"],
+            cwd=self.app, env=env, check=True, capture_output=True, timeout=15,
+        )
+        (self.app / "media").mkdir()
+        (self.app / "media/fixture.txt").write_text("preserve fixture media")
+        (self.app / ".venv/bin").mkdir(parents=True)
+        (self.app / ".venv/bin/python").symlink_to(sys.executable)
+        with closing(sqlite3.connect(self.app / "db.sqlite3")) as db, db:
+            db.execute("CREATE TABLE fixture_guard (value TEXT)")
+            db.execute("INSERT INTO fixture_guard VALUES ('preserve')")
+        identity = self.app / Transaction.IDENTITY
+        before = json_bytes({"release": BASE_TAG, "commit_sha": FRONTEND_BASE, "extra": "preserve"})
+        identity.write_bytes(before)
+        names = frontend_names(self.plan)
+        source = self.app / FRONTEND_JS
+        static = self.app / STATIC_MANIFEST
+        target_asset = self.app / "staticfiles" / names["target"]
+        base_static = file_state(static)
+        guarded = {dotenv, self.app / "db.sqlite3", self.app / "media/fixture.txt"}
+        guarded.update(p for p in (self.app / "staticfiles").rglob("*") if p.is_file() and p != static)
+        before_guarded = {p: file_state(p) for p in guarded}
+        self.service = subprocess.Popen(
+            [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", "127.0.0.1:8179"],
+            cwd=self.app, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(self.stop_service)
+        runtime = Runtime(self.app, HEALTH)
+        tx = Transaction(self.app, self.plan, runtime)
+
+        def served(side):
+            runtime.expect_bundle(tx, side)
+            runtime.health()
+            self.assertEqual(file_state(source)[0], FRONTEND_DIGESTS[side])
+            self.assertFalse(tx.journal.exists())
+            altered = sorted(str(p.relative_to(self.app)) for p in guarded if file_state(p) != before_guarded[p])
+            self.assertEqual(altered, [])
+
+        served("base")
+        receipt = backup_fixture(self.app, FRONTEND_BASE, BASE_TAG)
+        with self.subTest("unexpected collected file is not overwritten"):
+            target_asset.write_bytes(b"fixture collision")
+            self.require_result("forward", receipt, code=1, message="expected absence")
+            self.assertEqual(target_asset.read_bytes(), b"fixture collision")
+            self.assertFalse(tx.journal.exists())
+            target_asset.unlink()
+            served("base")
+        with self.subTest("real HTTP forward and explicit rollback"):
+            self.require_result("forward", receipt)
+            self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], self.plan["target_sha"])
+            self.assertTrue(target_asset.is_file())
+            served("target")
+            next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
+            self.require_result("rollback", next_receipt)
+            self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], FRONTEND_BASE)
+            self.assertFalse(target_asset.exists())
+            self.assertEqual(file_state(static), base_static)
+            served("base")
+        receipt = backup_fixture(self.app, FRONTEND_BASE, BASE_TAG)
+        with self.subTest("stale served asset rejects healthy activation and restores baseline"):
+            self.require_result("forward", receipt, fault="stale-activation", code=1,
+                                message="served HTML does not reference")
+            self.assertFalse(target_asset.exists())
+            self.assertEqual(file_state(static), base_static)
+            served("base")
+        for fault in ("kill-write-1", "kill-write-2", "kill-write-3", "kill-after-identity"):
+            with self.subTest(fault):
+                saved_identity = identity.read_bytes()
+                self.require_result("forward", receipt, fault=fault, code=-signal.SIGKILL)
+                self.assertTrue(tx.journal.is_file())
+                self.require_result("forward", receipt, code=1, message="unfinished release")
+                self.require_result("recover")
+                self.assertEqual(identity.read_bytes(), saved_identity)
+                self.assertFalse(target_asset.exists())
+                self.assertEqual(file_state(static), base_static)
+                served("base")
+        with self.subTest("interrupted rollback restores the verified target before retry"):
+            self.require_result("forward", receipt)
+            saved_identity = identity.read_bytes()
+            next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
+            self.require_result("rollback", next_receipt, fault="kill-write-3", code=-signal.SIGKILL)
+            self.assertTrue(tx.journal.is_file())
+            self.assertFalse(target_asset.exists())
+            self.require_result("recover")
+            self.assertEqual(identity.read_bytes(), saved_identity)
+            served("target")
+            self.require_result("rollback", next_receipt)
+            self.assertFalse(target_asset.exists())
+            self.assertEqual(file_state(static), base_static)
+            served("base")
+        with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
+            self.assertEqual(db.execute("SELECT value FROM fixture_guard").fetchall(), [("preserve",)])
+
+    def stop_service(self):
+        self.service.terminate()
+        try:
+            self.service.wait(timeout=6)
+        except subprocess.TimeoutExpired:
+            self.service.kill()
+            self.service.wait(timeout=3)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["worker"]:
+        worker(*sys.argv[2:])
+    else:
+        unittest.main()
