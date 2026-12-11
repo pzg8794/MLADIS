@@ -440,3 +440,35 @@ Viber accepted the blocked readiness result after reviewing QA
 metadata. Provider inventory and runtime observations are worker-attested.
 Isolated forwarding is a prerequisite requiring separate authorization,
 not permission to provision, reconfigure or deliver an event.
+
+## Stripe Secret-Only Forwarder Readiness
+
+**Signing-secret binding: PASS. Genuine upstream delivery: BLOCKED.**
+Viber cleared temporary official CLI staging and secret-only verification
+against exact unchanged `e07114776f8f84d54a32bda3e8046355f8b55084`.
+Active listening, subscribing, forwarding and event delivery remained on hold.
+
+- Staged the [official Stripe CLI v1.56.2 release](https://github.com/stripe/stripe-cli/releases/tag/v1.56.2)
+  in task scratch only. Verified the macOS arm64 archive against the release
+  checksum. Inspected the [pinned secret-only branch](https://github.com/stripe/stripe-cli/blob/v1.56.2/pkg/cmd/listen.go)
+  and its session path before use: the CLI makes a transient session request,
+  retrieves the signing secret and exits before connecting the event loop.
+- Used the already-approved dedicated test credential and an empty isolated
+  CLI home, with updates and telemetry disabled, no public forwarding target,
+  no inbound networking and no persisted login. The secret-only command
+  returned exit 0 and a valid signing-secret format. No active listener ran.
+- Archived the exact application into scratch. Migrated disposable SQLite
+  in a network-denied Django process, with explicit test mode, captured
+  mail and no Stripe API keys in the application environment. Django loaded
+  the returned secret and matched it in memory. No webhook request, financial
+  rows or notifications were produced. Neither secret nor its digest was
+  recorded. No changes to existing configurations, tunnel or destinations.
+
+The binding applied only to this check, not a future listener. Revalidate
+the association if active forwarding is separately authorized. Genuine
+signed delivery still needs an approved event and isolation at execution.
+
+Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-binding-2026-12-11.json`.
+Verified existing feature folder, five unchanged named-user grants, 523 bytes
+and evidence-file SHA-256 `923992e3a24626e4511a0f0185b6d74a86ca5bc61ea508558d07888f4f5985d1`.
+External checkout and production release remain on **HOLD**.
