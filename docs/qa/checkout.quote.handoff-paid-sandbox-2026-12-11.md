@@ -1015,3 +1015,28 @@ MLADIS production access or deployment occurred.
 Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-tls-peer-2026-12-11.json`.
 Verified exact parent, five matching named-user grants, 2,301 bytes and
 SHA-256 `a23ac1080456019ebf19555b61c171da520dbbfa507c441b7762b6c34db8bac5`.
+
+## Stripe Support: Provider-Enforced Zero-Event Contract
+
+**INQUIRY SENT AND VERIFIED; PROVIDER ANSWER PENDING.** Viber approved
+one routine technical inquiry for unchanged application
+`e07114776f8f84d54a32bda3e8046355f8b55084`. Sent December 11, 2026 at
+5:12 a.m. ET via [Stripe's documented direct support email](https://support.stripe.com/questions/why-some-messages-do-not-appear-in-the-support-center?locale=en-GB).
+The message was read back in Sent. Direct email does not appear in the
+Dashboard support center; no provider case ID or answer was observed.
+
+Asked whether Stripe CLI 1.56.2 test mode has a supported, server-enforced
+way to reach WebSocket readiness without any snapshot, thin, queued or
+retry delivery, including events generated elsewhere in the test account.
+Requested the documented option and fail-closed behavior, or an official
+alternative that does not subscribe. No accounts, secrets, customer data,
+internal links or attachments were included in the message body.
+
+The TLS peer result remains PASS. **Active listener readiness and signed
+delivery remain BLOCKED** pending a written Stripe answer and Viber review.
+No new session, listener, events, transactions, MLADIS production access
+or deployment. Application code and runtime were not changed.
+
+Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-support-inquiry-2026-12-11.json`.
+Verified the exact parent, five matching named-user grants, 1,773 bytes
+and SHA-256 `5a6f29820f2e7ac0ed77c12dbb1b8854e09f4101783de04aeecea3986ab3c18f`.
