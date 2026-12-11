@@ -68,7 +68,7 @@ from .models import (
     ReservationPaymentHold,
     SiteSettings,
 )
-from .ops_finance import DepositHoldOperationsService, PaymentsTransactionsService
+from .ops_finance import DepositHoldOperationsService, DepositHoldProjection, PaymentsTransactionsService
 from .reviewed_quotes import ReviewedQuoteService
 from .guest_services import GuestService
 from .services import (
@@ -1425,9 +1425,9 @@ class PaymentConfirmationView(View):
         deposit = self._preferred_record(inquiry.damage_deposits.all())
         hold = self._preferred_record(inquiry.payment_holds.all())
         booking_status, booking_detail = self._guest_booking_status(inquiry)
-        transaction_lines = [
-            self._guest_transaction_line("Stay payment", hold),
-            self._guest_transaction_line("Damage deposit", deposit),
+        transactions = [
+            ("Stay payment", DepositHoldProjection(hold, "stay") if hold else None),
+            ("Damage deposit", DepositHoldProjection(deposit, "damage") if deposit else None),
         ]
         totals = []
         for status, label in (
@@ -1435,10 +1435,14 @@ class PaymentConfirmationView(View):
             (DepositStatus.CAPTURED, "Total recorded as captured"),
         ):
             amounts = {}
-            for record in (hold, deposit):
-                if record and record.status == status:
-                    currency = record.currency.upper()
-                    amounts[currency] = amounts.get(currency, 0) + record.amount_cents
+            for _, transaction in transactions:
+                if not transaction or transaction.record.status != status:
+                    continue
+                if status == DepositStatus.REQUIRES_CAPTURE and not transaction.has_recorded_authorization:
+                    continue
+                record = transaction.record
+                currency = record.currency.upper()
+                amounts[currency] = amounts.get(currency, 0) + record.amount_cents
             totals.extend(
                 {"label": label, "amount": f"${Decimal(cents).scaleb(-2):,.2f} {currency}"}
                 for currency, cents in sorted(amounts.items())
@@ -1455,7 +1459,7 @@ class PaymentConfirmationView(View):
             "booking_status": booking_status,
             "booking_detail": booking_detail,
             "booking_confirmed": inquiry.status == BookingStatus.CONFIRMED,
-            "transaction_lines": transaction_lines,
+            "transaction_lines": [self._guest_transaction_line(*line) for line in transactions],
             "transaction_totals": totals,
             "confirmation_url": confirmation_url,
             "download_url": f"{confirmation_url}?download=1",
@@ -1484,9 +1488,10 @@ class PaymentConfirmationView(View):
         )
 
     @staticmethod
-    def _guest_transaction_line(label, record):
-        if not record:
+    def _guest_transaction_line(label, transaction):
+        if not transaction:
             return {"label": label, "status": "Not recorded", "amount": ""}
+        record = transaction.record
         status = {
             DepositStatus.REQUIRES_CAPTURE: "Authorized (hold open)",
             DepositStatus.CAPTURED: "Captured",
@@ -1495,9 +1500,13 @@ class PaymentConfirmationView(View):
             DepositStatus.FAILED: "Authorization failed",
             DepositStatus.NEW: "Not authorized",
         }.get(record.status, record.get_status_display())
-        if record.status == DepositStatus.CANCELED:
-            has_provider_record = record.stripe_payment_intent_id or getattr(record, "paypal_authorization_id", "")
-            status = "Authorization canceled or released" if has_provider_record else "Canceled (no authorization recorded)"
+        if transaction.status_key == "authorization_unverified":
+            status = transaction.status_label
+        elif record.status == DepositStatus.CANCELED:
+            status = (
+                "Authorization canceled or released"
+                if transaction.has_authorization_reference else "Canceled (no authorization recorded)"
+            )
         return {"label": label, "status": status, "amount": record.display_amount}
 
     @staticmethod

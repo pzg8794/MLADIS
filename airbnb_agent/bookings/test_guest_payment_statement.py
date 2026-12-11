@@ -4,7 +4,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import BookingInquiry, BookingStatus, BookableItem, DamageDeposit, DepositStatus, ReservationPaymentHold
+from .models import (
+    BookingInquiry, BookingStatus, BookableItem, DamageDeposit, DepositProvider, DepositStatus, ReservationPaymentHold,
+)
 
 
 class GuestPaymentStatementTests(TestCase):
@@ -104,3 +106,37 @@ class GuestPaymentStatementTests(TestCase):
         )
         self.assertContains(download, "Total currently authorized: $317.25 USD")
         self.assertContains(download, "Total currently authorized: $200.00 EUR")
+
+    def test_missing_reference_excludes_only_unverified_stay_from_authorized_total(self):
+        hold, _ = self.records()
+        hold.stripe_payment_intent_id = ""
+        hold.stripe_checkout_session_id = "cs_synthetic_checkout_only"
+        hold.save(update_fields=["stripe_payment_intent_id", "stripe_checkout_session_id"])
+        download = self.assert_statement(
+            "Reservation pending confirmation", "Authorization unverified", "Authorized (hold open)",
+            ("Total currently authorized", "$200.00 USD"), ("$517.25",),
+        )
+        self.assertContains(download, "Stay payment: Authorization unverified | $317.25 USD")
+        self.assertContains(download, "Total currently authorized: $200.00 USD")
+        self.assertNotContains(download, "Total currently authorized: $317.25 USD")
+
+    def test_wrong_provider_reference_does_not_verify_open_holds(self):
+        hold, damage = self.records()
+        hold.payment_provider = DepositProvider.PAYPAL
+        hold.save(update_fields=["payment_provider"])
+        damage.stripe_payment_intent_id = " "
+        damage.paypal_authorization_id = "synthetic_unrelated_paypal_reference"
+        damage.save(update_fields=["stripe_payment_intent_id", "paypal_authorization_id"])
+        download = self.assert_statement(
+            "Reservation pending confirmation", "Authorization unverified", "Authorization unverified",
+            absent=("Authorized (hold open)", "Total currently authorized"),
+        )
+        self.assertContains(download, "Stay payment: Authorization unverified")
+        self.assertContains(download, "Damage deposit: Authorization unverified")
+        damage.status = DepositStatus.CANCELED
+        damage.save(update_fields=["status"])
+        self.inquiry.cancel()
+        self.assert_statement(
+            "Reservation canceled", "Authorization unverified", "Canceled (no authorization recorded)",
+            absent=("released", "Total currently authorized", "refunded"),
+        )

@@ -342,8 +342,10 @@ class DepositHoldProjection:
 
     @property
     def has_recorded_authorization(self):
-        if self.record.status != DepositStatus.REQUIRES_CAPTURE:
-            return False
+        return self.record.status == DepositStatus.REQUIRES_CAPTURE and self.has_authorization_reference
+
+    @property
+    def has_authorization_reference(self):
         if self.record.payment_provider == DepositProvider.STRIPE:
             return bool(self.record.stripe_payment_intent_id.strip())
         if self.record.payment_provider == DepositProvider.PAYPAL:
