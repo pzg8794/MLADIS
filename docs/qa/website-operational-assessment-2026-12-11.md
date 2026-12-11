@@ -100,3 +100,13 @@ authenticated production role access or ability to take payments.
 reservations, real payments, external communications, scheduler changes, or
 deployment were performed. No feature implementation was changed by the
 assessment.
+
+Viber independently accepted the bounded assessment at QA revision
+`5a6afc5fc761b94642e5cbda30fe661520a40a41` after reading the CI logs and
+checking the protected evidence metadata. The assessment assignment is
+closed; all P1/P2 findings and unverified workflows remain open. Full
+operational acceptance and production release remain on HOLD. The next
+functional milestone is a completed paid synthetic reservation, from
+reviewed quote through receipt and management, reconciled to administrative
+and financial state. This review did not authorize implementation, provider
+execution, production changes, or deployment.
