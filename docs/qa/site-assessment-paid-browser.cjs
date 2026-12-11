@@ -255,7 +255,10 @@ async function verifyStaff(page, ref, label) {
       await run(label+'.guest-receipt',()=>receipt(guest,record.reference,label));
       await run(label+'.reservation-confirmation-consistency',async()=>{
         const st=await fixtureState();
-        assert.equal(st.reservation,'confirmed','Guest receipt says the reservation is confirmed; database booking status is '+st.reservation+'.');
+        const query=new URLSearchParams({slug,check_in:nextDay(61+i*7),check_out:nextDay(63+i*7),guests:'2'});
+        const availability=await get(guest,'/api/public/stay-availability/?'+query);
+        report[label].beforeManualConfirmationAvailability=availability.availability_status;
+        assert.equal(st.reservation,'confirmed','Guest receipt says the reservation is confirmed; booking status is '+st.reservation+' and dates are '+availability.availability_status+'.');
         return {status:st.reservation};
       });
       if (label==='tablet') await run(label+'.captured-stay-authorization',async()=>{
@@ -265,6 +268,16 @@ async function verifyStaff(page, ref, label) {
         return {stay:st.holds[0].status,deposit:st.deposits[0].status};
       });
       await verifyStaff(staff,record.reference,label);
+      await run(label+'.manual-staff-confirmation',async()=>{
+        await staff.goto(origin+'/admin/bookings/bookinginquiry/'+record.id+'/change/');
+        await staff.locator('#id_status').selectOption('confirmed');
+        await Promise.all([staff.waitForURL('**/admin/bookings/bookinginquiry/'),staff.locator('[name=_save]').click()]);
+        const row=await fixtureState();
+        assert.equal(row.reservation,'confirmed');
+        const query=new URLSearchParams({slug,check_in:nextDay(61+i*7),check_out:nextDay(63+i*7),guests:'2'});
+        assert.equal((await get(guest,'/api/public/stay-availability/?'+query)).availability_status,'unavailable');
+        return {staffConfirmation:true,overlapUnavailable:true};
+      });
       await run(label+'.cancel-and-reconcile',async()=>{
         const state=await cancel(guest,record.id);
         report[label].afterCancel=state;
@@ -278,7 +291,8 @@ async function verifyStaff(page, ref, label) {
         await guest.locator('#confirmation-title').waitFor();
         const heading=await guest.locator('#confirmation-title').innerText();
         await visual(guest,label+'-receipt-after-cancel');
-        if (label!=='tablet') assert(!/authorization confirmed/i.test(heading),'Receipt still announces authorization confirmed after both holds were released.');
+        const summary=await guest.locator('.confirmation-shell').innerText();
+        assert(/canceled|cancelled|released/i.test(summary),'Receipt still announces authorization and reservation confirmation, with no cancellation or hold-release state.');
         return {heading};
       });
     }
