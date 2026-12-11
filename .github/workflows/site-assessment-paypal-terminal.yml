@@ -22,10 +22,11 @@ jobs:
           node-version: "22"
       - name: Install dependencies and extract exact PayPal correction
         run: |
-          app=00983edc8f5593578b6a539a29aec7155650a39e
+          app=0bf62e7123abacbeb4d76dd8e6461873ff43aef9
           test "$(git rev-parse origin/review/tablet-quote-layout)" = 4dedaa7c5206906746e9a0f4cdcca8eefcc20850
           test "$(git rev-parse origin/review/paypal-terminal-state)" = "$app"
-          test "$(git rev-parse "$app^")" = 4dedaa7c5206906746e9a0f4cdcca8eefcc20850
+          test "$(git rev-parse "$app^")" = 00983edc8f5593578b6a539a29aec7155650a39e
+          test "$(git rev-parse "$app^^")" = 4dedaa7c5206906746e9a0f4cdcca8eefcc20850
           mkdir -p "$RUNNER_TEMP/paid-fixture"
           git archive "$app" airbnb_agent | tar -x -C "$RUNNER_TEMP/paid-fixture"
           pip install -r "$RUNNER_TEMP/paid-fixture/airbnb_agent/requirements.txt"
