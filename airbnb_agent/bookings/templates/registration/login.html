@@ -72,6 +72,9 @@
         <div class="modern-auth-divider"><span>{% trans "or use email" %}</span></div>
         <form method="post" class="modern-auth-form">
           {% csrf_token %}
+          {% if form.non_field_errors %}
+            <p class="modern-auth-note" role="alert"><strong>{% trans "Sign-in failed. Check your email or username and password, then try again." %}</strong></p>
+          {% endif %}
           {% for field in form %}
             <label class="modern-auth-field modern-auth-field--{{ field.name }}" for="{{ field.id_for_label }}">
               <span>{% if field.name == 'username' %}{% trans "Email or Username" %}{% else %}{{ field.label }}{% endif %}{% if field.name == 'password' %}<a href="#password-help">{% trans "Forgot password?" %}</a>{% endif %}</span>

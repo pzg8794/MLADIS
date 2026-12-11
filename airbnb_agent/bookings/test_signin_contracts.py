@@ -122,6 +122,33 @@ class SignInContractTests(TestCase):
         self.assertNotIn(QUEUED_BOOKING_MESSAGE, html)
         self.assertNotIn(QUEUED_PAYMENT_MESSAGE, html)
 
+    def test_login_renders_same_accessible_feedback_for_rejected_credentials(self):
+        users = get_user_model().objects
+        users.create_user("fixture-guest", password="Fixture-Login-492!")
+        users.create_user("fixture-inactive", password="Fixture-Login-492!", is_active=False)
+        url = reverse("bookings:login") + "?next=/accounts/"
+        alert = (
+            '<p class="modern-auth-note" role="alert">'
+            "<strong>Sign-in failed. Check your email or username and password, then try again.</strong></p>"
+        )
+        initial = self.client.get(url)
+        self.assertNotContains(initial, alert, html=True)
+
+        for username, password in (
+            ("fixture-guest", "Incorrect-Fixture-Password!"),
+            ("fixture-unknown", "Incorrect-Fixture-Password!"),
+            ("fixture-inactive", "Fixture-Login-492!"),
+        ):
+            with self.subTest(username=username):
+                response = self.client.post(url, {"username": username, "password": password})
+                self.assertContains(response, alert, count=1, html=True)
+                self.assertNotContains(response, password)
+                self.assertNotIn("_auth_user_id", self.client.session)
+
+        response = self.client.post(url, {"username": "fixture-guest", "password": "Fixture-Login-492!"})
+        self.assertRedirects(response, "/accounts/", fetch_redirect_response=False)
+        self.assertIn("_auth_user_id", self.client.session)
+
     def test_google_oauth_keeps_local_callback_and_provider_account_picker(self):
         query = self._oauth_redirect_query("google_login")
 
