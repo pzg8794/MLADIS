@@ -13,7 +13,7 @@ release 2026.12.11-1; the same fixture/evidence approach supported the
 separate CTA release 2026.12.11-2. Do not restart that pilot or describe it
 as awaiting Stripe Support.
 
-The single active delivery is sign-in feedback
+The completed sign-in feedback delivery was based on
 `a72237eb45ef6147204e76344b10c9276e7050f7`, over stable/rollback
 `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
 Viber implemented exact template support in tooling
@@ -34,12 +34,9 @@ was not replayed here because Chromium was absent and its download
 unavailable. The existing `horizontalOverflow:false` flag is not full
 responsive-layout acceptance, and the new message does not alter that CSS.
 
-The existing deployment owner continues this one release through preflight,
-private backup, activation, live verification and local parity under the
-standing incremental SDLC authorization. No additional routine Viber GO,
-bundled layout correction, new validation service or Stripe dependency is
-required. No sign-in production activation or release tag was created in
-this tooling task. Only an actual failed gate pauses the affected change.
+Production and local are now on `release/2026.12.11-3`. See the sign-in
+production follow-up below for verification and the separate layout result.
+Stripe remains on hold.
 
 Protected tooling evidence key:
 `ops.release.code_only-a72237e-template-rehearsal-2026-12-11.zip`;
@@ -269,6 +266,30 @@ Protected QA evidence: `account.authentication.login_feedback-a72237e-local-2026
 SHA-256 `0dabdbcf8781ac428f691e30b29b33b87a36c87e9b17eba821006d84f3607961`). Parent, checksum and five named-user grants
 were verified on readback. Local verification only; no production
 deployment, account writes, or provider calls.
+
+### Production Follow-Up: Sign-In Error Feedback
+
+`release/2026.12.11-3` (`442c19fbe63a154e794ebf99807ef29a380a284e`) ships only
+`account.authentication.login_feedback`, with rollback
+`release/2026.12.11-2`. Live Chromium at 1440, 834 and 390 px passed
+rejected sign-in with one generic alert, password clearance, valid retry
+to the account and CSRF-backed sign-out. Google, Facebook and GitHub
+launch controls were present; no provider authentication was attempted.
+All synthetic accounts and their sessions were cleaned up.
+
+The canonical local runtime is on the exact release. Its existing
+Gunicorn master reloaded the cached template without restarting the tunnel.
+Local health and the three anonymous rejection checks passed, and all six
+pre-existing edits were preserved byte-for-byte.
+
+Styled geometry was measured after the stylesheet loaded. At 834 and
+390 px, both sites clip page edges (body widths 1168 and 398 px); the
+alert and form actions were still usable. This confirms the separate
+`account.authentication.login_layout` defect. The release did not change CSS.
+
+Protected evidence: `account.authentication.login_feedback-release-2026.12.11-3-live-qa.zip` (3575915 bytes;
+SHA-256 `9b9e937b4656f9854208be179a363497c2ae5de121243837ae532eeccc655da3`). Private folder, checksum and five named-user grants
+verified after upload.
 
 ## Verified Workflow Coverage
 
