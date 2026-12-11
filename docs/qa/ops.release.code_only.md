@@ -251,3 +251,46 @@ support, and ability to produce matching runtime identities must be verified
 before release. This does not prove recovery from arbitrary filesystem or
 hardware failure. No release tags or manifests were created. Deployment and
 live provider testing remain on HOLD.
+
+## Exact Frontend Profile: Sign Out
+
+Implementation `86db494f6985280ecd5a6d600a0549762d6ca59f` extends the existing
+controller, VM adapter and journal for exactly `ef124fabcfcd295da544b68eefe52ef06926d68b`
+over Release 11 `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. Its only
+functional inputs are the reviewed React source and compiled `app.js`.
+The controller automatically selects this exact profile from the two
+reviewed Git IDs. The existing Python-only allowlist and authorization,
+release manifest/tag, SQLite preflight, and private backup gates still apply.
+No broader frontend, static, migration, dependency, settings, scheduler or
+local-launcher release mode was enabled.
+
+With the expected Django 1.1 collected manifest and baseline fingerprints
+in place, the transaction journals both manifest states, writes only the
+committed source asset and its new collected fingerprint, and atomically
+switches the single manifest mapping. Other collected files are retained.
+Before identity advances, a fresh loopback HTTP request must read the
+homepage's expected fingerprinted JavaScript URL and verify the served
+bundle hash and the usual CSS check. Explicit rollback and recovery verify
+the restored version the same way. The target-only fingerprint is removed
+on baseline rollback only after service activation and successful readback.
+
+Run the [exact fixture rehearsal](../../airbnb_agent/scripts/test_code_only_frontend_release.py)
+with the existing Django virtualenv, disposable scratch, and network limited
+to loopback TCP 8179. It uses an isolated Git repo and local bare origin,
+real Django/WhiteNoise and Gunicorn 26.0.0, and disposable SQLite and files.
+The 2 new tests and all 23 existing release tests passed, with no skips.
+Forward served `app.54e70f04e2f3c.js`; rollback restored
+`app.8e90bc8cedae.js`. The run rejected modified inputs, a target path
+collision and a stale-but-healthy worker; verified recovery after four real
+forward SIGKILL points and one interrupted rollback; and preserved the
+SQLite bytes and sentinel, media, dotenv and pre-existing collected files.
+The test does not invoke the real VM systemd or SSH adapter.
+
+Protected Drive key: `ops.release.code_only-ef124fa-frontend-rehearsal-2026-12-11.json`.
+Verified the same feature folder, five matching named-user grants,
+2,302 bytes and SHA-256 `0e27f890b68a835e590f70b84aae967c43c0fa75f4ec3272474ae70d2f2ff9a5`.
+
+**HOLD:** This is isolated evidence, not a live release. Fresh serving
+identity, static-serving and rollback readback and the qualifying private
+backup remain unverified. No shared release tag, provisioning, scheduler
+change, production access, Stripe work or deployment.
