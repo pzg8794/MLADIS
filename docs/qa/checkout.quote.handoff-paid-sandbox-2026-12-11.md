@@ -472,3 +472,9 @@ Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147
 Verified existing feature folder, five unchanged named-user grants, 523 bytes
 and evidence-file SHA-256 `923992e3a24626e4511a0f0185b6d74a86ca5bc61ea508558d07888f4f5985d1`.
 External checkout and production release remain on **HOLD**.
+
+Viber accepted the secret-only binding on unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084` and closed the bounded assignment
+after review of QA `a621d9584d9704bc55bb6a30b1b52a3d5ed08571` and the protected
+evidence. Execution and cleanup were worker-attested. Active forwarding
+and genuine Stripe-signed delivery remain blocked; no new work was authorized.
