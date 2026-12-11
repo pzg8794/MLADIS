@@ -526,7 +526,6 @@ function PublicNav({
   navOpen,
   onLanguageChange,
   onNavToggle,
-  onSignOutStart,
 }: {
   snapshot: PublicSiteSnapshot;
   userContext: PublicUserContext;
@@ -534,7 +533,6 @@ function PublicNav({
   navOpen: boolean;
   onLanguageChange: (language: Language) => void;
   onNavToggle: () => void;
-  onSignOutStart: () => void;
 }) {
   const t = copy[language];
   const isAuthenticated = userContext.isAuthenticated;
@@ -579,7 +577,7 @@ function PublicNav({
                 <ShieldCheck size={16} /> <span>Admin</span>
               </a>
             )}
-            <form method="post" action="/accounts/logout/" className="public-nav-logout" onSubmit={onSignOutStart}>
+            <form method="post" action="/accounts/logout/" className="public-nav-logout">
               <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken()} />
               <button type="submit">
                 <LogIn size={16} /> <span>Sign out</span>
@@ -2672,7 +2670,6 @@ export function PublicSitePage() {
         navOpen={navOpen}
         onLanguageChange={setLanguage}
         onNavToggle={() => setNavOpen((current) => !current)}
-        onSignOutStart={() => setUserContext(PublicUserContext.anonymous(resolvedUserContext.agent))}
       />
       {content}
       {analyticsConsent === 'unknown' && (
