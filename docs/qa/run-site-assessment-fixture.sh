@@ -17,11 +17,18 @@ export EMAIL_BACKEND=django.core.mail.backends.filebased.EmailBackend
 export EMAIL_FILE_PATH="$scratch/mail" STRIPE_MODE=test
 export BOOKING_INQUIRY_RECIPIENTS=ops@example.test DEFAULT_FROM_EMAIL=noreply@example.test
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET OPENAI_API_KEY
+if [[ ${MLADIS_PAID_FIXTURE:-} = 1 ]]; then
+  export STRIPE_SECRET_KEY=sk_test_fixture_only STRIPE_WEBHOOK_SECRET=whsec_fixture_only
+fi
 mkdir -p "$out"
 "$python" manage.py migrate --noinput > "$out/migrate.log"
 "$python" manage.py collectstatic --noinput --verbosity 0
 "$python" "$qa/site-assessment-seed.py"
-"$python" manage.py runserver 127.0.0.1:8173 --noreload > "$out/django.log" 2>&1 &
+if [[ ${MLADIS_PAID_FIXTURE:-} = 1 ]]; then
+  "$python" "$qa/site-assessment-paid-provider.py" > "$out/django.log" 2>&1 &
+else
+  "$python" manage.py runserver 127.0.0.1:8173 --noreload > "$out/django.log" 2>&1 &
+fi
 server=$!
 trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
 for _ in {1..30}; do
@@ -29,5 +36,9 @@ for _ in {1..30}; do
   sleep 1
 done
 curl -fsS http://127.0.0.1:8173/healthz
-node "$qa/site-assessment-browser.cjs" fixture "$out"
-"$python" "$qa/site-assessment-state.py" "$out"
+if [[ ${MLADIS_PAID_FIXTURE:-} = 1 ]]; then
+  node "$qa/site-assessment-paid-browser.cjs" "$out"
+else
+  node "$qa/site-assessment-browser.cjs" fixture "$out"
+  "$python" "$qa/site-assessment-state.py" "$out"
+fi
