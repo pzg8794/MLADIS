@@ -105,8 +105,54 @@ async function issue(staff, guest, record, label) {
   assert.equal(state.reservation,'quoted');
   assert.equal(state.holds.length+state.deposits.length,0);
   assert.equal(state.accepted,false);
-  await visual(guest,label+'-reviewed-quote');
   return {quotePath:new URL(guest.url()).pathname, receipt:record.reference, stay:state.stay, deposit:state.deposit, quoteEmails:1};
+}
+async function quoteLayout(guest, label) {
+  const rules=guest.locator('main details summary');
+  const forms=guest.locator('main form.booking-form');
+  const controls=[
+    guest.locator('main h1'),
+    guest.locator('main dl'),
+    forms.getByRole('checkbox',{name:/property rules/i}),
+    forms.getByRole('checkbox',{name:/deposit hold terms/i}),
+    forms.getByRole('button',{name:'Continue to checkout'}),
+  ];
+  const measurements=()=>guest.evaluate(()=>{
+    const viewport=document.documentElement.clientWidth;
+    const overflow=[...document.querySelectorAll('header *, main *, footer *')].flatMap(element=>{
+      const rect=element.getBoundingClientRect();
+      if (rect.width===0 || (rect.right<=viewport+0.5 && rect.left>=-0.5)) return [];
+      const style=getComputedStyle(element);
+      return [{
+        node: [element.localName,element.classList.value].filter(Boolean).join('.'),
+        left:Math.round(rect.left), right:Math.round(rect.right),
+        direction:style.flexDirection, wrap:style.flexWrap, shrink:style.flexShrink,
+      }];
+    }).slice(0,15);
+    return {viewport, document:document.documentElement.scrollWidth, overflow};
+  });
+  const closed=await measurements();
+  await guest.screenshot({path:path.join(out,label+'-reviewed-quote.png'), fullPage:true, animations:'disabled'});
+  for (const summary of await rules.all()) {
+    await summary.focus();
+    await summary.press('Enter');
+  }
+  assert.equal(await guest.locator('main details[open]').count(),await rules.count());
+  const expanded=await measurements();
+  await guest.screenshot({path:path.join(out,label+'-reviewed-quote-expanded.png'), fullPage:true, animations:'disabled'});
+  const evidence={closed,expanded};
+  report.quoteLayout ??= {};
+  report.quoteLayout[label]=evidence;
+  for (const layout of [closed,expanded]) {
+    assert.equal(layout.document,layout.viewport,JSON.stringify(layout));
+    assert.deepEqual(layout.overflow,[],JSON.stringify(layout));
+  }
+  for (const control of controls) {
+    assert.equal(await control.isVisible(),true);
+    const box=await control.boundingBox();
+    assert(box && box.x>=0 && box.x+box.width<=closed.viewport+0.5);
+  }
+  return evidence;
 }
 async function checkout(guest, quotePath) {
   await guest.goto(origin+quotePath);
@@ -237,6 +283,7 @@ async function verifyStaff(page, ref, label, canceled = false) {
       if (!record) continue;
       const issued=await run(label+'.quote',()=>issue(staff,guest,record,label));
       if (!issued) continue;
+      if (kind!=='collision') await run(label+'-reviewed-quote.layout',()=>quoteLayout(guest,label));
       const fixtureState=()=>get(guest,'/__fixture/state/'+record.id+'/');
       let sess=await run(label+'.explicit-consent',()=>checkout(guest,issued.quotePath));
       if (!sess) continue;
