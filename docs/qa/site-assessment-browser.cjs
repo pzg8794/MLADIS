@@ -365,10 +365,16 @@ async function journey(page, label, index) {
     const {c: other, page: otherPage} = await context({width:1440,height:1000});
     try {
       await run('auth.other-guest-owned-route', async () => {
+        await ready(otherPage, '/accounts/login/', '.modern-auth-form');
+        const form = otherPage.locator('.modern-auth-form');
+        await form.locator('[name=username]').fill('qa-other');
+        await form.locator('[name=password]').fill('Incorrect-fixture-552004');
+        await form.getByRole('button', {name:'Log in'}).click();
+        await form.getByText(/please enter a correct|invalid|did not match/i).first().waitFor();
         await login(otherPage, 'qa-other');
         const res = await otherPage.goto(origin + accountPath);
         assert.equal(res.status(), 404);
-        return {status:res.status()};
+        return {invalidLoginRejected:true, status:res.status()};
       });
       await run('auth.logout-and-return', async () => {
         await ready(page, '/', '#booking form');
@@ -421,11 +427,21 @@ async function journey(page, label, index) {
               return {heading};
             });
           }
-          await ready(page, '/admin/', '#content-main');
-          await page.getByRole('link', {name:'Booking inquiries', exact:true}).first().waitFor();
+          await ready(page, '/admin/', 'body');
+          await page.getByText(/booking platform controls|business calendar/i).first().waitFor();
           return {pages, djangoAdmin: true};
         });
       } finally { await c.close(); }
+      const {c: staff, page: ops} = await context({width:834,height:1112});
+      try {
+        await run('ops.operator-role', async () => {
+          await login(ops, 'qa-operator', '?next=/ops/reservations/');
+          await ops.getByRole('heading', {name:'Reservations Workspace'}).waitFor();
+          await ops.locator('tbody').getByText(/synthetic desktop/i).first().waitFor();
+          await visual(ops, 'tablet-operator');
+          return {speaker:'staff without superuser privileges', reservationsRead:true};
+        });
+      } finally { await staff.close(); }
     }
   } finally {
     fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2) + '\n');

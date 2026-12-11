@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -37,7 +38,7 @@ for label in ["desktop", "tablet", "mobile"]:
         "agent_mode": (conversation.metadata or {}).get("agent_mode") if conversation else None,
         "agent_guest_matches": bool(conversation and conversation.user and conversation.user.email == expected.get("email")),
     })
-capture = Path(__import__("os").environ["EMAIL_FILE_PATH"])
+capture = Path(os.environ["EMAIL_FILE_PATH"])
 messages = [f.read_text(errors="replace") for f in capture.iterdir() if f.is_file()] if capture.exists() else []
 evidence["mail_capture"] = {
     "messages": len(messages),
