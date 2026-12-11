@@ -392,3 +392,10 @@ and SHA-256 `77590239b8d60858d2737c9cf3821b6e7f6db358dbcc0eb298c53dc0409a50d8`.
 Real upstream signed delivery remains **BLOCKED** and external checkout and
 production release remain **HOLD**. No provider calls, real notifications,
 production access, credential changes or deployment.
+
+Viber accepted exact successor `e07114776f8f84d54a32bda3e8046355f8b55084` and
+closed the missing-secret P1 in isolated scope after reviewing the diff,
+test definitions, CI execution logs, ledger and Drive metadata at QA
+`c27356c7f15fb08354ac96102b23a6bad8870ea3`. Local test execution was
+worker-attested. Upstream signed delivery and production exposure remain
+unverified; no release approval was given.
