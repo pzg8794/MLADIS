@@ -560,3 +560,37 @@ the root cause and closed the diagnosis. Local socket controls do not
 establish Stripe-specific external egress or active connectivity. Execution,
 protected Drive readback and cleanup remain worker-attested. No retry or
 new execution was authorized.
+
+## Active Stripe Listener Readiness Preflight
+
+**BLOCKED before subscription** on unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084`. Viber's conditional GO required
+verified Stripe-specific TLS egress and controls for account scope and
+unexpected upstream events. The corrected `localhost` rule launched the
+checksum-verified Stripe CLI 1.56.2 help path with no forwarding target,
+no credentials and all networking denied (exit 0). Help is not a readiness
+or binding test.
+
+- The pinned [session construction](https://github.com/stripe/stripe-cli/blob/v1.56.2/pkg/proxy/proxy.go#L263-L285)
+  does not pass the listener's type or account-source flags as provider
+  session filters. The [event processor](https://github.com/stripe/stripe-cli/blob/v1.56.2/pkg/proxy/webhook_event_processor.go#L113-L179)
+  acknowledges valid events before applying local type and source filters.
+  A no-forwarding run prevents application delivery, not upstream receipt
+  or acknowledgement; a stdout watcher would see only events that pass.
+- The corrected socket rule addresses local startup, not external provider
+  enforcement. No approved Stripe-specific egress and pre-ack abort path
+  were verified in the existing setup. The WebSocket connection was not
+  started, and the earlier secret-only check was not repeated.
+
+**NOT TESTED:** active listener readiness, same-session signing-secret
+binding, or signed Django delivery. No CLI authentication session or
+application request, event, transaction, or provider business-object
+mutation. No credentials loaded, persistent settings changed, tunnel used,
+production accessed, or deployment performed. Preserve the earlier
+secret-only and startup diagnosis results. Release stays on **HOLD**.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-active-readiness-preflight-2026-12-11.json`.
+Readback verified the existing feature folder, five matching named-user
+grants, 1,247 bytes and SHA-256
+`ca1b548189b0f1cf1ac36fb95b921fda34f4b198c7088a605cf45e4d0a66e4b1`.
