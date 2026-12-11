@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test-only job for a disposable GitHub-hosted Ubuntu VM; never a deploy entrypoint.
 set -Eeuo pipefail
-[[ ( $# == 2 || ( $# == 3 && ( $3 == --adapter || $3 == --gunicorn-26 ) ) ||
+[[ ( $# == 2 || ( $# == 3 && ( $3 == --adapter || $3 == --gunicorn-26 || $3 == --operator ) ) ||
     ( $# == 5 && $3 == --transaction && $5 =~ ^(before|after)$ ) ) &&
     $1 == --disposable-github-linux && $EUID == 0 ]]
 [[ "$(uname -s)" == Linux && "$(cat /proc/1/comm)" == systemd ]]
@@ -12,7 +12,7 @@ gunicorn_path="$pkg/usr/lib/python3/dist-packages"
 gunicorn_entry="$gunicorn"
 stop_budget=16
 graceful_budget=10
-if [[ "${3:-}" == --gunicorn-26 ]]; then
+if [[ "${3:-}" == --gunicorn-26 || "${3:-}" == --operator ]]; then
     [[ -f "$gunicorn_path/gunicorn/app/wsgiapp.py" ]]
     gunicorn_entry="-m gunicorn.app.wsgiapp"
     stop_budget=90
@@ -70,7 +70,7 @@ test "$(ip -n "$id" -o link show | wc -l)" = 1
 test -z "$(ip -n "$id" route show)"
 echo "ISOLATION: fixture uses loopback only in a network namespace; no timers or real data"
 HOME="$root" "$caddy" version
-if [[ "${3:-}" == --gunicorn-26 ]]; then
+if [[ "${3:-}" == --gunicorn-26 || "${3:-}" == --operator ]]; then
     version="$(env PYTHONPATH="$gunicorn_path" /usr/bin/python3 -B -c 'import gunicorn; print(gunicorn.__version__)')"
     [[ "$version" == "26.0.0" ]]
     printf 'Gunicorn package version: %s\n' "$version"
@@ -147,7 +147,7 @@ write_unit "$web" "KillMode=mixed" "TimeoutStopSec=${stop_budget}s" "Restart=alw
 write_unit "$pay" "Type=oneshot" "TimeoutStartSec=25s" \
     "ExecStart=/usr/bin/python3 -B $root/fixture.py"
 printf '[Unit]\nConditionPathExists=!%s/gate/closed\n' "$root" >"$drop/10-fixture-gate.conf"
-if [[ "${3:-}" == --adapter || "${3:-}" == --transaction || "${3:-}" == --gunicorn-26 ]]; then
+if [[ "${3:-}" == --adapter || "${3:-}" == --transaction || "${3:-}" == --gunicorn-26 || "${3:-}" == --operator ]]; then
     scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
     install -m 0644 "$scripts/writer_admission.py" "$root/writer_admission.py"
     condition="/usr/bin/python3 -B $root/writer_admission.py $root/gate/admission 0"
@@ -189,6 +189,9 @@ CADDY
         [[ "${GIT_CONFIG_VALUE_0:-}" == "$root_repo" ]]
         nsenter --net="/run/netns/$id" "$4" -B "$scripts/test_migration_linux_integration.py" \
             "$root" "$id" "$condition" "$pkg" "$5"
+    elif [[ "$3" == --operator ]]; then
+        nsenter --net="/run/netns/$id" /usr/bin/python3 -B "$scripts/test_operator_writer_drain_linux.py" \
+            "$root" "$id" "$condition"
     elif [[ "$3" == --gunicorn-26 ]]; then
         nsenter --net="/run/netns/$id" /usr/bin/python3 -B "$scripts/test_writer_drain_linux.py" \
             "$root" "$id" "$condition" --gunicorn-26
