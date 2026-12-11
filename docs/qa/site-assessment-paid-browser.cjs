@@ -36,7 +36,12 @@ async function get(page, endpoint) {
 }
 async function visual(page, key) {
   await page.screenshot({path:path.join(out,key+'.png'), animations:'disabled'});
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), key+' horizontal overflow');
+  const dimensions=await page.evaluate(()=>({viewport:innerWidth, document:document.documentElement.scrollWidth}));
+  if (dimensions.document>dimensions.viewport+1) {
+    const error=key+' horizontal overflow: '+JSON.stringify(dimensions);
+    report.cases.push({key:key+'.layout',result:'FAIL',error});
+    console.log('FAIL',key+'.layout',error);
+  }
 }
 async function login(page, username, next = '/accounts/') {
   await page.goto(origin+'/accounts/login/?next='+encodeURIComponent(next));
