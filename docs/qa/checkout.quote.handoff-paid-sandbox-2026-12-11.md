@@ -399,3 +399,38 @@ test definitions, CI execution logs, ledger and Drive metadata at QA
 `c27356c7f15fb08354ac96102b23a6bad8870ea3`. Local test execution was
 worker-attested. Upstream signed delivery and production exposure remain
 unverified; no release approval was given.
+
+## Stripe Upstream Delivery Readiness
+
+**BLOCKED.** Viber granted read-only discovery only for exact unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084`. Event generation, resend and
+destination changes were not authorized. Accepted account attribution and
+fixture signature checks were not repeated.
+
+- Read-only test-mode Stripe endpoint inventory completed: one destination,
+  disabled, classified as a production hostname. It is not suitable for
+  isolated delivery. No request was sent to that destination.
+- No existing Stripe CLI or listener was found. The documented named tunnel
+  is running toward local port 8000. The listener uses the canonical dev
+  checkout, whose head differs from the approved candidate. Its environment
+  file is not explicit test-only, includes live-shaped Stripe bindings, and
+  does not specify a captured-mail backend. This is not the isolated runner.
+  The existing exact-candidate fixture runner has only loopback access.
+- The known signing-secret binding is present but is not verified for any
+  isolated listener or destination. No secret was exposed or changed.
+- Stripe returned no existing test-mode `account.updated` or `ping` in the
+  queried 30-day window. No alternative nonfinancial event was cleared.
+  No event, provider object or transaction was created or resent.
+
+Requires separate authorization: establish a test-only delivery path into an
+isolated exact-candidate runtime, with disposable data, captured mail, explicit
+test mode and the matching signing secret. An approved private
+[Stripe CLI forwarder](https://docs.stripe.com/webhooks#local-listener) would
+avoid reusing the production-host destination or redirecting the ordinary
+dev tunnel. Then obtain clearance for one available nonfinancial test event
+and verify authenticated receipt with no financial or notification changes.
+
+Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-2026-12-11.json`.
+Readback verified the existing folder, five unchanged named-user grants,
+1,139 bytes and SHA-256 `46fb38c867f2f2d7586e08f910fc929128128a35aad2033d30dc707f68ae471f`.
+No application, configuration, runtime, production or deployment changes.
