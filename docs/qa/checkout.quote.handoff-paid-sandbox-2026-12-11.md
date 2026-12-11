@@ -594,3 +594,9 @@ Protected Drive evidence key:
 Readback verified the existing feature folder, five matching named-user
 grants, 1,247 bytes and SHA-256
 `ca1b548189b0f1cf1ac36fb95b921fda34f4b198c7088a605cf45e4d0a66e4b1`.
+
+Viber reviewed QA `68a5656b06d381cfcf4da403bdd3cfe7f46cd124` and the
+feature ledger, accepted the blocked preflight, and closed the assignment.
+Offline execution, Drive metadata readback and cleanup are worker-attested.
+No new execution was authorized; further readiness work requires a material
+change in available isolation controls.
