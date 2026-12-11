@@ -38,3 +38,7 @@ users = get_user_model()
 users.objects.create_superuser("qa-admin", "admin@example.test", "Local-fixture-583935")
 users.objects.create_user("qa-other", "other@example.test", "Local-fixture-583935")
 users.objects.create_user("qa-operator", "operator@example.test", "Local-fixture-583935", is_staff=True)
+if os.environ.get("MLADIS_SITE_ASSESSMENT_MODE") == "logout":
+    for screen in ("desktop", "mobile"):
+        username = f"qa-logout-{screen}"
+        users.objects.create_user(username, f"{username}@example.test", "Local-fixture-583935")

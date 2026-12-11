@@ -1,13 +1,15 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const mode = process.argv[2];
 const out = process.argv[3];
 const live = mode === 'public';
-assert(live || mode === 'fixture');
+const logoutOnly = mode === 'logout';
+assert(live || mode === 'fixture' || logoutOnly);
 const origin = live ? 'https://mladis.com' : 'http://127.0.0.1:8173';
 const widths = [['desktop', 1440, 1000], ['tablet', 834, 1112], ['mobile', 390, 844]];
 const stays = [
@@ -190,6 +192,97 @@ async function login(page, username, next = '') {
   await form.locator('[name=username]').fill(username);
   await form.locator('[name=password]').fill(secret);
   await Promise.all([page.waitForURL(url => !url.pathname.endsWith('/login/')), form.getByRole('button', {name: 'Log in'}).click()]);
+}
+
+function serverSessionActive(sessionKey, python = process.env.MLADIS_QA_PYTHON) {
+  assert(sessionKey && python, 'Expected a fixture DB session and Python runtime');
+  // The session key stays on stdin; the subprocess returns only a boolean.
+  const code = [
+    'import sys',
+    'from django.contrib.sessions.models import Session',
+    'from django.utils import timezone',
+    'key = sys.stdin.read().strip()',
+    'print(int(Session.objects.filter(session_key=key, expire_date__gt=timezone.now()).exists()))',
+  ].join('\n');
+  const result = execFileSync(python, ['-c', 'import django\ndjango.setup()\n' + code], {
+    input: sessionKey, encoding: 'utf8', timeout: 6000, stdio: ['pipe', 'pipe', 'ignore'],
+  }).trim();
+  assert.match(result, /^[01]$/);
+  return result === '1';
+}
+
+async function logoutAndReturn(page, label, username, accountPath, assertAccount) {
+  const evidence = {width: page.viewportSize().width};
+  if (logoutOnly) {
+    await login(page, username);
+    await ready(page, accountPath, '.account-v2-stats');
+    await assertAccount();
+    evidence.protectedBefore = true;
+    await visual(page, label + '-account-before-logout');
+  }
+  const session = logoutOnly && (await page.context().cookies(origin)).find(cookie => cookie.name === 'sessionid');
+  if (logoutOnly) {
+    evidence.originalSessionActive = serverSessionActive(session?.value);
+    assert(evidence.originalSessionActive, 'No active fixture session before logout');
+  }
+  await ready(page, '/', '#booking form');
+  const signOut = page.getByRole('button', {name:'Sign out', exact:true});
+  if (!await signOut.isVisible() && label === 'mobile') {
+    await page.getByRole('button', {name:'Expand menu'}).click();
+  }
+  const responsePromise = page.waitForResponse(r =>
+    new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST',
+    {timeout:2200}).catch(() => null);
+  await signOut.click();
+  const response = await responsePromise;
+  evidence.logoutPost = response !== null;
+  evidence.logoutStatus = response?.status() ?? null;
+  const location = response && await response.headerValue('location');
+  evidence.logoutRedirectPath = location ? new URL(location, origin).pathname : null;
+  await visual(page, label + '-after-sign-out');
+  const protectedResponse = await page.request.get(origin + accountPath, {maxRedirects:0});
+  evidence.protectedHttpStatus = protectedResponse.status();
+  const protectedLocation = protectedResponse.headers().location;
+  evidence.protectedRedirectPath = protectedLocation ? new URL(protectedLocation, origin).pathname : null;
+  const res = await page.goto(origin + accountPath);
+  assert.equal(res.status(), 200);
+  const final = new URL(page.url());
+  evidence.revisitPath = final.pathname;
+  evidence.redirectPreserved = final.searchParams.get('next') === accountPath;
+  if (logoutOnly) {
+    evidence.originalSessionInvalidated = !serverSessionActive(session.value);
+    if (final.pathname === '/accounts/login/') await page.locator('.modern-auth-form').waitFor();
+    else if (final.pathname === accountPath) await assertAccount();
+    await visual(page, label + '-protected-revisit');
+    // Real sign-in still must work even when the original logout checks failed.
+    await page.context().clearCookies();
+  }
+  if (logoutOnly || final.pathname === '/accounts/login/') {
+    await login(page, username, '?next=' + encodeURIComponent(accountPath));
+    await assertAccount();
+    evidence.reauthenticated = true;
+    if (logoutOnly) await visual(page, label + '-account-reauthenticated');
+  }
+  const passed = evidence.logoutPost && evidence.logoutStatus >= 300 && evidence.logoutStatus < 400 &&
+    evidence.protectedHttpStatus >= 300 && evidence.protectedHttpStatus < 400 &&
+    evidence.revisitPath === '/accounts/login/' && evidence.redirectPreserved &&
+    evidence.reauthenticated && (!logoutOnly || evidence.originalSessionInvalidated);
+  if (logoutOnly) return {passed, evidence};
+  assert(passed, 'Expected logout POST and protected-route denial: ' + JSON.stringify(evidence));
+  return {...evidence, referenceRestored:true};
+}
+
+function writeLogoutManifest() {
+  const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const artifacts = fs.readdirSync(out).filter(name => name === 'logout.json' || name.endsWith('.png'))
+    .sort().map(name => ({name, bytes:fs.statSync(path.join(out, name)).size, sha256:sha(path.join(out, name))}));
+  const harness = ['site-assessment-browser.cjs', 'site-assessment-seed.py', 'run-site-assessment-fixture.sh',
+    'site_assessment_settings.py'].map(name => ({name, sha256:sha(path.join(__dirname, name))}));
+  const cases = report.cases.map(({key, result}) => ({key, result}));
+  const manifest = {feature:'account.authentication.logout', environment:'isolated fixture',
+    application:process.env.MLADIS_QA_APP_SHA, qaBase:process.env.MLADIS_QA_BASE_SHA,
+    harness, cases, artifacts};
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 }
 
 function mailFileCount() {
@@ -399,18 +492,8 @@ async function journey(page, label, index) {
         return {status:res.status()};
       });
       await run('auth.logout-and-return', async () => {
-        await ready(page, '/', '#booking form');
-        const logoutResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST', {timeout:2200}).catch(() => null);
-        await page.getByRole('button', {name:'Sign out'}).click();
-        const response = await logoutResponse;
-        await visual(page, 'desktop-after-sign-out');
-        const res = await page.goto(origin + accountPath);
-        assert.equal(res.status(), 200);
-        assert.equal(new URL(page.url()).pathname, '/accounts/login/', 'After Sign out, server still returned the protected page; logout POST received = ' + Boolean(response));
-        assert.equal(new URL(page.url()).searchParams.get('next'), accountPath);
-        await login(page, username, '?next=' + encodeURIComponent(accountPath));
-        await page.locator('.account-v2-center').getByText('Reference: ' + fixture.reference, {exact:true}).waitFor();
-        return {redirectPreserved:true,referenceRestored:true};
+        return logoutAndReturn(page, label, username, accountPath, () =>
+          page.locator('.account-v2-center').getByText('Reference: ' + fixture.reference, {exact:true}).waitFor());
       });
     } finally { await other.close(); }
   }
@@ -420,13 +503,28 @@ async function journey(page, label, index) {
   browser = await chromium.launch(process.env.MLADIS_CHROMIUM ? {executablePath: process.env.MLADIS_CHROMIUM} : {});
   try {
     for (const [i, [label, width, height]] of widths.entries()) {
+      if (logoutOnly && label === 'tablet') continue;
       const {c, page} = await context({width, height});
       try {
         if (live) await publicChecks(page, label);
+        else if (logoutOnly) {
+          const key = label + '.auth.logout-and-return';
+          await run(key, async () => {
+            const result = await logoutAndReturn(page, label, 'qa-logout-' + label, '/accounts/',
+              () => page.getByRole('region', {name:'Account summary'})
+                .getByText('qa-logout-' + label + '@example.test', {exact:true}).waitFor());
+            if (!result.passed) {
+              report.logoutObservations ??= {};
+              report.logoutObservations[label] = result.evidence;
+              assert.fail('Expected logout POST, session invalidation and protected-route denial');
+            }
+            return result.evidence;
+          });
+        }
         else await journey(page, label, i);
       } finally { await c.close(); }
     }
-    if (!live) {
+    if (mode === 'fixture') {
       const {c, page} = await context({width:1440,height:1000});
       try {
         await run('ops.synthetic-admin', async () => {
@@ -467,6 +565,7 @@ async function journey(page, label, index) {
     }
   } finally {
     fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2) + '\n');
+    if (logoutOnly) writeLogoutManifest();
     await browser.close();
   }
 })().catch(err => { console.error(err); process.exitCode = 1; });

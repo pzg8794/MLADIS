@@ -51,6 +51,52 @@ remote screenshots, browser and Django logs, and database/mail assertions.
 It contains no production account, transactional records, or database copy.
 The one-off workflow definition is pinned at the run revision.
 
+## Local Pipeline Pilot: Sign Out
+
+Feature: `account.authentication.logout` (P1). Viber approved fixture and
+evidence tooling only. Exact Release 11 application:
+`d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. QA starting revision:
+`50377d53cd51de4979eb6404a9ca8baf368ceb19`. The separate authentication
+trust branch at `694dfd67e10f0183163cf66d5db0fe6b91be0922` and the
+Stripe candidate were not modified.
+
+| Assertion | Desktop (1440 px) | Mobile (390 px) |
+| --- | --- | --- |
+| Fresh guest signs in and sees their account | PASS | PASS |
+| Clicking Sign out sends a logout POST | FAIL: none | FAIL: none |
+| Protected request redirects to sign-in | FAIL: HTTP 200 | FAIL: HTTP 200 |
+| Original unexpired Django session is invalidated | FAIL: still active | FAIL: still active |
+| Sign-in after clearing the fixture browser's cookies restores the account | PASS | PASS |
+
+Django access logs confirmed four successful sign-in POST redirects and
+zero logout POSTs. The database assertion uses the original fixture session
+key in memory and reports only a boolean. No uncaught browser errors.
+This confirms the previous fixture defect; it is not a production session test.
+
+**Reuse.** Extract only `airbnb_agent` via `git archive` from the exact
+application revision into disposable scratch. Supply Playwright 1.58.2,
+its matching Chromium, and an existing Python with project dependencies.
+In the established offline fixture boundary, start from an empty
+environment and set `MLADIS_SITE_ASSESSMENT_MODE=logout`,
+`MLADIS_QA_APP_SHA` and `MLADIS_QA_BASE_SHA` (the full starting QA SHA).
+Run `bash docs/qa/run-site-assessment-fixture.sh /absolute/docs/qa
+/absolute/scratch-checkout /absolute/python /absolute/new-evidence`
+with Playwright resolvable on `NODE_PATH`. The pilot used macOS
+`sandbox-exec` to deny network access except loopback TCP port 8173 and
+limit writes to scratch; an adjacent port was denied by the kernel. No
+remote workflow was activated. The runner emits `logout.json`,
+screenshots and `manifest.json` with case statuses and file sizes/hashes.
+A successful runner exit means it emitted evidence; read the per-case
+outcome before claiming application success.
+
+Protected Drive evidence key: `account.authentication.logout-release11-local-pilot-2026-12-11.zip`. Readback verified
+the protected feature-evidence parent, the same five named principals and
+access roles as the checkout evidence, 2,763,369 bytes, and SHA-256
+`f7f6fa4186b368cfb186c1cc86bd691d26f4c8f7002e61ccfd8d48d1b8046e52`. The archive contains eight synthetic screenshots, result JSON
+and the manifest. No credentials, raw tokens, real guest data or database
+copy. No application repair, mail delivery, provider execution, deployment
+or change to any serving runtime.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |

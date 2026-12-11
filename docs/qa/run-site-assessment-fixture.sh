@@ -7,6 +7,15 @@ qa="$1"
 scratch="$2"
 python="$3"
 out="$4"
+mode="${MLADIS_SITE_ASSESSMENT_MODE:-fixture}"
+[[ "$mode" = fixture || "$mode" = logout ]]
+if [[ "$mode" = logout ]]; then
+  [[ ${MLADIS_PAID_FIXTURE:-} != 1 ]]
+  [[ ${MLADIS_QA_APP_SHA:-} =~ ^[0-9a-f]{40}$ ]]
+  [[ ${MLADIS_QA_BASE_SHA:-} =~ ^[0-9a-f]{40}$ ]]
+  [[ ! -e "$out" ]]
+fi
+export MLADIS_SITE_ASSESSMENT_MODE="$mode"
 [[ ! -e "$scratch/airbnb_agent/.env" && ! -e "$scratch/airbnb_agent/db.sqlite3" ]]
 cd "$scratch/airbnb_agent"
 export PYTHONPATH="$PWD:$qa" DJANGO_SETTINGS_MODULE=site_assessment_settings
@@ -38,6 +47,8 @@ done
 curl -fsS http://127.0.0.1:8173/healthz
 if [[ ${MLADIS_PAID_FIXTURE:-} = 1 ]]; then
   node "$qa/site-assessment-paid-browser.cjs" "$out"
+elif [[ "$mode" = logout ]]; then
+  MLADIS_QA_PYTHON="$python" node "$qa/site-assessment-browser.cjs" logout "$out"
 else
   node "$qa/site-assessment-browser.cjs" fixture "$out"
   "$python" "$qa/site-assessment-state.py" "$out"
