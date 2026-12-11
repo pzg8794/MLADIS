@@ -600,3 +600,70 @@ feature ledger, accepted the blocked preflight, and closed the assignment.
 Offline execution, Drive metadata readback and cleanup are worker-attested.
 No new execution was authorized; further readiness work requires a material
 change in available isolation controls.
+
+## Offline Stripe Transport Isolation Design
+
+**OFFLINE DESIGN VERIFIED** for unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084`. Viber approved only a design
+and loopback prototype. The pinned upstream CLI v1.56.2 source is
+`762069895e072ffb6bdb6a5fc88de8b1ab7b3d16`. No provider session or
+credential was used.
+
+**Egress.** In a separately reviewed implementation, give the CLI
+process access to exactly one task-owned Unix socket. Deny direct IP
+egress and all other socket paths; start with a clean proxy environment
+and no inherited network descriptors. Run the broker separately with a
+private directory and a fixed per-role destination map: Stripe's session
+API at `api.stripe.com:443` and one independently verified exact
+provider-owned WSS authority (not learned automatically into the allowlist
+from the session response). Reject wildcard suffixes, IP literals,
+nondefault ports, alternate proxies, redirects and insecure schemes.
+Restrict the broker to the approved resolved addresses, reject nonpublic
+or changed answers and pin the resolution for the bounded run. Verify
+certificate trust and the exact DNS identity with normal TLS verification.
+A blind CONNECT relay alone is insufficient: the broker must own verified
+upstream TLS, or enforce the client's TLS name at the dial boundary with
+an equally restrictive broker and exact certificate checks. Never disable
+TLS verification. The stock Unix-socket dial path delegates TLS to its
+broker; that assumption needs explicit validation for both HTTPS and WSS.
+Do not repurpose the existing tunnel, production endpoints or local runtime.
+
+**Pre-ACK guard.** Stock CLI flags are insufficient. In the pinned
+[WebSocket read pump](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/websocket/client.go#L376-L439),
+set a frame read limit and place the synchronous guard immediately after
+frame receipt, before raw debug logging and handler goroutine creation.
+The later [event processor](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/proxy/webhook_event_processor.go#L113-L179)
+can ACK before filtering, so a listener wrapper or stdout filter is too
+late. Readiness-only uses a zero-event budget: first data frame terminally
+aborts and cancels the session, with no reconnect, ACK, dispatch, retained
+payload or forwarding. Transport control frames are handled by the
+WebSocket library. A separate, explicitly armed test could admit one
+snapshot event only after binding the verified test account to that
+session, rejecting connected-account/context markers, validating exact
+test mode and allowlisted type/object, and consuming the one-shot permit
+before dispatch. Reject duplicate or case-ambiguous JSON keys, malformed
+frames and second frames fail-closed, with sanitized reason codes only.
+The prototype models the pre-dispatch permit and side effects, not a
+patched provider client. The connector can still receive bytes before
+the guard; this is not proof of provider-side subscription isolation.
+
+**Evidence.** The [offline QA harness](site-assessment-stripe-transport.py)
+ran five tests in each of three consecutive runs. The broker used two
+approved fixture authorities and local TLS; six mismatched authorities,
+an untrusted certificate, a wrong hostname, and direct IPv4, IPv6 and
+other Unix socket access were denied. Fifteen rejection fixtures,
+wrong/missing account attestation and zero-budget cases had no simulated
+ACK, log, dispatch or forwarding. Sequential and concurrent duplicate
+controls confirmed one permit cannot admit two frames. Run with Python
+3.11+, OpenSSL and macOS `sandbox-exec`, setting `TASK_SCRATCH` to a
+private real-path scratch directory. No fixture certificates were retained.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-offline-transport-design-2026-12-11.json`.
+Readback verified exact parent, five matching named-user grants, 1,260 bytes
+and SHA-256
+`a69459100c8c13463f8b6f415702f6386a6a17b00a4a1266a266de61be9cd7af`.
+CLI integration, exact provider WSS recipient, external egress, active
+readiness, same-session binding and upstream delivery remain unverified.
+Separate approval is required before integration or authenticated testing.
+No Stripe calls, real events, transactions, production access or deployment.
