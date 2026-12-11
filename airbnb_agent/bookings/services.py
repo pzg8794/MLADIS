@@ -4205,15 +4205,17 @@ class PayPalDamageDepositService:
         if not self.is_configured or not order_id:
             return None
 
-        deposit = DamageDeposit.objects.filter(paypal_order_id=order_id).first()
-        if not deposit:
+        deposits = DamageDeposit.objects.filter(payment_provider=DepositProvider.PAYPAL, paypal_order_id=order_id)
+        try:
+            deposit = deposits.get()
+        except (DamageDeposit.DoesNotExist, DamageDeposit.MultipleObjectsReturned):
             return None
-        if deposit.paypal_authorization_id:
-            if deposit.status != DepositStatus.REQUIRES_CAPTURE:
-                deposit.status = DepositStatus.REQUIRES_CAPTURE
-                deposit.save(update_fields=["status", "updated_at"])
-            BookingEmailService().send_damage_deposit_confirmation(deposit, request=request)
+        if deposit.status in {DepositStatus.CANCELED, DepositStatus.CAPTURED}:
             return deposit
+        if deposit.paypal_authorization_id:
+            return deposit if deposit.status == DepositStatus.REQUIRES_CAPTURE else None
+        if deposit.status != DepositStatus.CHECKOUT_CREATED:
+            return None
 
         access_token = self._create_access_token()
         order = self._paypal_api_request(
@@ -4223,15 +4225,26 @@ class PayPalDamageDepositService:
             json_body={},
         )
         authorization_id = self._extract_authorization_id(order)
-        if not authorization_id:
+        if not isinstance(authorization_id, str) or not authorization_id.strip():
             raise PayPalAPIError("PayPal did not return an authorization for this deposit.")
+        if order.get("id") != order_id:
+            raise PayPalAPIError("PayPal returned a different order.")
 
-        deposit.payment_provider = DepositProvider.PAYPAL
-        deposit.paypal_authorization_id = authorization_id
-        deposit.status = DepositStatus.REQUIRES_CAPTURE
-        deposit.save(update_fields=["payment_provider", "paypal_authorization_id", "status", "updated_at"])
-        BookingEmailService().send_damage_deposit_confirmation(deposit, request=request)
-        return deposit
+        # Compare and write in one statement so even SQLite preserves a concurrent terminal transition.
+        saved = deposits.filter(
+            pk=deposit.pk, status=DepositStatus.CHECKOUT_CREATED, paypal_authorization_id="",
+        ).update(
+            paypal_authorization_id=authorization_id, status=DepositStatus.REQUIRES_CAPTURE,
+            updated_at=timezone.now(),
+        )
+        current = deposits.filter(pk=deposit.pk).first()
+        if not current or current.status in {DepositStatus.CANCELED, DepositStatus.CAPTURED}:
+            return current
+        if current.status != DepositStatus.REQUIRES_CAPTURE or current.paypal_authorization_id != authorization_id:
+            return None
+        if saved:
+            BookingEmailService().send_damage_deposit_confirmation(current, request=request)
+        return current
 
     def capture_deposit(self, deposit: DamageDeposit):
         return self.capture_authorization(deposit)

@@ -1596,7 +1596,11 @@ class PayPalDamageDepositSuccessView(View):
             except (PayPalAPIError, requests.RequestException):
                 deposit = None
 
-        if deposit:
+        if deposit and deposit.status == DepositStatus.CANCELED:
+            messages.info(request, "This PayPal damage deposit was canceled.")
+        elif deposit and deposit.status == DepositStatus.CAPTURED:
+            messages.info(request, "This PayPal damage deposit was already captured.")
+        elif deposit and deposit.status == DepositStatus.REQUIRES_CAPTURE and deposit.paypal_authorization_id:
             messages.success(
                 request,
                 f"Your {deposit.display_amount} damage deposit authorization is recorded.",

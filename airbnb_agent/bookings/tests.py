@@ -5559,8 +5559,10 @@ class DamageDepositTests(TestCase):
             email="taylor@example.com",
             payment_provider=DepositProvider.PAYPAL,
             paypal_order_id="ORDER-123",
+            status=DepositStatus.CHECKOUT_CREATED,
         )
         mock_api_request.return_value = {
+            "id": "ORDER-123",
             "purchase_units": [
                 {
                     "payments": {
