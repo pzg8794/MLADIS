@@ -143,3 +143,31 @@ The archive contains screenshots, synthetic state assertions and execution logs.
 Production and deployment remain **HOLD**. External processor verification
 remains **BLOCKED** and the tablet P2 remains open. No production access,
 provider calls, real communications, or scheduler changes were made.
+
+## Provider-Reference Follow-Up
+
+Viber accepted the reproduced P1 results and requested one correction within
+the same scope: a record marked authorized without a matching provider
+reference must not be shown or totaled as a verified open authorization.
+Successor `48edd3b3be64e7906f1e6f7c45ee37e60720ad0e` reuses the staff Deposits & Holds projection's
+reference test. The guest page and download show "Authorization unverified"
+and exclude such records from the authorized total. A checkout session alone,
+a blank or whitespace reference, or an ID from the wrong provider does not
+qualify. Amounts remain separated by currency; cancellation still does not
+imply a refund. No state writes or processing changes were introduced.
+
+[Remote Linux run 48727545617](https://github.com/pzg8794/MLADIS/actions/runs/48727545617),
+job 149788642919, QA harness `a15bfb9ca36b7b774dbc6c749720c17da961a946`:
+54 PASS, 1 existing tablet quote layout FAIL, zero uncaught JavaScript errors.
+All nine post-cancellation staff Reservations, Payments and Deposits checks
+passed, including captured stay and canceled deposit consistency. The full
+isolated bookings and operations suite passed 442 tests, including the
+incomplete-reference page and download tests; Django check, migration drift
+and collectstatic passed.
+
+Protected Drive evidence key: `checkout.quote.handoff-48edd3b-receipt-state-2026-12-11.zip`.
+Readback verified the established feature folder, five existing named users,
+4,332,660 bytes, and SHA-256
+`ccc3b96fbccf42c4a83feadee1fde8e686f0770b7d555922d4fda97d4d1f8637`. The earlier candidate and evidence remain unchanged.
+External provider verification is still **BLOCKED**. Production and deployment
+remain **HOLD**.
