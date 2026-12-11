@@ -97,6 +97,40 @@ and the manifest. No credentials, raw tokens, real guest data or database
 copy. No application repair, mail delivery, provider execution, deployment
 or change to any serving runtime.
 
+## Sign-Out Correction: Isolated Replay
+
+Feature: `account.authentication.logout`. Candidate
+`ef124fabcfcd295da544b68eefe52ef06926d68b` on `review/account-authentication-logout`,
+based directly on Release 11 `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`.
+The submit handler used to switch React to the anonymous view immediately,
+unmounting the form before the browser could send the POST. Removing the
+optimistic update keeps the native form and CSRF field intact. Django's
+existing logout view still owns session invalidation and navigation.
+`npm run build:django` changed only the compiled `assets/app.js`.
+Bundle SHA-256: `0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca`.
+
+Replayed the same Chromium runner and fresh SQLite setup on the exact
+baseline and candidate, in a loopback-only sandbox. Desktop (1440 px),
+tablet (834 px) and mobile (390 px) reproduced the defect on Release 11
+(3 FAIL, exit 1) and passed on the candidate (3 PASS, exit 0).
+The runner now distinguishes outgoing request and received response,
+and retains screenshots and manifests before failing the gate.
+
+- On both revisions, GET returns 405 and tokenless POST returns 403,
+  leaving the original session active.
+- The candidate sends the logout POST, receives a 302 to `/`, removes the
+  original server session, and redirects protected account access to sign-in.
+  Reauthentication restores the correct fixture guest on all widths.
+- All 9 Django sign-in contract tests passed. Django system check passed;
+  no migration drift or uncaught browser errors.
+
+Protected Drive evidence key: `account.authentication.logout-ef124fa-before-after-2026-12-11.zip`.
+Exact parent, same five named-user grants, 8,558,032 bytes and SHA-256
+`a7010f37b3f2d689c4076b161b82d4b1034ad0bf301a32cf8ed4e87c1783c628` verified on readback. The archive contains 24 synthetic
+screenshots, per-run results and manifests; no database or session tokens.
+Release 11 remains unchanged. Candidate awaits Viber review. No production
+access or deployment; `e071147` remains on hold.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |

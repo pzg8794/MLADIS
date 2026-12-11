@@ -214,6 +214,7 @@ function serverSessionActive(sessionKey, python = process.env.MLADIS_QA_PYTHON) 
 async function logoutAndReturn(page, label, username, accountPath, assertAccount) {
   const evidence = {width: page.viewportSize().width};
   if (logoutOnly) {
+    (report.logoutObservations ??= {})[label] = evidence;
     await login(page, username);
     await ready(page, accountPath, '.account-v2-stats');
     await assertAccount();
@@ -224,21 +225,35 @@ async function logoutAndReturn(page, label, username, accountPath, assertAccount
   if (logoutOnly) {
     evidence.originalSessionActive = serverSessionActive(session?.value);
     assert(evidence.originalSessionActive, 'No active fixture session before logout');
+    const logoutUrl = origin + '/accounts/logout/';
+    evidence.getLogoutStatus = (await page.request.get(logoutUrl, {maxRedirects:0})).status();
+    evidence.missingCsrfStatus = (await page.request.post(logoutUrl, {maxRedirects:0})).status();
+    evidence.sessionActiveAfterRejectedRequests = serverSessionActive(session.value);
+    assert.equal(evidence.getLogoutStatus, 405, 'Logout must not accept GET');
+    assert.equal(evidence.missingCsrfStatus, 403, 'Logout must require a CSRF token');
+    assert(evidence.sessionActiveAfterRejectedRequests, 'Rejected requests must not log out the guest');
   }
   await ready(page, '/', '#booking form');
   const signOut = page.getByRole('button', {name:'Sign out', exact:true});
-  if (!await signOut.isVisible() && label === 'mobile') {
-    await page.getByRole('button', {name:'Expand menu'}).click();
+  const menu = page.getByRole('button', {name:'Expand menu'});
+  if (!await signOut.isVisible() && await menu.isVisible()) {
+    await menu.click();
   }
-  const responsePromise = page.waitForResponse(r =>
-    new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST',
-    {timeout:2200}).catch(() => null);
-  await signOut.click();
-  const response = await responsePromise;
-  evidence.logoutPost = response !== null;
+  const isLogout = request =>
+    request.method() === 'POST' && request.url() === origin + '/accounts/logout/';
+  const requestPromise = page.waitForRequest(isLogout, {timeout:3000}).catch(() => null);
+  const responsePromise = page.waitForResponse(r => isLogout(r.request()), {timeout:3000}).catch(() => null);
+  const [request, response] = await Promise.all([requestPromise, responsePromise, signOut.click()]);
+  evidence.logoutPostSent = request !== null;
+  evidence.logoutResponseReceived = response !== null;
   evidence.logoutStatus = response?.status() ?? null;
   const location = response && await response.headerValue('location');
   evidence.logoutRedirectPath = location ? new URL(location, origin).pathname : null;
+  if (evidence.logoutRedirectPath === '/') {
+    await page.waitForURL(origin + '/');
+    await page.locator('#booking form').waitFor({state:'attached'});
+    await page.locator('.public-nav-logout').waitFor({state:'detached'});
+  }
   await visual(page, label + '-after-sign-out');
   const protectedResponse = await page.request.get(origin + accountPath, {maxRedirects:0});
   evidence.protectedHttpStatus = protectedResponse.status();
@@ -263,8 +278,9 @@ async function logoutAndReturn(page, label, username, accountPath, assertAccount
     evidence.reauthenticated = true;
     if (logoutOnly) await visual(page, label + '-account-reauthenticated');
   }
-  const passed = evidence.logoutPost && evidence.logoutStatus >= 300 && evidence.logoutStatus < 400 &&
-    evidence.protectedHttpStatus >= 300 && evidence.protectedHttpStatus < 400 &&
+  const passed = evidence.logoutPostSent && evidence.logoutResponseReceived &&
+    evidence.logoutStatus === 302 && evidence.logoutRedirectPath === '/' &&
+    evidence.protectedHttpStatus === 302 && evidence.protectedRedirectPath === '/accounts/login/' &&
     evidence.revisitPath === '/accounts/login/' && evidence.redirectPreserved &&
     evidence.reauthenticated && (!logoutOnly || evidence.originalSessionInvalidated);
   if (logoutOnly) return {passed, evidence};
@@ -503,7 +519,6 @@ async function journey(page, label, index) {
   browser = await chromium.launch(process.env.MLADIS_CHROMIUM ? {executablePath: process.env.MLADIS_CHROMIUM} : {});
   try {
     for (const [i, [label, width, height]] of widths.entries()) {
-      if (logoutOnly && label === 'tablet') continue;
       const {c, page} = await context({width, height});
       try {
         if (live) await publicChecks(page, label);
@@ -513,11 +528,7 @@ async function journey(page, label, index) {
             const result = await logoutAndReturn(page, label, 'qa-logout-' + label, '/accounts/',
               () => page.getByRole('region', {name:'Account summary'})
                 .getByText('qa-logout-' + label + '@example.test', {exact:true}).waitFor());
-            if (!result.passed) {
-              report.logoutObservations ??= {};
-              report.logoutObservations[label] = result.evidence;
-              assert.fail('Expected logout POST, session invalidation and protected-route denial');
-            }
+            assert(result.passed, 'Expected logout POST, session invalidation and protected-route denial');
             return result.evidence;
           });
         }
@@ -565,7 +576,11 @@ async function journey(page, label, index) {
     }
   } finally {
     fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2) + '\n');
-    if (logoutOnly) writeLogoutManifest();
+    if (logoutOnly) {
+      writeLogoutManifest();
+      if (report.cases.length !== widths.length || report.cases.some(c => c.result !== 'PASS') ||
+          report.pageErrors.length) process.exitCode = 1;
+    }
     await browser.close();
   }
 })().catch(err => { console.error(err); process.exitCode = 1; });
