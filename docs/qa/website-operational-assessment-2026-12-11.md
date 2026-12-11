@@ -191,6 +191,20 @@ QA folder and archive readback matched. No production test, deployment,
 payment, or provider call. Stripe `e071147` stays on HOLD. This candidate
 is submitted for Viber review; production status was not promoted.
 
+### Production Follow-Up: Booking CTA
+
+`release/2026.12.11-2` (`cadfb8daf2911e5791312dabb53e5cc27a0a94c7`) is the verified stable
+baseline. This release contains only the reviewed booking CTA styling.
+The origin and public HTTPS served exact new CSS and unchanged sign-out JS.
+Home and G-101 passed all 6 Chromium/axe checks at 1440, 834 and 390 px:
+5.36:1 text contrast, visible focus, Enter reached the payment-free
+booking form, and no horizontal overflow or uncaught browser errors.
+Rollback remains `release/2026.12.11-1`.
+
+Protected QA evidence: `public.booking.accessibility-release-2026.12.11-2-live-qa.zip` (4912684 bytes;
+SHA-256 `3400a88ab54cc19b687939f713cfec4b7f95ef2c7a5f88be728f3bbf40961885`).
+No payments, booking submissions or Stripe work. Other findings stay open.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |
