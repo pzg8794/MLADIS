@@ -360,3 +360,35 @@ the assignment after reviewing QA
 ledger, and Drive metadata. The account comparison and fixture execution
 were worker-attested. Genuine upstream delivery remains **BLOCKED**; the
 missing-secret security finding remains open.
+
+## Stripe Missing-Secret P1 Correction
+
+Viber authorized a defensive, isolated successor to unchanged
+`0bf62e7123abacbeb4d76dd8e6461873ff43aef9`. Tested revision:
+`e07114776f8f84d54a32bda3e8046355f8b55084` on `review/stripe-webhook-fail-closed`.
+The Django route now returns an empty HTTP 503 when the signing secret is
+absent, empty, or whitespace-only. Rejection occurs before the body is read,
+the SDK verifier is called, or any payment handler runs. With a usable secret,
+the existing Stripe SDK verification, HTTP 400 rejection, and payment handlers
+are unchanged. No settings, retry policy, dependencies or schema changed.
+
+- Nine focused Django tests passed. The new tests exercise all three missing
+  configuration cases with an empty request, assert the body, verifier, and
+  three handler methods are not used, and verify no financial or mail changes.
+- Seven existing SDK fixture checks passed again using the real signature
+  verifier, disposable SQLite and denied network. Five bad inputs returned
+  400 without financial or mail changes; valid and duplicate requests
+  returned 200 without duplicate financial records or notices.
+- Full isolated bookings/operations: 449 passed. Django check and collectstatic
+  passed; migration drift absent.
+- [Remote run 48737506470](https://github.com/pzg8794/MLADIS/actions/runs/48737506470),
+  job 149821439252, harness `de4945c9b3101dfa4d1c77072690945648a8279c`:
+  57 PASS, zero failures or uncaught browser errors. Existing synthetic
+  checkout coverage ran in the loopback-only provider-double sandbox.
+
+Protected Drive evidence key: `checkout.stripe.webhook.missing_secret-e071147-2026-12-11.zip`.
+Verified established folder, unchanged five named-user grants, 5,225 bytes,
+and SHA-256 `77590239b8d60858d2737c9cf3821b6e7f6db358dbcc0eb298c53dc0409a50d8`.
+Real upstream signed delivery remains **BLOCKED** and external checkout and
+production release remain **HOLD**. No provider calls, real notifications,
+production access, credential changes or deployment.
