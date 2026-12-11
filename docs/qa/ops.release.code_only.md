@@ -510,3 +510,11 @@ overflow, or inquiry/payment submissions. This is targeted QA.
 Protected QA evidence: `public.booking.accessibility-release-2026.12.11-2-live-qa.zip`, 4912684 bytes, SHA-256
 `3400a88ab54cc19b687939f713cfec4b7f95ef2c7a5f88be728f3bbf40961885`, verified with the same five named grants.
 No accepted rehearsal was repeated. Stripe remains on HOLD.
+
+The canonical local `local/release-parity` branch was fast-forwarded from
+`d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942` to the same stable release.
+The release files did not overlap the six existing local changes, whose
+status and byte hashes were unchanged. The same running Django processes
+served the exact committed CSS and JS bytes after the update. The local
+runtime contract passed for loopback health, named tunnel health and
+loopback-only binding. No local restart, migration or fixture remained.
