@@ -174,9 +174,10 @@ async function cancel(guest, id) {
   await guest.getByRole('status').filter({hasText:/cancellation request was recorded/i}).waitFor();
   return get(guest,'/__fixture/state/'+id+'/');
 }
-async function verifyStaff(page, ref, label) {
+async function verifyStaff(page, ref, label, canceled = false) {
+  const phase = canceled ? label+'.after-cancel' : label;
   for (const [area,title] of [['reservations','Reservations Workspace'],['payments','Payments & Transactions'],['deposits','Deposits & Holds']]) {
-    await run(label+'.staff.'+area,async()=>{
+    await run(phase+'.staff.'+area,async()=>{
       await page.goto(origin+'/ops/'+area+'/?search='+encodeURIComponent(area==='payments'?'Fixture '+label:ref));
       await page.getByRole('heading',{name:title,exact:false}).first().waitFor();
       if (area==='reservations') await page.getByPlaceholder(/search by guest name/i).fill('Fixture '+label);
@@ -184,26 +185,37 @@ async function verifyStaff(page, ref, label) {
       const row=page.getByRole('row').filter({hasText:'Fixture '+label});
       await row.first().waitFor();
       const texts = await row.allTextContents();
-      report.staff[label+':'+area] = texts;
+      report.staff[phase+':'+area] = texts;
       if (area==='reservations') {
+        if (canceled) assert.match(await row.first().innerText(),/cancel(?:ed|led)/i);
         await row.first().click();
         await page.locator('.ops-res-v4-detail').waitFor();
       }
       if (area==='payments') {
         const payment = row.filter({hasText:'317.25'}).first();
         await payment.waitFor();
-        assert.match(await payment.innerText(),/authorized|captured|hold/i);
+        assert.match(await payment.innerText(),canceled?(label==='tablet'?/captured/i:/released/i):/authorized|captured|hold/i);
         await payment.click();
-        await page.getByRole('link',{name:'View payment confirmation'}).click();
-        const staffReceipt=await page.locator('main').innerText();
-        assert(staffReceipt.includes(ref) && /317\.25/.test(staffReceipt) && /200\.00/.test(staffReceipt));
+        const confirmation=page.getByRole('link',{name:'View payment confirmation'});
+        if (!canceled || label==='tablet') {
+          await confirmation.click();
+          const staffReceipt=await page.locator('main').innerText();
+          assert(staffReceipt.includes(ref) && /317\.25/.test(staffReceipt) && /200\.00/.test(staffReceipt));
+          if (canceled) assert.match(staffReceipt,/canceled/i);
+        } else {
+          assert.equal(await confirmation.count(),0);
+        }
       }
       if (area==='deposits') {
         const deposit = row.filter({hasText:'200.00'}).first();
         await deposit.waitFor();
-        assert.match(await deposit.innerText(),/authorization recorded/i);
+        assert.match(await deposit.innerText(),canceled?/canceled/i:/authorization recorded/i);
+        if (canceled) {
+          const stay = row.filter({hasText:'317.25'}).first();
+          assert.match(await stay.innerText(),label==='tablet'?/marked captured/i:/canceled/i);
+        }
       }
-      await visual(page,label+'-staff-'+area);
+      await visual(page,phase+'-staff-'+area);
       return {matchingRow:true};
     });
   }
@@ -326,6 +338,7 @@ async function verifyStaff(page, ref, label) {
         ],captured?['Total recorded as captured','$317.25 USD']:null,
         ['Total currently authorized','$517.25 USD','refunded',...(!captured?['Total recorded as captured']:[])]);
       });
+      await verifyStaff(staff,record.reference,label,true);
     }
   } finally {
     fs.writeFileSync(path.join(out,'paid.json'),JSON.stringify(report,null,2)+'\n');
