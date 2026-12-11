@@ -1,5 +1,21 @@
 # checkout.quote.handoff: Held Candidate Paid Sandbox
 
+## Current Scope: Provider Validation Is Separate
+
+The December 11 MLADIS-owned infrastructure pilot is complete and already
+supports ordinary small-change delivery; see
+[the assessment's current delivery direction](website-operational-assessment-2026-12-11.md#current-delivery-direction--december-11-2026).
+The pending Stripe Support inquiry applies only to the deferred CLI
+provider-enforced zero-event subscription question. It does not block the
+existing synthetic application pipeline or independently reviewed releases.
+
+No direct Stripe-to-MLADIS HTTPS delivery pilot has been established by this
+record. Existing HTTPS/tunnel resources and a webhook endpoint alone do not
+prove provider routing, sandbox isolation or authentic signed delivery.
+Historical restrictions on real provider sessions/events/routing remain
+scoped to those actions. This clarification starts no new provider work
+and preserves `e07114776f8f84d54a32bda3e8046355f8b55084` unchanged.
+
 Application: `0546fb05a024019cbedfdd32255d747548bac6c5`, the unchanged
 `review/deposit-receipt-integrity` candidate. Deployment and production
 access were not authorized. This record supplements the existing

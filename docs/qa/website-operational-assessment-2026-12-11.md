@@ -5,6 +5,51 @@ Scope: customer, operator, administrator, and agent verification. This is an
 execution record for the existing [feature ledger](feature-verification-ledger.md),
 not release approval or a second feature catalogue.
 
+## Current Delivery Direction — December 11, 2026
+
+The approved MLADIS-owned validation pilot is **complete and in use**:
+it reproduced the logout defect, verified its correction and supported
+release 2026.12.11-1; the same fixture/evidence approach supported the
+separate CTA release 2026.12.11-2. Do not restart that pilot or describe it
+as awaiting Stripe Support.
+
+The single active delivery is sign-in feedback
+`a72237eb45ef6147204e76344b10c9276e7050f7`, over stable/rollback
+`cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
+Viber implemented exact template support in tooling
+[`a7f16ff`](https://github.com/pzg8794/MLADIS/commit/a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88)
+and independently ran 3 new template tests plus 27 existing release tests,
+all passing with no skips. Forward/rollback, warmed Django template
+responses, health failure and four interruption recovery cases passed
+against synthetic data in a private loopback-only network namespace.
+The application candidate was not modified. See the
+[current release direction](https://github.com/pzg8794/MLADIS/blob/775a1eaa0a1f30d8f677fbe672aacd17b09e295a/docs/qa/ops.release.code_only.md).
+
+Viber also downloaded the checksum-matched sign-in ZIP and inspected its
+three screenshots. The generic alert is readable at all widths. The 834 px
+capture clips page edges; both exact revisions have the same CSS width
+mismatch (1152 px minimum tracks/gap inside 802 px available width).
+Track `account.authentication.login_layout` separately. Browser geometry
+was not replayed here because Chromium was absent and its download
+unavailable. The existing `horizontalOverflow:false` flag is not full
+responsive-layout acceptance, and the new message does not alter that CSS.
+
+The existing deployment owner continues this one release through preflight,
+private backup, activation, live verification and local parity under the
+standing incremental SDLC authorization. No additional routine Viber GO,
+bundled layout correction, new validation service or Stripe dependency is
+required. No sign-in production activation or release tag was created in
+this tooling task. Only an actual failed gate pauses the affected change.
+
+Protected tooling evidence key:
+`ops.release.code_only-a72237e-template-rehearsal-2026-12-11.zip`;
+11,645 bytes, SHA-256
+`641c2cd06993677a44702ef08cd03b0b7f3692077eb77177b06705a43b54479a`.
+The existing protected tooling folder and five named-user grants were
+verified. Fixtures were reaped and temporary fixture directories removed.
+Stripe's pending response concerns only the deferred CLI subscription
+question; genuine provider delivery remains unverified and separate.
+
 ## Environments and Evidence
 
 - **Production read-only:** fresh Chromium contexts against `mladis.com`;
@@ -268,7 +313,7 @@ provider bindings. Do not bypass the product workflow by injecting a success
 response just to mark a journey as passed. Public GET checks do not establish
 authenticated production role access or ability to take payments.
 
-## Disposition
+## Historical Assessment Disposition
 
 **Full operational acceptance: HOLD.** No production state changes, live
 reservations, real payments, external communications, scheduler changes, or
@@ -278,8 +323,9 @@ assessment.
 Viber independently accepted the bounded assessment at QA revision
 `5a6afc5fc761b94642e5cbda30fe661520a40a41` after reading the CI logs and
 checking the protected evidence metadata. The assessment assignment is
-closed; all P1/P2 findings and unverified workflows remain open. Full
-operational acceptance and production release remain on HOLD. The next
+closed; all P1/P2 findings and unverified workflows remain open. At that assessment's closeout, full
+operational acceptance and production release were held. Later individual
+release decisions are governed by the current delivery direction above. The next
 functional milestone is a completed paid synthetic reservation, from
 reviewed quote through receipt and management, reconciled to administrative
 and financial state. This review did not authorize implementation, provider
