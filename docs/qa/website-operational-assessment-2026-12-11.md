@@ -134,6 +134,27 @@ Django and local execution were not independently rerun. **RELEASE HOLD**
 remains in effect per the owner. Release 11 remains unchanged; no
 production access or deployment. `e071147` remains on hold.
 
+### Production follow-up: sign-out only
+
+The historical release hold above was superseded by Viber technical GO
+and owner authorization for this feature. `release/2026.12.11-1`, commit
+`1e8cfadb1fd614d58d9de9c211ba25b788962d79`, went live via the reviewed
+code-only VM path on 2026-12-11. The live bundle `app.54e70f04e2f3.js`
+matched the reviewed bytes over loopback and public HTTPS. Release 11 is
+the verified rollback target.
+
+The live guest canary passed at 1440, 834 and 390 px: the actual
+CSRF-backed POST returned 302 to home, the original server-side session
+was removed, and revisiting the account redirected to sign-in with its
+return path. No uncaught JS errors or horizontal overflow. Temporary
+synthetic accounts and their sessions were removed. This closes only
+`account.authentication.logout`; other assessment findings remain open.
+
+Protected evidence key: `account.authentication.logout-release-2026.12.11-1-live-qa.zip`.
+Verified 1065616 bytes, SHA-256
+`ba93987125d75c9d6eb2686f5c47789fe5b951622d3f2aefab81e82fe00730f2`, and five named users in
+the existing QA folder. Stripe `e071147` remains on HOLD.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |
