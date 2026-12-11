@@ -265,6 +265,24 @@ async function journey(page, label, index) {
   });
   if (!fixture.id) return;
   const accountPath = '/accounts/reservations/' + fixture.id + '/';
+  await run(label + '.agent-setup-guidance', async () => {
+    await ready(page, '/stays/' + slug + '/', '#booking form');
+    const agent = page.locator('form.public-agent-prompt');
+    await agent.locator('textarea').fill('Does submitting a reservation inquiry charge a payment or deposit?');
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/agent/' && r.request().method() === 'POST');
+    await agent.getByRole('button', {name:'Ask agent'}).click();
+    const actual = await response;
+    assert.equal(actual.status(), 200);
+    const body = await actual.json();
+    assert(body.conversation_id);
+    fixture.agentConversation = body.conversation_id;
+    const reply = page.locator('.public-agent-reply[role=status]');
+    await reply.waitFor();
+    const guestText = await reply.innerText();
+    await reply.screenshot({path:path.join(out, label + '-agent-setup.png')});
+    assert(!/authorization (step appears next|hold)/i.test(guestText), 'Credential-free agent reply incorrectly says the inquiry is followed immediately by a deposit authorization.');
+    return {replyRendered:true, providerCalled:false};
+  });
   if (label === 'desktop') {
     const {c: admin, page: adminPage} = await context({width:1440,height:1000});
     try {
