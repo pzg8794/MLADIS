@@ -478,3 +478,35 @@ Viber accepted the secret-only binding on unchanged
 after review of QA `a621d9584d9704bc55bb6a30b1b52a3d5ed08571` and the protected
 evidence. Execution and cleanup were worker-attested. Active forwarding
 and genuine Stripe-signed delivery remain blocked; no new work was authorized.
+
+## Authorized Single-Event Stripe Delivery Attempt
+
+**BLOCKED before event creation.** Viber cleared one
+`test_helpers.test_clock.created` event on unchanged
+`e07114776f8f84d54a32bda3e8046355f8b55084`, via official Stripe CLI 1.56.2
+and exactly one standalone, unattached test clock. Clock creation was
+conditional on active listener readiness and secret binding.
+
+- The previously approved dedicated test credential returned HTTP 200
+  with `livemode=false`. Stripe's v1 endpoints and v2 event destinations
+  each returned one record and no enabled destination eligible for the
+  selected event. No destination was used or reconfigured.
+- Verified the CLI archive checksum and migrated disposable SQLite from
+  the exact Git archive. Django was network-denied with only test-mode
+  configuration and captured mail; its environment contained no Stripe API
+  keys. The CLI was scoped to `--events-from @self` and the single approved
+  event type, with HTTPS egress and a task-owned loopback-only delivery gate.
+- The active CLI did not report ready within the bounded startup check.
+  The cause was not established; no signing secret was recorded. Stopped
+  the CLI and closed the gate before any test clock creation request.
+  Active-session secret binding and genuine signed Django delivery were
+  **NOT TESTED**. Zero events were admitted; no transaction, external
+  notification, production, or deployment action occurred.
+
+Protected Drive evidence key:
+`checkout.stripe.webhook.upstream_delivery-e071147-single-event-2026-12-11.json`.
+Readback verified the existing feature folder, five matching named-user
+grants, 1,209 bytes and SHA-256
+`d024a203dda149f451694c8f93961b790eef96836d97f36f16f7c949d45e629f`.
+The prior secret-only binding pass still applies only to that earlier
+session. External checkout and production release remain on **HOLD**.
