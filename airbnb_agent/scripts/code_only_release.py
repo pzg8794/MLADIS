@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
-    FRONTEND_BASE, FRONTEND_PROFILE, FRONTEND_REVIEWED, FRONTEND_SOURCE, FRONTEND_JS,
+    FRONTEND_PROFILES,
     ReleaseError, changeable, digest, encoded,
 )
 
@@ -94,10 +94,11 @@ def build_plan(root, base_tag, target_tag):
     if unexpected:
         raise ReleaseError(f"incompatible release input: {unexpected[0]}")
     changes = inputs(base, target)
-    frontend = (base, reviewed) == (FRONTEND_BASE, FRONTEND_REVIEWED)
-    if frontend:
-        if changes != sorted((FRONTEND_SOURCE, "airbnb_agent/" + FRONTEND_JS)):
-            raise ReleaseError("frontend release is not the exact reviewed logout change")
+    profile = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
+    if profile:
+        _, _, source, bundle, _ = FRONTEND_PROFILES[profile]
+        if changes != sorted((source, "airbnb_agent/" + bundle)):
+            raise ReleaseError("frontend release is not the exact reviewed change")
     else:
         for change in changes:
             if not (change.startswith("airbnb_agent/") and changeable(change[len("airbnb_agent/"):])):
@@ -106,9 +107,9 @@ def build_plan(root, base_tag, target_tag):
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if frontend:
-        if changed != ["airbnb_agent/" + FRONTEND_JS]:
-            raise ReleaseError("frontend release must replace only the reviewed app.js")
+    if profile:
+        if changed != ["airbnb_agent/" + bundle]:
+            raise ReleaseError("frontend release must replace only the reviewed bundle")
     elif not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
         raise ReleaseError("release must add or replace reviewed booking Python files only")
 
@@ -118,7 +119,7 @@ def build_plan(root, base_tag, target_tag):
     return {
         "base_sha": base, "target_sha": target, "reviewed_sha": reviewed,
         "base_tag": base_tag, "target_tag": target_tag,
-        **({"profile": FRONTEND_PROFILE} if frontend else {}),
+        **({"profile": profile} if profile else {}),
         "base": snapshot(first), "target": snapshot(last),
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},

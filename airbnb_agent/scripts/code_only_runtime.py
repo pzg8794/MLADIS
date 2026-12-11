@@ -21,7 +21,8 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 
 from code_only_transaction import (
-    FRONTEND_ASSET, FRONTEND_JS, FRONTEND_PROFILE, ReleaseError, Transaction,
+    CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILE,
+    FRONTEND_ASSET, FRONTEND_DIGESTS, FRONTEND_PROFILES, ReleaseError, Transaction,
     decoded, digest, encoded, file_state, remove, replace, safe_path,
 )
 
@@ -32,28 +33,46 @@ SHA256 = re.compile(r"[a-f0-9]{64}")
 STATIC_MANIFEST = "staticfiles/staticfiles.json"
 
 
+def frontend_key(plan):
+    return CSS_ASSET if plan["profile"] == CSS_PROFILE else FRONTEND_ASSET
+
+
+def collected_bundle(plan, side):
+    key = frontend_key(plan)
+    path = FRONTEND_PROFILES[plan["profile"]][3]
+    content = decoded(plan["delta"][path][0 if side == "base" else 1])
+    if plan["profile"] == CSS_PROFILE:
+        # Match the Django URL rewrite for the one local URL in both pinned CSS assets.
+        source = f"url(/static/{CSS_IMAGE})".encode()
+        if content.count(source) != 1:
+            raise ReleaseError("reviewed CSS dependency did not match the expected input")
+        content = content.replace(source, f'url("/static/{CSS_IMAGE_COLLECTED}")'.encode())
+    path, extension = key.rsplit(".", 1)
+    fingerprint = hashlib.md5(content, usedforsecurity=False).hexdigest()[:12]
+    return f"{path}.{fingerprint}.{extension}", content
+
+
 def frontend_names(plan):
     return {
-        side: FRONTEND_ASSET[:-3] + "." + hashlib.md5(decoded(blob), usedforsecurity=False).hexdigest()[:12] + ".js"
-        for side, blob in zip(("base", "target"), plan["delta"][FRONTEND_JS], strict=True)
+        side: collected_bundle(plan, side)[0] for side in ("base", "target")
     }
 
 
-def frontend_manifest(content, source, destination):
+def frontend_manifest(content, source, destination, key=FRONTEND_ASSET):
     manifest = json.loads(content)
     if (not isinstance(manifest, dict) or set(manifest) != {"paths", "version", "hash"}
             or manifest["version"] != "1.1" or not isinstance(manifest["paths"], dict)
-            or manifest["paths"].get(FRONTEND_ASSET) != source):
-        raise ReleaseError("collected static manifest does not identify the starting app.js")
+            or manifest["paths"].get(key) != source):
+        raise ReleaseError("collected static manifest does not identify the starting bundle")
 
     def hash_paths():
         return hashlib.md5(json.dumps(sorted(manifest["paths"].items())).encode(), usedforsecurity=False).hexdigest()[:12]
 
     if manifest["hash"] != hash_paths() or json.dumps(manifest).encode() != content:
         raise ReleaseError("collected static manifest is not the expected Django format")
-    if any(value == destination for key, value in manifest["paths"].items() if key != FRONTEND_ASSET):
-        raise ReleaseError("another static manifest entry uses the reviewed app.js path")
-    manifest["paths"][FRONTEND_ASSET] = destination
+    if any(value == destination for name, value in manifest["paths"].items() if name != key):
+        raise ReleaseError("another static manifest entry uses the reviewed bundle path")
+    manifest["paths"][key] = destination
     manifest["hash"] = hash_paths()
     return json.dumps(manifest).encode()
 
@@ -342,7 +361,25 @@ class Runtime:
     def expect_bundle(self, tx, side):
         self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
                        for kind in ("js", "css")}
-        self.frontend_bundle = frontend_names(tx.plan)[side] if getattr(tx, "frontend", False) else None
+        self.frontend_bundle = None
+        if getattr(tx, "frontend", False):
+            name, content = collected_bundle(tx.plan, side)
+            if tx.plan["profile"] == CSS_PROFILE:
+                self.frontend_bundle = {"css": name, "js": FRONTEND_ASSET.removesuffix(".js") + ".54e70f04e2f3.js"}
+                self.bundle["css"] = digest(content)
+            else:
+                self.frontend_bundle = {"js": name}
+
+    def verify_css_dependencies(self, manifest):
+        paths = json.loads(manifest)["paths"]
+        for key, name, expected in (
+            (CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT),
+            (FRONTEND_ASSET, FRONTEND_ASSET.removesuffix(".js") + ".54e70f04e2f3.js",
+             [FRONTEND_DIGESTS["target"], 0o644]),
+        ):
+            if (paths.get(key) != name
+                    or file_state(safe_path(self.app, "staticfiles/" + name)) != expected):
+                raise ReleaseError("collected CSS dependency or unchanged logout bundle differs from the reviewed runtime")
 
     def prepare_static(self, tx, side):
         names = frontend_names(tx.plan)
@@ -352,7 +389,7 @@ class Runtime:
         if state is None or manifest.stat().st_size > 2_000_000:
             raise ReleaseError("existing collected static manifest is required")
         content = manifest.read_bytes()
-        alternate = frontend_manifest(content, names[side], names[other])
+        alternate = frontend_manifest(content, names[side], names[other], frontend_key(tx.plan))
         record = {"mode": state[1], side: encoded(content), other: encoded(alternate)}
         self.verify_static(tx, record, side)
         return record
@@ -361,29 +398,31 @@ class Runtime:
         names = frontend_names(tx.plan)
         base = decoded(record["base"])
         target = decoded(record["target"])
-        if frontend_manifest(base, names["base"], names["target"]) != target:
+        if frontend_manifest(base, names["base"], names["target"], frontend_key(tx.plan)) != target:
             raise ReleaseError("journal contains an unexpected static manifest delta")
         manifest = file_state(safe_path(self.app, STATIC_MANIFEST))
         allowed = {name: [digest(data), record["mode"]] for name, data in (("base", base), ("target", target))}
         if manifest not in (list(allowed.values()) if partial else [allowed[side]]):
             raise ReleaseError("static manifest changed outside the reviewed transaction")
+        if tx.plan["profile"] == CSS_PROFILE:
+            self.verify_css_dependencies(base)
         for key, name in names.items():
             path = safe_path(self.app, "staticfiles/" + name)
-            expected = tx.plan[key][FRONTEND_JS]
+            expected = [digest(collected_bundle(tx.plan, key)[1]), 0o644]
             allowed = [None, expected] if key == "target" and partial else [
                 None if side == "base" and key == "target" else expected
             ]
             if file_state(path) not in allowed:
-                raise ReleaseError("collected app.js does not match the reviewed bytes or expected absence")
+                raise ReleaseError("collected bundle does not match the reviewed bytes or expected absence")
             if key == "target" and any(os.path.lexists(str(path) + suffix) for suffix in (".gz", ".br")):
-                raise ReleaseError("unexpected encoded copy of the target app.js")
+                raise ReleaseError("unexpected encoded copy of the target bundle")
 
     def set_static(self, tx, record, side):
         names = frontend_names(tx.plan)
         path = safe_path(self.app, "staticfiles/" + names["target"])
         manifest = safe_path(self.app, STATIC_MANIFEST)
         if side == "target" and file_state(path) is None:
-            replace(path, decoded(tx.plan["delta"][FRONTEND_JS][1]), 0o644, scratch=tx.state)
+            replace(path, collected_bundle(tx.plan, "target")[1], 0o644, scratch=tx.state)
             self.after_file()
         content = decoded(record[side])
         if file_state(manifest) != [digest(content), record["mode"]]:
@@ -395,7 +434,7 @@ class Runtime:
         if side == "base":
             path = safe_path(self.app, "staticfiles/" + frontend_names(tx.plan)["target"])
             if file_state(path) is not None:
-                if file_state(path) != tx.plan["target"][FRONTEND_JS]:
+                if file_state(path) != [digest(collected_bundle(tx.plan, "target")[1]), 0o644]:
                     raise ReleaseError("refusing to remove an unexpected collected asset")
                 remove(path)
                 self.after_file()
@@ -466,12 +505,13 @@ class Runtime:
                               r'/app(?:\.[0-9a-f]+)?\.' + kind + r')((?:\?[^"]*)?)"', shell)
             if not match:
                 raise ReleaseError(f"served {kind} bundle is missing")
-            if kind == "js" and self.frontend_bundle and match[1] != "/static/" + self.frontend_bundle:
-                raise ReleaseError("served HTML does not reference the expected fingerprinted app.js")
+            fingerprint = (self.frontend_bundle or {}).get(kind)
+            if fingerprint and match[1] != "/static/" + fingerprint:
+                raise ReleaseError(f"served HTML does not reference the expected fingerprinted app.{kind}")
             url = match[1] + (match[2] if self.frontend_bundle else "")
             with opener.open(Request(origin + url, headers=SMOKE_HEADERS), timeout=5) as response:
                 content = response.read(10_000_000)
-            if kind == "css":
+            if kind == "css" and not fingerprint:
                 content = STAY_IMAGE.sub(rb"url(\1.jpg)", content)
             if digest(content) != expected:
                 raise ReleaseError(f"served {kind} bundle differs from the reviewed app")
@@ -599,7 +639,7 @@ def vm_request(request):
 
 
 def local_request(action, plan):
-    if plan.get("profile") == FRONTEND_PROFILE:
+    if plan.get("profile") in FRONTEND_PROFILES:
         raise ReleaseError("this frontend profile requires the static-manifest VM lane")
     app = os.environ.get("MLADIS_CODE_ONLY_LOCAL_APP", "")
     health = os.environ.get("MLADIS_CODE_ONLY_LOCAL_HEALTH", "")

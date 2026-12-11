@@ -20,6 +20,25 @@ FRONTEND_DIGESTS = {
     "base": "f533d740d1e8f998ab4db151179d9410922ba542cdf601d65a6bf1f668a7484b",
     "target": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca",
 }
+CSS_PROFILE = "booking-css-5f858fd"
+CSS_BASE = "1e8cfadb1fd614d58d9de9c211ba25b788962d79"
+CSS_REVIEWED = "5f858fd40e6ad176574f69e7097d427302067b50"
+CSS_SOURCE = "frontend/src/styles.css"
+CSS_ASSET = "frontend/modern-dashboard/assets/app.css"
+FRONTEND_CSS = "bookings/static/" + CSS_ASSET
+CSS_DIGESTS = {
+    "base": "6c58a36266ddb59df632cd2f45daeb460b0c39bd10410d597044dd90e53322b3",
+    "target": "4d21a32b4de125a82c501bce3d06d5dc8ea03805cea029a308f209435023e2ae",
+}
+CSS_IMAGE = "frontend/modern-dashboard/stays/stay-6br.jpg"
+CSS_IMAGE_COLLECTED = CSS_IMAGE.removesuffix(".jpg") + ".581af208b2c5.jpg"
+CSS_IMAGE_FACT = ["45080d16269ecf3ef4168ef28cf5572437128879dc8c3fa1879476bd50bb09fe", 0o644]
+
+# The two approved profiles have disjoint application and rollback identities.
+FRONTEND_PROFILES = {
+    FRONTEND_PROFILE: (FRONTEND_BASE, FRONTEND_REVIEWED, FRONTEND_SOURCE, FRONTEND_JS, FRONTEND_DIGESTS),
+    CSS_PROFILE: (CSS_BASE, CSS_REVIEWED, CSS_SOURCE, FRONTEND_CSS, CSS_DIGESTS),
+}
 
 
 class ReleaseError(RuntimeError):
@@ -123,12 +142,16 @@ class Transaction:
         if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
             raise ReleaseError("invalid release delta")
         profile = plan.get("profile")
-        self.frontend = profile == FRONTEND_PROFILE
+        self.frontend = profile in FRONTEND_PROFILES
         if self.frontend:
-            if ((plan["base_sha"], plan["reviewed_sha"]) != (FRONTEND_BASE, FRONTEND_REVIEWED)
-                    or set(plan["delta"]) != {FRONTEND_JS}
-                    or any(plan[side].get(FRONTEND_JS) != [sha, 0o644]
-                           for side, sha in FRONTEND_DIGESTS.items())):
+            base, reviewed, _, bundle, digests = FRONTEND_PROFILES[profile]
+            if ((plan["base_sha"], plan["reviewed_sha"]) != (base, reviewed)
+                    or set(plan["delta"]) != {bundle}
+                    or any(plan[side].get(bundle) != [sha, 0o644] for side, sha in digests.items())
+                    or (profile == CSS_PROFILE and any(
+                        plan[side].get(FRONTEND_JS) != [FRONTEND_DIGESTS["target"], 0o644]
+                        or plan[side].get("bookings/static/" + CSS_IMAGE) != CSS_IMAGE_FACT
+                        for side in digests))):
                 raise ReleaseError("frontend release requires the exact reviewed bundle and rollback")
         elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")

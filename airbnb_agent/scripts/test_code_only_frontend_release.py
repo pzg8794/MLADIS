@@ -1,4 +1,4 @@
-"""Exact logout-release rehearsal using disposable Git, SQLite and loopback HTTP."""
+"""Exact frontend release rehearsals using disposable Git, SQLite and loopback HTTP."""
 
 from contextlib import closing
 import io
@@ -16,9 +16,11 @@ import unittest
 
 import code_only_release as controller
 import code_only_transaction as transaction
-from code_only_runtime import Runtime, STATIC_MANIFEST, frontend_names, local_request
-from code_only_transaction import FRONTEND_BASE, FRONTEND_DIGESTS, FRONTEND_JS, FRONTEND_REVIEWED
-from code_only_transaction import ReleaseError, Transaction, file_state, json_bytes
+from code_only_runtime import Runtime, STATIC_MANIFEST, collected_bundle, frontend_names, local_request
+from code_only_transaction import (
+    CSS_ASSET, CSS_IMAGE_COLLECTED, CSS_PROFILE, FRONTEND_PROFILES, FRONTEND_PROFILE,
+    ReleaseError, Transaction, file_state, json_bytes,
+)
 from test_code_only_release import backup_fixture
 
 
@@ -81,11 +83,13 @@ def worker(app, master, action, receipt, fault):
 
 
 class FrontendRehearsal(unittest.TestCase):
+    profile = FRONTEND_PROFILE
+
     def git(self, root, *args):
         return controller.git(root, *args).decode().strip()
 
     def setUp(self):
-        storage = tempfile.TemporaryDirectory(prefix="logout-release-test-")
+        storage = tempfile.TemporaryDirectory(prefix="frontend-release-test-")
         self.addCleanup(storage.cleanup)
         self.root = Path(storage.name).resolve()
         self.repo = self.root / "source"
@@ -94,21 +98,23 @@ class FrontendRehearsal(unittest.TestCase):
         self.git(self.repo, "config", "user.name", "Fixture")
         self.git(self.repo, "init", "-q", "--bare", str(self.root / "remote"))
         self.git(self.repo, "remote", "set-url", "origin", str(self.root / "remote"))
-        self.git(self.repo, "tag", BASE_TAG, FRONTEND_BASE)
-        self.git(self.repo, "checkout", "-q", "--detach", FRONTEND_REVIEWED)
-        self.manifest = self.repo / "docs/releases/fixture-logout.md"
+        self.base, self.reviewed, self.source, self.bundle, self.digests = FRONTEND_PROFILES[self.profile]
+        self.git(self.repo, "tag", BASE_TAG, self.base)
+        self.git(self.repo, "checkout", "-q", "--detach", self.reviewed)
+        self.manifest = self.repo / "docs/releases/fixture-frontend.md"
         self.manifest.write_text(
             f"Release tag: `{TARGET_TAG}`\nDeployment commit: `{TARGET_TAG}^{{commit}}`\n"
-            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{FRONTEND_REVIEWED}`\n"
+            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{self.reviewed}`\n"
         )
         self.git(self.repo, "add", str(self.manifest))
         self.git(self.repo, "commit", "-qm", "Fixture release metadata only")
         self.git(self.repo, "tag", TARGET_TAG)
         self.git(self.repo, "push", "-q", "origin", f"refs/tags/{BASE_TAG}", f"refs/tags/{TARGET_TAG}")
         self.plan = controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
+        self.assertEqual(self.plan["profile"], self.profile)
 
     def test_plan_does_not_allow_other_frontend_inputs(self):
-        source = self.repo / "frontend/src/ui/pages/PublicSitePage.tsx"
+        source = self.repo / self.source
         source.write_bytes(source.read_bytes() + b"\n")
         self.git(self.repo, "commit", "-qam", "Unreviewed frontend variation")
         self.git(self.repo, "tag", "-f", TARGET_TAG)
@@ -136,7 +142,7 @@ class FrontendRehearsal(unittest.TestCase):
             self.assertIn(message, result.stderr)
 
     def test_exact_static_activation_rollback_and_recovery(self):
-        data = controller.git(self.repo, "archive", FRONTEND_BASE, "airbnb_agent")
+        data = controller.git(self.repo, "archive", self.base, "airbnb_agent")
         with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
             baseline.extractall(self.root, filter="data")
         self.app = (self.root / "airbnb_agent").resolve()
@@ -162,13 +168,15 @@ class FrontendRehearsal(unittest.TestCase):
             db.execute("CREATE TABLE fixture_guard (value TEXT)")
             db.execute("INSERT INTO fixture_guard VALUES ('preserve')")
         identity = self.app / Transaction.IDENTITY
-        before = json_bytes({"release": BASE_TAG, "commit_sha": FRONTEND_BASE, "extra": "preserve"})
+        before = json_bytes({"release": BASE_TAG, "commit_sha": self.base, "extra": "preserve"})
         identity.write_bytes(before)
         names = frontend_names(self.plan)
-        source = self.app / FRONTEND_JS
+        source = self.app / self.bundle
         static = self.app / STATIC_MANIFEST
         target_asset = self.app / "staticfiles" / names["target"]
         base_static = file_state(static)
+        if self.profile == CSS_PROFILE:
+            self.check_collected_css(env, names)
         guarded = {dotenv, self.app / "db.sqlite3", self.app / "media/fixture.txt"}
         guarded.update(p for p in (self.app / "staticfiles").rglob("*") if p.is_file() and p != static)
         before_guarded = {p: file_state(p) for p in guarded}
@@ -183,13 +191,13 @@ class FrontendRehearsal(unittest.TestCase):
         def served(side):
             runtime.expect_bundle(tx, side)
             runtime.health()
-            self.assertEqual(file_state(source)[0], FRONTEND_DIGESTS[side])
+            self.assertEqual(file_state(source)[0], self.digests[side])
             self.assertFalse(tx.journal.exists())
             altered = sorted(str(p.relative_to(self.app)) for p in guarded if file_state(p) != before_guarded[p])
             self.assertEqual(altered, [])
 
         served("base")
-        receipt = backup_fixture(self.app, FRONTEND_BASE, BASE_TAG)
+        receipt = backup_fixture(self.app, self.base, BASE_TAG)
         with self.subTest("unexpected collected file is not overwritten"):
             target_asset.write_bytes(b"fixture collision")
             self.require_result("forward", receipt, code=1, message="expected absence")
@@ -197,6 +205,8 @@ class FrontendRehearsal(unittest.TestCase):
             self.assertFalse(tx.journal.exists())
             target_asset.unlink()
             served("base")
+        if self.profile == CSS_PROFILE:
+            self.check_css_runtime_rejections(target_asset, tx, receipt)
         with self.subTest("real HTTP forward and explicit rollback"):
             self.require_result("forward", receipt)
             self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], self.plan["target_sha"])
@@ -204,11 +214,11 @@ class FrontendRehearsal(unittest.TestCase):
             served("target")
             next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
             self.require_result("rollback", next_receipt)
-            self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], FRONTEND_BASE)
+            self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], self.base)
             self.assertFalse(target_asset.exists())
             self.assertEqual(file_state(static), base_static)
             served("base")
-        receipt = backup_fixture(self.app, FRONTEND_BASE, BASE_TAG)
+        receipt = backup_fixture(self.app, self.base, BASE_TAG)
         with self.subTest("stale served asset rejects healthy activation and restores baseline"):
             self.require_result("forward", receipt, fault="stale-activation", code=1,
                                 message="served HTML does not reference")
@@ -243,6 +253,41 @@ class FrontendRehearsal(unittest.TestCase):
         with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
             self.assertEqual(db.execute("SELECT value FROM fixture_guard").fetchall(), [("preserve",)])
 
+    def check_collected_css(self, env, names):
+        oracle = self.root / "django-oracle"
+        oracle.mkdir()
+        data = controller.git(self.repo, "archive", self.reviewed, "airbnb_agent")
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(oracle, filter="data")
+        subprocess.run([sys.executable, "-B", "manage.py", "collectstatic", "--noinput", "--verbosity=0"],
+                       cwd=oracle / "airbnb_agent", env=env, check=True, timeout=70)
+        self.assertEqual(Path(names["base"]).name, "app.9fa9a8f2d1d5.css")
+        self.assertEqual(Path(names["target"]).name, "app.c0c6550e48d5.css")
+        for side, root in (("base", self.app), ("target", oracle / "airbnb_agent")):
+            self.assertEqual(json.loads((root / STATIC_MANIFEST).read_bytes())["paths"][CSS_ASSET], names[side])
+            actual = (root / "staticfiles" / names[side]).read_bytes()
+            self.assertEqual(actual, collected_bundle(self.plan, side)[1])
+            self.assertIn(f'url("/static/{CSS_IMAGE_COLLECTED}")'.encode(), actual)
+
+    def check_css_runtime_rejections(self, target_asset, tx, receipt):
+        with self.subTest("modified collected image fails closed"):
+            image = self.app / "staticfiles" / CSS_IMAGE_COLLECTED
+            original = image.read_bytes()
+            try:
+                image.write_bytes(original + b"unexpected")
+                self.require_result("forward", receipt, code=1, message="collected CSS dependency")
+                self.assertFalse(tx.journal.exists())
+            finally:
+                image.write_bytes(original)
+        with self.subTest("unreviewed compressed target fails closed"):
+            variant = target_asset.with_suffix(".css.br")
+            try:
+                variant.write_bytes(b"unexpected")
+                self.require_result("forward", receipt, code=1, message="unexpected encoded copy")
+                self.assertFalse(tx.journal.exists())
+            finally:
+                variant.unlink()
+
     def stop_service(self):
         self.service.terminate()
         try:
@@ -250,6 +295,10 @@ class FrontendRehearsal(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.service.kill()
             self.service.wait(timeout=3)
+
+
+class CSSRehearsal(FrontendRehearsal):
+    profile = CSS_PROFILE
 
 
 if __name__ == "__main__":
