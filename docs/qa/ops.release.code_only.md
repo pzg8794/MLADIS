@@ -332,3 +332,26 @@ The VM was inspected without activating the controller or changing
 application state. No backup or receipt created, no tag prepared or pushed,
 and no deploy, restart, Stripe work, or authenticated live smoke.
 **RELEASE HOLD pending release preparation and explicit GO.**
+
+## Sign-Out Release: Manifest, Tag and Private Backup
+
+2026-12-11. **PREPARED, NOT DEPLOYED.** The metadata-only
+[release manifest](https://github.com/pzg8794/MLADIS/blob/1e8cfadb1fd614d58d9de9c211ba25b788962d79/docs/releases/2026-12-11-1.md) is in the annotated
+`release/2026.12.11-1` tag, not on the application review branch.
+Deployment remains on HOLD pending explicit GO.
+
+| Verification | Result |
+| --- | --- |
+| Forward tag | Local and origin object `21a674602334d923c3de4861acdd81bbe70b050a` peel to `1e8cfadb1fd614d58d9de9c211ba25b788962d79`. |
+| Rollback tag | Local and origin `release/2026.12.09-11`, object `48a7b57535260682a509198719eafd653673933f`, peel to the unchanged live `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. |
+| Reviewed payload | The accepted planner identified `logout-ef124fa` and matched all 210 packaged app paths by bytes and mode to `ef124fabcfcd295da544b68eefe52ef06926d68b`. The only VM delta is the approved compiled `app.js`. |
+| Private backup | The documented VM script ran with umask `077` on Release 11. The accepted verifier checked the archive and receipt digest/length, both operator-owned mode `0600`, the media entry, runtime identity, and copied SQLite `PRAGMA quick_check` = `ok`. |
+| Backup freshness | Captured at 11:44:35 UTC and verified at 11:44:38 UTC. Qualifies through 12:44:35 UTC (07:44:35 Eastern); recheck at activation and refresh if expired. |
+| Live state | Release identity and Gunicorn master's PID remained unchanged; MLADIS and Caddy stayed active. Backup inspection scratch was removed. No database restore, restart, or authenticated live test. |
+
+Protected Drive key: `ops.release.code_only-ef124fa-release-preparation-2026-12-11.json`.
+Readback: 2838 bytes; SHA-256
+`b6ab8f0de1a3a18bd0a460c3471d3f7b7c966ea4446c9a6a79c5422d822611bd`. The existing
+feature folder and its same five named users were verified, with no broader
+grants. The archive and operative receipt remain only on the VM; only
+sanitized evidence was mirrored to Drive. Stripe remains on HOLD.
