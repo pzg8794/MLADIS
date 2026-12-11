@@ -15,7 +15,8 @@ import tempfile
 
 from code_only_transaction import (
     FRONTEND_PROFILES,
-    ReleaseError, changeable, digest, encoded,
+    LOGIN_BASE, LOGIN_FACTS, LOGIN_PROFILE, LOGIN_REVIEWED,
+    ReleaseError, changeable, digest, encoded, validate_login_profile,
 )
 
 TAG = r"(?:release|hotfix|rollback)/[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -95,7 +96,11 @@ def build_plan(root, base_tag, target_tag):
         raise ReleaseError(f"incompatible release input: {unexpected[0]}")
     changes = inputs(base, target)
     profile = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
-    if profile:
+    if (base, reviewed) == (LOGIN_BASE, LOGIN_REVIEWED):
+        profile = LOGIN_PROFILE
+        if changes != sorted("airbnb_agent/" + name for name in LOGIN_FACTS["base"]):
+            raise ReleaseError("login release is not the exact reviewed change")
+    elif profile:
         _, _, source, bundle, _ = FRONTEND_PROFILES[profile]
         if changes != sorted((source, "airbnb_agent/" + bundle)):
             raise ReleaseError("frontend release is not the exact reviewed change")
@@ -107,7 +112,10 @@ def build_plan(root, base_tag, target_tag):
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if profile:
+    if profile == LOGIN_PROFILE:
+        if changed != sorted("airbnb_agent/" + name for name in LOGIN_FACTS["base"]):
+            raise ReleaseError("login release must replace only the reviewed template and contract test")
+    elif profile:
         if changed != ["airbnb_agent/" + bundle]:
             raise ReleaseError("frontend release must replace only the reviewed bundle")
     elif not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
@@ -116,7 +124,7 @@ def build_plan(root, base_tag, target_tag):
     def snapshot(files):
         return {name[len("airbnb_agent/"):]: [digest(data), mode] for name, (data, mode) in files.items()}
 
-    return {
+    plan = {
         "base_sha": base, "target_sha": target, "reviewed_sha": reviewed,
         "base_tag": base_tag, "target_tag": target_tag,
         **({"profile": profile} if profile else {}),
@@ -124,6 +132,9 @@ def build_plan(root, base_tag, target_tag):
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},
     }
+    if profile == LOGIN_PROFILE:
+        validate_login_profile(plan)
+    return plan
 
 
 def require_checkout(target):

@@ -40,6 +40,24 @@ FRONTEND_PROFILES = {
     CSS_PROFILE: (CSS_BASE, CSS_REVIEWED, CSS_SOURCE, FRONTEND_CSS, CSS_DIGESTS),
 }
 
+# This template profile is separate from static-bundle handling. It permits
+# only the reviewed sign-in feedback and its contract test over release -2.
+LOGIN_PROFILE = "login-feedback-a72237e"
+LOGIN_BASE = "cadfb8daf2911e5791312dabb53e5cc27a0a94c7"
+LOGIN_REVIEWED = "a72237eb45ef6147204e76344b10c9276e7050f7"
+LOGIN_TEMPLATE = "bookings/templates/registration/login.html"
+LOGIN_TEST = "bookings/test_signin_contracts.py"
+LOGIN_FACTS = {
+    "base": {
+        LOGIN_TEMPLATE: ["7daa639ce7334fac2f44b27610583a894d2f1a83aa8785d06732680696b7f42a", 0o644],
+        LOGIN_TEST: ["839e7f005b12dba479b99ac2d362303603a4837a55ff491d6d08ebe392984c2c", 0o644],
+    },
+    "target": {
+        LOGIN_TEMPLATE: ["eed0d70deb3846ebe73d5c01f5568c840d52bee5a95845f956c4ee2952926810", 0o644],
+        LOGIN_TEST: ["de524a7ce0a862224d005645e1fd96987b8a399ef95eb27559438c43fa24400e", 0o644],
+    },
+}
+
 
 class ReleaseError(RuntimeError):
     pass
@@ -126,6 +144,17 @@ def changeable(name):
     }
 
 
+def validate_login_profile(plan):
+    if ((plan["base_sha"], plan["reviewed_sha"]) != (LOGIN_BASE, LOGIN_REVIEWED)
+            or set(plan["delta"]) != set(LOGIN_FACTS["base"])
+            or any(plan[side].get(name) != fact for side, facts in LOGIN_FACTS.items()
+                   for name, fact in facts.items())
+            or any(plan[side].get(FRONTEND_JS) != [FRONTEND_DIGESTS["target"], 0o644]
+                   or plan[side].get(FRONTEND_CSS) != [CSS_DIGESTS["target"], 0o644]
+                   for side in LOGIN_FACTS)):
+        raise ReleaseError("login release requires the exact reviewed template, contract test and rollback")
+
+
 class Transaction:
     IDENTITY = ".mladis-release-identity.json"
 
@@ -153,6 +182,8 @@ class Transaction:
                         or plan[side].get("bookings/static/" + CSS_IMAGE) != CSS_IMAGE_FACT
                         for side in digests))):
                 raise ReleaseError("frontend release requires the exact reviewed bundle and rollback")
+        elif profile == LOGIN_PROFILE:
+            validate_login_profile(plan)
         elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")
         changed = {name for name in plan["base"].keys() | plan["target"].keys()
