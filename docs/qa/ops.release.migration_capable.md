@@ -730,3 +730,37 @@ the documentation-only revision `52e0e90`, recovery index
 write access is a capability, not observed execution. Complete
 attribution and evidenced operator admission/drain remain open.
 No operational action or release was authorized.
+
+## Direct Operator Drain Design and Rehearsal
+
+Viber cleared offline design and disposable Linux verification
+after `c71ae8b`. The [operator drain design](ops.release.migration_capable.operator_drain.md)
+separates the non-login runtime owner from the operator and uses
+filesystem ownership as the enforcement boundary. Supervised
+manual admission closes before the existing release fence can
+accept the direct-operator observation.
+
+[Isolated run 48679426103](https://github.com/pzg8794/MLADIS/actions/runs/48679426103) passed
+at `0f7f7bff52936d770e6a8dd671539475985acdcc`. Synthetic shell, Python,
+SQLite INSERT, sidecar, media, parent and grant mutations were denied.
+Previously admitted SQLite/media work committed; new work remained
+blocked. Manual closure and the enclosing release lease survived
+separate controller interruptions. Unknown writers, permission
+drift, a pending journal, bad destination, missing authorization,
+and failed health prevented readiness or reopening. Guarded
+reopening preserved SQLite identity and data and did not restore
+direct storage access. Five local timeout tests and syntax checks
+passed.
+
+The isolated fixture reused LinuxWriterDrain and OperationalAdapter
+without touching implementation or serving entrypoints. No timers
+or migrations ran. The disposable resources and one-off CI trigger
+were removed; the tested workflow remains in the pinned commit.
+
+[Protected rehearsal evidence](https://drive.google.com/file/d/1gk2QAI9f-kvRKbtq1QqWuNLq1pemvwJ1/view):
+`2764` bytes, SHA-256 `604e5ee47d95b8f89a95dbb29df4e8a321df446f47b2424c2114a057b6fcb51a`.
+Verified existing parent, size, checksum and named-user-only ACL.
+This is not a production broker or identity transition. Full
+process-group supervision, durable real job outcomes, effective
+identity separation and complete external/privileged attribution
+remain open. No production access, scheduler changes or deployment.
