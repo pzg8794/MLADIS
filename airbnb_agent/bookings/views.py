@@ -1634,20 +1634,18 @@ class PayPalDamageDepositCancelView(View):
 @method_decorator(csrf_exempt, name="dispatch")
 class StripeWebhookView(View):
     def post(self, request):
+        secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", None)
+        if not isinstance(secret, str) or not secret.strip():
+            return HttpResponse(status=503)
+
         from .services import DamageDepositService, DonationService, ReservationPaymentHoldService
 
-        payload = request.body
-        signature = request.headers.get("Stripe-Signature", "")
-
         try:
-            if settings.STRIPE_WEBHOOK_SECRET:
-                event = stripe.Webhook.construct_event(
-                    payload,
-                    signature,
-                    settings.STRIPE_WEBHOOK_SECRET,
-                )
-            else:
-                event = json.loads(payload.decode("utf-8") or "{}")
+            event = stripe.Webhook.construct_event(
+                request.body,
+                request.headers.get("Stripe-Signature", ""),
+                secret,
+            )
         except (ValueError, stripe.SignatureVerificationError):
             return HttpResponse(status=400)
 
