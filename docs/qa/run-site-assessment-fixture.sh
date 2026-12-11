@@ -15,6 +15,7 @@ export ALLOWED_HOSTS=127.0.0.1,localhost,testserver
 export ACCOUNT_DEFAULT_HTTP_PROTOCOL=http SITE_DOMAIN=127.0.0.1:8173
 export EMAIL_BACKEND=django.core.mail.backends.filebased.EmailBackend
 export EMAIL_FILE_PATH="$scratch/mail" STRIPE_MODE=test
+export BOOKING_INQUIRY_RECIPIENTS=ops@example.test DEFAULT_FROM_EMAIL=noreply@example.test
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET PAYPAL_CLIENT_ID PAYPAL_CLIENT_SECRET OPENAI_API_KEY
 mkdir -p "$out"
 "$python" manage.py migrate --noinput > "$out/migrate.log"

@@ -30,7 +30,10 @@ combined.physical_components.set(BookableItem.objects.exclude(pk=combined.pk))
 CancellationPolicy.objects.update_or_create(
     slug="site-assessment", defaults=dict(name="Fixture policy", is_default=True)
 )
-SiteSettings.objects.filter(pk=1).update(contact_email="host@example.test")
+site = SiteSettings.current()
+site.contact_email = "host@example.test"
+site.request_notifications_email = True
+site.save()
 users = get_user_model()
 users.objects.create_superuser("qa-admin", "admin@example.test", "Local-fixture-583935")
 users.objects.create_user("qa-other", "other@example.test", "Local-fixture-583935")

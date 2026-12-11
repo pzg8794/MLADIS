@@ -160,6 +160,23 @@ async function login(page, username, next = '') {
   await Promise.all([page.waitForURL(url => !url.pathname.endsWith('/login/')), form.getByRole('button', {name: 'Log in'}).click()]);
 }
 
+function mailFileCount() {
+  const directory = process.env.EMAIL_FILE_PATH;
+  return fs.existsSync(directory) ? fs.readdirSync(directory).length : 0;
+}
+
+async function adminSetStatus(page, id, status) {
+  const url = '/admin/bookings/bookinginquiry/' + id + '/change/';
+  await ready(page, url, '#id_status');
+  await page.locator('#id_status').selectOption(status);
+  await Promise.all([
+    page.waitForURL('**/admin/bookings/bookinginquiry/'),
+    page.locator('[name=_save]').click(),
+  ]);
+  await ready(page, url, '#id_status');
+  assert.equal(await page.locator('#id_status').inputValue(), status);
+}
+
 async function journey(page, label, index) {
   const [key, slug] = stays[index];
   const username = 'qa-' + label;
@@ -213,6 +230,8 @@ async function journey(page, label, index) {
     fixture.id = inquiry.id;
     fixture.reference = inquiry.request_key;
     fixture.slug = slug;
+    fixture.checkIn = checkIn;
+    fixture.checkOut = checkOut;
     await page.getByRole('heading', {name: 'Request received'}).waitFor();
     await page.getByText(inquiry.request_key, {exact: true}).waitFor();
     assert.equal(posts, 1);
@@ -222,14 +241,60 @@ async function journey(page, label, index) {
   });
   if (!fixture.id) return;
   const accountPath = '/accounts/reservations/' + fixture.id + '/';
+  if (label === 'desktop') {
+    const {c: admin, page: adminPage} = await context({width:1440,height:1000});
+    try {
+      await run('quote.admin-status-saved', async () => {
+        await login(adminPage, 'qa-admin', '?next=/ops/reservations/');
+        await adminPage.getByRole('heading', {name:'Reservations Workspace'}).waitFor();
+        const search = adminPage.getByPlaceholder(/search by guest name/i);
+        await search.fill(fixture.reference);
+        const row = adminPage.locator('tbody tr').filter({hasText:'Synthetic desktop'});
+        await row.waitFor();
+        await row.click();
+        await adminPage.getByRole('navigation', {name:'Reservation detail tabs'}).waitFor();
+        const count = mailFileCount();
+        await adminSetStatus(adminPage, fixture.id, 'quoted');
+        fixture.quote = {previousMailFiles: count, afterMailFiles: mailFileCount()};
+        return {adminStatus:'quoted', ...fixture.quote};
+      });
+      if (fixture.quote) {
+        await run('quote.guest-handoff', async () => {
+          await ready(page, accountPath, '.account-v2-center__actions');
+          const center = page.locator('.account-v2-center');
+          const text = await center.innerText();
+          const quoted = /quoted/i.test(text);
+          const actions = await center.getByRole('button', {name:/accept quote|continue to payment|pay now/i}).count() +
+            await center.getByRole('link', {name:/accept quote|continue to payment|pay now/i}).count();
+          fixture.quote.guestQuoted = quoted;
+          fixture.quote.guestPayOrAcceptActions = actions;
+          await visual(page, 'desktop-quoted');
+          assert(quoted && actions && fixture.quote.afterMailFiles > fixture.quote.previousMailFiles, JSON.stringify(fixture.quote));
+          return fixture.quote;
+        });
+      }
+      await run('inventory.manual-confirm-and-collision', async () => {
+        await adminSetStatus(adminPage, fixture.id, 'confirmed');
+        await ready(page, accountPath, '.account-v2-center__actions');
+        assert(/confirmed/i.test(await page.locator('.account-v2-center').innerText()));
+        async function availability(slug, from, to) {
+          const query = new URLSearchParams({slug, check_in: from, check_out: to, guests: '2'});
+          const res = await page.request.get(origin + '/api/public/stay-availability/?' + query);
+          assert.equal(res.status(), 200);
+          return (await res.json()).availability_status;
+        }
+        const [single, other, combined] = await Promise.all(stays.map(([,stay]) => availability(stay, fixture.checkIn, fixture.checkOut)));
+        const adjacent = await availability(stays[2][1], fixture.checkOut, nextDay(85));
+        assert.deepEqual([single, other, combined, adjacent], ['unavailable', 'confirmation_required', 'unavailable', 'confirmation_required']);
+        await visual(page, 'desktop-manually-confirmed');
+        await adminSetStatus(adminPage, fixture.id, 'reviewing');
+        return {single,other,combined,adjacent,stage:'manual confirmation alone; no checkout'};
+      });
+    } finally { await admin.close(); }
+  }
   await run(label + '.reference-edit-cancel', async () => {
     await ready(page, '/accounts/', '.account-v2-center__actions');
     await page.getByText(fixture.reference, {exact:true}).first().waitFor();
-    const logout = page.getByRole('button', {name: /log out|sign out/i}).first();
-    if (await logout.isVisible()) {
-      await Promise.all([page.waitForURL(origin + '/'), logout.click()]);
-      await login(page, username, '?next=' + encodeURIComponent(accountPath));
-    }
     await ready(page, accountPath, '.account-v2-center__actions');
     await page.getByText(fixture.reference, {exact:true}).first().waitFor();
     await page.getByRole('link', {name: 'Edit request'}).click();
@@ -254,6 +319,28 @@ async function journey(page, label, index) {
     fixture.canceled = true;
     return {edit: 'server rejected invalid date then saved valid edit', cancel: 'visible confirmation', reference: fixture.reference};
   });
+  if (label === 'desktop') {
+    const {c: other, page: otherPage} = await context({width:1440,height:1000});
+    try {
+      await run('auth.other-guest-owned-route', async () => {
+        await login(otherPage, 'qa-other');
+        const res = await otherPage.goto(origin + accountPath);
+        assert.equal(res.status(), 404);
+        return {status:res.status()};
+      });
+      await run('auth.logout-and-return', async () => {
+        await ready(page, '/', '#booking form');
+        await Promise.all([page.waitForResponse(r => new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST'), page.getByRole('button', {name:'Sign out'}).click()]);
+        const res = await page.goto(origin + accountPath);
+        assert.equal(res.status(), 200);
+        assert.equal(new URL(page.url()).pathname, '/accounts/login/');
+        assert.equal(new URL(page.url()).searchParams.get('next'), accountPath);
+        await login(page, username, '?next=' + encodeURIComponent(accountPath));
+        await page.getByText(fixture.reference, {exact: true}).first().waitFor();
+        return {redirectPreserved:true,referenceRestored:true};
+      });
+    } finally { await other.close(); }
+  }
 }
 
 (async () => {
@@ -272,8 +359,7 @@ async function journey(page, label, index) {
         await run('ops.synthetic-admin', async () => {
           await login(page, 'qa-admin', '?next=/ops/reservations/');
           await page.getByRole('heading', {name: 'Reservations Workspace'}).waitFor();
-          const names = await page.locator('body').innerText();
-          assert(/synthetic/i.test(names), 'No synthetic reservations visible');
+          await page.locator('tbody').getByText(/synthetic desktop/i).first().waitFor();
           await visual(page, 'staff-reservations');
           const pages = [];
           for (const route of ['dashboard','calendar','properties','guests','payments','deposits','agent','maintenance','reports','workboard','settings','admin']) {
