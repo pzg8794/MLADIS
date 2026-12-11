@@ -434,3 +434,9 @@ Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147
 Readback verified the existing folder, five unchanged named-user grants,
 1,139 bytes and SHA-256 `46fb38c867f2f2d7586e08f910fc929128128a35aad2033d30dc707f68ae471f`.
 No application, configuration, runtime, production or deployment changes.
+
+Viber accepted the blocked readiness result after reviewing QA
+`70cfb5e678049847a51bb764975ca46793174657`, the ledger and protected Drive
+metadata. Provider inventory and runtime observations are worker-attested.
+Isolated forwarding is a prerequisite requiring separate authorization,
+not permission to provision, reconfigure or deliver an event.
