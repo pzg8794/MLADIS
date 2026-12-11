@@ -100,10 +100,16 @@ class ManualFixture:
             return False
 
     def fenced(self):
-        info = self.store.lstat()
-        return (self.manual.read_bytes() == CLOSED and self.idle()
-                and stat.S_ISDIR(info.st_mode) and info.st_uid == RUNTIME
-                and stat.S_IMODE(info.st_mode) == 0o700)
+        try:
+            for path, owner, mode in ((self.root, 0, 0o755), (self.store, RUNTIME, 0o700),
+                                      (self.marker.parent, RUNTIME, 0o700)):
+                info = path.lstat()
+                if (not stat.S_ISDIR(info.st_mode) or info.st_uid != owner
+                        or stat.S_IMODE(info.st_mode) != mode):
+                    return False
+            return self.manual.read_bytes() == CLOSED and self.idle()
+        except OSError:
+            return False
 
     def verify_denied(self):
         options = dict(user=OPERATOR, group=OPERATOR, extra_groups=(), cwd="/",
@@ -116,7 +122,11 @@ class ManualFixture:
             [sys.executable, "-IB", "-c",
              "import os, sqlite3, sys\nfrom pathlib import Path\n"
              "db, media, parent, gate = map(Path, sys.argv[1:])\n"
-             "checks = [lambda: sqlite3.connect(db), lambda: db.write_bytes(b'no'),\n"
+             "def sqlite_write():\n"
+             " from contextlib import closing\n"
+             " with closing(sqlite3.connect(db.as_uri() + '?mode=rw', uri=True)) as conn, conn:\n"
+             "  conn.execute(\"INSERT INTO completed VALUES ('denied')\")\n"
+             "checks = [sqlite_write, lambda: db.write_bytes(b'no'),\n"
              "lambda: media.write_bytes(b'no'), lambda: (media.parent/'new').touch(),\n"
              "lambda: (parent/'replacement').touch(), lambda: parent.rename(parent.with_suffix('.moved')),\n"
              "lambda: gate.write_bytes(b'open')]\n"
@@ -179,6 +189,9 @@ def scenario(root, name, condition, phase):
     print("PASS: admitted SQLite/media work finished; manual close survived controller SIGKILL")
 
     eventually(lambda: controls.ingress_is(200))
+    manual.marker.parent.chmod(0o755)
+    refused(drain.acquire_fence, MANIFEST, inventory, expected="manual/external writer inventory")
+    manual.marker.parent.chmod(0o700)
     (root / "unknown").touch()
     refused(drain.acquire_fence, MANIFEST, inventory, expected="manual/external writer inventory")
     (root / "unknown").unlink()
@@ -217,6 +230,14 @@ def scenario(root, name, condition, phase):
         except ReleaseError:
             return False
 
+    def destination():
+        if manual.db.stat().st_ino != state[0] or manual.marker.read_text() != "verified":
+            return {}
+        with closing(sqlite3.connect(manual.db.as_uri() + "?mode=ro", uri=True)) as conn:
+            if conn.execute("SELECT action FROM completed").fetchall() != [("verified",)]:
+                return {}
+        return expected
+
     def reopen_manual(authorized, verified, healthy):
         with lock(drain.journal.parent / "lock"), drain.held():
             proof = drain.data()
@@ -226,9 +247,9 @@ def scenario(root, name, condition, phase):
                 raise ReleaseError("manual reopen not authorized or verified")
             replace(manual.manual, OPEN, 0o644)
 
-    checks = dict(authorized=True, verify_destination=lambda: expected, verify_private_health=lambda: False)
+    checks = dict(authorized=True, verify_destination=destination, verify_private_health=lambda: False)
     refused(drain.reopen, lease, **checks)
-    refused(reopen_manual, True, lambda: expected, health)
+    refused(reopen_manual, True, destination, health)
     remove(drain.journal)
     refused(drain.reopen, lease, **{**checks, "authorized": False})
     refused(drain.reopen, lease, **{**checks, "verify_destination": lambda: {}})
@@ -237,15 +258,15 @@ def scenario(root, name, condition, phase):
     eventually(health)
     drain.reopen(lease, **{**checks, "verify_private_health": health})
     refused(manual.start, "complete-fixture", expected="manual admission closed")
-    refused(reopen_manual, False, lambda: expected, health)
+    refused(reopen_manual, False, destination, health)
     refused(reopen_manual, True, lambda: {}, health)
-    refused(reopen_manual, True, lambda: expected, lambda: False)
-    reopen_manual(True, lambda: expected, health)
+    refused(reopen_manual, True, destination, lambda: False)
+    reopen_manual(True, destination, health)
     manual.verify_denied()
     with manual.start("complete-fixture") as job:
         assert job.wait(timeout=5) == 0
     with closing(sqlite3.connect(manual.db)) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM completed").fetchone() == (2,)
+        assert conn.execute("SELECT action FROM completed ORDER BY rowid").fetchall() == [("verified",)] * 2
     assert manual.db.stat().st_ino == state[0] and manual.marker.read_text() == "verified"
     print("PASS: pending journal or invalid approval/readback refused; supervised reopen preserved storage denial")
 
