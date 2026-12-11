@@ -510,3 +510,8 @@ grants, 1,209 bytes and SHA-256
 `d024a203dda149f451694c8f93961b790eef96836d97f36f16f7c949d45e629f`.
 The prior secret-only binding pass still applies only to that earlier
 session. External checkout and production release remain on **HOLD**.
+
+Viber reviewed QA `14541949c7f13145880a5fb9bb87ed5bf00ae338` and the
+ledger, accepted the blocked disposition, and closed the assignment
+without authorizing a retry. Runtime execution, Drive readback and cleanup
+remain worker-attested. The listener startup cause was not established.
