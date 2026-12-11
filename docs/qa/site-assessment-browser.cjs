@@ -9,7 +9,10 @@ const mode = process.argv[2];
 const out = process.argv[3];
 const live = mode === 'public';
 const logoutOnly = mode === 'logout';
-assert(live || mode === 'fixture' || logoutOnly);
+const contrastOnly = mode === 'booking-contrast';
+assert(live || mode === 'fixture' || logoutOnly || contrastOnly);
+const contrastExpectation = process.env.MLADIS_QA_CONTRAST_EXPECTATION;
+if (contrastOnly) assert(['baseline','corrected'].includes(contrastExpectation) && process.env.MLADIS_AXE_PATH);
 const origin = live ? 'https://mladis.com' : 'http://127.0.0.1:8173';
 const widths = [['desktop', 1440, 1000], ['tablet', 834, 1112], ['mobile', 390, 844]];
 const stays = [
@@ -38,14 +41,15 @@ async function run(key, fn) {
 }
 
 async function context(viewport) {
-  const c = await browser.newContext({ viewport, extraHTTPHeaders: {DNT: '1'}, serviceWorkers: 'block' });
+  const c = await browser.newContext({ viewport, extraHTTPHeaders: {DNT: '1'}, serviceWorkers: 'block',
+    ...(contrastOnly && {reducedMotion:'reduce'}) });
   await c.route('**/*', async route => {
     const req = route.request();
     if (!req.url().startsWith(origin + '/')) {
       report.blockedThirdParty++;
       return route.abort();
     }
-    if (live && !['GET', 'HEAD'].includes(req.method())) {
+    if ((live || contrastOnly) && !['GET', 'HEAD'].includes(req.method())) {
       report.blockedWrites++;
       return route.abort();
     }
@@ -98,10 +102,74 @@ async function accessibility(page, key) {
     return {
       passes: passes.length,
       incomplete: incomplete.length,
-      violations: violations.map(v => ({id:v.id, impact:v.impact, affected:v.nodes.length, examples:v.nodes.slice(0,4).map(n => n.target)})),
+      violations: violations.map(v => ({id:v.id, impact:v.impact, affected:v.nodes.length,
+        examples:v.nodes.slice(0,4).map(n => n.target),
+        ...(v.id === 'color-contrast' && {colors:v.nodes.map(n => n.any.find(c => c.id === 'color-contrast')?.data)})})),
     };
   });
   (report.accessibility ??= {})[key] = result;
+}
+
+async function bookingContrast(page, label) {
+  for (const [name, route] of [['home','/'], ['g101','/stays/' + stays[0][1] + '/']]) {
+    const key = label + '-' + name;
+    await run(key, async () => {
+      await ready(page, route, '#booking form');
+      const cta = page.locator('.public-hero__actions a[href="#booking"]');
+      await cta.waitFor();
+      await cta.evaluate(el => {
+        const animations = [];
+        for (let node = el; node; node = node.parentElement) animations.push(...node.getAnimations());
+        return Promise.all(animations.filter(a => a.effect.getComputedTiming().endTime < Infinity).map(a => a.finished));
+      });
+      await accessibility(page, key);
+      const target = report.accessibility[key].violations.some(rule =>
+        rule.id === 'color-contrast' && rule.examples.some(sel => sel.join(' ').includes('public-hero__actions')));
+      await page.screenshot({path:path.join(out,key+'-default.png'),animations:'disabled'});
+      await page.keyboard.press('Tab');
+      for (let i = 0; !(await cta.evaluate(el => el === document.activeElement)) && i < 80; i++) {
+        await page.keyboard.press('Tab');
+      }
+      await cta.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+      const style = await cta.evaluate(el => {
+        const s = getComputedStyle(el);
+        const lum = rgb => {
+          const channels = rgb.match(/[\d.]+/g).slice(0,3).map(x => Number(x) / 255);
+          return channels.reduce((sum, x, i) => sum + (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)
+            * [.2126,.7152,.0722][i], 0);
+        };
+        const ratio = (left,right) => {
+          const sorted = [lum(left),lum(right)].sort((a,b) => b-a);
+          return (sorted[0]+.05)/(sorted[1]+.05);
+        };
+        return {foreground:s.color,background:s.backgroundColor,contrast:ratio(s.color,s.backgroundColor),
+          keyboardFocus:el === document.activeElement && el.matches(':focus-visible'),
+          outline:s.outlineStyle,outlineWidth:s.outlineWidth,outlineOffset:s.outlineOffset,
+          outlineColor:s.outlineColor,focusShadow:s.boxShadow,
+          fillVsWhite:ratio(s.backgroundColor,'rgb(255,255,255)'),
+          outlineVsWhite:ratio(s.outlineColor,'rgb(255,255,255)')};
+      });
+      assert(style.keyboardFocus,'CTA was not keyboard reachable');
+      await page.screenshot({path:path.join(out,key+'-focus.png'),animations:'disabled'});
+      await page.keyboard.press('Enter');
+      await page.waitForURL(url => url.hash === '#booking');
+      const form = page.locator('#booking form.public-booking-form');
+      assert(/no payment or deposit is collected/i.test(await form.innerText()));
+      if (name === 'g101') assert((await form.locator('[name=item] option:checked').innerText()).includes('G-101'));
+      const layout = await page.evaluate(() => ({width:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+      assert(layout.scrollWidth <= layout.width+1, 'Horizontal overflow');
+      (report.contrastObservations ??= {})[key] = {target,style};
+      if (contrastExpectation === 'baseline') {
+        assert(target && style.contrast < 4.5, 'Baseline must reproduce the defect');
+      } else {
+        assert(!target && style.contrast >= 4.5, 'CTA must meet text contrast without an axe violation');
+        assert(style.outline === 'solid' && parseFloat(style.outlineWidth) >= 2 &&
+          parseFloat(style.outlineOffset) === 2 && /^rgb\(255, 255, 255\) 0px 0px 0px 2px$/.test(style.focusShadow) &&
+          style.fillVsWhite >= 3 && style.outlineVsWhite >= 3, 'CTA needs a visible two-tone focus indicator');
+      }
+      return {targetAxeViolation:target,style,layout,bookingHash:'#booking',paymentFree:true};
+    });
+  }
 }
 
 async function publicChecks(page, label) {
@@ -522,6 +590,7 @@ async function journey(page, label, index) {
       const {c, page} = await context({width, height});
       try {
         if (live) await publicChecks(page, label);
+        else if (contrastOnly) await bookingContrast(page, label);
         else if (logoutOnly) {
           const key = label + '.auth.logout-and-return';
           await run(key, async () => {
@@ -581,6 +650,8 @@ async function journey(page, label, index) {
       if (report.cases.length !== widths.length || report.cases.some(c => c.result !== 'PASS') ||
           report.pageErrors.length) process.exitCode = 1;
     }
+    if (contrastOnly && (report.cases.length !== widths.length * 2 ||
+        report.cases.some(c => c.result !== 'PASS') || report.pageErrors.length || report.blockedWrites)) process.exitCode = 1;
     await browser.close();
   }
 })().catch(err => { console.error(err); process.exitCode = 1; });
