@@ -294,3 +294,41 @@ Verified the same feature folder, five matching named-user grants,
 identity, static-serving and rollback readback and the qualifying private
 backup remain unverified. No shared release tag, provisioning, scheduler
 change, production access, Stripe work or deployment.
+
+## Sign-Out Release: Read-Only Production Preflight
+
+2026-12-11. **Serving identity, static compatibility and rollback ref:
+PASS. Forward manifest, forward tag and fresh private backup: PENDING.**
+Existing pinned SSH reached the documented VM; no credentials or host
+configuration were changed. The `mladis` Gunicorn unit and Caddy were
+active, the app directory, direct loopback binding and supported unit
+environment matched, no lifecycle hooks were reported, and the Gunicorn
+master was unchanged through readback.
+
+- Live identity: `release/2026.12.09-11` at
+  `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. All 210 tracked
+  `airbnb_agent` archive paths matched in bytes and modes. Its recorded
+  predecessor is `release/2026.12.09-10`, not the intended logout rollback.
+- Loopback and public HTTPS health and homepage passed. The HTML on both
+  paths referenced `app.8e90bc8cedae.js`, and both returned Release 11's
+  exact JS SHA-256 `f533d740d1e8f998ab4db151179d9410922ba542cdf601d65a6bf1f668a7484b`.
+  CSS matched on both after the documented collected image URL normalization.
+  The public JS and CSS responses were cache hits. The live Django 1.1
+  manifest was canonical, with the expected JS mapping and no existing
+  candidate asset, compressed variant or manifest alias.
+- Reviewed forward branch `review/account-authentication-logout` resolves
+  on origin to `ef124fabcfcd295da544b68eefe52ef06926d68b`; the only
+  difference from Release 11 is the approved React source and compiled JS.
+  That candidate is not live and has no forward release manifest or tag.
+- Exact rollback: local and origin annotated tag object
+  `48a7b57535260682a509198719eafd653673933f` for
+  `release/2026.12.09-11`, peeling to the live Release 11 commit above.
+
+Protected Drive key: `ops.release.code_only-ef124fa-live-readonly-preflight-2026-12-11.json`.
+Verified feature folder, five matching named-user grants, 3,736 bytes and
+SHA-256 `72ed1e490a60b6742edb9f0be5a08ab70f2406f4e396aba4c18c4d512dbfbe8b`.
+
+The VM was inspected without activating the controller or changing
+application state. No backup or receipt created, no tag prepared or pushed,
+and no deploy, restart, Stripe work, or authenticated live smoke.
+**RELEASE HOLD pending release preparation and explicit GO.**
