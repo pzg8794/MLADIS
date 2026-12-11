@@ -223,3 +223,45 @@ closed this layout defect for the isolated sandbox. Both remote executions
 were independently reviewed. The reviewed Git evidence was
 `bd6d43662da69f58ff33f6e664677d513ff682a9`. The accepted P1 candidate
 and all production and provider holds remain unchanged.
+
+## External Provider Attribution and PayPal Lifecycle
+
+Exact application: `4dedaa7c5206906746e9a0f4cdcca8eefcc20850`, unchanged.
+Viber authorized read-only Stripe attribution and isolated PayPal defect
+reproduction only. External checkout execution is **HOLD** for both.
+
+- **Stripe test mode: verified. Approved account attribution: BLOCKED.**
+  Using only the dedicated test binding, read-only balance and account
+  requests returned 200, and Stripe reported `livemode=false`. The provider
+  dashboard display label contains MLADIS, but the business profile name is
+  unset and no business/support URL or account/support email domain matched.
+  No exact approved test-account ID was found in the checked Git or protected
+  Drive index. The Dashboard requires sign-in and the connector requires
+  reauthentication. A display label is corroboration, not a pinned identity
+  match. The earlier preflight also found no enabled test webhook endpoint.
+- **PayPal deposit terminal state: FAIL in four isolated cases.** Both
+  simulated void and capture reached their expected terminal states through
+  the real service. The approval-return HTTP route then rewrote each
+  (`canceled` and `captured`) to `requires_capture` and told the guest the
+  authorization was recorded. The return performed zero provider calls and
+  created no extra deposit. A guest confirmation and staff copy were captured
+  in memory for each fixture without the existing sent marker; a fixture
+  with the marker still regressed in state and messaging but sent no new mail.
+  The affected early-return branch is `PayPalDamageDepositService.authorize_order`.
+  This verifies the application defect, not a PayPal sandbox transaction.
+
+Reproduction: [evidence-only script](site-assessment-paypal-lifecycle.py)
+via Django shell against an exact archive of the candidate, a freshly
+migrated disposable SQLite database, locmem mail and fixture-only PayPal
+settings. The macOS sandbox denied network and writes outside scratch;
+the test double replaced only token/API transport. The script exercises
+the application return route with Django's HTTP test client and emits a
+sanitized JSON result. Keep the 57 previous browser passes separate.
+
+Protected Drive evidence key: `checkout.external_provider.sandbox-4dedaa7-attribution-lifecycle-2026-12-11.zip`. Readback matched
+the existing checkout evidence folder, five named-user grants,
+2,194 bytes and SHA-256
+`ecc71e39abb8879d174a4dbd5a3e99f8702a6c1022e755a2c2011d2b4fb07375`. No raw Stripe response, account ID,
+credential, provider token, or customer data was retained in the evidence.
+No application correction, provider transaction, production access or
+deployment was performed.
