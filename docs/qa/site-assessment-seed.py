@@ -21,7 +21,7 @@ for slug, name, beds, cap, price in (
         defaults=dict(
             name=name, bedrooms=beds, max_guests=cap, starting_price=price,
             is_active=True, short_description="Isolated test inventory",
-            image="frontend/modern-dashboard/stays/stay-3br.jpg",
+            image="/static/frontend/modern-dashboard/stays/stay-3br.jpg",
         ),
     )
 

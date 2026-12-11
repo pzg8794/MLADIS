@@ -88,6 +88,20 @@ async function visual(page, key) {
   return metrics;
 }
 
+async function accessibility(page, key) {
+  if (!process.env.MLADIS_AXE_PATH) return;
+  await page.addScriptTag({path: process.env.MLADIS_AXE_PATH});
+  const result = await page.evaluate(async () => {
+    const {violations, passes, incomplete} = await window.axe.run({runOnly: {type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+    return {
+      passes: passes.length,
+      incomplete: incomplete.length,
+      violations: violations.map(v => ({id:v.id, impact:v.impact, affected:v.nodes.length, examples:v.nodes.slice(0,4).map(n => n.target)})),
+    };
+  });
+  (report.accessibility ??= {})[key] = result;
+}
+
 async function publicChecks(page, label) {
   await run(label + '.home-navigates', async () => {
     await ready(page, '/', '#booking form');
@@ -108,7 +122,9 @@ async function publicChecks(page, label) {
         css: crypto.createHash('sha256').update(await cssRes.body()).digest('hex'),
       };
     }
-    return visual(page, label + '-home');
+    const metrics = await visual(page, label + '-home');
+    await accessibility(page, label + '-home');
+    return metrics;
   });
   for (const [key, slug] of stays) {
     await run(label + '.stay.' + key, async () => {
@@ -128,7 +144,15 @@ async function publicChecks(page, label) {
       assert(['confirmation_required', 'unavailable'].includes(data.availability_status));
       await page.getByText(/availability is rechecked/i).waitFor();
       await page.getByRole('link', {name: /sign in to ask agent/i}).first().waitFor();
-      return {selected, availability: data.availability_status, quoteRequired: true, ...await visual(page, label + '-' + key)};
+      const guestLimit = Number(await field('guests').getAttribute('max'));
+      assert.equal(guestLimit, key === 'Combined' ? 14 : 7);
+      await field('guests').fill(String(guestLimit + 1));
+      await form.getByRole('alert').getByText(new RegExp('allows up to ' + guestLimit)).waitFor();
+      assert(await form.getByRole('button', {name:'Send request'}).isDisabled());
+      await field('guests').fill('2');
+      const metrics = await visual(page, label + '-' + key);
+      if (key === 'G-101') await accessibility(page, label + '-' + key);
+      return {selected, availability: data.availability_status, quoteRequired: true, guestLimit, ...metrics};
     });
   }
   if (label === 'desktop') {
@@ -294,9 +318,9 @@ async function journey(page, label, index) {
   }
   await run(label + '.reference-edit-cancel', async () => {
     await ready(page, '/accounts/', '.account-v2-center__actions');
-    await page.getByText(fixture.reference, {exact:true}).first().waitFor();
+    await page.locator('.account-v2-center').getByText('Reference: ' + fixture.reference, {exact:true}).waitFor();
     await ready(page, accountPath, '.account-v2-center__actions');
-    await page.getByText(fixture.reference, {exact:true}).first().waitFor();
+    await page.locator('.account-v2-center').getByText('Reference: ' + fixture.reference, {exact:true}).waitFor();
     await page.getByRole('link', {name: 'Edit request'}).click();
     await page.getByRole('heading', {name: 'Edit reservation request'}).waitFor();
     const form = page.locator('form').filter({has: page.getByRole('heading', {name: 'Edit reservation request'})});
@@ -330,13 +354,16 @@ async function journey(page, label, index) {
       });
       await run('auth.logout-and-return', async () => {
         await ready(page, '/', '#booking form');
-        await Promise.all([page.waitForResponse(r => new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST'), page.getByRole('button', {name:'Sign out'}).click()]);
+        const logoutResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/accounts/logout/' && r.request().method() === 'POST', {timeout:2200}).catch(() => null);
+        await page.getByRole('button', {name:'Sign out'}).click();
+        const response = await logoutResponse;
+        await visual(page, 'desktop-after-sign-out');
         const res = await page.goto(origin + accountPath);
         assert.equal(res.status(), 200);
-        assert.equal(new URL(page.url()).pathname, '/accounts/login/');
+        assert.equal(new URL(page.url()).pathname, '/accounts/login/', 'After Sign out, server still returned the protected page; logout POST received = ' + Boolean(response));
         assert.equal(new URL(page.url()).searchParams.get('next'), accountPath);
         await login(page, username, '?next=' + encodeURIComponent(accountPath));
-        await page.getByText(fixture.reference, {exact: true}).first().waitFor();
+        await page.locator('.account-v2-center').getByText('Reference: ' + fixture.reference, {exact:true}).waitFor();
         return {redirectPreserved:true,referenceRestored:true};
       });
     } finally { await other.close(); }
@@ -366,14 +393,18 @@ async function journey(page, label, index) {
             await run('ops.route.'+route, async () => {
               const response = await page.goto(origin + '/ops/' + route + '/', {waitUntil:'domcontentloaded'});
               assert.equal(response.status(), 200);
-              await page.getByRole('heading', {level: 1}).first().waitFor();
-              const heading = await page.getByRole('heading', {level: 1}).first().innerText();
+              const expectedHeading = route === 'reports'
+                ? page.getByRole('heading', {name:'Reports & Analytics'})
+                : page.getByRole('heading', {level:1}).first();
+              await expectedHeading.waitFor();
+              const heading = await expectedHeading.innerText();
               assert(!/login|log in|loading/i.test(heading), heading);
               pages.push({route,heading});
               return {heading};
             });
           }
-          await ready(page, '/admin/', '#site-name');
+          await ready(page, '/admin/', '#content-main');
+          await page.getByRole('link', {name:'Booking inquiries', exact:true}).first().waitFor();
           return {pages, djangoAdmin: true};
         });
       } finally { await c.close(); }
