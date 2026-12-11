@@ -214,3 +214,12 @@ historically documented responder's current targets remain
 unverified. [Protected evidence](https://drive.google.com/file/d/178dhqQ6jtfgoRIAlHK9shEqeHcdlDQlP/view)
 was verified in the existing recovery folder. No scheduler changes
 or release; writer fencing and backup remain HOLD.
+
+The [isolated direct-operator drain rehearsal](https://github.com/pzg8794/MLADIS/blob/42be1b140b2dff8ea6fbc08b2d45877712fd22f4/docs/qa/ops.release.migration_capable.md#direct-operator-drain-design-and-rehearsal)
+verified filesystem denial of direct writes across drain and
+guarded reopen, completion of prior admitted work, and retained
+lease recovery after controller interruption. The matching
+[protected evidence](https://drive.google.com/file/d/1gk2QAI9f-kvRKbtq1QqWuNLq1pemvwJ1/view)
+was verified in this recovery folder. No live identity changes,
+serving integration, scheduler changes, or deployment. Actual
+production fencing, inventory and release stay on hold.
