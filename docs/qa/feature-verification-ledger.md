@@ -16,6 +16,11 @@ execution, findings, and provider and role coverage gaps. Do not use its
 isolated passes to promote checkout, authenticated production, or staff workflow
 status.
 
+The [exact held-candidate paid sandbox](checkout.quote.handoff-paid-sandbox-2026-12-11.md)
+extends that assessment without touching production. Follow the separate
+dispositions for simulated-provider application verification, guest receipt
+accuracy, reservation confirmation, and unavailable external provider proof.
+
 ## Purpose
 
 This ledger prevents an implementation, build, route smoke, or prior production
