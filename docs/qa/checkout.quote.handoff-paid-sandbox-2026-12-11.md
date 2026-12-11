@@ -101,3 +101,45 @@ Disposition: evidence accepted; bounded assignment closed. All three
 defects, external provider verification, full operational acceptance, and
 production release remain open or held as recorded above. No implementation
 or production work was authorized by the closeout.
+
+## P1 Receipt Recheck
+
+Viber authorized a receipt-only correction based on the unchanged
+`0546fb05a024019cbedfdd32255d747548bac6c5`. Candidate:
+`9ddd1994e85c3e6d3becc16296f7a1568f376b14` on
+`review/guest-receipt-state`. Booking decisions, inventory rules, payment
+processing and guest receipt permissions were not changed.
+
+- `checkout.reservation.confirmation_consistency`: **PASS**. The guest page
+  and download show pending while the booking is Quoted and the date range
+  remains available. Following explicit staff confirmation, both show
+  confirmed and the date range is blocked. Neither open authorization is
+  presented as a capture.
+- `checkout.receipt.cancellation_state`: **PASS**. The page and download show
+  the canceled booking and distinguish the stay and deposit records. Open
+  holds released by cancellation no longer count toward active authorized
+  totals. A captured stay remains captured when the deposit is released;
+  neither output claims a refund. The staff reservations, payments, payment
+  confirmation and deposits views agree with the synthetic records.
+- Reviewed quote handoff, recovery after interruption and declines, duplicate
+  completion callback, and late inventory collision checks passed again.
+
+[Remote Linux run 48726673519](https://github.com/pzg8794/MLADIS/actions/runs/48726673519),
+job 149785739471, QA harness `45fa5772e7e72b04de3d50eed5858f8ce3b22a4c`:
+45 PASS, 1 FAIL, zero uncaught JavaScript errors. The two P1 checks passed on
+desktop (G-101), tablet (G-102) and mobile (combined) with isolated SQLite,
+captured mail and the loopback-only Stripe SDK double. The single failure was
+the previously documented tablet quote overflow (850px at an 834px viewport).
+Local isolated bookings and operations suite: 440 passed; Django check,
+migration drift and collectstatic passed.
+
+Protected Drive evidence key:
+`checkout.quote.handoff-9ddd199-receipt-state-2026-12-11.zip`. Readback
+confirmed the established feature folder, the same five named-user grants,
+2,971,028 bytes, and SHA-256
+`4ae66ee8b534f539b208f5cf7467dc87ab559916f4c348ef46540ea4a5b3b41d`.
+The archive contains screenshots, synthetic state assertions and execution logs.
+
+Production and deployment remain **HOLD**. External processor verification
+remains **BLOCKED** and the tablet P2 remains open. No production access,
+provider calls, real communications, or scheduler changes were made.
