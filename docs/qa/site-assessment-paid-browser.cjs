@@ -53,15 +53,19 @@ async function draft(guest, label, slug, dates) {
   for (const [key, value] of Object.entries(data)) await form.locator('[name='+key+']').fill(value);
   await Promise.all([guest.waitForURL('**/accounts/'),form.getByRole('button',{name:'Create account'}).click()]);
   await guest.goto(origin+'/stays/'+slug+'/');
+  await guest.waitForResponse(r=>r.url()===origin+'/api/account/summary/' && r.ok()).catch(()=>null);
   const consent = guest.getByRole('button',{name:'Necessary only'});
   if (await consent.isVisible()) await consent.click();
   const inquiry = guest.locator('#booking form.public-booking-form');
   for (const [key,value] of Object.entries({guest_name:'Fixture '+label,email,phone:'2025550114',check_in:dates[0],check_out:dates[1],guests:'2'})) {
     await inquiry.locator('[name='+key+']').fill(value);
   }
-  const response = guest.waitForResponse(r => r.url() === origin+'/inquiries/' && r.request().method()==='POST');
-  await inquiry.getByRole('button',{name:'Send request'}).click();
-  const res = await response;
+  const submit = inquiry.getByRole('button',{name:'Send request'});
+  const invalid = await inquiry.evaluate(f=>[...f.querySelectorAll(':invalid')].map(field=>[field.name,field.validationMessage]));
+  assert.deepEqual(invalid,[],JSON.stringify(invalid));
+  const [res] = await Promise.all([
+    guest.waitForResponse(r => r.url() === origin+'/inquiries/' && r.request().method()==='POST'), submit.click(),
+  ]);
   assert.equal(res.status(),201);
   const {inquiry:record} = await res.json();
   await guest.getByRole('heading',{name:'Request received'}).waitFor();
@@ -133,7 +137,7 @@ async function receipt(guest, ref, label) {
   const title=guest.locator('#confirmation-title');
   await title.waitFor();
   assert.match(await title.innerText(),/authorization confirmed/i);
-  const link=guest.getByRole('link',{name:'Download payment confirmation'});
+  const link=guest.locator('a[href$="?download=1"]');
   const promise=guest.waitForEvent('download');
   await link.click();
   const download=await promise;
@@ -156,7 +160,9 @@ async function verifyStaff(page, ref, label) {
       await page.goto(origin+'/ops/'+area+'/?search='+encodeURIComponent(ref));
       await page.getByRole('heading',{name:title}).waitFor();
       if (area==='reservations') await page.getByPlaceholder(/search by guest name/i).fill('Fixture '+label);
-      const row=page.getByRole('row').filter({hasText:area==='reservations'?'Fixture '+label:ref});
+      if (area==='payments') await page.getByRole('textbox',{name:/search/i}).first().fill('Fixture '+label);
+      if (area==='deposits') await page.getByRole('textbox',{name:'Search deposits'}).fill('Fixture '+label);
+      const row=page.getByRole('row').filter({hasText:'Fixture '+label});
       await row.first().waitFor();
       const text = await row.first().innerText();
       report.staff[label+':'+area] = text;
@@ -222,13 +228,20 @@ async function verifyStaff(page, ref, label) {
         confirmationPath=new URL(guest.url()).pathname;
         const before=await fixtureState();
         hasHolds(before);
+        const messagesBefore=(await get(guest,'/__fixture/mail/')).messages.length;
         await callback(guest,record.id);
         await callback(guest,record.id);
         assert.deepEqual(await fixtureState(),before);
+        assert.equal((await get(guest,'/__fixture/mail/')).messages.length,messagesBefore);
         return {separateAuthorizations:true, preservedQuoteAmounts:true, duplicateCallbackNoop:true, state:before.reservation};
       });
       if (!paid) continue;
       await run(label+'.guest-receipt',()=>receipt(guest,record.reference,label));
+      await run(label+'.reservation-confirmation-consistency',async()=>{
+        const st=await fixtureState();
+        assert.equal(st.reservation,'confirmed','Guest receipt says the reservation is confirmed; database booking status is '+st.reservation+'.');
+        return {status:st.reservation};
+      });
       if (label==='tablet') await run(label+'.captured-stay-authorization',async()=>{
         await callback(guest,record.id,'capture');
         const st=await fixtureState();
