@@ -1,0 +1,102 @@
+# MLADIS Operational Assessment: Release 11
+
+Evidence ID: `website.operational_assessment-release11-2026-12-11`.
+Scope: customer, operator, administrator, and agent verification. This is an
+execution record for the existing [feature ledger](feature-verification-ledger.md),
+not release approval or a second feature catalogue.
+
+## Environments and Evidence
+
+- **Production read-only:** fresh Chromium contexts against `mladis.com`;
+  desktop 1440x1000, tablet 834x1112, mobile 390x844; DNT enabled. The browser
+  allowed only same-origin GET/HEAD, blocked third-party requests, and used no
+  live account. HTTP health passed. The downloaded JavaScript and served
+  manifest CSS matched Release 11. The manifest CSS comparison used isolated
+  `collectstatic` with `DEBUG=False`; its output rewrites references and does
+  not equal the raw tracked source hash. The public assets prove bundle identity
+  only. An independent current VM marker read was blocked by expired existing
+  Google Cloud authentication; the last recorded marker was Release 11.
+- **Isolated remote browser:** exact origin release tag
+  `release/2026.12.09-11`, application commit
+  `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`, GitHub hosted Linux, Chromium,
+  Django-served committed bundle, migrated disposable SQLite, synthetic
+  accounts and inventory, file-based mail, loopback-only network namespace.
+  Browser requests used real application responses. One deliberate transport
+  abort (before Django received the request) tests inquiry interruption and
+  retry; no application response was simulated.
+- **Isolated local application suite:** 360 bookings/operations tests passed at
+  the same exact tag. Django check passed; no migration drift. Some tests
+  substitute provider behavior. They are not browser/provider execution.
+
+Reproduction: [browser definitions](site-assessment-browser.cjs), [fixture runner](run-site-assessment-fixture.sh),
+[synthetic seeding](site-assessment-seed.py), and [after-state capture](site-assessment-state.py).
+The exact [remote run](https://github.com/pzg8794/MLADIS/actions/runs/48719298723)
+retains CI execution logs. Runner success means the assessment executed and
+packaged its evidence, not that every product check passed. For the read-only
+pass, run `node docs/qa/site-assessment-browser.cjs public /absolute/evidence-dir`
+with Playwright resolvable and `MLADIS_AXE_PATH` pointing to the installed
+axe-core 4.11.1 script. No credentials are used by that pass.
+
+Counts: live browser 19 PASS / 1 FAIL; six separate axe scans all
+flagged the same CTA; remote browser 26 PASS / 6 FAIL. Those six failures
+represent four distinct defects, including the same agent error on three
+screen sizes. No uncaught JavaScript errors were reported in either run.
+
+The private archive for this evidence ID is in the established protected
+Release 11 evidence folder. Readback verified the exact parent, five named
+users, 7,724,387 bytes, and SHA-256
+`31cb83a870a58a86ea602d28f3f3e1c97960a4cc87944839a7a1a4d1ffc9e6bd`.
+It contains live public screenshots and read-only browser results, synthetic
+remote screenshots, browser and Django logs, and database/mail assertions.
+It contains no production account, transactional records, or database copy.
+The one-off workflow definition is pinned at the run revision.
+
+## Verified Workflow Coverage
+
+| Existing feature or specific check | Production read-only | Isolated remote browser and state |
+| --- | --- | --- |
+| `public.home.load`, stay comparison, G-101/G-102/combined details | PASS: keyboard navigation, routing, visible titles and form selection, no overflow, no broken same-origin images or page errors on three widths | PASS: individual stay selection for each synthetic booking journey |
+| Rules, terms, privacy | PASS: public documents loaded; not an exhaustive policy content audit | NOT TESTED |
+| Availability and pricing | PASS: real date checks, 7/7/14 caps, above-cap rejection, honest provisional result and quote requirement; actual all-in price is not shown | PASS: a manual G-101 confirmation changed overlapping G-101 and combined availability, left G-102 and adjacent combined dates unaffected; broad collision states covered by local tests |
+| `public.booking.create` | NOT TESTED: no submission authorized | PASS: invalid dates rejected, interrupted submission retried, same-tick attempts yielded one POST, one owned request per product, matching reference, zero payment/deposit/invoice records |
+| Signup, email login and session | PASS for form visibility and protected-page redirects only; account operations NOT TESTED | PASS for signup, valid credential login, and separate guest ownership. FAIL for silent invalid-credential rejection and for sign-out. |
+| `account.authentication.recovery` | FAIL: clicking Forgot password? only changes the URL fragment. No form or actionable recovery instruction appears. | Reset issuance and delivery NOT TESTED |
+| Account details, reference, edit, cancel | NOT TESTED: no production test account was used | PASS: exact saved reference, invalid edit retained with visible errors, valid guest count persisted, cancellation confirmed in UI and SQLite on three widths |
+| `checkout.quote.handoff` | NOT TESTED with production guest/staff data | FAIL: saving Quoted in admin persisted the status and exposed it to the guest, but issued no reviewed quote, acceptance action or notification |
+| Payment, deposit, payment confirmation and receipt | NOT TESTED: no real charge, hold, refund, or reservation permitted | BLOCKED for customer-driven completion by quote handoff and absent approved Stripe/PayPal sandbox bindings in the remote runner. Manual booking confirmation is not payment confirmation. |
+| Inquiry notifications | NOT TESTED live | PASS: three customer receipts and three operations notices captured as files, not sent |
+| Agent availability and guidance | PASS for signed-out sign-in entry; provider reply NOT TESTED | FAIL for payment guidance: real app response said deposit authorization follows an inquiry, despite no such step. Three owned conversations persisted as `setup`; no provider called. |
+| `ops.reservations.workspace` and Django booking admin | NOT TESTED authenticated | PASS for synthetic reservation search/selection, separate non-superuser operator access, and administrator status update. Full operations transition and permission matrix NOT TESTED. |
+| Ops dashboard, calendar, properties, guests, payments, deposits, agent, maintenance, reports, workboard, settings, admin | NOT TESTED authenticated | PASS scoped to rendered route and expected heading. Actions, data completeness, export, reconciliation, and general responsive behavior NOT TESTED. |
+| Accessibility | FAIL: axe WCAG A/AA contrast violation on the main booking CTA on home and G-101 at all three widths; `Explore stays` keyboard activation worked | NOT TESTED beyond basic layout and surfaced form feedback |
+
+Coverage not promoted to PASS: public inventory keyword search (no test case
+executed), property-owner-scoped access distinct from staff, existing feature
+setting writes, payment error/retry/duplicate callbacks with a payment provider,
+paid cancellation/hold release, receipt download, delivery, OAuth, agent
+provider quality and conversation limits, account load recovery/history breadth,
+operational edits and reports reconciliation, Safari/Firefox, complete keyboard
+and assistive-technology coverage, and unexplored catalogue entries.
+
+## Findings and Recommended Corrections
+
+| Severity | Feature | Evidence and recommended correction |
+| --- | --- | --- |
+| P1 | `checkout.quote.handoff` | Admin can label an inquiry Quoted, but the guest receives no reviewed terms or next action, and mail capture shows no quote notice. Review the existing held candidate; the customer path needs explicit issue and acceptance of locked terms before sandbox checkout is meaningful. |
+| P1 | `account.authentication.logout` | Remote authenticated guest sign-out did not end the server session. Keep the real logout submission intact and assert navigation plus server-side session invalidation across viewports before closing. See protected browser and HTTP evidence. |
+| P1 | `public.agent.payment_guidance` | The credential-free agent answer told the guest to authorize a $200 deposit after submitting, contradicting both public copy and verified state. Reuse the held agent correction and retest normal, setup and provider-error replies separately. No production agent response was generated. |
+| P2 | `account.authentication.recovery` | The visible sign-in recovery link has no rendered target. Connect it to the existing approved recovery workflow, or provide clear support instructions until one is enabled. Validate request, token consumption and email capture only in isolation. |
+| P2 | `account.authentication.login_feedback` | Invalid credentials were rejected without signing the guest in, but the form gave no visible error. Render a generic accessible error without revealing whether the account exists. |
+| P2 | `public.booking.accessibility` | Primary booking CTA has insufficient contrast in the automated WCAG check. Correct the foreground/background and focus contrast against the actual rendering, then re-run axe and keyboard verification. |
+
+For payment and agent partner testing, use only the established isolated
+provider bindings. Do not bypass the product workflow by injecting a success
+response just to mark a journey as passed. Public GET checks do not establish
+authenticated production role access or ability to take payments.
+
+## Disposition
+
+**Full operational acceptance: HOLD.** No production state changes, live
+reservations, real payments, external communications, scheduler changes, or
+deployment were performed. No feature implementation was changed by the
+assessment.

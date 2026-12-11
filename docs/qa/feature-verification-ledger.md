@@ -10,6 +10,12 @@ See the [full-site functional verification plan](full-site-functional-verificati
 for the current release and isolated regression baseline. Isolated fixture
 results do not replace live user or provider evidence in this ledger.
 
+The [2026-12-11 operational assessment](website-operational-assessment-2026-12-11.md)
+records current read-only public and exact-Release-11 remote synthetic browser
+execution, findings, and provider and role coverage gaps. Do not use its
+isolated passes to promote checkout, authenticated production, or staff workflow
+status.
+
 ## Purpose
 
 This ledger prevents an implementation, build, route smoke, or prior production
