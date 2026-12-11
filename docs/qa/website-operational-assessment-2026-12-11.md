@@ -155,6 +155,42 @@ Verified 1065616 bytes, SHA-256
 `ba93987125d75c9d6eb2686f5c47789fe5b951622d3f2aefab81e82fe00730f2`, and five named users in
 the existing QA folder. Stripe `e071147` remains on HOLD.
 
+## Booking CTA Contrast: Isolated Correction
+
+Feature: `public.booking.accessibility` (P2). Viber LOCAL GO only.
+Application candidate `5f858fd40e6ad176574f69e7097d427302067b50` on
+`review/public-booking-accessibility` over release `2026.12.11-1`
+(`1e8cfadb1fd614d58d9de9c211ba25b788962d79`). The only application
+changes are `frontend/src/styles.css` and the generated `app.css`.
+The existing teal default was darkened and the keyboard focus ring uses
+a white inner band and dark outer outline. No markup or business behavior
+changed. The compiled JavaScript is byte-identical to the release.
+
+| Isolated check | Result |
+| --- | --- |
+| Baseline, home and G-101 at 1440, 834 and 390 px | 6/6 reproduced the CTA axe violation, 3.68:1 |
+| Candidate, same six cases | 5.36:1 text contrast, 6/6 focus and Enter activation, zero automated axe violations or new violations |
+| Focus ring | 5.36:1 white against fill and 17.85:1 dark outline against white; no horizontal overflow or uncaught JS errors |
+| Booking interaction | Enter retained the `#booking` destination and the payment-free inquiry copy, including G-101 selection |
+| Existing sign-out regression | 3/3; GET 405, missing CSRF 403, real POST 302, original session gone, protected redirect and reauthentication |
+| Build and backend checks | `npm run build:django` and Django check passed; no migration drift |
+
+Reuse the existing fixture runner with `MLADIS_SITE_ASSESSMENT_MODE=booking-contrast`,
+`MLADIS_QA_CONTRAST_EXPECTATION=baseline` or `corrected`, and axe-core
+4.11.1 via `MLADIS_AXE_PATH`. Harness revision: `f41c01f254226b6677a7819c2901b2fd1ba31fbc`.
+Both runs use archived application sources, synthetic SQLite, loopback only,
+and capture default and keyboard-focused screenshots. The scan settles the
+existing entrance animation before comparing colors. The booking-contrast
+mode blocks non-read browser requests. The existing logout mode runs
+against a separate disposable copy. External media blocked by fixture
+isolation is not part of this verification. This is not a full WCAG audit.
+
+Protected evidence key: `public.booking.accessibility-5f858fd-local-2026-12-11.zip` (`14965755` bytes,
+SHA-256 `fdacb223c21889234cabdf63350dfb9f38414a5924abe0f119d9ce71db7c506a`). The existing named-user
+QA folder and archive readback matched. No production test, deployment,
+payment, or provider call. Stripe `e071147` stays on HOLD. This candidate
+is submitted for Viber review; production status was not promoted.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |
