@@ -4213,7 +4213,7 @@ class PayPalDamageDepositService:
         if deposit.status in {DepositStatus.CANCELED, DepositStatus.CAPTURED}:
             return deposit
         if deposit.paypal_authorization_id:
-            return deposit if deposit.status == DepositStatus.REQUIRES_CAPTURE else None
+            return deposit if deposit.status == DepositStatus.REQUIRES_CAPTURE and deposit.paypal_authorization_id.strip() else None
         if deposit.status != DepositStatus.CHECKOUT_CREATED:
             return None
 
@@ -4224,11 +4224,11 @@ class PayPalDamageDepositService:
             access_token=access_token,
             json_body={},
         )
+        if not isinstance(order, dict) or order.get("id") != order_id:
+            raise PayPalAPIError("PayPal returned a different order.")
         authorization_id = self._extract_authorization_id(order)
         if not isinstance(authorization_id, str) or not authorization_id.strip():
             raise PayPalAPIError("PayPal did not return an authorization for this deposit.")
-        if order.get("id") != order_id:
-            raise PayPalAPIError("PayPal returned a different order.")
 
         # Compare and write in one statement so even SQLite preserves a concurrent terminal transition.
         saved = deposits.filter(

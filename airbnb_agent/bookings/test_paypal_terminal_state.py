@@ -118,7 +118,8 @@ class PayPalTerminalStateTests(TestCase):
         for _ in range(2):
             self.deposit(paypal_order_id="ambiguous")
         self.deposit(DepositStatus.REQUIRES_CAPTURE, paypal_order_id="missing-hold")
-        for order_id in ("", "unknown", "wrong-provider", "ambiguous", "missing-hold"):
+        self.deposit(DepositStatus.REQUIRES_CAPTURE, paypal_order_id="invalid-hold", paypal_authorization_id=" ")
+        for order_id in ("", "unknown", "wrong-provider", "ambiguous", "missing-hold", "invalid-hold"):
             with self.subTest(order_id=order_id):
                 self.assertTrue(any("could not confirm" in message for message in self.approve(order_id)))
         self.oauth.assert_not_called()
