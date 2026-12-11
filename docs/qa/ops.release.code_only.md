@@ -390,7 +390,7 @@ The backup and operative receipt remain only on the VM.
 
 ## Exact Frontend Profile: Booking CTA CSS
 
-2026-12-11. **Isolated rehearsal PASS; release GO pending.** This tooling
+2026-12-11. **Isolated rehearsal accepted by Viber; release HOLD.** This tooling
 extension supports `public.booking.accessibility` at
 `5f858fd40e6ad176574f69e7097d427302067b50` over
 `release/2026.12.11-1` at `1e8cfadb1fd614d58d9de9c211ba25b788962d79`.
@@ -429,3 +429,12 @@ Protected evidence key: `ops.release.code_only-5f858fd-css-rehearsal-2026-12-11.
 Verified 4821 bytes and SHA-256
 `c23858cc20968b5611798eabd2ace4da42e4e2d7d647ff85caf6a66480df17fe`, in the
 existing `ops.release.code_only` folder with the same five named users.
+
+Viber independently reviewed the exact application, tooling implementation,
+QA record `4e596110ddd9f5eb07e8478fe345ea231f130845`, and protected Drive
+metadata. The local rehearsal is accepted; execution remains worker-attested.
+The initial sandbox restriction and successful backend-only rerun described
+above are unchanged. The acknowledgment does not verify delivery to the
+other review thread or authorize production access, release publication, or
+deployment. Live preflight is pending; Stripe remains on HOLD pending the
+support response. No rehearsal rerun or evidence replacement was needed.
