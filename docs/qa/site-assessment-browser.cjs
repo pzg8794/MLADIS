@@ -173,6 +173,14 @@ async function publicChecks(page, label) {
         return {destination: new URL(page.url()).pathname};
       });
     }
+    await run('auth.password-recovery-discovery', async () => {
+      await ready(page, '/accounts/login/', '.modern-auth-form');
+      await page.getByRole('link', {name:'Forgot password?'}).click();
+      const url = new URL(page.url());
+      const target = url.hash ? page.locator(url.hash) : page.getByRole('heading', {name:/reset|forgot/i});
+      assert(await target.count(), 'Forgot password? only changes the fragment; no recovery form or help is rendered.');
+      return {destination:url.pathname};
+    });
   }
 }
 
@@ -364,17 +372,31 @@ async function journey(page, label, index) {
   if (label === 'desktop') {
     const {c: other, page: otherPage} = await context({width:1440,height:1000});
     try {
-      await run('auth.other-guest-owned-route', async () => {
+      await run('auth.invalid-credentials-feedback', async () => {
         await ready(otherPage, '/accounts/login/', '.modern-auth-form');
         const form = otherPage.locator('.modern-auth-form');
         await form.locator('[name=username]').fill('qa-other');
         await form.locator('[name=password]').fill('Incorrect-fixture-552004');
+        const denied = otherPage.waitForResponse(r => new URL(r.url()).pathname === '/accounts/login/' && r.request().method() === 'POST');
         await form.getByRole('button', {name:'Log in'}).click();
-        await form.getByText(/please enter a correct|invalid|did not match/i).first().waitFor();
+        assert.equal((await denied).status(), 200);
+        assert.equal(new URL(otherPage.url()).pathname, '/accounts/login/');
+        const protectedPage = await otherPage.goto(origin + accountPath);
+        assert.equal(protectedPage.status(), 200);
+        assert.equal(new URL(otherPage.url()).pathname, '/accounts/login/');
+        await ready(otherPage, '/accounts/login/', '.modern-auth-form');
+        await form.locator('[name=username]').fill('qa-other');
+        await form.locator('[name=password]').fill('Incorrect-fixture-552004');
+        await Promise.all([otherPage.waitForNavigation(), form.getByRole('button', {name:'Log in'}).click()]);
+        await visual(otherPage, 'desktop-invalid-login');
+        assert(/please enter a correct|invalid (login|credentials|password)|username and password (do not match|did not match)/i.test(await form.innerText()), 'Invalid login remains signed out but gives no visible credential error.');
+        return {invalidLoginRejected:true, visibleFeedback:true};
+      });
+      await run('auth.other-guest-owned-route', async () => {
         await login(otherPage, 'qa-other');
         const res = await otherPage.goto(origin + accountPath);
         assert.equal(res.status(), 404);
-        return {invalidLoginRejected:true, status:res.status()};
+        return {status:res.status()};
       });
       await run('auth.logout-and-return', async () => {
         await ready(page, '/', '#booking form');
