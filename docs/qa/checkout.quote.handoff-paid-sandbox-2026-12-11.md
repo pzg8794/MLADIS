@@ -272,3 +272,38 @@ and Drive metadata. Stripe attribution remains **BLOCKED**, not a confirmed
 mismatch. PayPal terminal-state integrity remains a **P1** requiring a
 separate correction. The isolated execution and authenticated Stripe GETs
 were worker-attested; they were not rerun by Viber.
+
+## PayPal P1 Terminal-State Correction
+
+Viber authorized a bounded successor to unchanged
+`4dedaa7c5206906746e9a0f4cdcca8eefcc20850`. Tested successor:
+`0bf62e7123abacbeb4d76dd8e6461873ff43aef9` on `review/paypal-terminal-state`.
+Existing PayPal references no longer trigger a write or a new email on
+replay. The return reports canceled or captured as recorded rather than
+announcing a new authorization. First approval persists an authorization
+only for an unambiguous PayPal order still in `checkout_created` with no
+authorization reference, via a single conditional database update. A
+terminal update that intervenes before the write wins. Missing, ambiguous,
+blank and mismatched references fail closed. The response-order check uses
+the [PayPal Orders v2 authorize contract](https://developer.paypal.com/api/orders/v2/orders-authorize).
+No new provider operations, schema, reconciliation or checkout UI changes.
+
+- Same isolated Django HTTP/SQLite reproduction: base 4 FAIL; successor
+  4 PASS. Terminal replays changed no deposit fields or record counts,
+  made zero provider/OAuth calls, generated zero mail, and used accurate
+  guest messaging. Only placeholder data and sandbox transport doubles were used.
+- 12 focused Django checks passed, covering normal approval, repeat open
+  hold, invalid references, and canceled/captured writes interleaved before
+  the conditional update. Interleaving was deterministic, not a timed
+  multi-worker load test. Full isolated bookings/operations: 447 passed;
+  Django check and collectstatic passed; no migration drift.
+- [Remote Linux run 48734900168](https://github.com/pzg8794/MLADIS/actions/runs/48734900168),
+  harness `4426b6d1432e551a2d84565f5d0207d939ad4ab1`: attempt 1 (149812823021)
+  39 PASS, one tablet inquiry timeout before checkout; attempt 2 (149813718417)
+  57 PASS, zero failures or uncaught browser errors, same code and harness.
+  This is the existing synthetic booking regression, not provider acceptance.
+
+Protected Drive evidence key: `checkout.paypal.authorization-0bf62e7-terminal-state-2026-12-11.zip`.
+Verified established feature folder, five named-user grants, 332,797 bytes,
+and SHA-256 `3636804f8c692319cafe2b065996aa66b689d77c6fc6558006f3b61bd5ee2735`.
+Both external provider tests and production release remain on **HOLD**.
