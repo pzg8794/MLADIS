@@ -157,21 +157,32 @@ async function cancel(guest, id) {
 async function verifyStaff(page, ref, label) {
   for (const [area,title] of [['reservations','Reservations Workspace'],['payments','Payments & Transactions'],['deposits','Deposits & Holds']]) {
     await run(label+'.staff.'+area,async()=>{
-      await page.goto(origin+'/ops/'+area+'/?search='+encodeURIComponent(ref));
+      await page.goto(origin+'/ops/'+area+'/?search='+encodeURIComponent(area==='payments'?'Fixture '+label:ref));
       await page.getByRole('heading',{name:title,exact:false}).first().waitFor();
       if (area==='reservations') await page.getByPlaceholder(/search by guest name/i).fill('Fixture '+label);
-      if (area==='payments') await page.getByRole('textbox',{name:/search/i}).first().fill('Fixture '+label);
       if (area==='deposits') await page.getByRole('textbox',{name:'Search deposits'}).fill('Fixture '+label);
       const row=page.getByRole('row').filter({hasText:'Fixture '+label});
       await row.first().waitFor();
-      const text = await row.first().innerText();
-      report.staff[label+':'+area] = text;
+      const texts = await row.allTextContents();
+      report.staff[label+':'+area] = texts;
       if (area==='reservations') {
         await row.first().click();
         await page.locator('.ops-res-v4-detail').waitFor();
       }
-      if (area==='payments') assert.match(text,/317\.25/);
-      if (area==='deposits') assert.match(text,/200\.00/);
+      if (area==='payments') {
+        const payment = row.filter({hasText:'317.25'}).first();
+        await payment.waitFor();
+        assert.match(await payment.innerText(),/authorized|captured|hold/i);
+        await payment.click();
+        await page.getByRole('link',{name:'View payment confirmation'}).click();
+        const staffReceipt=await page.locator('main').innerText();
+        assert(staffReceipt.includes(ref) && /317\.25/.test(staffReceipt) && /200\.00/.test(staffReceipt));
+      }
+      if (area==='deposits') {
+        const deposit = row.filter({hasText:'200.00'}).first();
+        await deposit.waitFor();
+        assert.match(await deposit.innerText(),/authorization recorded/i);
+      }
       await visual(page,label+'-staff-'+area);
       return {matchingRow:true};
     });
@@ -232,6 +243,7 @@ async function verifyStaff(page, ref, label) {
         confirmationPath=new URL(guest.url()).pathname;
         const before=await fixtureState();
         hasHolds(before);
+        report[label]={before};
         const messagesBefore=(await get(guest,'/__fixture/mail/')).messages.length;
         await callback(guest,record.id);
         await callback(guest,record.id);
@@ -255,6 +267,7 @@ async function verifyStaff(page, ref, label) {
       await verifyStaff(staff,record.reference,label);
       await run(label+'.cancel-and-reconcile',async()=>{
         const state=await cancel(guest,record.id);
+        report[label].afterCancel=state;
         assert.equal(state.reservation,'canceled');
         assert.equal(state.canceled,true);
         assert.deepEqual([state.holds[0].status,state.deposits[0].status],[label==='tablet'?'captured':'canceled','canceled']);
