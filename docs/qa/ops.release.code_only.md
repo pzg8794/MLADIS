@@ -1,5 +1,32 @@
 # ops.release.code_only
 
+## Current Delivery State — December 11, 2026
+
+Piter directed Viber to lead the existing incremental cycle: work, review,
+test, deploy, verify, then repeat. Historical stage-specific holds below do
+not create a new approval requirement for a later accepted individual change.
+
+- Verified stable baseline and rollback: `release/2026.12.11-2`,
+  `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
+- Single active application delivery: sign-in feedback
+  `a72237eb45ef6147204e76344b10c9276e7050f7`.
+- Exact template delivery support is implemented and tested in tooling
+  `a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88`; 30 release tests passed.
+- The established deployment owner continues the existing preflight, private
+  backup, individual release, live verification and local parity steps.
+  No additional routine Viber approval is required. Preserve the runtime
+  lock, exact baseline check and recovery behavior; an actual failed gate
+  stops only the affected delivery.
+- The approved MLADIS infrastructure pilot is complete and has already
+  supported the sign-out and CTA releases. Stripe Support's pending answer
+  concerns the deferred CLI subscription path; it does not block this cycle.
+
+This is implementation and delivery direction. Sign-in production activation
+has not been observed in this record. Do not start a second production
+executor or combine the separate tablet layout finding with this release.
+
+## Historical Initial Rehearsal
+
 Release tooling only. Parent release: `release/2026.12.09-11` at
 `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. Separately reviewed application
 payload: `085961d4d7241b1ee7fb3eb083a8c7bba9a54484`. Neither ref is advanced
@@ -569,3 +596,102 @@ baseline. Stripe's separate blocker is unchanged. No intermediate Viber
 approval loop; only a concrete failed gate or a new consequential scope
 decision warrants stopping. This is review and delivery direction, not a
 claim that the next release has already been executed.
+
+## Exact Template Profile: Sign-In Feedback
+
+Tooling implementation: `a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88`.
+Profile: `login-feedback-a72237e`. The application candidate is unchanged.
+The controller selects this profile only for the exact reviewed candidate
+`a72237eb45ef6147204e76344b10c9276e7050f7` over
+`cadfb8daf2911e5791312dabb53e5cc27a0a94c7`. It accepts exactly
+`bookings/templates/registration/login.html` and
+`bookings/test_signin_contracts.py`, with pinned baseline/target hashes and
+mode 0644. The compiled JS and CSS must remain unchanged. Release metadata
+may differ only under the existing docs-only rule; the packaged application
+must equal the reviewed candidate.
+
+This profile uses the existing source replacement, private journal, backup,
+activation and rollback. It does not use the frontend static-manifest path.
+The general Python allowlist, both accepted frontend profiles and
+`code_only_runtime.py` were not changed. Independent source review
+recomputed the pinned hashes and found no material implementation defect.
+
+### Independently Executed Verification
+
+Viber ran the three tests in
+[`test_code_only_template_release.py`](../../airbnb_agent/scripts/test_code_only_template_release.py)
+and the 27 existing controller/transaction/frontend tests, with no failures
+or skips in the final runs. Environment: Linux x86_64, Python 3.12, Django
+5.2.20 and Gunicorn 27.0.1. These are isolated execution results, not live
+VM verification or an exact match to the owner's installed dependency set.
+
+- Real Django/Gunicorn HTTP rejected-login responses changed from the warmed
+  baseline template to the candidate after activation; explicit rollback
+  restored the baseline response.
+- A failed activation health check restored source and identity. Three
+  forward SIGKILL points (each source write and identity advancement) and
+  one interrupted rollback recovered correctly using the original journal.
+- Different auth/template files, changed base/candidate/profile, missing
+  contract path, altered modes/content/rollback bytes and changed assets
+  were rejected.
+- SQLite bytes and sentinel row, fixture configuration, media and the entire
+  collected-static file inventory and bytes remained unchanged.
+
+Sources and missing dependencies were staged before execution. Tests then
+ran in a fresh user/network namespace with only its private loopback
+enabled, a clean child environment and no public route. An outbound public
+IPv4 probe returned ENETUNREACH. No real credential or provider was used.
+The first fixture attempt stopped during local Git setup because the partial
+clone lacked a historical object; source hydration resolved that setup
+failure before the final isolated runs. The new fixture uses an allowlisted
+environment and process-group cleanup. All fixture processes were reaped
+and temporary fixture directories were absent after completion.
+
+Reproduction, after staging the referenced Git objects and the existing app
+requirements, inside the documented isolated test boundary:
+
+```bash
+cd airbnb_agent/scripts
+python -B -m unittest -v test_code_only_template_release
+MLADIS_TEST_EXACT_PAYLOAD=1 python -B -m unittest -v test_code_only_release test_code_only_frontend_release
+```
+
+The tests use only disposable local Git remotes and synthetic app data;
+those commands are not production entrypoints.
+
+### Visual Review and Separate Tablet Finding
+
+Viber downloaded and checksum-verified the existing sign-in evidence ZIP and
+inspected all three screenshots. The generic error is readable once at 1440,
+834 and 390 px. Successful retry is reported in the artifact JSON; it was
+not independently replayed by those static images.
+
+The 834 px screenshot clips page edges. Both exact application revisions
+have byte-identical source and compiled CSS with a two-column minimum of
+640 + 500 + 12 = 1152 px inside an 802 px available container, while the
+single-column breakpoint is 760 px. The existing width mismatch is
+established; matched browser geometry was not rerun here because Chromium
+was absent and its download was unavailable. Do not promote the artifact's
+single `horizontalOverflow:false` flag into full responsive acceptance.
+Track this layout correction separately; it does not expand the sign-in
+feedback payload or create a new infrastructure prerequisite.
+
+Protected evidence key:
+`ops.release.code_only-a72237e-template-rehearsal-2026-12-11.zip`.
+Readback verified the existing release-tooling parent, five matching
+named-user grants, 11,645 bytes and SHA-256
+`641c2cd06993677a44702ef08cd03b0b7f3692077eb77177b06705a43b54479a`.
+It contains the execution results, dependency versions, source hashes,
+review notes and the clearly unexecuted focused tablet diagnostic.
+
+### Continue the Single Release
+
+Use the exact tooling commit above with the unchanged sign-in candidate
+and existing release authorization. The existing deployment owner completes
+the current-runtime preflight and private backup, publishes only this
+candidate's release metadata/tag, activates it, verifies sign-in failure and
+valid retry plus logout/provider-launch controls, and confirms local parity
+while preserving owner edits. Use release 2026.12.11-2 for rollback.
+Record the actual live outcome before advancing the next application fix.
+No release tag, production activation, Stripe action or owner-runtime
+change was performed by this tooling task.
