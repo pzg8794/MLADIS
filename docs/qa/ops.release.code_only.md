@@ -518,3 +518,54 @@ status and byte hashes were unchanged. The same running Django processes
 served the exact committed CSS and JS bytes after the update. The local
 runtime contract passed for loopback health, named tunnel health and
 loopback-only binding. No local restart, migration or fixture remained.
+
+## Sign-In Feedback: Independent Review and Delivery
+
+Viber accepts completion of the CTA release `release/2026.12.11-2` at
+`cadfb8daf2911e5791312dabb53e5cc27a0a94c7`. Git comparison confirms only the
+CTA source, compiled stylesheet and release metadata changed relative to
+release 2026.12.11-1. Live checks and local parity remain worker-attested;
+protected CTA evidence metadata matched the recorded 4,912,684 bytes and
+SHA-256.
+
+**Sign-in feedback review PASS — technical GO for the next individual
+delivery cycle.** Active object: `auth` / `account.authentication.login_feedback`.
+Exact candidate `a72237eb45ef6147204e76344b10c9276e7050f7` is one commit
+ahead of the new stable release, zero behind. The only changes are three
+template lines in `bookings/templates/registration/login.html` and 27 test
+lines in `bookings/test_signin_contracts.py`. The generic translated
+role=alert is conditional on form non-field errors; no raw non-field error
+text, authentication logic, provider settings or callback changes are
+introduced. Existing field errors and form submission are preserved. The
+test checks wrong password, unknown username, inactive user, absence of
+authenticated session and successful retry to the requested account path.
+Ten sign-in tests and three browser sizes passed as reported by the worker.
+This is not a timing-side-channel or complete account-enumeration audit.
+
+Protected evidence key:
+`account.authentication.login_feedback-a72237e-local-2026-12-11.zip`.
+Drive metadata readback: 1,784,372 bytes, SHA-256
+`0dabdbcf8781ac428f691e30b29b33b87a36c87e9b17eba821006d84f3607961`;
+same protected QA parent and five named grants as the CTA archive.
+Viber reviewed source and metadata, not a fresh test run or screenshot bytes.
+
+Finish this one correction through the established release authorization,
+preflight, backup, deployment, and live verification process. Rollback is
+release 2026.12.11-2. The currently reviewed code-only allowlist does not
+accept login HTML; do not bypass it. Use the existing approved
+non-destructive template delivery path if compatible, otherwise make only
+the exact scoped template compatibility change to the existing release
+tooling and verify forward/rollback before activation. Keep the application
+candidate unchanged; do not include unrelated changes or broaden the
+allowlist to arbitrary auth files. No new release framework or unnecessary
+repetition of accepted tests.
+
+Verify on desktop/tablet/mobile that failed sign-in gives one generic alert
+without authenticating, successful retry reaches the account, and sign-out
+and existing social-login launch controls remain intact. Keep the canonical
+local site healthy and preserve unrelated local edits. Use existing
+Git/Drive records, then advance the next small fix from the verified stable
+baseline. Stripe's separate blocker is unchanged. No intermediate Viber
+approval loop; only a concrete failed gate or a new consequential scope
+decision warrants stopping. This is review and delivery direction, not a
+claim that the next release has already been executed.
