@@ -205,6 +205,26 @@ Protected QA evidence: `public.booking.accessibility-release-2026.12.11-2-live-q
 SHA-256 `3400a88ab54cc19b687939f713cfec4b7f95ef2c7a5f88be728f3bbf40961885`).
 No payments, booking submissions or Stripe work. Other findings stay open.
 
+### Local Follow-Up: Sign-In Error Feedback
+
+`account.authentication.login_feedback` candidate `a72237eb45ef6147204e76344b10c9276e7050f7`
+on `review/account-login-feedback` builds on the verified
+`release/2026.12.11-2` baseline. The template now reports rejected
+credentials with a generic alert; it discloses neither account existence
+nor activation status. Validation, CSRF, OAuth and recovery are unchanged.
+The original Release 11 assessment below remains historical.
+
+The new regression failed against the baseline and passed with the fix.
+All 10 sign-in contract tests passed; Django check reported no issues and
+the migration drift check found no changes. Isolated Chromium at 1440,
+834 and 390 px showed the alert, cleared the password input, and reached
+the account page on valid retry, with no overflow or uncaught JS errors.
+
+Protected QA evidence: `account.authentication.login_feedback-a72237e-local-2026-12-11.zip` (1784372 bytes;
+SHA-256 `0dabdbcf8781ac428f691e30b29b33b87a36c87e9b17eba821006d84f3607961`). Parent, checksum and five named-user grants
+were verified on readback. Local verification only; no production
+deployment, account writes, or provider calls.
+
 ## Verified Workflow Coverage
 
 | Existing feature or specific check | Production read-only | Isolated remote browser and state |
