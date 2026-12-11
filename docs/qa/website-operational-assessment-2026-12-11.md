@@ -128,8 +128,11 @@ Protected Drive evidence key: `account.authentication.logout-ef124fa-before-afte
 Exact parent, same five named-user grants, 8,558,032 bytes and SHA-256
 `a7010f37b3f2d689c4076b161b82d4b1034ad0bf301a32cf8ed4e87c1783c628` verified on readback. The archive contains 24 synthetic
 screenshots, per-run results and manifests; no database or session tokens.
-Release 11 remains unchanged. Candidate awaits Viber review. No production
-access or deployment; `e071147` remains on hold.
+Viber independently reviewed the exact candidate, QA revision `6ff91e80`,
+archive, manifests, and visual evidence and gave **REVIEW GO**. Chromium,
+Django and local execution were not independently rerun. **RELEASE HOLD**
+remains in effect per the owner. Release 11 remains unchanged; no
+production access or deployment. `e071147` remains on hold.
 
 ## Verified Workflow Coverage
 
