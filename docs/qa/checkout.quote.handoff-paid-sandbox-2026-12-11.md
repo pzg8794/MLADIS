@@ -975,3 +975,43 @@ Actual provider listener readiness, same-session binding and signed delivery
 remain **HOLD**. The observed authority is not a permanent provider mapping.
 No provider DNS, Stripe calls, credentials, provider events, transactions,
 production access or deployment occurred. No application code changed.
+
+## Observed Stripe WSS Authority: TLS Peer Verified Only
+
+**PEER TLS: PASS. ACTIVE ZERO-EVENT READINESS: BLOCKED, NOT RUN.**
+Viber cleared one unauthenticated handshake to the previously observed
+authority on unchanged MLADIS `e07114776f8f84d54a32bda3e8046355f8b55084`.
+The accepted offline broker in `dbac4098d31d2bd7c3b2d856d67b5556cd817c3d`
+and the normal runtime were not modified.
+
+The isolated supervisor resolved `stripecli-ws-nw.stripe.com` once,
+validated the IPv4 answers as public, pinned one numeric address on port
+443, and opened exactly one TCP socket. A macOS-sandboxed child with no
+new network access or file writes verified that inherited peer and performed
+one TLS handshake with the exact SNI, normal CA trust and required
+hostname validation. Negotiated `TLSv1.2`; observed leaf SHA-256
+`b76d50249bc4a7f7a8b075a7384e02d89577668e67c0bea110bd430596232b37`. This is a point-in-time certificate
+observation, not a permanent pin or proof of session assignment.
+The probe closed immediately: no HTTP upgrade and zero application
+bytes read or written. No credentials or new CLI session were used.
+
+[Stripe's listen reference](https://docs.stripe.com/cli/listen) documents
+event-type/source selection and a secret-only exit, not a subscribed
+readiness mode that guarantees zero delivery. The pinned
+[session authorizer](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/stripeauth/client.go#L55-L75)
+serializes an optional filter, but the stock
+[webhook session request](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/proxy/proxy.go#L246-L267)
+does not set it. The pinned [client processor](https://github.com/stripe/stripe-cli/blob/762069895e072ffb6bdb6a5fc88de8b1ab7b3d16/pkg/proxy/webhook_event_processor.go#L132-L190)
+acknowledges both event formats before local type selection. An empty or
+made-up filter and the accepted client-side guard do not establish
+provider-side isolation.
+
+Keep active listener readiness blocked pending a provider-enforced
+zero-event contract and a separate GO. Same-session signing-secret binding,
+signed delivery and external checkout remain untested here. No WebSocket
+upgrade, provider events, acknowledgements, forwarding, transactions,
+MLADIS production access or deployment occurred.
+
+Protected Drive evidence key: `checkout.stripe.webhook.upstream_delivery-e071147-tls-peer-2026-12-11.json`.
+Verified exact parent, five matching named-user grants, 2,301 bytes and
+SHA-256 `a23ac1080456019ebf19555b61c171da520dbbfa507c441b7762b6c34db8bac5`.
