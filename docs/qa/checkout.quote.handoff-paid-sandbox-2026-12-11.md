@@ -928,3 +928,9 @@ Protected Drive evidence key:
 Readback verified the exact parent, five matching named-user grants,
 1,779 bytes and SHA-256
 `a504a8b2c682039e2629266114cd58c14fdd6569684bde4cdc6aa79d71fa2771`.
+
+Viber reviewed QA `6ab11f97ac06754dea929d0f14f8c14538e26b37`, the feature
+ledger and independently verified protected Drive metadata. Viber accepted
+the authority for the observed session only. HTTPS execution, public
+policy corroboration, offline tests and cleanup remain worker-attested.
+No broker activation or further execution was authorized.
