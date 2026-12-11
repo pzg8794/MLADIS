@@ -9,7 +9,7 @@ python="$3"
 out="$4"
 [[ ! -e "$scratch/airbnb_agent/.env" && ! -e "$scratch/airbnb_agent/db.sqlite3" ]]
 cd "$scratch/airbnb_agent"
-export PYTHONPATH="$PWD" DJANGO_SETTINGS_MODULE=config.settings
+export PYTHONPATH="$PWD:$qa" DJANGO_SETTINGS_MODULE=site_assessment_settings
 export SECRET_KEY=mladis-isolated-site-assessment DEBUG=True
 export ALLOWED_HOSTS=127.0.0.1,localhost,testserver
 export ACCOUNT_DEFAULT_HTTP_PROTOCOL=http SITE_DOMAIN=127.0.0.1:8173

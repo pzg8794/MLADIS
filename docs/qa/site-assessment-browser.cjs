@@ -97,10 +97,10 @@ async function publicChecks(page, label) {
     await page.keyboard.press('Enter');
     assert(new URL(page.url()).hash);
     if (label === 'desktop') {
-      const bundle = await page.locator('script[src*="/assets/app.js"]').first().getAttribute('src');
+      const bundle = await page.locator('script[src*="/assets/app."][src*=".js"]').first().getAttribute('src');
       const res = await page.request.get(new URL(bundle, origin).href);
       assert.equal(res.status(), 200);
-      const css = await page.locator('link[href*="/assets/app.css"]').first().getAttribute('href');
+      const css = await page.locator('link[href*="/assets/app."][href*=".css"]').first().getAttribute('href');
       const cssRes = await page.request.get(new URL(css, origin).href);
       assert.equal(cssRes.status(), 200);
       report.bundle = {
