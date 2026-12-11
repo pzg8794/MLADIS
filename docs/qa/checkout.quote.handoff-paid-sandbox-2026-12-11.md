@@ -265,3 +265,10 @@ the existing checkout evidence folder, five named-user grants,
 credential, provider token, or customer data was retained in the evidence.
 No application correction, provider transaction, production access or
 deployment was performed.
+
+Viber closed the evidence-only assignment after reviewing QA revision
+`549d1aa3fe6e6181f49c93e87055c31304685437`, exact application source, ledger
+and Drive metadata. Stripe attribution remains **BLOCKED**, not a confirmed
+mismatch. PayPal terminal-state integrity remains a **P1** requiring a
+separate correction. The isolated execution and authenticated Stripe GETs
+were worker-attested; they were not rerun by Viber.
