@@ -314,3 +314,42 @@ diffs, test definitions, both CI attempts, ledger and protected Drive
 metadata for QA `c3698e883b4c802b674147f792495d715f5e34a9`. Local tests were
 worker-attested. Provider-side reconciliation during an authorization race
 is unverified; neither provider nor production was cleared.
+
+## Stripe Account and Signed Route Verification
+
+Exact unchanged application: `0bf62e7123abacbeb4d76dd8e6461873ff43aef9`.
+Viber authorized read-only attribution and disposable sandbox checks.
+
+- **Approved test account attribution: PASS.** Two independently sourced
+  Stripe test-mode notifications for the MLADIS domain, dated June 10 and
+  June 17, 2026, in the protected MLADIS mailbox name the same account.
+  Provider sender authentication matched (DKIM and DMARC passed).
+  Using only the dedicated test binding, Stripe returned HTTP 200, reported
+  `livemode=false`, and returned the exact same account ID. The identifier
+  was compared privately; no ID, raw mail, credentials or API body were
+  included in evidence.
+- **Django signature handling with a configured secret: PASS (7 cases).**
+  [Fixture harness](site-assessment-stripe-signature.py) exercised the real
+  Django route and Stripe SDK validation in network-denied SQLite. Valid
+  input returned 200 and updated one synthetic deposit, with two messages
+  captured only in memory. Duplicate valid input produced no new financial
+  records or notices. Invalid, wrong-secret, unsigned, modified and malformed
+  input returned 400 without changing financial rows or generating notices.
+  Zero external provider calls occurred in the sandbox. Fixture signatures
+  are not provider-generated delivery evidence. See
+  [Stripe's signature troubleshooting reference](https://docs.stripe.com/events/manage-webhook-endpoints#signature-errors).
+- **Actual upstream signed test delivery: BLOCKED.** Read-only provider
+  inventory returned one test endpoint, zero enabled. No approved forwarding
+  path into an isolated external-egress runtime was verified.
+- **Separate security finding (source only):** When the signing secret is
+  empty, the exact application's webhook route parses unsigned JSON before
+  dispatching to payment handlers. That configuration-dependent fallback
+  was not invoked in this assignment; production was not checked and no
+  code or setting changed. Fail closed on missing configuration in a
+  separately authorized correction.
+
+Protected Drive evidence key: `checkout.stripe.webhook-0bf62e7-account-signatures-2026-12-11.zip`.
+Verified established feature folder, five named-user grants, 2,241 bytes,
+and SHA-256 `a4172269e5f33398a6e6f93ee4ae12d5a395e1022347c54c6e795103a2a33f06`.
+No provider events or transactions, live credential use, webhook activation,
+production access, or deployment. External checkout remains on **HOLD**.
