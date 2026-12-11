@@ -1,0 +1,299 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const mode = process.argv[2];
+const out = process.argv[3];
+const live = mode === 'public';
+assert(live || mode === 'fixture');
+const origin = live ? 'https://mladis.com' : 'http://127.0.0.1:8173';
+const widths = [['desktop', 1440, 1000], ['tablet', 834, 1112], ['mobile', 390, 844]];
+const stays = [
+  ['G-101', 'mladis-santo-domingo-guest-home'],
+  ['G-102', 'mladis-three-bedroom-vacation-home'],
+  ['Combined', 'mladis-santo-domingo-vacation-home'],
+];
+const nextDay = offset => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+const secret = 'Local-fixture-583935';
+fs.mkdirSync(out, {recursive: true});
+const report = {mode, origin, cases: [], blockedWrites: 0, blockedThirdParty: 0, pageErrors: [], mainOriginHttpErrors: []};
+let browser;
+
+async function run(key, fn) {
+  try {
+    const evidence = await fn();
+    report.cases.push({key, result: 'PASS', evidence});
+    console.log('PASS', key, JSON.stringify(evidence ?? ''));
+    return evidence;
+  } catch (err) {
+    const error = String(err.message).slice(0, 1100);
+    report.cases.push({key, result: 'FAIL', error});
+    console.log('FAIL', key, error);
+    return undefined;
+  }
+}
+
+async function context(viewport) {
+  const c = await browser.newContext({ viewport, extraHTTPHeaders: {DNT: '1'}, serviceWorkers: 'block' });
+  await c.route('**/*', async route => {
+    const req = route.request();
+    if (!req.url().startsWith(origin + '/')) {
+      report.blockedThirdParty++;
+      return route.abort();
+    }
+    if (live && !['GET', 'HEAD'].includes(req.method())) {
+      report.blockedWrites++;
+      return route.abort();
+    }
+    return route.continue();
+  });
+  const page = await c.newPage();
+  page.setDefaultTimeout(6500);
+  page.on('pageerror', err => report.pageErrors.push(err.message.slice(0, 220)));
+  page.on('response', res => {
+    if (res.status() >= 400 && res.url().startsWith(origin + '/')) {
+      report.mainOriginHttpErrors.push([res.request().method(), new URL(res.url()).pathname, res.status()]);
+    }
+  });
+  return {c, page};
+}
+
+async function ready(page, url, selector) {
+  const response = await page.goto(origin + url, {waitUntil: 'domcontentloaded'});
+  assert.equal(response.status(), 200);
+  await page.locator(selector).first().waitFor();
+  const cookies = page.getByRole('button', {name: 'Necessary only'});
+  if (await cookies.isVisible()) await cookies.click();
+}
+
+async function visual(page, key) {
+  await page.screenshot({path: path.join(out, key + '.png'), animations: 'disabled'});
+  const metrics = await page.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    main: document.querySelectorAll('main').length,
+    language: document.documentElement.lang,
+    emptyActionNames: [...document.querySelectorAll('a[href], button:not([disabled])')].filter(e =>
+      e.getBoundingClientRect().width && !e.textContent.trim() && !e.getAttribute('aria-label') &&
+      !e.getAttribute('aria-labelledby') && !e.getAttribute('title') && !e.querySelector('img[alt]:not([alt=""])')
+    ).length,
+    failedSameOriginImages: [...document.images].filter(e =>
+      e.currentSrc.startsWith(location.origin + '/') && e.complete && !e.naturalWidth
+    ).length,
+  }));
+  assert(metrics.scrollWidth <= metrics.width + 1, JSON.stringify(metrics));
+  assert.equal(metrics.failedSameOriginImages, 0, JSON.stringify(metrics));
+  return metrics;
+}
+
+async function publicChecks(page, label) {
+  await run(label + '.home-navigates', async () => {
+    await ready(page, '/', '#booking form');
+    await page.getByRole('heading', {name: /ask first, then book with confidence/i}).waitFor();
+    const explore = page.getByRole('link', {name: /explore stays/i}).first();
+    await explore.focus();
+    await page.keyboard.press('Enter');
+    assert(new URL(page.url()).hash);
+    if (label === 'desktop') {
+      const bundle = await page.locator('script[src*="/assets/app.js"]').first().getAttribute('src');
+      const res = await page.request.get(new URL(bundle, origin).href);
+      assert.equal(res.status(), 200);
+      const css = await page.locator('link[href*="/assets/app.css"]').first().getAttribute('href');
+      const cssRes = await page.request.get(new URL(css, origin).href);
+      assert.equal(cssRes.status(), 200);
+      report.bundle = {
+        js: crypto.createHash('sha256').update(await res.body()).digest('hex'),
+        css: crypto.createHash('sha256').update(await cssRes.body()).digest('hex'),
+      };
+    }
+    return visual(page, label + '-home');
+  });
+  for (const [key, slug] of stays) {
+    await run(label + '.stay.' + key, async () => {
+      await ready(page, '/stays/' + slug + '/', '#booking form');
+      const form = page.locator('#booking form.public-booking-form');
+      const field = name => form.locator('[name="' + name + '"]');
+      const selected = await field('item').locator('option:checked').innerText();
+      assert(key === 'Combined' ? !/G-10[12]/.test(selected) : selected.includes(key), selected);
+      assert(/no payment or deposit is collected/i.test(await form.innerText()));
+      const expectAvailability = page.waitForResponse(r => new URL(r.url()).pathname === '/api/public/stay-availability/');
+      await field('check_in').fill(nextDay(105));
+      await field('check_out').fill(nextDay(107));
+      const availability = await expectAvailability;
+      const data = await availability.json();
+      assert.equal(availability.status(), 200);
+      assert.equal(data.quote_required, true);
+      assert(['confirmation_required', 'unavailable'].includes(data.availability_status));
+      await page.getByText(/availability is rechecked/i).waitFor();
+      await page.getByRole('link', {name: /sign in to ask agent/i}).first().waitFor();
+      return {selected, availability: data.availability_status, quoteRequired: true, ...await visual(page, label + '-' + key)};
+    });
+  }
+  if (label === 'desktop') {
+    for (const [key, url, expected] of [
+      ['signup', '/accounts/signup/', /create account/i],
+      ['login', '/accounts/login/', /log in to your account/i],
+      ['guest-gate', '/accounts/', /log in to your account/i],
+      ['admin-gate', '/admin/', /log in/i],
+      ['rules', '/property-rules/', /property rules/i],
+      ['terms', '/terms/', /terms/i],
+      ['privacy', '/privacy/', /privacy/i],
+    ]) {
+      await run(key, async () => {
+        const res = await page.goto(origin + url, {waitUntil: 'domcontentloaded'});
+        assert.equal(res.status(), 200);
+        await page.getByText(expected).first().waitFor();
+        if (key.endsWith('gate')) assert(new URL(page.url()).searchParams.has('next'));
+        return {destination: new URL(page.url()).pathname};
+      });
+    }
+  }
+}
+
+async function login(page, username, next = '') {
+  await ready(page, '/accounts/login/' + next, '.modern-auth-form');
+  const form = page.locator('.modern-auth-form');
+  await form.locator('[name=username]').fill(username);
+  await form.locator('[name=password]').fill(secret);
+  await Promise.all([page.waitForURL(url => !url.pathname.endsWith('/login/')), form.getByRole('button', {name: 'Log in'}).click()]);
+}
+
+async function journey(page, label, index) {
+  const [key, slug] = stays[index];
+  const username = 'qa-' + label;
+  const email = username + '@example.test';
+  const fixture = {label, email};
+  report[label] = fixture;
+  await run(label + '.signup', async () => {
+    await ready(page, '/accounts/signup/', 'input[name=password1]');
+    const form = page.locator('form').filter({has: page.locator('input[name=password1]')});
+    for (const [name, value] of Object.entries({username, email, first_name: 'Synthetic', last_name: label, password1: secret, password2: secret})) {
+      await form.locator('[name=' + name + ']').fill(value);
+    }
+    await Promise.all([page.waitForURL('**/accounts/'), form.getByRole('button', {name: 'Create account'}).click()]);
+    return {email};
+  });
+  await run(label + '.payment-free-inquiry', async () => {
+    await ready(page, '/stays/' + slug + '/', '#booking form');
+    const form = page.locator('#booking form.public-booking-form');
+    const field = name => form.locator('[name=' + name + ']');
+    const checkIn = nextDay(80 + 6 * index);
+    const checkOut = nextDay(82 + 6 * index);
+    await field('guest_name').fill('Synthetic ' + label);
+    await field('email').fill(email);
+    await field('phone').fill('2025550114');
+    await field('check_in').fill(checkIn);
+    await field('check_out').fill(checkIn);
+    await field('guests').fill('2');
+    await field('message').fill('Isolated test inquiry');
+    const posted = r => new URL(r.url()).pathname === '/inquiries/' && r.request().method() === 'POST';
+    const submit = form.getByRole('button', {name: 'Send request'});
+    const rejected = page.waitForResponse(posted);
+    await submit.click();
+    assert.equal((await rejected).status(), 400);
+    await form.locator('.public-error-list').waitFor();
+    assert.equal(await field('message').inputValue(), 'Isolated test inquiry');
+    assert.equal(await field('check_out').inputValue(), checkIn);
+    // Interrupt a request before it reaches Django; verify the real error UI and retry.
+    await field('check_out').fill(checkOut);
+    await submit.waitFor();
+    await page.route('**/inquiries/', route => route.abort(), {times: 1});
+    await submit.click();
+    await form.getByText(/could not reach the reservation request/i).waitFor();
+    assert.equal(await field('email').inputValue(), email);
+    let posts = 0;
+    page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/inquiries/') posts++; });
+    const accepted = page.waitForResponse(posted);
+    await submit.evaluate(button => { button.form.requestSubmit(button); button.form.requestSubmit(button); });
+    const res = await accepted;
+    assert.equal(res.status(), 201);
+    const {inquiry} = await res.json();
+    fixture.id = inquiry.id;
+    fixture.reference = inquiry.request_key;
+    fixture.slug = slug;
+    await page.getByRole('heading', {name: 'Request received'}).waitFor();
+    await page.getByText(inquiry.request_key, {exact: true}).waitFor();
+    assert.equal(posts, 1);
+    assert.equal(await form.count(), 0);
+    await visual(page, label + '-receipt');
+    return {reference: fixture.reference, product: key, invalidStatus: 400, recovered: true, immediateDuplicatePosts: posts};
+  });
+  if (!fixture.id) return;
+  const accountPath = '/accounts/reservations/' + fixture.id + '/';
+  await run(label + '.reference-edit-cancel', async () => {
+    await ready(page, '/accounts/', '.account-v2-center__actions');
+    await page.getByText(fixture.reference, {exact:true}).first().waitFor();
+    const logout = page.getByRole('button', {name: /log out|sign out/i}).first();
+    if (await logout.isVisible()) {
+      await Promise.all([page.waitForURL(origin + '/'), logout.click()]);
+      await login(page, username, '?next=' + encodeURIComponent(accountPath));
+    }
+    await ready(page, accountPath, '.account-v2-center__actions');
+    await page.getByText(fixture.reference, {exact:true}).first().waitFor();
+    await page.getByRole('link', {name: 'Edit request'}).click();
+    await page.getByRole('heading', {name: 'Edit reservation request'}).waitFor();
+    const form = page.locator('form').filter({has: page.getByRole('heading', {name: 'Edit reservation request'})});
+    const outDate = form.locator('[name=check_out]');
+    const original = await outDate.inputValue();
+    await outDate.fill(await form.locator('[name=check_in]').inputValue());
+    await form.getByRole('button', {name: 'Save changes'}).click();
+    await form.getByText(/changes were not saved/i).waitFor();
+    assert.equal(await outDate.inputValue(), await form.locator('[name=check_in]').inputValue());
+    await outDate.fill(original);
+    await form.locator('[name=guests]').fill('3');
+    await form.getByRole('button', {name: 'Save changes'}).click();
+    await page.waitForURL('**' + accountPath);
+    await page.getByRole('link', {name: 'Cancel request'}).click();
+    await page.locator('[name=reason]').fill('Synthetic completion');
+    await page.getByRole('button', {name: 'Confirm cancellation'}).click();
+    await page.waitForURL('**' + accountPath);
+    await page.getByRole('status').filter({hasText: /cancel/i}).first().waitFor();
+    await visual(page, label + '-canceled');
+    fixture.canceled = true;
+    return {edit: 'server rejected invalid date then saved valid edit', cancel: 'visible confirmation', reference: fixture.reference};
+  });
+}
+
+(async () => {
+  browser = await chromium.launch(process.env.MLADIS_CHROMIUM ? {executablePath: process.env.MLADIS_CHROMIUM} : {});
+  try {
+    for (const [i, [label, width, height]] of widths.entries()) {
+      const {c, page} = await context({width, height});
+      try {
+        if (live) await publicChecks(page, label);
+        else await journey(page, label, i);
+      } finally { await c.close(); }
+    }
+    if (!live) {
+      const {c, page} = await context({width:1440,height:1000});
+      try {
+        await run('ops.synthetic-admin', async () => {
+          await login(page, 'qa-admin', '?next=/ops/reservations/');
+          await page.getByRole('heading', {name: 'Reservations Workspace'}).waitFor();
+          const names = await page.locator('body').innerText();
+          assert(/synthetic/i.test(names), 'No synthetic reservations visible');
+          await visual(page, 'staff-reservations');
+          const pages = [];
+          for (const route of ['dashboard','calendar','properties','guests','payments','deposits','agent','maintenance','reports','workboard','settings','admin']) {
+            await run('ops.route.'+route, async () => {
+              const response = await page.goto(origin + '/ops/' + route + '/', {waitUntil:'domcontentloaded'});
+              assert.equal(response.status(), 200);
+              await page.getByRole('heading', {level: 1}).first().waitFor();
+              const heading = await page.getByRole('heading', {level: 1}).first().innerText();
+              assert(!/login|log in|loading/i.test(heading), heading);
+              pages.push({route,heading});
+              return {heading};
+            });
+          }
+          await ready(page, '/admin/', '#site-name');
+          return {pages, djangoAdmin: true};
+        });
+      } finally { await c.close(); }
+    }
+  } finally {
+    fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2) + '\n');
+    await browser.close();
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; });
