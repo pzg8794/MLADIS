@@ -139,18 +139,32 @@ function hasHolds(state) {
   assert.deepEqual([state.holds[0].cents,state.deposits[0].cents],[31725,20000]);
   assert.deepEqual([state.holds[0].status,state.deposits[0].status],['requires_capture','requires_capture']);
 }
-async function receipt(guest, ref, label) {
+async function receipt(guest, ref, label, heading, lines, total, absent = []) {
   const title=guest.locator('#confirmation-title');
   await title.waitFor();
-  assert.match(await title.innerText(),/authorization confirmed/i);
-  const link=guest.locator('a[href$="?download=1"]');
+  assert.equal(await title.innerText(),heading);
+  const link=guest.getByRole('link',{name:'Download statement'});
   const promise=guest.waitForEvent('download');
   await link.click();
   const download=await promise;
   const content=fs.readFileSync(await download.path(),'utf8');
-  assert(content.includes(ref)&& /317\.25/.test(content)&& /200\.00/.test(content)&& /517\.25/.test(content));
+  assert(content.includes(ref) && content.includes('Reservation status: '+heading));
+  const summary=await guest.locator('.summary-lines').innerText();
+  for (const [name, status, amount] of lines) {
+    assert(content.includes(name+': '+status+' | '+amount));
+    const row=guest.locator('.summary-lines p').filter({hasText:name});
+    const text=await row.innerText();
+    assert(text.includes(status) && text.includes(amount),text);
+  }
+  if (total) {
+    assert(content.includes(total[0]+': '+total[1]));
+    assert(summary.includes(total[0]) && summary.includes(total[1]));
+  }
+  for (const value of ['Payment authorization confirmed!', ...absent]) {
+    assert(!content.includes(value) && !summary.includes(value));
+  }
   await visual(guest,label+'-receipt');
-  return {referenceMatches:true, stay:'317.25 USD', deposit:'200.00 USD', total:'517.25 USD'};
+  return {referenceMatches:true, heading, lines, total:total ?? null};
 }
 async function cancel(guest, id) {
   await guest.goto(origin+'/accounts/reservations/'+id+'/');
@@ -258,14 +272,18 @@ async function verifyStaff(page, ref, label) {
         return {separateAuthorizations:true, preservedQuoteAmounts:true, duplicateCallbackNoop:true, state:before.reservation};
       });
       if (!paid) continue;
-      await run(label+'.guest-receipt',()=>receipt(guest,record.reference,label));
+      const openLines = [['Stay payment','Authorized (hold open)','$317.25 USD'],['Damage deposit','Authorized (hold open)','$200.00 USD']];
+      const openTotal = ['Total currently authorized','$517.25 USD'];
+      await run(label+'.guest-receipt',()=>receipt(guest,record.reference,label,'Reservation pending confirmation',openLines,openTotal));
       await run(label+'.reservation-confirmation-consistency',async()=>{
         const st=await fixtureState();
         const query=new URLSearchParams({slug,check_in:nextDay(61+i*7),check_out:nextDay(63+i*7),guests:'2'});
         const availability=await get(guest,'/api/public/stay-availability/?'+query);
         report[label].beforeManualConfirmationAvailability=availability.availability_status;
-        assert.equal(st.reservation,'confirmed','Guest receipt says the reservation is confirmed; booking status is '+st.reservation+' and dates are '+availability.availability_status+'.');
-        return {status:st.reservation};
+        assert.equal(st.reservation,'quoted');
+        assert.equal(availability.availability_status,'confirmation_required');
+        assert.equal(await guest.locator('#confirmation-title').innerText(),'Reservation pending confirmation');
+        return {status:st.reservation,availability:availability.availability_status};
       });
       if (label==='tablet') await run(label+'.captured-stay-authorization',async()=>{
         await callback(guest,record.id,'capture');
@@ -284,6 +302,13 @@ async function verifyStaff(page, ref, label) {
         assert.equal((await get(guest,'/api/public/stay-availability/?'+query)).availability_status,'unavailable');
         return {staffConfirmation:true,overlapUnavailable:true};
       });
+      await run(label+'.confirmed-guest-receipt',async()=>{
+        await guest.goto(origin+confirmationPath);
+        const captured = label==='tablet';
+        return receipt(guest,record.reference,label+'-confirmed','Reservation confirmed',
+          captured ? [['Stay payment','Captured','$317.25 USD'],openLines[1]] : openLines,
+          captured ? ['Total recorded as captured','$317.25 USD'] : openTotal);
+      });
       await run(label+'.cancel-and-reconcile',async()=>{
         const state=await cancel(guest,record.id);
         report[label].afterCancel=state;
@@ -294,12 +319,12 @@ async function verifyStaff(page, ref, label) {
       });
       await run(label+'.canceled-guest-receipt',async()=>{
         await guest.goto(origin+confirmationPath);
-        await guest.locator('#confirmation-title').waitFor();
-        const heading=await guest.locator('#confirmation-title').innerText();
-        await visual(guest,label+'-receipt-after-cancel');
-        const summary=await guest.locator('.confirmation-shell').innerText();
-        assert(/canceled|cancelled|released/i.test(summary),'Receipt still announces authorization and reservation confirmation, with no cancellation or hold-release state.');
-        return {heading};
+        const captured = label==='tablet';
+        return receipt(guest,record.reference,label+'-canceled','Reservation canceled',[
+          ['Stay payment',captured?'Captured':'Authorization canceled or released','$317.25 USD'],
+          ['Damage deposit','Authorization canceled or released','$200.00 USD'],
+        ],captured?['Total recorded as captured','$317.25 USD']:null,
+        ['Total currently authorized','$517.25 USD','refunded',...(!captured?['Total recorded as captured']:[])]);
       });
     }
   } finally {
