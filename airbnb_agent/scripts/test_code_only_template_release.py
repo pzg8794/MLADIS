@@ -22,23 +22,24 @@ import code_only_release as controller
 import code_only_transaction as transaction
 from code_only_runtime import Runtime
 from code_only_transaction import (
-    FRONTEND_CSS, FRONTEND_JS, LOGIN_BASE, LOGIN_FACTS, LOGIN_PROFILE,
-    LOGIN_REVIEWED, LOGIN_TEMPLATE, LOGIN_TEST,
+    FRONTEND_CSS, FRONTEND_JS, LOGIN_PROFILE, LOGIN_PROFILES, LOGIN_TEMPLATE, LOGIN_TEST,
+    RECOVERY_PROFILE,
     ReleaseError, Transaction, encoded, file_state, json_bytes,
 )
 from test_code_only_frontend_release import FixtureRuntime, HEALTH
 from test_code_only_release import backup_fixture
 
 BASE_TAG = "release/fixture-login-base"
-TARGET_TAG = "release/fixture-login-feedback"
+TARGET_TAG = "release/fixture-login-template"
 ERROR = "Sign-in failed. Check your email or username and password, then try again."
+HELP_TARGET = 'id="password-help"'
 
 
 class TemplateRuntime(FixtureRuntime):
     def health(self):
         super().health()
         if (self.fault == "health-failure"
-                and file_state(self.app / LOGIN_TEMPLATE) == LOGIN_FACTS["target"][LOGIN_TEMPLATE]):
+                and file_state(self.app / LOGIN_TEMPLATE) == self.candidate_template):
             self.fault = ""
             raise ReleaseError("injected template activation health failure")
 
@@ -59,16 +60,21 @@ def worker(app, master, action, receipt, fault):
 
         transaction.remove = interrupt
     try:
-        Transaction(app, plan, TemplateRuntime(app, int(master), receipt, fault)).run(action)
+        runtime = TemplateRuntime(app, int(master), receipt, fault)
+        runtime.candidate_template = plan["target"][LOGIN_TEMPLATE]
+        Transaction(app, plan, runtime).run(action)
     except ReleaseError as exc:
         sys.exit(str(exc))
 
 
 class TemplateRehearsal(unittest.TestCase):
+    profile = LOGIN_PROFILE
+
     def git(self, root, *args):
         return controller.git(root, *args).decode().strip()
 
     def setUp(self):
+        self.base, self.reviewed, _, _ = LOGIN_PROFILES[self.profile]
         storage = tempfile.TemporaryDirectory(prefix="login-release-test-")
         self.addCleanup(storage.cleanup)
         self.root = Path(storage.name).resolve()
@@ -85,19 +91,19 @@ class TemplateRehearsal(unittest.TestCase):
         self.git(self.repo, "config", "user.name", "Fixture")
         self.git(self.repo, "init", "-q", "--bare", str(self.root / "remote"))
         self.git(self.repo, "remote", "set-url", "origin", str(self.root / "remote"))
-        self.git(self.repo, "tag", BASE_TAG, LOGIN_BASE)
-        self.git(self.repo, "checkout", "-q", "--detach", LOGIN_REVIEWED)
+        self.git(self.repo, "tag", BASE_TAG, self.base)
+        self.git(self.repo, "checkout", "-q", "--detach", self.reviewed)
         manifest = self.repo / "docs/releases/fixture-login.md"
         manifest.write_text(
             f"Release tag: `{TARGET_TAG}`\nDeployment commit: `{TARGET_TAG}^{{commit}}`\n"
-            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{LOGIN_REVIEWED}`\n"
+            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{self.reviewed}`\n"
         )
         self.git(self.repo, "add", str(manifest))
         self.git(self.repo, "commit", "-qm", "Fixture release metadata only")
         self.git(self.repo, "tag", TARGET_TAG)
         self.git(self.repo, "push", "-q", "origin", f"refs/tags/{BASE_TAG}", f"refs/tags/{TARGET_TAG}")
         self.plan = controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
-        self.assertEqual(self.plan["profile"], LOGIN_PROFILE)
+        self.assertEqual(self.plan["profile"], self.profile)
         self.assertEqual(set(self.plan["delta"]), {LOGIN_TEMPLATE, LOGIN_TEST})
         self.app = self.root / "airbnb_agent"
         self.app.mkdir()
@@ -123,10 +129,17 @@ class TemplateRehearsal(unittest.TestCase):
             "wrong baseline": lambda p: p.update(base_sha="0" * 40),
             "wrong candidate": lambda p: p.update(reviewed_sha="0" * 40),
             "unknown profile": lambda p: p.update(profile="arbitrary-template"),
+            "other pinned profile": lambda p: p.update(
+                profile=LOGIN_PROFILE if self.profile == RECOVERY_PROFILE else RECOVERY_PROFILE
+            ),
+            "missing template": lambda p: p["delta"].pop(LOGIN_TEMPLATE),
             "missing contract": lambda p: p["delta"].pop(LOGIN_TEST),
             "wrong template mode": lambda p: p["target"][LOGIN_TEMPLATE].__setitem__(1, 0o755),
+            "wrong contract mode": lambda p: p["base"][LOGIN_TEST].__setitem__(1, 0o755),
             "changed template bytes": lambda p: p["delta"][LOGIN_TEMPLATE].__setitem__(1, encoded(b"unreviewed")),
+            "changed contract bytes": lambda p: p["delta"][LOGIN_TEST].__setitem__(1, encoded(b"unreviewed")),
             "changed rollback bytes": lambda p: p["delta"][LOGIN_TEMPLATE].__setitem__(0, encoded(b"wrong rollback")),
+            "changed contract rollback": lambda p: p["delta"][LOGIN_TEST].__setitem__(0, encoded(b"wrong rollback")),
             "changed unchanged JS": lambda p: p["base"][FRONTEND_JS].__setitem__(0, "0" * 64),
             "changed unchanged CSS": lambda p: p["target"][FRONTEND_CSS].__setitem__(0, "0" * 64),
         }
@@ -179,7 +192,7 @@ class TemplateRehearsal(unittest.TestCase):
         return html
 
     def test_real_template_forward_rollback_and_interrupted_recovery(self):
-        data = controller.git(self.repo, "archive", LOGIN_BASE, "airbnb_agent")
+        data = controller.git(self.repo, "archive", self.base, "airbnb_agent")
         with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
             baseline.extractall(self.root, filter="data")
         env = {**self.environment, "DEBUG": "False", "ALLOWED_HOSTS": "127.0.0.1",
@@ -204,7 +217,7 @@ class TemplateRehearsal(unittest.TestCase):
             db.execute("CREATE TABLE fixture_guard (value TEXT)")
             db.execute("INSERT INTO fixture_guard VALUES ('preserve')")
         identity = self.app / Transaction.IDENTITY
-        identity.write_bytes(json_bytes({"release": BASE_TAG, "commit_sha": LOGIN_BASE}))
+        identity.write_bytes(json_bytes({"release": BASE_TAG, "commit_sha": self.base}))
         self.service = subprocess.Popen(
             [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", "127.0.0.1:8179"],
             cwd=self.app, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -215,7 +228,6 @@ class TemplateRehearsal(unittest.TestCase):
         tx = Transaction(self.app, self.plan, runtime)
         runtime.expect_bundle(tx, "base")
         runtime.health()
-        self.assertNotIn(ERROR, self.rejected_login())
         guarded = {dotenv, self.app / "db.sqlite3", self.app / "media/fixture.txt"}
         static_files = {p for p in (self.app / "staticfiles").rglob("*") if p.is_file()}
         guarded.update(static_files)
@@ -225,19 +237,23 @@ class TemplateRehearsal(unittest.TestCase):
             runtime.expect_bundle(tx, side)
             runtime.health()
             tx.verify(side)
-            self.assertEqual(self.rejected_login().count(ERROR), 1 if side == "target" else 0)
+            html = self.rejected_login()
+            self.assertEqual(html.count(ERROR), int(self.profile == RECOVERY_PROFILE or side == "target"))
+            self.assertEqual(html.count(HELP_TARGET), int(self.profile == RECOVERY_PROFILE and side == "target"))
+            self.assertEqual(tx.read_identity()[2], side)
             self.assertFalse(tx.journal.exists())
             self.assertEqual({p: file_state(p) for p in guarded}, before)
             self.assertEqual({p for p in (self.app / "staticfiles").rglob("*") if p.is_file()}, static_files)
 
-        receipt = backup_fixture(self.app, LOGIN_BASE, BASE_TAG)
+        served("base")
+        receipt = backup_fixture(self.app, self.base, BASE_TAG)
         with self.subTest("real HTTP forward and rollback refresh cached templates"):
             self.work("forward", receipt)
             served("target")
             next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
             self.work("rollback", next_receipt)
             served("base")
-        receipt = backup_fixture(self.app, LOGIN_BASE, BASE_TAG)
+        receipt = backup_fixture(self.app, self.base, BASE_TAG)
         with self.subTest("failed health restores original template and identity"):
             saved_identity = identity.read_bytes()
             result = self.work("forward", receipt, "health-failure", code=1)
@@ -265,6 +281,10 @@ class TemplateRehearsal(unittest.TestCase):
             served("base")
         with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
             self.assertEqual(db.execute("SELECT value FROM fixture_guard").fetchall(), [("preserve",)])
+
+
+class RecoveryTemplateRehearsal(TemplateRehearsal):
+    profile = RECOVERY_PROFILE
 
 
 if __name__ == "__main__":

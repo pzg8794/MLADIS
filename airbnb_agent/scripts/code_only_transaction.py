@@ -51,8 +51,7 @@ FRONTEND_PROFILES = {
     **CSS_PROFILES,
 }
 
-# This template profile is separate from static-bundle handling. It permits
-# only the reviewed sign-in feedback and its contract test over release -2.
+# Template profiles use source replacement, not static-bundle handling.
 LOGIN_PROFILE = "login-feedback-a72237e"
 LOGIN_BASE = "cadfb8daf2911e5791312dabb53e5cc27a0a94c7"
 LOGIN_REVIEWED = "a72237eb45ef6147204e76344b10c9276e7050f7"
@@ -67,6 +66,20 @@ LOGIN_FACTS = {
         LOGIN_TEMPLATE: ["eed0d70deb3846ebe73d5c01f5568c840d52bee5a95845f956c4ee2952926810", 0o644],
         LOGIN_TEST: ["de524a7ce0a862224d005645e1fd96987b8a399ef95eb27559438c43fa24400e", 0o644],
     },
+}
+RECOVERY_PROFILE = "login-recovery-df5fb66"
+RECOVERY_BASE = "8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9"
+RECOVERY_REVIEWED = "df5fb661782c7b7b2fbe61b470eccdc72dde4901"
+RECOVERY_FACTS = {
+    "base": LOGIN_FACTS["target"],
+    "target": {
+        LOGIN_TEMPLATE: ["c5c34c1a0dcef368101237aad94c04267400512751f90cc69b05fb3f326519d0", 0o644],
+        LOGIN_TEST: ["321a28d9462954439fe0f04b384ed206cedde5a94f9d8e9d5c9bfb40788859bf", 0o644],
+    },
+}
+LOGIN_PROFILES = {
+    LOGIN_PROFILE: (LOGIN_BASE, LOGIN_REVIEWED, LOGIN_FACTS, CSS_DIGESTS["target"]),
+    RECOVERY_PROFILE: (RECOVERY_BASE, RECOVERY_REVIEWED, RECOVERY_FACTS, LOGIN_CSS_DIGESTS["target"]),
 }
 
 
@@ -156,13 +169,14 @@ def changeable(name):
 
 
 def validate_login_profile(plan):
-    if ((plan["base_sha"], plan["reviewed_sha"]) != (LOGIN_BASE, LOGIN_REVIEWED)
-            or set(plan["delta"]) != set(LOGIN_FACTS["base"])
-            or any(plan[side].get(name) != fact for side, facts in LOGIN_FACTS.items()
-                   for name, fact in facts.items())
+    base, reviewed, facts, css = LOGIN_PROFILES[plan["profile"]]
+    if ((plan["base_sha"], plan["reviewed_sha"]) != (base, reviewed)
+            or set(plan["delta"]) != set(facts["base"])
+            or any(plan[side].get(name) != fact for side, snapshot in facts.items()
+                   for name, fact in snapshot.items())
             or any(plan[side].get(FRONTEND_JS) != [FRONTEND_DIGESTS["target"], 0o644]
-                   or plan[side].get(FRONTEND_CSS) != [CSS_DIGESTS["target"], 0o644]
-                   for side in LOGIN_FACTS)):
+                   or plan[side].get(FRONTEND_CSS) != [css, 0o644]
+                   for side in facts)):
         raise ReleaseError("login release requires the exact reviewed template, contract test and rollback")
 
 
@@ -193,7 +207,7 @@ class Transaction:
                         or plan[side].get("bookings/static/" + CSS_IMAGE) != CSS_IMAGE_FACT
                         for side in digests))):
                 raise ReleaseError("frontend release requires the exact reviewed bundle and rollback")
-        elif profile == LOGIN_PROFILE:
+        elif profile in LOGIN_PROFILES:
             validate_login_profile(plan)
         elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")

@@ -14,8 +14,7 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
-    FRONTEND_PROFILES,
-    LOGIN_BASE, LOGIN_FACTS, LOGIN_PROFILE, LOGIN_REVIEWED,
+    FRONTEND_PROFILES, LOGIN_PROFILES,
     ReleaseError, changeable, digest, encoded, validate_login_profile,
 )
 
@@ -95,13 +94,15 @@ def build_plan(root, base_tag, target_tag):
     if unexpected:
         raise ReleaseError(f"incompatible release input: {unexpected[0]}")
     changes = inputs(base, target)
-    profile = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
-    if (base, reviewed) == (LOGIN_BASE, LOGIN_REVIEWED):
-        profile = LOGIN_PROFILE
-        if changes != sorted("airbnb_agent/" + name for name in LOGIN_FACTS["base"]):
+    frontend = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
+    login = next((name for name, spec in LOGIN_PROFILES.items() if spec[:2] == (base, reviewed)), None)
+    profile = login or frontend
+    if login:
+        login_paths = sorted("airbnb_agent/" + name for name in LOGIN_PROFILES[login][2]["base"])
+        if changes != login_paths:
             raise ReleaseError("login release is not the exact reviewed change")
-    elif profile:
-        _, _, source, bundle, _ = FRONTEND_PROFILES[profile]
+    elif frontend:
+        _, _, source, bundle, _ = FRONTEND_PROFILES[frontend]
         if changes != sorted((source, "airbnb_agent/" + bundle)):
             raise ReleaseError("frontend release is not the exact reviewed change")
     else:
@@ -112,10 +113,10 @@ def build_plan(root, base_tag, target_tag):
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if profile == LOGIN_PROFILE:
-        if changed != sorted("airbnb_agent/" + name for name in LOGIN_FACTS["base"]):
+    if login:
+        if changed != login_paths:
             raise ReleaseError("login release must replace only the reviewed template and contract test")
-    elif profile:
+    elif frontend:
         if changed != ["airbnb_agent/" + bundle]:
             raise ReleaseError("frontend release must replace only the reviewed bundle")
     elif not changed or any(name not in last or not changeable(name[len("airbnb_agent/"):]) for name in changed):
@@ -132,7 +133,7 @@ def build_plan(root, base_tag, target_tag):
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},
     }
-    if profile == LOGIN_PROFILE:
+    if login:
         validate_login_profile(plan)
     return plan
 
