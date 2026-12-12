@@ -560,6 +560,10 @@ class LocalGunicorn(Runtime):
         self.initial_process = None
         self.checkout = LocalCheckout(self.app)
 
+    def preserve_recovery_modes(self, app):
+        # Only the local launcher adapter can preserve narrower on-disk modes.
+        return self.app == app
+
     def capture_checkout(self, plan, identity):
         return self.checkout.capture(plan, identity)
 

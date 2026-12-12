@@ -15,12 +15,13 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler, Request
 
 import code_only_release as controller
 import code_only_transaction as transaction
-from code_only_runtime import Runtime
+from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd
 from code_only_transaction import (
     FRONTEND_CSS, FRONTEND_JS, LOGIN_PROFILE, LOGIN_PROFILES, LOGIN_TEMPLATE, LOGIN_TEST,
     RECOVERY_PROFILE,
@@ -33,13 +34,19 @@ BASE_TAG = "release/fixture-login-base"
 TARGET_TAG = "release/fixture-login-template"
 ERROR = "Sign-in failed. Check your email or username and password, then try again."
 HELP_TARGET = 'id="password-help"'
+RESTRICTED = {
+    LOGIN_TEMPLATE: 0o600,
+    LOGIN_TEST: 0o600,
+    "bookings/forms.py": 0o600,
+    "scripts/resume_airbnb_data_lake.sh": 0o700,
+}
 
 
 class TemplateRuntime(FixtureRuntime):
     def health(self):
         super().health()
         if (self.fault == "health-failure"
-                and file_state(self.app / LOGIN_TEMPLATE) == self.candidate_template):
+                and file_state(self.app / LOGIN_TEMPLATE)[0] == self.candidate_template[0]):
             self.fault = ""
             raise ReleaseError("injected template activation health failure")
 
@@ -48,7 +55,17 @@ class TemplateRuntime(FixtureRuntime):
         raise AssertionError(probe.stderr.decode())
 
 
-def worker(app, master, action, receipt, fault):
+class LocalTemplateRuntime(LocalGunicorn, TemplateRuntime):
+    def __init__(self, app, master, receipt, fault):
+        TemplateRuntime.__init__(self, app, master, receipt, fault)
+        # Reuse the real Git updates and the disposable Gunicorn activation.
+        self.checkout = LocalCheckout(self.app)
+
+    validate = FixtureRuntime.validate
+    activate = FixtureRuntime.activate
+
+
+def worker(app, master, action, receipt, fault, lane):
     plan = json.load(sys.stdin)
     if fault == "kill-after-identity":
         original_remove = transaction.remove
@@ -60,7 +77,8 @@ def worker(app, master, action, receipt, fault):
 
         transaction.remove = interrupt
     try:
-        runtime = TemplateRuntime(app, int(master), receipt, fault)
+        runtime_type = LocalTemplateRuntime if lane == "local" else TemplateRuntime
+        runtime = runtime_type(app, int(master), receipt, fault)
         runtime.candidate_template = plan["target"][LOGIN_TEMPLATE]
         Transaction(app, plan, runtime).run(action)
     except ReleaseError as exc:
@@ -69,6 +87,7 @@ def worker(app, master, action, receipt, fault):
 
 class TemplateRehearsal(unittest.TestCase):
     profile = LOGIN_PROFILE
+    lane = "strict"
 
     def git(self, root, *args):
         return controller.git(root, *args).decode().strip()
@@ -151,11 +170,13 @@ class TemplateRehearsal(unittest.TestCase):
                     Transaction(self.app, plan, None)
                 self.assertFalse((self.app / ".mladis-code-only").exists())
         self.assertFalse(Transaction(self.app, self.plan, None).frontend)
+        if self.profile == LOGIN_PROFILE:
+            self.assertFalse(Transaction(self.app, self.plan, LocalGunicorn(self.app, HEALTH, 2)).preserve_modes)
 
     def work(self, action, receipt="", fault="", code=0):
         result = subprocess.run(
             [sys.executable, "-B", __file__, "worker", str(self.app), str(self.service.pid),
-             action, str(receipt), fault],
+             action, str(receipt), fault, self.lane],
             input=json.dumps(self.plan), text=True, capture_output=True, timeout=90,
             env=self.environment,
         )
@@ -191,10 +212,29 @@ class TemplateRehearsal(unittest.TestCase):
         self.assertNotIn('value="fixture-invalid-password"', html)
         return html
 
+    def prepare_runtime(self):
+        if self.lane == "local":
+            self.app.rmdir()
+            self.git(self.root, "clone", "-q", "--shared", "--no-checkout", str(self.repo), str(self.root / "checkout"))
+            checkout = self.root / "checkout"
+            self.git(checkout, "config", "user.email", "fixture@example.invalid")
+            self.git(checkout, "config", "user.name", "Fixture")
+            self.git(checkout, "checkout", "-qb", "fixture-owner", self.base)
+            self.app = checkout / "airbnb_agent"
+            note = checkout / "fixture-owner.md"
+            note.write_text("staged owner note\n")
+            self.git(checkout, "add", note.name)
+            note.write_text("unstaged owner note\n")
+            (checkout / "fixture-untracked.md").write_text("untracked owner note\n")
+            for name, mode in RESTRICTED.items():
+                (self.app / name).chmod(mode)
+        else:
+            data = controller.git(self.repo, "archive", self.base, "airbnb_agent")
+            with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
+                baseline.extractall(self.root, filter="data")
+
     def test_real_template_forward_rollback_and_interrupted_recovery(self):
-        data = controller.git(self.repo, "archive", self.base, "airbnb_agent")
-        with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
-            baseline.extractall(self.root, filter="data")
+        self.prepare_runtime()
         env = {**self.environment, "DEBUG": "False", "ALLOWED_HOSTS": "127.0.0.1",
                "SECRET_KEY": "isolated-template-test", "SITE_DOMAIN": "127.0.0.1:8179",
                "ACCOUNT_DEFAULT_HTTP_PROTOCOL": "http", "STRIPE_MODE": "test"}
@@ -218,13 +258,15 @@ class TemplateRehearsal(unittest.TestCase):
             db.execute("INSERT INTO fixture_guard VALUES ('preserve')")
         identity = self.app / Transaction.IDENTITY
         identity.write_bytes(json_bytes({"release": BASE_TAG, "commit_sha": self.base}))
+        if self.lane == "local":
+            identity.chmod(0o600)
         self.service = subprocess.Popen(
             [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", "127.0.0.1:8179"],
             cwd=self.app, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
         self.addCleanup(self.stop_service)
-        runtime = Runtime(self.app, HEALTH)
+        runtime = LocalGunicorn(self.app, HEALTH, self.service.pid) if self.lane == "local" else Runtime(self.app, HEALTH)
         tx = Transaction(self.app, self.plan, runtime)
         runtime.expect_bundle(tx, "base")
         runtime.health()
@@ -232,6 +274,17 @@ class TemplateRehearsal(unittest.TestCase):
         static_files = {p for p in (self.app / "staticfiles").rglob("*") if p.is_file()}
         guarded.update(static_files)
         before = {p: file_state(p) for p in guarded}
+        starting_modes = {name: file_state(self.app / name)[1] for name in self.plan["base"]}
+        owner_ref = "refs/heads/fixture-owner"
+        if self.lane == "local":
+            for name, mode in RESTRICTED.items():
+                self.assertEqual(starting_modes[name], mode)
+            strict = Transaction(self.app, self.plan, Runtime(self.app, HEALTH))
+            with self.assertRaisesRegex(ReleaseError, "unexpected source or owner file"):
+                strict.verify("base")
+            self.assertFalse(strict.journal.exists())
+            self.assertEqual(self.git(self.app.parent, "rev-parse", "HEAD"), self.base)
+            tx.bind_local_modes(starting_modes)
 
         def served(side):
             runtime.expect_bundle(tx, side)
@@ -241,6 +294,19 @@ class TemplateRehearsal(unittest.TestCase):
             self.assertEqual(html.count(ERROR), int(self.profile == RECOVERY_PROFILE or side == "target"))
             self.assertEqual(html.count(HELP_TARGET), int(self.profile == RECOVERY_PROFILE and side == "target"))
             self.assertEqual(tx.read_identity()[2], side)
+            if self.lane == "local":
+                if identity.exists():
+                    self.assertEqual(file_state(identity)[1], 0o600)
+                self.assertEqual({name: file_state(self.app / name)[1] for name in starting_modes}, starting_modes)
+                checkout = runtime.checkout
+                sha = self.plan[f"{side}_sha"]
+                self.assertEqual(checkout.head(), [sha, owner_ref if side == "base" else None])
+                self.assertEqual(checkout.git("rev-parse", owner_ref).decode().strip(), self.base)
+                paths = ["airbnb_agent/" + name for name in self.plan["delta"]]
+                self.assertEqual(checkout.index(paths), checkout.tree(sha, paths))
+                self.assertEqual(self.git(self.app.parent, "show", ":fixture-owner.md"), "staged owner note")
+                self.assertEqual((self.app.parent / "fixture-owner.md").read_text(), "unstaged owner note\n")
+                self.assertEqual((self.app.parent / "fixture-untracked.md").read_text(), "untracked owner note\n")
             self.assertFalse(tx.journal.exists())
             self.assertEqual({p: file_state(p) for p in guarded}, before)
             self.assertEqual({p for p in (self.app / "staticfiles").rglob("*") if p.is_file()}, static_files)
@@ -266,6 +332,27 @@ class TemplateRehearsal(unittest.TestCase):
                 self.work("forward", receipt, fault, code=-signal.SIGKILL)
                 self.assertTrue(tx.journal.exists())
                 self.assertIn("unfinished release", self.work("forward", receipt, code=1).stderr)
+                if self.lane == "local" and fault == "kill-after-identity":
+                    record = json.loads(tx.journal.read_bytes())
+                    self.assertEqual(record["local_modes"], starting_modes)
+                    for fields in ({"local_modes": {}}, {"local_modes_sha256": "0" * 64}):
+                        tx.journal.write_bytes(json_bytes({**record, **fields}))
+                        self.assertIn("mode snapshot", self.work("recover", code=1).stderr)
+                    invalid = {**record, "local_modes": {**starting_modes, LOGIN_TEMPLATE: "0600"}}
+                    invalid["local_modes_sha256"] = tx.mode_record_hash(invalid)
+                    tx.journal.write_bytes(json_bytes(invalid))
+                    self.assertIn("invalid local release mode snapshot", self.work("recover", code=1).stderr)
+                    legacy = {k: v for k, v in record.items() if not k.startswith("local_modes")}
+                    tx.journal.write_bytes(json_bytes(legacy))
+                    self.assertIn("unexpected source", self.work("recover", code=1).stderr)
+                    tx.journal.write_bytes(json_bytes(record))
+                    unchanged = self.app / "bookings/forms.py"
+                    unchanged.chmod(0o644)
+                    self.assertIn("unexpected source", self.work("recover", code=1).stderr)
+                    unchanged.chmod(0o600)
+                    identity.chmod(0o644)
+                    self.assertIn("identity mode differs", self.work("recover", code=1).stderr)
+                    identity.chmod(0o600)
                 self.work("recover")
                 self.assertEqual(identity.read_bytes(), saved_identity)
                 served("base")
@@ -279,12 +366,102 @@ class TemplateRehearsal(unittest.TestCase):
             served("target")
             self.work("rollback", next_receipt)
             served("base")
+        if self.lane == "local":
+            with self.subTest("first local release uses private identity and preserves original absence on recovery"):
+                identity.unlink()
+                receipt = backup_fixture(self.app, self.base, BASE_TAG)
+                self.work("forward", receipt, "kill-after-identity", code=-signal.SIGKILL)
+                self.assertEqual(file_state(identity)[1], 0o600)
+                self.work("recover")
+                self.assertFalse(identity.exists())
+                served("base")
+                self.work("forward", receipt)
+                served("target")
+                next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
+                self.work("rollback", next_receipt)
+                served("base")
         with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
             self.assertEqual(db.execute("SELECT value FROM fixture_guard").fetchall(), [("preserve",)])
 
 
 class RecoveryTemplateRehearsal(TemplateRehearsal):
     profile = RECOVERY_PROFILE
+
+
+class PrivateModeRehearsal(RecoveryTemplateRehearsal):
+    lane = "local"
+
+    def test_original_tooling_rejects_restricted_checkout_before_source_mutation(self):
+        self.prepare_runtime()
+        before = {name: file_state(self.app / name) for name in self.plan["base"]}
+        self.assertEqual({n: state[0] for n, state in before.items()},
+                         {n: state[0] for n, state in self.plan["base"].items()})
+        original = controller.git(
+            self.repo, "show", "6ec70a8:airbnb_agent/scripts/code_only_transaction.py"
+        )
+        scope = {}
+        exec(compile(original, "<original-reviewed-transaction>", "exec"), scope)
+        identity = self.app / Transaction.IDENTITY
+        identity.write_bytes(json_bytes({"release": BASE_TAG, "commit_sha": self.base}))
+        tx = scope["Transaction"](self.app, self.plan, LocalGunicorn(self.app, HEALTH, 2))
+        with self.assertRaisesRegex(scope["ReleaseError"], "unexpected source or owner file"):
+            tx.run("forward")
+        self.assertFalse(tx.journal.exists())
+        self.assertEqual(before, {name: file_state(self.app / name) for name in before})
+        self.assertEqual(self.git(self.app.parent, "rev-parse", "HEAD"), self.base)
+
+    def test_narrow_modes_and_unsafe_sources_fail_closed(self):
+        self.prepare_runtime()
+        local = LocalGunicorn(self.app, HEALTH, 2)
+        tx = Transaction(self.app, self.plan, local)
+        tx.capture_local_modes()
+        tx.verify("base")
+        for adapter in (Runtime(self.app, HEALTH), Systemd(self.app, "mladis", HEALTH)):
+            strict = Transaction(self.app, {**self.plan, "preserve_modes": True}, adapter)
+            self.assertFalse(strict.preserve_modes)
+            with self.assertRaisesRegex(ReleaseError, "unexpected source"):
+                strict.verify("base")
+        self.assertFalse(Transaction(self.app, self.plan, LocalGunicorn(self.root, HEALTH, 2)).preserve_modes)
+        for name, mode in ((LOGIN_TEMPLATE, 0o640), ("scripts/resume_airbnb_data_lake.sh", 0o600)):
+            source = self.app / name
+            with self.subTest(name=name, mode=oct(mode)):
+                source.chmod(mode)
+                with self.assertRaisesRegex(ReleaseError, "invalid local release mode snapshot"):
+                    tx.capture_local_modes()
+                source.chmod(RESTRICTED[name])
+        # Some host filesystems strip set-ID bits; exercise the observed mode directly.
+        with patch.object(tx, "source_state", side_effect=lambda path: (
+            [file_state(path)[0], 0o4600] if path == self.app / LOGIN_TEMPLATE else file_state(path)
+        )):
+            with self.assertRaisesRegex(ReleaseError, "invalid local release mode snapshot"):
+                tx.capture_local_modes()
+
+        source = self.app / LOGIN_TEMPLATE
+        contents = source.read_bytes()
+        source.write_bytes(contents + b"\nunreviewed")
+        with self.assertRaisesRegex(ReleaseError, "unexpected source"):
+            tx.verify("base")
+        source.write_bytes(contents)
+        with patch.object(transaction.os, "getuid", return_value=source.stat().st_uid + 1):
+            with self.assertRaisesRegex(ReleaseError, "unexpected release file owner"):
+                tx.verify("base")
+        hardlink = self.root / "hardlink"
+        os.link(source, hardlink)
+        with self.assertRaisesRegex(ReleaseError, "not an independent regular file"):
+            tx.verify("base")
+        hardlink.unlink()
+        source.rename(hardlink)
+        source.symlink_to(hardlink)
+        with self.assertRaisesRegex(ReleaseError, "not an independent regular file"):
+            tx.verify("base")
+        source.unlink()
+        hardlink.rename(source)
+        templates = source.parent
+        original = templates.with_name("held-registration")
+        templates.rename(original)
+        templates.symlink_to(original, target_is_directory=True)
+        with self.assertRaisesRegex(ReleaseError, "symlink or missing release directory"):
+            tx.verify("base")
 
 
 if __name__ == "__main__":

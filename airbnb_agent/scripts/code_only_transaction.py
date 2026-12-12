@@ -103,14 +103,16 @@ def json_bytes(value):
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
 
-def file_state(path):
+def file_state(path, *, owner=None):
     try:
-        mode = path.lstat().st_mode
+        info = path.lstat()
     except FileNotFoundError:
         return None
-    if not stat.S_ISREG(mode) or path.stat().st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ReleaseError(f"not an independent regular file: {path.name}")
-    return [digest(path.read_bytes()), stat.S_IMODE(mode)]
+    if owner is not None and info.st_uid != owner:
+        raise ReleaseError(f"unexpected release file owner: {path.name}")
+    return [digest(path.read_bytes()), stat.S_IMODE(info.st_mode)]
 
 
 def sync_dir(directory):
@@ -211,6 +213,10 @@ class Transaction:
             validate_login_profile(plan)
         elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")
+        self.preserve_modes = profile == RECOVERY_PROFILE and getattr(
+            adapter, "preserve_recovery_modes", lambda app: False
+        )(self.app)
+        self.local_modes = None
         changed = {name for name in plan["base"].keys() | plan["target"].keys()
                    if plan["base"].get(name) != plan["target"].get(name)}
         if changed != set(plan["delta"]):
@@ -223,19 +229,76 @@ class Transaction:
             if value[0] is not None and digest(decoded(value[0])) != plan["base"][name][0]:
                 raise ReleaseError("invalid rollback content")
 
+    def source_state(self, path):
+        return file_state(path, owner=os.getuid() if self.preserve_modes else None)
+
+    def expected_source(self, side, name):
+        expected = self.plan[side].get(name)
+        if expected is None or self.local_modes is None:
+            return expected
+        return [expected[0], self.local_modes[name]]
+
+    def allowed_sources(self, side, name, partial):
+        if partial and name in self.plan["delta"]:
+            return [self.expected_source(s, name) for s in ("base", "target")]
+        return [self.expected_source(side, name)]
+
+    def bind_local_modes(self, modes):
+        base, target = (self.plan[s] for s in ("base", "target"))
+        narrower = {0o644: 0o600, 0o755: 0o700}
+        if (not isinstance(modes, dict) or base.keys() != target.keys()
+                or modes.keys() != base.keys()
+                or any(base[name][1] != target[name][1]
+                       or type(mode) is not int
+                       or mode not in (base[name][1], narrower.get(base[name][1]))
+                       for name, mode in modes.items())):
+            raise ReleaseError("invalid local release mode snapshot")
+        self.local_modes = modes
+
+    def capture_local_modes(self):
+        modes = {}
+        for name in self.plan["base"]:
+            observed = self.source_state(safe_path(self.app, name))
+            if observed is None:
+                raise ReleaseError(f"missing local release source: {name}")
+            modes[name] = observed[1]
+        self.bind_local_modes(modes)
+
+    def mode_record_hash(self, record):
+        return digest(json_bytes([self.plan_sha, record["identity"],
+                                 record["destination"], record["local_modes"]]))
+
+    def identity_state(self):
+        observed = self.source_state(self.identity)
+        if self.preserve_modes and observed is not None and observed[1] not in {0o600, 0o644}:
+            raise ReleaseError("invalid local release identity mode")
+        return observed
+
+    def verify_identity_snapshot(self, identity):
+        if identity[0] is None:
+            unchanged = self.identity_state() is None
+        else:
+            unchanged = self.read_identity() == identity
+        if not unchanged:
+            raise ReleaseError("local release identity changed after capture")
+
+    def verify_recovery_identity_mode(self, observed, content, mode, *, has_snapshot):
+        if ((content is None) != (mode is None)
+                or (mode is not None and (type(mode) is not int or mode not in {0o600, 0o644}))
+                or (observed is None and content is not None)
+                or (observed is not None and mode is not None and observed[1] != mode)
+                or (has_snapshot and observed is not None and mode is None and observed[1] != 0o600)):
+            raise ReleaseError("local release identity mode differs from the journal")
+
     def verify(self, side, *, partial=False):
-        state = self.plan[side]
-        delta = self.plan["delta"]
         for name in self.plan["base"].keys() | self.plan["target"].keys():
-            observed = file_state(safe_path(self.app, name))
-            allowed = [state.get(name)]
-            if partial and name in delta:
-                allowed = [self.plan["base"].get(name), self.plan["target"].get(name)]
+            observed = self.source_state(safe_path(self.app, name))
+            allowed = self.allowed_sources(side, name, partial)
             if observed not in allowed:
                 raise ReleaseError(f"unexpected source or owner file: {name}")
 
     def read_identity(self):
-        state = file_state(self.identity)
+        state = self.identity_state()
         if state is None:
             if self.adapter.baseline_identity() != self.plan["base_sha"]:
                 raise ReleaseError("no verified starting runtime identity")
@@ -251,8 +314,11 @@ class Transaction:
     def set_source(self, side):
         for name, value in sorted(self.plan["delta"].items()):
             path = safe_path(self.app, name)
-            target = self.plan[side].get(name)
-            if file_state(path) == target:
+            target = self.expected_source(side, name)
+            observed = self.source_state(path)
+            if self.local_modes is not None and observed not in self.allowed_sources(side, name, True):
+                raise ReleaseError(f"local release source changed after capture: {name}")
+            if observed == target:
                 continue
             if target is None:
                 remove(path)
@@ -271,10 +337,20 @@ class Transaction:
     def restore(self, record):
         if record["plan_sha256"] != self.plan_sha:
             raise ReleaseError("recovery requires the exact original release plan")
+        self.local_modes = None
+        has_snapshot = "local_modes" in record or "local_modes_sha256" in record
+        if has_snapshot:
+            if (not self.preserve_modes or "local_modes" not in record
+                    or record.get("local_modes_sha256") != self.mode_record_hash(record)):
+                raise ReleaseError("local release mode snapshot does not match this transaction")
+            self.bind_local_modes(record["local_modes"])
         content, mode, original = record["identity"]
+        current_state = self.identity_state()
+        if self.preserve_modes:
+            self.verify_recovery_identity_mode(current_state, content, mode, has_snapshot=has_snapshot)
         # A first local forward may be interrupted before writing any identity.
         # The original absence was journaled under lock after baseline verification.
-        if file_state(self.identity) is not None or content is not None:
+        if current_state is not None or content is not None:
             current, _, side = self.read_identity()
             if current != content and side != record["destination"]:
                 raise ReleaseError("identity changed outside the recorded transaction")
@@ -294,6 +370,8 @@ class Transaction:
             self.adapter.finish_static(self, original)
             self.adapter.verify_static(self, record["static"], original)
         self.adapter.verify_checkout(record["checkout"], original)
+        if self.preserve_modes:
+            self.verify_recovery_identity_mode(self.identity_state(), content, mode, has_snapshot=has_snapshot)
         self.restore_identity(content, mode)
         remove(self.journal)
 
@@ -327,8 +405,11 @@ class Transaction:
             os.close(fd)
 
     def run_locked(self, action):
-        pending = file_state(self.journal)
+        self.local_modes = None
+        pending = self.source_state(self.journal)
         if pending is not None:
+            if self.preserve_modes and pending[1] != 0o600:
+                raise ReleaseError("local release journal is not private")
             if action != "recover":
                 raise ReleaseError("unfinished release; run recover with the exact original plan")
             self.adapter.validate(recovery=True)
@@ -340,6 +421,8 @@ class Transaction:
         original, destination = ("base", "target") if action == "forward" else ("target", "base")
         if identity[2] != original:
             raise ReleaseError("wrong starting release identity")
+        if self.preserve_modes:
+            self.capture_local_modes()
         self.verify(original)
         self.adapter.validate(recovery=False)
         checkout = self.adapter.capture_checkout(self.plan, identity)
@@ -354,6 +437,9 @@ class Transaction:
             raise ReleaseError("starting identity changed during preflight")
         record = {"plan_sha256": self.plan_sha, "identity": identity, "destination": destination,
                   "checkout": checkout, "backup": backup}
+        if self.local_modes is not None:
+            record["local_modes"] = self.local_modes
+            record["local_modes_sha256"] = self.mode_record_hash(record)
         if self.frontend:
             self.adapter.verify_static(self, static, original)
             record["static"] = static
@@ -379,7 +465,11 @@ class Transaction:
             }
             if checkout:
                 payload["return_ref"] = checkout["base_ref"]
-            replace(self.identity, json_bytes(payload), 0o644, scratch=self.state)
+            identity_mode = 0o644
+            if self.local_modes is not None:
+                self.verify_identity_snapshot(identity)
+                identity_mode = identity[1] if identity[1] is not None else 0o600
+            replace(self.identity, json_bytes(payload), identity_mode, scratch=self.state)
         except Exception:
             self.restore(record)
             raise
