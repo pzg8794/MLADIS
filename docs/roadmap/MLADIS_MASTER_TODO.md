@@ -31,7 +31,7 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
 | Booking agent | Live signed-out entry verified. Provider reply provenance, synthetic learning exclusion and payment-free inquiry guidance accepted locally. | Held agent candidate; no current provider-backed reply or current guidance/learning live pass. | Release the reviewed agent changes separately; verify real reply vs. fallback, payment-free guidance and test conversation exclusion with approved test controls. |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
-| Release and parity | Code-only path used for prior fixes. Recovery tooling passed 36 rehearsal tests. Production rollback verified at Release 12.11-4 with a clear journal; local matches that baseline. | Recovery release blocked on canonical local file-mode mismatch; migration-capable paid-workflow delivery remains separate. | Document an approved way to reconcile file modes without exposing private material or weakening release checks. Close only after live/local verification and Git/Drive readback. |
+| Release and parity | Code-only path used for prior fixes. Recovery tooling passed 36 rehearsal tests. Production rollback recorded at Release 12.11-4 with a clear journal; local matches that baseline. | Recovery release remains blocked. **LOCAL GO** for the permission-preserving tooling repair only; implementation and fixture acceptance pending. Migration-capable paid-workflow delivery remains separate. | Implement the exact local recovery-profile mode policy under [GO 1601c60](https://github.com/pzg8794/MLADIS/commit/1601c601e80fe520246f7c3f5813fbf92d0f7855); prove forward/rollback/interruption and rejection controls in disposable fixtures, then return the exact successor for review. No runtime application or deploy. |
 
 **Record every cycle before starting another.** Select one row and its existing
 feature ID. Record the scope, exact candidate, dependencies, local evidence,
@@ -42,9 +42,17 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate:** Recovery help was rolled back and is blocked on canonical
-local file modes. See the
-[tooling rehearsal and release record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#account-recovery-help-isolated-tooling-rehearsal).
+**Current gate:** **LOCAL GO — permission-preserving tooling repair**, approved
+at [`1601c60`](https://github.com/pzg8794/MLADIS/commit/1601c601e80fe520246f7c3f5813fbf92d0f7855).
+The established implementation owner may develop and verify the exact
+canonical-local recovery-profile repair in disposable fixtures, preserving
+existing 0600/0700 restrictions and all Git/VM/source/backup/journal checks.
+Return the exact successor and evidence for independent review.
+Recovery help remains rolled back; both serving environments stay on
+Release 12.11-4. **No release retry, canonical runtime mutation or deployment
+is authorized by this LOCAL GO.** The
+[existing tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#permission-preserving-local-recovery-release-local-go)
+owns the detailed scope and acceptance checks.
 Full operational acceptance still requires the reviewed quote to paid-stay
 and cancellation journey, matching staff/financial state, and the role checks
 above. Do not let the separate Stripe HOLD stop unrelated approved work.
