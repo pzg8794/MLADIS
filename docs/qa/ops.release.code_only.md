@@ -22,9 +22,9 @@ not create a new approval requirement for a later accepted individual change.
   concerns the deferred CLI subscription path; it does not block this cycle.
 
 The sign-in layout release and local parity are complete. The next accepted
-application candidate is account recovery help `df5fb66`; its release currently
-needs the exact template-profile compatibility update below. LOCAL TOOLING GO
-is active for that one successor. Stripe remains on HOLD.
+application candidate is account recovery help `df5fb66`; the exact release
+profile has passed isolated rehearsal at `6ec70a8`. Independent tooling review
+and release GO are still pending. Stripe remains on HOLD.
 
 ## Account Recovery Help: RELEASE HOLD and LOCAL TOOLING GO
 
@@ -129,6 +129,41 @@ matching Git/Drive closeout remain the later delivery phases.
 This decision authorizes only the tooling implementation and isolated rehearsal
 above. No production preflight, backup capture, activation, provider test or
 deployment is authorized in this step. Stripe remains on HOLD.
+
+### Account Recovery Help: Isolated Tooling Rehearsal
+
+- Feature `ops.release.code_only`, linked to
+  `account.authentication.recovery`. Tooling
+  `6ec70a88e976bf692a92344e210d4763fc2f6838` on
+  `review/ops-release-logout-frontend` implements profile
+  `login-recovery-df5fb66` for only `8ed0bd5` to `df5fb66`. It pins the
+  template and sign-in test in both directions, including mode 0644, plus
+  unchanged CSS and JavaScript. Of 210 app paths only those two differ.
+  No runtime adapter, static manifest, or general allowlist change.
+- **6/6 focused template tests passed** (new and prior profiles).
+  Real Django/Gunicorn served the help target after activation and removed
+  it after explicit rollback; the generic sign-in error remained on both
+  recovery-template revisions. Failed health restored source and identity.
+  Three forward interruption points and one interrupted rollback recovered
+  the correct source, identity and HTTP response and cleared the journal.
+  Wrong pair/profile and unexpected file, content, mode or asset changes
+  were rejected. SQLite bytes and the sentinel row, configuration, media
+  and the collected-static file set and bytes were preserved.
+- **30/30 controller, transaction and frontend regression tests passed**,
+  with no skips. The accepted application QA was not repeated. Rehearsal
+  used Darwin arm64 with Python 3.13.3, Django 5.2.15, Gunicorn 26.0.0 and
+  WhiteNoise 6.12.0. OS sandbox: TCP localhost:8179 only, external socket
+  probe denied. Local Git remotes and all fixture inputs were disposable.
+- Protected Drive evidence key:
+  `ops.release.code_only-df5fb66-6ec70a8-template-rehearsal-2026-12-11.zip`.
+  Readback matches 3,416 bytes and SHA-256
+  `dec5daf15cad987c302ddde6fc60794b776c638f1951a981203e853a74cb8415`,
+  the existing feature parent, and its five named-user grants. No sharing
+  change. All test fixtures and the loopback listener were removed.
+
+This establishes isolated tooling readiness only. No production preflight,
+backup, release tag, live test or deployment performed. Release GO remains
+pending; Stripe remains on HOLD.
 
 ## Sign-In Layout: Verified Activation
 
