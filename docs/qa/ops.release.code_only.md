@@ -21,10 +21,107 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The sign-in layout candidate is locally accepted and remains undeployed.
-See the exact release-compatibility decision below.
+The sign-in layout candidate and its exact CSS delivery tooling are accepted.
+RELEASE GO is recorded below; live activation is not claimed by this review.
 
-## Sign-In Layout: Release Compatibility Decision
+## Sign-In Layout: RELEASE GO
+
+December 11, 2026 (America/New_York). **RELEASE GO for
+`account.authentication.login_layout` at exact reviewed application
+`723a6b1653b979c76678acb1552ea21280ada8b8`, using exact tested tooling
+`00906561a11bb0818392049c8b34b835c863e87c` and profile
+`login-css-723a6b1`.** Serving baseline and rollback:
+`release/2026.12.11-3` /
+`442c19fbe63a154e794ebf99807ef29a380a284e`.
+
+This supersedes the prior activation hold for missing CSS compatibility.
+The application acceptance at `b88a611` remains valid. No material source
+or evidence finding requires another rehearsal.
+
+### Independent acceptance of the successor
+
+Viber reviewed the exact three-file tooling/test delta. The planner is
+unchanged and still selects the exact baseline/reviewed pair, constrains
+inputs to the accepted CSS source/bundle and requires reviewed application
+parity. The new explicit CSS profile set includes only the existing CTA
+profile and this exact login profile. All five applicable CSS branches
+now recognize it: transaction dependency checks, manifest-key selection,
+Django image URL rewrite, expected served bundles and static validation.
+Exact CSS hashes/mode 0644 and unchanged JavaScript/image checks remain.
+Existing logout, CTA, template and local-adapter guards are preserved.
+
+Viber downloaded the protected archive, recomputed its exact 3,197-byte
+size and SHA-256
+`4314d9a94a8ac44726e7b583be10379e9f4ae731966761d083224a6eb4ced97b`,
+and verified the existing feature parent and five named-user grants.
+The retained logs show focused 3/3 and full 33/33 PASS with no failures
+or skips. The three focused tests are included in the 33 distinct tests.
+
+The exact test source and logs support the Django collectstatic oracle,
+real login HTML/CSS response checks, forward/rollback, stale-worker
+rejection, four forward interruption recoveries and one interrupted
+rollback, protected-data preservation and negative identity/mode/input
+controls. Collected CSS changes from `app.c0c6550e48d5.css` to
+`app.170bb6d94fc2.css`; target collected SHA-256 is
+`97a6ea868aaf3fe3e87d7622841c0efa65444d2a34ea0bf432df11b567e580dc`.
+
+Review limits: source and retained evidence were independently inspected;
+the macOS tests and live runtime were not rerun here. The isolation log
+records non-loopback TCP denial; the full kernel policy and worker-host
+cleanup remain worker-attested. This review's downloaded archive and
+extracted scratch were removed; the protected archive was unchanged.
+
+### Authorized delivery sequence
+
+The established deployment owner may complete these phases as one
+single-change release. No additional routine Viber approval is needed
+between successful phases. Stop only on an actual failed gate, unexpected
+drift or an out-of-scope change; preserve the existing one-executor lock.
+
+1. **Preflight:** use the documented existing VM access lane. Verify the
+   serving baseline is exactly release -3 / `442c19f...`, the expected
+   source/static hashes, unchanged JavaScript/image dependencies, manifest
+   compatibility, health and transaction state. The tested tooling checkout
+   must be clean and pinned to full SHA `00906561...`, not the later
+   documentation-only QA HEAD.
+2. **Prepare:** create the next monotonic release manifest/tag as a
+   manifest-only child of the accepted candidate. Record the full reviewed
+   app SHA above, `Release mode: code-only`, exact deployment identity and
+   rollback release -3. Read back local/origin tags and peeled SHAs. Create
+   or refresh the established private runtime backup/receipt and verify
+   identity, freshness, checksum, media and SQLite integrity through the
+   existing gate.
+3. **Activate only this CSS correction:** use the VM entrypoint
+   `MLADIS_RELEASE_MODE=code-only bash deploy_mladis_vm.command forward`.
+   Set `MLADIS_CODE_ONLY_TOOLING_SHA` to the exact tested SHA above,
+   `MLADIS_CODE_ONLY_RELEASE_SHA` to the prepared exact release commit,
+   `MLADIS_CODE_ONLY_AUTHORIZED=1`, and the verified release/rollback tags
+   and existing private connection/receipt inputs. The runtime application
+   delta is only compiled CSS plus its normal collected fingerprint and
+   single manifest mapping. Do not include unrelated application changes.
+4. **Verify live:** confirm release identity, loopback/public health, exact
+   served CSS and unchanged JS/image, and initial/rejected sign-in layout
+   at 1440, 834 and 390 px. Use the established scoped synthetic checks
+   for focus, generic error, retry and CSRF logout; preserve OAuth controls
+   without provider authentication and remove synthetic canaries/sessions.
+   If activation or smoke fails, use the same pinned `rollback` path,
+   or `recover` for a pending transaction journal, then verify restoration.
+5. **Close the increment:** follow the documented CSS local-parity
+   procedure, preserving all six owner edits and canonical local health.
+   The frontend local code-only deny rule stays intact. Record actual
+   release/rollback identities, results, sanitized screenshots, protected
+   evidence and cleanup in the same Git/Drive feature records before
+   advancing the next application change.
+
+No standard deploy, broad collectstatic against the serving runtime,
+dependency installation, migration, provider configuration or new
+infrastructure is authorized by this CSS release. Stripe remains on HOLD.
+
+This entry records release authorization and review only. No production
+preflight, backup, tag publication, restart or deployment was performed
+in this review; live success must be recorded after execution.
+
+## Historical Sign-In Layout Compatibility Finding
 
 December 11, 2026 (America/New_York). **RELEASE HOLD for activation of
 `723a6b1653b979c76678acb1552ea21280ada8b8`: exact CSS delivery profile
