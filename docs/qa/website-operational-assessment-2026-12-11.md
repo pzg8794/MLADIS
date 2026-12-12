@@ -111,6 +111,39 @@ changes or unrelated fixes. Stripe remains on HOLD. These boundaries
 apply to this local assignment; they do not create a blanket hold on
 ordinary MLADIS development.
 
+### Sign-In Layout: Local Candidate and Verification
+
+Exact candidate `723a6b1653b979c76678acb1552ea21280ada8b8`,
+`review/account-login-layout`, based on `442c19f`.
+The login grid stacks before its desktop minimum width is exhausted.
+At narrow widths the header uses a separate row for safeguards; the
+form and hero retain readable spacing and no controls are hidden.
+The only files changed are `frontend/src/styles.css` and regenerated
+`airbnb_agent/bookings/static/frontend/modern-dashboard/assets/app.css`.
+Compiled JavaScript and all other generated assets are byte-identical.
+
+| Viewport (px) | Baseline body (px) | Candidate document/body (px), initial and rejected |
+| ---: | ---: | ---: |
+| 1440 | 1440 | 1440 / 1440 |
+| 834 | 1168 | 834 / 834 |
+| 390 | 398 | 390 / 390 |
+
+An isolated Django/Chromium fixture loaded CSS and fonts before measuring.
+All 18 layout checks passed: initial and rejected states at nine widths,
+including 759/760/761 and 1183/1184/1185. Visible focus, Enter submission,
+one generic alert, password clearing, valid synthetic retry and CSRF
+logout passed at the three requested widths. The Google, Facebook and
+GitHub controls kept their form destinations; no provider was contacted.
+All 10 sign-in contract tests, Django check and migration drift passed;
+`npm run build:django` passed. The unchanged stay image resolves at runtime.
+
+Protected Drive QA: `account.authentication.login_layout-723a6b1-local-2026-12-11.zip` (8901181 bytes);
+SHA-256 `d1b580385b7ef039789b8bcaaf413c02ff6c76e07544f36de4ce12d1a863457e`. Parent, checksum and five named-user grants matched
+on readback. Temporary fixtures were removed. The canonical local server
+was left on healthy release 2026.12.11-3 with the six pre-existing local
+edits untouched. No deployment or production writes; the production
+layout finding stays FAIL and Stripe stays on HOLD.
+
 ## Environments and Evidence
 
 - **Production read-only:** fresh Chromium contexts against `mladis.com`;
