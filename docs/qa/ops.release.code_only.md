@@ -24,11 +24,10 @@ not create a new approval requirement for a later accepted individual change.
 
 The recovery-help attempt under `be7e205` was executed and closed as
 **ROLLED BACK** at `119bb6d`. The last recorded serving baseline remains
-Release 12.11-4. **RELEASE GO** below accepts exact permission-preserving
-tooling `64d2222` with unchanged app `df5fb66` and authorizes a new
-`release/2026.12.12-2` metadata-only successor. Both environments must pass
-preflight and fresh-backup verification before either activation. Execution
-and live/local closeout are pending. Stripe remains on HOLD.
+Release 12.11-4 after that attempt. The subsequent **RELEASE GO** accepted
+exact permission-preserving tooling `64d2222` with unchanged app `df5fb66`.
+The metadata-only successor `release/2026.12.12-2` is now the verified live
+and canonical local baseline. Stripe remains on HOLD.
 
 The [website master completion checklist](https://github.com/pzg8794/MLADIS/blob/docs/website-operational-completion/docs/roadmap/MLADIS_MASTER_TODO.md#website-operational-completion)
 is the completion record; this file supplies the detailed tooling decision.
@@ -37,6 +36,33 @@ binds that same master to its evidence. Do not create a second backlog.
 
 
 
+
+## Recovery Help Release Closeout
+
+December 12, 2026 (America/New_York). **LIVE AND CANONICAL LOCAL PASS** under
+`d4147d0239dc830922809c1e354a069057eab42d`. New `release/2026.12.12-2` annotated
+tag object `caf500faad73dce31df52d85db84aef1d6216329` peels to deployment
+`4438f31ad361ef70b193bbb2ced890687f4ffba8` on origin. The prior `-1` tag was not moved.
+Rollback remains `release/2026.12.11-4` / `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`.
+
+Both exact baseline inspections passed before any activation. Baseline local
+and VM backups were created at 06:20:55 UTC and 06:21:00 UTC, respectively;
+private 0600 receipts and archives passed digest, age, media and SQLite checks.
+They remain only on their respective runtimes. The exact runner activated
+canonical local first, then the VM. All 210 local source modes (including 60
+owner-only restrictions), six owner edits and existing VM identity mode were
+preserved. The new local identity is 0600. The runtime and deployment tag agree;
+both environments passed full source checks, health and unchanged bundle checks
+without pending journals. No migration, static collection or scheduler change.
+
+Live and canonical-local Chromium passed all three widths (1440/834/390),
+including generic rejection, support link/focus, valid synthetic retry and CSRF
+logout. Canary accounts and their sessions were removed. Protected QA evidence
+key `account.authentication.recovery-release-2026.12.12-2-live-qa.zip` reads back
+as 4,220,856 bytes, SHA-256 `e61d14bf269e534615b70ee762e5e512408e7b152cbbd83a46fd0a372961b87c`,
+under the existing QA parent with the five expected named grants. The support
+help increment is closed; automated reset and mail delivery were not tested.
+Stripe remains on HOLD. No other release was started.
 
 ## Recovery Help with Permission Preservation: RELEASE GO
 
