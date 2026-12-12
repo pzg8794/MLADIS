@@ -144,6 +144,64 @@ was left on healthy release 2026.12.11-3 with the six pre-existing local
 edits untouched. No deployment or production writes; the production
 layout finding stays FAIL and Stripe stays on HOLD.
 
+### Sign-In Layout: Independent Local Acceptance
+
+Decision: **LOCAL ACCEPT** for exact candidate
+`723a6b1653b979c76678acb1552ea21280ada8b8`, reviewed under GO
+`be023fb72697352b8b6e0effec12a882ec211c8b` on December 11, 2026
+(America/New_York). No material defect or corrective change found.
+
+Viber independently verified the candidate is one commit directly above
+`442c19fbe63a154e794ebf99807ef29a380a284e`, with only the two authorized
+CSS files changed. The 48 source lines compile to one 619-character
+insertion; the remainder of the generated stylesheet is unchanged.
+JavaScript, templates, auth logic, CSRF and provider controls retain their
+baseline bytes. The added selectors do not affect the signup template.
+The correction changes grid sizing and wrapping without overflow hiding,
+cropping or removing controls.
+
+Viber downloaded the protected archive, recomputed its exact byte count
+and SHA-256, and visually inspected all six candidate screenshots plus
+the prior tablet/mobile rejected states. Tablet clipping and the mobile
+header overlap are resolved; the complete generic alert and all sign-in
+controls remain readable. Both 1440 px before/after screenshots are
+byte-identical, separately for initial and rejected states.
+
+Independent inspection of the archived harness, JSON and logs confirms
+18 passing geometry states across the nine documented widths. Document
+and body widths equal each viewport; all recorded clipping and overlap
+lists are empty, and no uncaught browser errors are recorded. The full
+synthetic retry/logout path passes at 1440, 834 and 390 px; the six
+breakpoint cases correctly do not claim to repeat that path. The ten
+sign-in tests, Django check, migration-drift check and frontend build
+pass in the retained logs. Provider form destinations match before/after;
+the browser fixture blocks off-origin requests and does not follow
+provider authentication.
+
+Verification limits: this review inspected source, screenshots, archived
+harness/results and logs; it did not rerun the application or tests.
+The harness computes rectangles but retains width totals and
+clipping/overlap summaries, not raw rectangles; it does not explicitly
+reset or record horizontal scroll position. Fresh contexts, fitting
+document/body widths and the visual comparison provide sufficient
+evidence for this local acceptance. No repeat rehearsal is required.
+Worker-machine fixture cleanup, preserved owner edits and canonical
+runtime health remain worker-reported, not independently inspected here.
+
+Protected archive: [existing evidence](https://drive.google.com/file/d/1mhtRD7U0MKyMivT39p9IQ7ahST1lEsVX/view),
+8,901,181 bytes; SHA-256
+`d1b580385b7ef039789b8bcaaf413c02ff6c76e07544f36de4ce12d1a863457e`.
+The exact existing QA parent and five named-user grants were independently
+verified. The protected archive was not modified; this review's downloaded
+copy and extracted scratch were removed.
+
+Local implementation and candidate review are complete. The next normal
+SDLC step is the individual release preflight for this correction.
+This review performs and authorizes no deployment or production writes;
+the recorded production layout remains FAIL until delivery and live
+verification. Keep this correction separate from other pending changes.
+Stripe remains on HOLD.
+
 ## Environments and Evidence
 
 - **Production read-only:** fresh Chromium contexts against `mladis.com`;
