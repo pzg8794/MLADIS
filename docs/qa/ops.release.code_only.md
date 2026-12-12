@@ -1,6 +1,6 @@
 # ops.release.code_only
 
-## Current Delivery State — December 11, 2026
+## Current Delivery State — December 12, 2026
 
 Piter directed Viber to lead the existing incremental cycle: work, review,
 test, deploy, verify, then repeat. Historical stage-specific holds below do
@@ -11,8 +11,9 @@ not create a new approval requirement for a later accepted individual change.
   `442c19fbe63a154e794ebf99807ef29a380a284e`.
 - Completed single-change release: sign-in layout
   `723a6b1653b979c76678acb1552ea21280ada8b8`. See the verification below.
-- Exact template delivery support is implemented and tested in tooling
-  `a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88`; 30 release tests passed.
+- The accepted recovery-help template profile is implemented in tooling
+  `6ec70a88e976bf692a92344e210d4763fc2f6838`; 6 focused template tests
+  and 30 release regressions passed. Independent review accepted it below.
 - The established deployment owner completed preflight, private backup,
   individual release, live verification and local parity. Preserve the runtime
   lock, exact baseline check and recovery behavior; an actual failed gate
@@ -21,12 +22,111 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The sign-in layout release and local parity are complete. The next accepted
-application candidate is account recovery help `df5fb66`; the exact release
-profile has passed isolated rehearsal at `6ec70a8`. Independent tooling review
-and release GO are still pending. Stripe remains on HOLD.
+The sign-in layout release and local parity are complete. **RELEASE GO** is
+recorded below for account recovery help `df5fb66` with exact tooling `6ec70a8`.
+The next stage is execution by the established deployment owner, followed by
+live verification and canonical local parity. This review did not deploy it;
+Release 12.11-4 remains the last verified serving baseline. Stripe remains on HOLD.
 
-## Account Recovery Help: RELEASE HOLD and LOCAL TOOLING GO
+
+## Account Recovery Help: RELEASE GO
+
+December 12, 2026 (America/New_York). **RELEASE GO** for
+`account.authentication.recovery` at exact accepted application
+`df5fb661782c7b7b2fbe61b470eccdc72dde4901`, using exact tested tooling
+`6ec70a88e976bf692a92344e210d4763fc2f6838` and profile
+`login-recovery-df5fb66`. The serving baseline and rollback are
+`release/2026.12.11-4` /
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`.
+
+This supersedes the earlier hold for the missing exact template profile.
+Application acceptance at `7d6e2133f5d827258312aecd7729371707343773`
+stands. No material finding requires another local rehearsal.
+
+### Independent review and evidence
+
+Viber reviewed the exact controller, transaction-validator and template-test
+changes. A separate source reviewer independently accepted the same revision
+and recomputed all four base/target template/test hashes against Git.
+The planner selects the exact application pair; it still verifies the complete
+reviewed application, the two permitted runtime paths and modes, unchanged
+current CSS/JavaScript, and documentation-only release packaging. The general
+allowlist and runtime adapter are unchanged. Existing backup, single-executor
+lock, identity/journal, source verification, Systemd new-master and local
+worker-replacement controls remain intact.
+
+Viber downloaded and inspected the protected rehearsal archive:
+[existing evidence](https://drive.google.com/file/d/1W5AhEtxm5pfedxvOF9fX-lyKDWyRVibi/view).
+Its recomputed size is 3,416 bytes and SHA-256 is
+`dec5daf15cad987c302ddde6fc60794b776c638f1951a981203e853a74cb8415`.
+Its parent is the existing `ops.release.code_only` folder, and all five
+named-user roles match that folder; no broad grant is present.
+
+The retained logs show **6 focused template tests plus 30 release regressions,
+36 distinct tests passed**, with no failures or skips. Source and logs support
+real warmed Django/Gunicorn template activation and explicit rollback,
+preserved generic rejection, health-failure restoration, three interrupted
+forward stages, interrupted rollback recovery, payload-drift rejection and
+preservation of fixture database/configuration/media/static bytes.
+
+Review limits: the source, archive bytes, retained logs and Drive metadata
+were independently inspected; the macOS rehearsal and live runtime were not
+rerun here. The isolation record reports an external connection denied and
+loopback-only fixture traffic. Worker-host cleanup remains worker-attested.
+The accepted application screenshots and tests were not repeated.
+
+### Authorized continuous delivery sequence
+
+The established deployment owner may complete this single increment through
+the following phases. **No additional routine Viber GO is needed between
+successful phases.** Stop only for an actual failed check, unexpected drift or
+an out-of-scope change. Keep one deployment executor.
+
+1. **Preflight and package:** use the documented existing access lane and a
+   clean tooling checkout at full SHA `6ec70a88...`, not the later QA HEAD.
+   Verify exact serving baseline `8ed0bd5...`, source/static identity,
+   active services, health and absence of an unfinished transaction. Prepare
+   the next monotonic release tag and a manifest-only child of `df5fb66...`;
+   record the exact reviewed app, code-only mode, release identity and rollback
+   Release 12.11-4. Verify local/origin tag objects and peeled commits.
+2. **Verify a fresh private backup before activation:** use the existing
+   backup/receipt gate for the actual starting runtime. Verify identity,
+   freshness, archive checksum, media and SQLite integrity and protected modes.
+3. **Activate only recovery help:** use the supported VM entrypoint
+   `MLADIS_RELEASE_MODE=code-only bash deploy_mladis_vm.command forward`,
+   with `MLADIS_CODE_ONLY_TOOLING_SHA` pinned to the full accepted tooling SHA,
+   `MLADIS_CODE_ONLY_RELEASE_SHA` set to the exact prepared release commit,
+   `MLADIS_CODE_ONLY_AUTHORIZED=1`, the verified release/rollback tags and
+   existing private connection/receipt inputs. Runtime payload is only the
+   reviewed login template and sign-in contract test. Refresh the verified
+   Gunicorn worker generation through the existing adapter.
+4. **Verify live at 1440, 834 and 390 px:** check initial and rejected sign-in,
+   reachable/focused recovery help, readable configured support address and
+   matching mailto destination, no clipping, generic error/password clearing,
+   keyboard activation, scoped synthetic retry and CSRF logout. Inspect the
+   mailto without sending mail. Preserve OAuth controls without provider
+   authentication. Verify release identity, health and unchanged CSS/JS.
+   Remove scoped synthetic accounts/sessions after verification.
+5. **Canonical local parity and closeout:** use the existing supported local
+   code-only entrypoint for the same exact pair; preserve all six owner edits,
+   local data and normal local health. Record actual release/rollback IDs,
+   live/local results and sanitized screenshots in the existing feature ledger
+   and protected Drive evidence, verify readback/access, and clean task-created
+   fixtures. Close this increment before advancing the next application change.
+
+If activation or verification fails, use the same pinned `rollback` path;
+if a transaction is unfinished, use `recover` before another action, then
+verify the restored release. Do not substitute a standard deployment,
+migration, dependency installation, broad static collection or unrelated
+payload for this exact template release.
+
+This authorization covers support-help delivery only. Automated password
+reset, external mail delivery, provider tests and payment behavior are outside
+the increment. **Stripe remains on HOLD.** No production preflight, backup,
+tag publication, restart or deployment was performed by this review. Actual
+execution and worker acknowledgment remain to be reported.
+
+## Historical Account Recovery Help: RELEASE HOLD and LOCAL TOOLING GO
 
 December 11, 2026 (America/New_York). **RELEASE HOLD** for activating
 `account.authentication.recovery` with the current runner. Application
