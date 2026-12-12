@@ -89,16 +89,44 @@ does not report a fresh whole-site execution.
 | Guest reservations | Reservation reference/status/history/stay identity/contact/edit/cancel/recovery fixes shipped; synthetic edit/cancel checks passed. | Partial. Verify the current-release signed-in journey, ownership denial, retries and displayed/persisted state. |
 | Staff quotes, receipts and cancellation | Reviewed quote, acceptance, checkout and guest/staff reconciliation passed in isolation; receipt/cancellation/hold/tablet corrections are held candidates. | Next delivery work: review the existing migration-capable path for the smallest accepted checkout increment, then verify guest and staff views on the same release. |
 | Stripe and PayPal | Simulated authorization/retry/duplicate/hold-release checks; isolated signature and terminal-state corrections. | Real provider sandbox checkout/reconciliation unverified. Stripe delivery remains on HOLD. A real-money charge is not required for sandbox validation. |
-| Booking agent | Public sign-in entry shipped; payment guidance, reply provenance and test-learning corrections locally accepted. | Release accepted fixes in separate increments; verify current payment-free inquiry guidance, authentic provider reply and test-conversation exclusion at the appropriate authorized gate. |
+| Booking agent | Public sign-in entry shipped. The deterministic payment-guidance increment passed isolated API and Chromium checks at 1440/834/390. | Review exact `e84663c`; no deployment. Broader prompts, FAQ/context, reply provenance and authentic provider verification remain separate. |
 | Owner, staff and admin | Synthetic staff reservation search/selection/status checks; operations pages rendered. | Partial. Verify role permissions and actual property/calendar/payment/deposit/report actions; page rendering alone is not acceptance. |
 
-**Now:** the bounded recovery-help release has passed live and canonical local.
-**Viber:** independently reviews its closeout and keeps the feature ledger and
-this checkpoint current. **Business milestone:** prove the complete booking
+**Now:** recovery help is closed; the deterministic agent-guidance increment
+is locally verified and with Viber for exact-revision review.
+**Business milestone:** prove the complete booking
 and financial reconciliation journey in the approved provider sandbox once
 the relevant checkout delivery and provider test gates are satisfied.
 Stripe CLI Support is a deferred-path question and does not block ordinary
 MLADIS releases or the already completed infrastructure pilot.
+
+### Agent Payment Guidance: Deterministic Replies (Local Only)
+
+Feature `public.agent.payment_guidance`; app candidate
+`e84663cd057e38e6cfe0cbb9831913ea13e58cac` on `review/agent-payment-guidance`,
+from `4438f31ad361ef70b193bbb2ced890687f4ffba8`. Narrow scope per
+[LOCAL GO 7648921293](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293).
+Only two reply strings/steps and focused tests changed; signed-in access,
+quota, API shape, FAQ/guardrail, prompts and metadata were preserved.
+
+Six real Django HTTP checks reproduced the old $200 instruction and passed
+with corrected terms for no key, provider test-double exception, and empty
+provider text, each with and without a stay. Empty text still uses fallback
+copy with the existing `openai` metadata; provenance is not accepted here.
+20 AgentAPITests passed; Django check and migration drift clean. The existing
+UI displayed complete setup and exception replies at 1440/834/390 (six PASS,
+no clipping, overflow, or JS errors). Frontend source and generated assets
+match the base. The network-restricted fixtures recorded zero inquiries,
+payment holds, deposits, invoices, donations or captured mail.
+
+Protected evidence key:
+`public.agent.payment_guidance-e84663c-local-qa-2026-12-12.zip`,
+207912 bytes, SHA-256
+`5bc113fe98fed0187e0e9d62d4b703833889bb0223a4b7abf9fee8f60430571e`.
+Existing parent and five named-user grants verified. Includes sanitized
+baseline/candidate response evidence, browser screenshots and assertions,
+test summary, and fixture source. No production status changed, no
+genuine provider call occurred, and Stripe remains on HOLD.
 
 
 ### Historical sign-in feedback review: Release 12.11-3
