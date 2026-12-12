@@ -21,7 +21,91 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The separate sign-in layout defect remains open and was not deployed.
+The sign-in layout candidate is locally accepted and remains undeployed.
+See the exact release-compatibility decision below.
+
+## Sign-In Layout: Release Compatibility Decision
+
+December 11, 2026 (America/New_York). **RELEASE HOLD for activation of
+`723a6b1653b979c76678acb1552ea21280ada8b8`: exact CSS delivery profile
+is missing.** Local acceptance
+[`b88a611`](https://github.com/pzg8794/MLADIS/commit/b88a611000dc96082030feac97a868c546461f73)
+stands. No application rework or repeat of the accepted 18 layout checks
+and 10 sign-in tests is required for this tooling gap.
+
+Reviewed current tooling:
+`0b6638b0b1307c5e94c096b60e4ae2b2e62f38a4`.
+The planner selects frontend profiles by exact baseline/reviewed pairs.
+It has no profile for
+`442c19fbe63a154e794ebf99807ef29a380a284e` ->
+`723a6b1653b979c76678acb1552ea21280ada8b8`; its generic Python-only
+path therefore rejects `frontend/src/styles.css`.
+The existing `booking-css-5f858fd` profile pins the earlier CTA pair;
+`login-feedback-a72237e` permits the earlier template/test change with
+unchanged CSS. Neither is compatible with this release as currently defined.
+
+### Authorized next work: exact CSS tooling successor
+
+**LOCAL TOOLING GO** to add and verify one exact successor profile for this
+accepted candidate, preserving all existing profiles and runtime gates.
+Use the current release-tooling review branch and existing CSS fixture
+rehearsal. Keep the application candidate unchanged.
+
+- Bind the profile to baseline/rollback `release/2026.12.11-3`,
+  `442c19fbe63a154e794ebf99807ef29a380a284e`, and reviewed app
+  `723a6b1653b979c76678acb1552ea21280ada8b8`. Pin exact asset hashes
+  and file modes. Permit only the accepted CSS source/bundle input pair;
+  the VM application delta is the compiled CSS.
+- Reuse the documented collected-static CSS transaction: the known Django
+  image URL rewrite, expected CSS fingerprint, one manifest mapping,
+  unchanged JavaScript/image checks, journal, rollback and recovery.
+- Adding only a tuple to `FRONTEND_PROFILES` is insufficient. Existing
+  CSS-specific branches compare against `CSS_PROFILE` in transaction
+  validation, `frontend_key`, `collected_bundle`,
+  `Runtime.expect_bundle` and `Runtime.verify_static`. Explicitly include
+  the new exact CSS profile in all applicable existing CSS branches.
+  Do not create a generic arbitrary-CSS or JavaScript fallback.
+- Verify the exact new payload's Django-collected bytes, forward/rollback,
+  interrupted recovery and affected existing profile regressions with
+  disposable fixtures. No production, provider or credential access is
+  needed. Return the exact tested tooling revision and focused evidence
+  for independent release review. Do not widen the application test scope.
+- Update the existing `ops.release.code_only` Git/Drive evidence and
+  cross-reference `account.authentication.login_layout`. No new evidence
+  system or infrastructure is required.
+
+### Documented activation path after compatibility acceptance
+
+Use the existing **VM frontend CSS code-only lane**:
+
+```bash
+MLADIS_RELEASE_MODE=code-only bash deploy_mladis_vm.command forward
+```
+
+This command is the documented entrypoint, not an executable approval
+under current incompatible tooling. Activation requires the independently
+accepted successor tooling SHA, explicit code-only authorization, an exact
+release SHA, matching local/origin release and rollback tags, and a
+manifest naming the reviewed application above. A release manifest-only
+child may identify the deployed release while preserving every reviewed
+application byte.
+
+Rollback is `release/2026.12.11-3` / `442c19f...`.
+Recheck the serving baseline, source/assets, private backup receipt and
+transaction journal at activation. Use the same pinned path for
+`rollback`, or `recover` when a journal is pending. Do not use a
+standard deploy, bulk collectstatic, dependency installation or migrations
+to work around profile rejection.
+
+The local code-only adapter explicitly rejects frontend profiles. Preserve
+that guard. After the single production release is verified, follow the
+documented CSS local-parity procedure, retaining all six owner edits and
+the healthy canonical runtime.
+
+This review contacted only Git sources; no release tag, manifest,
+production preflight, backup, restart or deployment was performed.
+Stripe remains on HOLD. The concrete activation blocker is this exact
+profile compatibility gap.
 
 ## Historical Initial Rehearsal
 
