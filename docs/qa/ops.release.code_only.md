@@ -39,6 +39,19 @@ December 12, 2026 (America/New_York). **RELEASE GO** for
 `release/2026.12.11-4` /
 `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`.
 
+**Execution closed as ROLLED BACK.** The forward runner applied
+`release/2026.12.12-1` (`063497342cd0f04eaef65ad6477ad65ba0395d76`);
+the live login rendered the help target. Canonical local parity then failed
+closed on existing file modes: 59 owner-only files and one owner-only
+executable differed from archived modes, with no content differences.
+The verified production backup and a fresh target backup qualified for
+forward and explicit rollback respectively. Rollback restored Release
+12.11-4, all 210 verified VM paths, unchanged static and a clear journal.
+Local stayed on Release 12.11-4 with original permissions and owner edits.
+HTTP health and rollback behavior were verified; target viewport acceptance
+was not run. Do not retry without resolving the local gate through an approved
+path. See the existing feature assessment and protected rollback evidence.
+
 This supersedes the earlier hold for the missing exact template profile.
 Application acceptance at `7d6e2133f5d827258312aecd7729371707343773`
 stands. No material finding requires another local rehearsal.
