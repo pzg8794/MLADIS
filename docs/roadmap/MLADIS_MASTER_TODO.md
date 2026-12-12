@@ -29,7 +29,7 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
 | Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
-| Booking agent | Live signed-out entry verified. Broader provider provenance, synthetic learning exclusion and guidance corrections have prior isolated evidence. | **LOCAL GO: `public.agent.payment_guidance`, setup/fallback replies only**, from exact `4438f31`. Implementation and review pending; no live guidance/provider acceptance. | Correct only the two deterministic reply texts and focused tests under [Viber decision 7648921293](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293). Return the exact isolated candidate. Do not merge the larger held branch or mark the broader P1 closed. |
+| Booking agent | Live signed-out entry verified. Broader provider provenance, synthetic learning exclusion and guidance corrections have prior isolated evidence. | **`public.agent.payment_guidance`: setup/fallback locally verified at `e84663c`; independent review pending.** Provider prompts, FAQ/context, genuine provider usage and live guidance remain unverified by this increment. | Review only [the deterministic-reply candidate](https://github.com/pzg8794/MLADIS/commit/e84663cd057e38e6cfe0cbb9831913ea13e58cac) and protected QA evidence. Keep the broader P1 open; do not merge the larger held branch or deploy. |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
 | Release and parity | Release `2026.12.12-2` passed preflight, private backup verification, local-first activation, VM activation and live/local acceptance under `64d2222`. All 210 local source modes and six owner edits retained. | Migration-capable paid-workflow delivery remains separate. Prior `2026.12.12-1` remains rolled back. | Preserve `2026.12.12-2` and rollback `2026.12.11-4`. The next increment is local-only; no new release is authorized. |
 
@@ -42,28 +42,18 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate:** **LOCAL GO — `public.agent.payment_guidance`, deterministic
-setup/fallback replies only.** [Decision and exact acceptance checks](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293)
-answer request `7646604934`. Active object `agent`; exact base
-`4438f31ad361ef70b193bbb2ced890687f4ffba8`, focused candidate branch
-`review/agent-payment-guidance`. Allowed application changes are the text in
-`BookingAgentService._setup_reply` and `_fallback_reply` in
-`airbnb_agent/bookings/services.py`, plus focused `AgentAPITests` in
-`airbnb_agent/bookings/tests.py`. State that inquiry submission takes no payment
-or deposit and starts no checkout or confirmed reservation; later payment is
-separate under reviewed terms. Preserve existing routing, metadata, quota,
-auth/CSRF, prompts/FAQ, learning, settings, assets and release tooling.
-
-Reproduce the baseline error; verify no-key, fake exception and empty-reply
-fallback paths, with/without a selected stay, using real isolated Django.
-Retain rendered setup/fallback screenshots and assertions at 1440/834/390,
-run the existing agent API tests and Django checks, and prove no financial
-records or outgoing mail/provider calls. Use only disposable data/lake/mail
-and denied external networking. Preserve both serving environments, all six
-owner edits and modes. Return exact revision and existing feature-scoped
-Git/Drive evidence for review. No deployment, live mutation or provider calls.
-This bounded increment does not close all prompt/FAQ/provider guidance gaps.
-Stripe remains on HOLD.
+**Current gate: LOCAL VERIFIED, independent review pending.**
+`public.agent.payment_guidance` setup/fallback candidate
+`e84663cd057e38e6cfe0cbb9831913ea13e58cac` on `review/agent-payment-guidance`
+is based on `4438f31ad361ef70b193bbb2ced890687f4ffba8` under
+[LOCAL GO 7648921293](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293).
+Six real isolated Django cases reproduced and then corrected the $200
+instruction. All 20 agent tests and six Chromium checks (1440/834/390) passed.
+System check and migration drift check clean; frontend assets unchanged.
+No inquiry, financial record, mail or provider call was made. Existing live
+results and the wider guidance P1 remain unchanged. See the feature ledger
+and protected Drive binding for evidence. No deployment authorized or
+performed. Stripe remains on HOLD.
 
 **Previous increment: recovery help CLOSED.** Under
 [GO `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d),
