@@ -1371,6 +1371,61 @@ class AgentAPITests(TestCase):
         self.assertIn("3) Submit the request", response.reply)
         self.assertLessEqual(len(response.reply.split()), 90)
 
+    def test_deterministic_agent_replies_give_payment_free_inquiry_guidance(self):
+        self.client.force_login(self.user)
+        AgentFAQ.objects.update(is_active=False)
+        site_settings = SiteSettings.current()
+        site_settings.agent_question_limit = 6
+        site_settings.save(update_fields=["agent_question_limit", "updated_at"])
+        for mode, key in (("setup", ""), ("fallback", "sk-test"), ("empty", "sk-test")):
+            def respond(**_kwargs):
+                if mode == "fallback":
+                    raise RuntimeError("synthetic provider error")
+                return SimpleNamespace(output_text="", id="resp_empty_test")
+
+            fake_client = SimpleNamespace(responses=SimpleNamespace(create=respond))
+            with (
+                override_settings(OPENAI_API_KEY=key),
+                patch("bookings.services._build_openai_client", return_value=fake_client) as factory,
+            ):
+                for item in (None, self.item):
+                    with self.subTest(mode=mode, selected_stay=item is not None):
+                        response = self.client.post(
+                            reverse("bookings:agent-api"),
+                            data={"message": "Can I book this stay?", "item_id": item.pk if item else None},
+                            content_type="application/json",
+                        )
+                        self.assertEqual(response.status_code, 200)
+                        payload = response.json()
+                        reply = payload["reply"]
+                        self.assertTrue(reply.startswith("Next step\n"))
+                        subject = item.name if item else "your stay"
+                        self.assertRegex(reply, rf"\n1\) (Confirm|Choose) {subject}, dates, and guest count\.")
+                        self.assertIn("\n2) Add your contact details", reply)
+                        self.assertIn("\n3) Submit the request for availability and quote review.", reply)
+                        self.assertIn(
+                            "Submitting does not charge or authorize payment, collect a deposit, start checkout, "
+                            "or confirm a reservation.",
+                            reply,
+                        )
+                        self.assertIn(
+                            "Any later payment or deposit authorization is separate and follows the reviewed terms.",
+                            reply,
+                        )
+                        self.assertNotIn("$200", reply)
+                        self.assertNotIn("by email", reply)
+                        self.assertLessEqual(len(reply.split()), 90)
+                        conversation = AgentConversation.objects.get(pk=payload["conversation_id"])
+                        self.assertEqual(conversation.user, self.user)
+                        self.assertEqual(conversation.item, item)
+                        self.assertEqual(conversation.metadata["agent_mode"], "openai" if mode == "empty" else mode)
+                self.assertEqual(factory.call_count, 0 if mode == "setup" else 2)
+
+        self.assertEqual(AgentConversation.objects.count(), 6)
+        for model in (BookingInquiry, DamageDeposit, ReservationPaymentHold, Invoice, Donation):
+            self.assertFalse(model.objects.exists())
+        self.assertEqual(mail.outbox, [])
+
     def test_agent_reply_formatter_preserves_markdown_content_without_fragmenting_it(self):
         reply = BookingAgentService._format_reply(
             "You’re welcome! **Custom Booking Concierge** can help. 1) Share your dates. 2) Share your 10 guest count."

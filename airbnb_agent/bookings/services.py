@@ -1760,23 +1760,27 @@ class BookingAgentService:
         )
 
     def _setup_reply(self, item):
-        subject = item.name if item else "your booking"
+        subject = item.name if item else "your stay"
         return (
             "Next step\n"
-            "The live AI assistant is not configured in this local environment, but you can still start a reservation.\n"
-            f"1) Confirm {subject}, your arrival and departure dates, and guest count.\n"
-            "2) Add your name, email, phone, and any special request in the booking form.\n"
-            "3) Submit the request; the secure $200 damage-deposit authorization step appears next."
+            "The live assistant isn't configured.\n"
+            f"1) Confirm {subject}, dates, and guest count.\n"
+            "2) Add your contact details.\n"
+            "3) Submit the request for availability and quote review.\n"
+            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
+            "Any later payment or deposit authorization is separate and follows the reviewed terms."
         )
 
     def _fallback_reply(self, item):
-        subject = item.name if item else "MLADIS bookings"
+        subject = item.name if item else "your stay"
         return (
             "Next step\n"
-            "The live AI assistant is temporarily unavailable, but the reservation form is working.\n"
+            "The live assistant is temporarily unavailable.\n"
             f"1) Choose {subject}, dates, and guest count.\n"
-            "2) Add your contact details and special questions.\n"
-            "3) Submit the request and complete the refundable $200 authorization hold; MLADIS confirms availability by email."
+            "2) Add your contact details.\n"
+            "3) Submit the request for availability and quote review.\n"
+            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
+            "Any later payment or deposit authorization is separate and follows the reviewed terms."
         )
 
     def _openai_reply(self, request, item):
