@@ -6,11 +6,11 @@ Piter directed Viber to lead the existing incremental cycle: work, review,
 test, deploy, verify, then repeat. Historical stage-specific holds below do
 not create a new approval requirement for a later accepted individual change.
 
-- Verified stable baseline: `release/2026.12.11-3`,
-  `442c19fbe63a154e794ebf99807ef29a380a284e`. Rollback: `release/2026.12.11-2`,
-  `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
-- Completed single-change release: sign-in feedback
-  `a72237eb45ef6147204e76344b10c9276e7050f7`. See the activation below.
+- Verified stable baseline: `release/2026.12.11-4`,
+  `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`. Rollback: `release/2026.12.11-3`,
+  `442c19fbe63a154e794ebf99807ef29a380a284e`.
+- Completed single-change release: sign-in layout
+  `723a6b1653b979c76678acb1552ea21280ada8b8`. See the verification below.
 - Exact template delivery support is implemented and tested in tooling
   `a7f16ff0e62d44500551c2d6e8d7e3cf5b6e2a88`; 30 release tests passed.
 - The established deployment owner completed preflight, private backup,
@@ -21,8 +21,38 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The sign-in layout candidate and its exact CSS delivery tooling are accepted.
-RELEASE GO is recorded below; live activation is not claimed by this review.
+The exact sign-in CSS release and local parity have been verified. Stripe
+remains on HOLD. No next feature was started.
+
+## Sign-In Layout: Verified Activation
+
+Owner authorization and Viber GO `7db6e3fa1e236130d18143b32d23e9f85c1fcd51`
+cleared exact candidate `723a6b1` with tooling `0090656`. Release tag
+`release/2026.12.11-4` (annotated object `73074e5b9872fa0aedec14ad886a69e4335214e2`) peels to
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`, a manifest-only child of the accepted app. The runner
+verified all 210 application paths; compiled CSS was the only VM payload
+change. No migration, collectstatic, provisioning or Stripe action.
+
+Read-only preflight matched Release 12.11-3, the collected manifest and
+assets, active services, and no pending transaction. Fresh rollback
+backup captured at `20261212T033856Z` (10664489 bytes) passed identity,
+freshness, hash, media, SQLite quick_check and mode 0600 archive/receipt
+verification. The backup and receipt remain private on the VM.
+
+Activation completed at `2026-12-12T03:39:23Z`. Loopback and public HTTP
+verified `app.170bb6d94fc2.css` and unchanged JS/image bytes; reverting
+the single manifest mapping reproduced the exact prior manifest. The rollback
+CSS remains available, services are active, and the journal is clear.
+
+Live sign-in passed initial/rejected geometry, keyboard focus and Enter,
+generic error, valid synthetic retry and CSRF-backed logout at 1440, 834,
+and 390 px. Canonical local serves the same release and layout with all six
+owner edits preserved and no restart. The scoped synthetic user and sessions
+were cleaned up.
+
+Protected QA: `account.authentication.login_layout-release-2026.12.11-4-live-qa.zip` (8239927 bytes),
+SHA-256 `16ed1dc9e4d3a4e3ed8e2e6959b9a9457052384752bbb89a781b6a44698ffffa`. Existing parent and five named-user grants
+matched on readback.
 
 ## Sign-In Layout: RELEASE GO
 
