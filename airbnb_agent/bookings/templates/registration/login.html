@@ -11,6 +11,7 @@
   </head>
   <body>
     <main class="modern-auth-page modern-auth-page--login">
+      {% with support_email=site_settings.contact_email|default:'support@mladis.com' %}
       <header class="modern-auth-login-header" aria-label="MLADIS account access">
         <a class="modern-auth-login-brand" href="/">
           {% if site_settings.logo_display_url %}
@@ -25,7 +26,7 @@
           <span><i aria-hidden="true">R</i><strong>Role-based controls</strong><small>Staff tools require permission</small></span>
           <span><i aria-hidden="true">D</i><strong>Durable records</strong><small>Reservation-linked activity</small></span>
         </div>
-        <a class="modern-auth-help" href="mailto:{{ site_settings.contact_email|default:'support@mladis.com' }}"><i aria-hidden="true">H</i><span><strong>Need help?</strong><small>Contact support</small></span></a>
+        <a class="modern-auth-help" href="mailto:{{ support_email }}"><i aria-hidden="true">H</i><span><strong>Need help?</strong><small>Contact support</small></span></a>
       </header>
 
       <section class="modern-auth-hero modern-auth-login-hero">
@@ -88,12 +89,18 @@
           <button type="submit">{% trans "Log in" %}<span aria-hidden="true">&rarr;</span></button>
         </form>
         <a class="modern-auth-link" href="{% url 'bookings:signup' %}"><span aria-hidden="true">U</span>{% trans "Create a new account" %}</a>
+        <section id="password-help" class="modern-auth-note" aria-labelledby="password-help-heading" tabindex="-1">
+          <h3 id="password-help-heading">{% trans "Account access help" %}</h3>
+          <p>{% trans "If you forgot your password or cannot sign in, email support for help accessing your account." %}</p>
+          <a href="mailto:{{ support_email }}"><u>{{ support_email }}</u></a>
+        </section>
         <footer class="modern-auth-security">
           <i aria-hidden="true">L</i>
           <span><strong>Protected account session</strong><small>Credentials are handled by the authenticated application session.</small></span>
           <b aria-hidden="true">S</b>
         </footer>
       </section>
+      {% endwith %}
     </main>
   </body>
 </html>

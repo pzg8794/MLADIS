@@ -6,10 +6,12 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
+from django.core import mail
 from django.shortcuts import redirect
 from django.test import TestCase, override_settings
 from django.urls import include, path, reverse
 
+from .models import SiteSettings
 from .social_auth import sync_social_apps_from_env
 
 
@@ -148,6 +150,39 @@ class SignInContractTests(TestCase):
         response = self.client.post(url, {"username": "fixture-guest", "password": "Fixture-Login-492!"})
         self.assertRedirects(response, "/accounts/", fetch_redirect_response=False)
         self.assertIn("_auth_user_id", self.client.session)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_login_recovery_help_uses_support_contact_without_sending_mail(self):
+        site = SiteSettings.current()
+        url = reverse("bookings:login") + "?next=/accounts/"
+        mail.get_connection()
+
+        for configured, expected in (
+            ("account-help@example.test", "account-help@example.test"),
+            ("", "support@mladis.com"),
+        ):
+            site.contact_email = configured
+            site.save(update_fields=["contact_email"])
+            for state in ("initial", "rejected"):
+                with self.subTest(configured=bool(configured), state=state):
+                    if state == "initial":
+                        response = self.client.get(url)
+                    else:
+                        response = self.client.post(
+                            url, {"username": "fixture-recovery", "password": "Incorrect-Fixture-Recovery!"}
+                        )
+                        self.assertContains(response, 'role="alert"', count=1)
+                        self.assertNotContains(response, "Incorrect-Fixture-Recovery!")
+
+                    self.assertContains(response, '<a href="#password-help">Forgot password?</a>', count=1, html=True)
+                    self.assertContains(response, 'id="password-help"', count=1)
+                    self.assertContains(response, 'aria-labelledby="password-help-heading" tabindex="-1"', count=1)
+                    self.assertContains(response, '<h3 id="password-help-heading">Account access help</h3>', count=1, html=True)
+                    self.assertContains(response, "email support for help accessing your account.", count=1)
+                    self.assertContains(response, f'href="mailto:{expected}"', count=2)
+                    self.assertContains(response, f'<a href="mailto:{expected}"><u>{expected}</u></a>', count=1, html=True)
+                    self.assertNotIn("_auth_user_id", self.client.session)
+                    self.assertEqual(len(mail.outbox), 0)
 
     def test_google_oauth_keeps_local_callback_and_provider_account_picker(self):
         query = self._oauth_redirect_query("google_login")

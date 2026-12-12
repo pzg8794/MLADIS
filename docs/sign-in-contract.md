@@ -122,6 +122,9 @@ The tests assert:
 
 - Login page uses direct local POST forms for Google and GitHub.
 - Login page sends Facebook through the HTTPS origin bridge.
+- The recovery-help target is present before and after a rejected sign-in;
+  its visible email and mail link use the configured support contact or the
+  existing fallback.
 - Microsoft stays hidden while unconfigured.
 - Google OAuth uses the local callback and `prompt=select_account`.
 - GitHub OAuth uses the local callback and `prompt=select_account`.
@@ -129,6 +132,16 @@ The tests assert:
 - Production diagnostics use `https://mladis.com` callbacks.
 - `/ops/oauth/` renders the staff OAuth diagnostics page with exact callbacks.
 - The local launcher keeps the safer startup defaults and remains shell-valid.
+
+## Account Access Help
+
+On the sign-in page, **Forgot password?** moves focus to the **Account access
+help** section. It shows the configured support email address
+(`site_settings.contact_email`, falling back to `support@mladis.com`) and a
+matching email link. Opening the section does not submit the sign-in form,
+send mail, or start a password reset. The email link contains no sign-in
+form values. This verifies the support-help path only, not email delivery,
+automated password reset, or completion of account recovery.
 
 ## Launcher Contract
 
