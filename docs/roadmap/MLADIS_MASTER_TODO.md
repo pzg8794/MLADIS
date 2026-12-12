@@ -29,9 +29,9 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
 | Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
-| Booking agent | Live signed-out entry verified. Provider reply provenance, synthetic learning exclusion and payment-free inquiry guidance accepted locally. | Held agent candidate; no current provider-backed reply or current guidance/learning live pass. | Release the reviewed agent changes separately; verify real reply vs. fallback, payment-free guidance and test conversation exclusion with approved test controls. |
+| Booking agent | Live signed-out entry verified. Broader provider provenance, synthetic learning exclusion and guidance corrections have prior isolated evidence. | **LOCAL GO: `public.agent.payment_guidance`, setup/fallback replies only**, from exact `4438f31`. Implementation and review pending; no live guidance/provider acceptance. | Correct only the two deterministic reply texts and focused tests under [Viber decision 7648921293](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293). Return the exact isolated candidate. Do not merge the larger held branch or mark the broader P1 closed. |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
-| Release and parity | Release `2026.12.12-2` passed preflight, private backup verification, local-first activation, VM activation and live/local acceptance under `64d2222`. All 210 local source modes and six owner edits retained. | Migration-capable paid-workflow delivery remains separate. Prior `2026.12.12-1` remains rolled back. | Use verified `2026.12.12-2` as baseline and `2026.12.11-4` as rollback. Stop after this increment. |
+| Release and parity | Release `2026.12.12-2` passed preflight, private backup verification, local-first activation, VM activation and live/local acceptance under `64d2222`. All 210 local source modes and six owner edits retained. | Migration-capable paid-workflow delivery remains separate. Prior `2026.12.12-1` remains rolled back. | Preserve `2026.12.12-2` and rollback `2026.12.11-4`. The next increment is local-only; no new release is authorized. |
 
 **Record every cycle before starting another.** Select one row and its existing
 feature ID. Record the scope, exact candidate, dependencies, local evidence,
@@ -42,13 +42,36 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate:** **RECOVERY HELP CLOSED; no next release started.** Under
+**Current gate:** **LOCAL GO — `public.agent.payment_guidance`, deterministic
+setup/fallback replies only.** [Decision and exact acceptance checks](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293)
+answer request `7646604934`. Active object `agent`; exact base
+`4438f31ad361ef70b193bbb2ced890687f4ffba8`, focused candidate branch
+`review/agent-payment-guidance`. Allowed application changes are the text in
+`BookingAgentService._setup_reply` and `_fallback_reply` in
+`airbnb_agent/bookings/services.py`, plus focused `AgentAPITests` in
+`airbnb_agent/bookings/tests.py`. State that inquiry submission takes no payment
+or deposit and starts no checkout or confirmed reservation; later payment is
+separate under reviewed terms. Preserve existing routing, metadata, quota,
+auth/CSRF, prompts/FAQ, learning, settings, assets and release tooling.
+
+Reproduce the baseline error; verify no-key, fake exception and empty-reply
+fallback paths, with/without a selected stay, using real isolated Django.
+Retain rendered setup/fallback screenshots and assertions at 1440/834/390,
+run the existing agent API tests and Django checks, and prove no financial
+records or outgoing mail/provider calls. Use only disposable data/lake/mail
+and denied external networking. Preserve both serving environments, all six
+owner edits and modes. Return exact revision and existing feature-scoped
+Git/Drive evidence for review. No deployment, live mutation or provider calls.
+This bounded increment does not close all prompt/FAQ/provider guidance gaps.
+Stripe remains on HOLD.
+
+**Previous increment: recovery help CLOSED.** Under
 [GO `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d),
 recovery app `df5fb66` and tooling `64d2222` shipped as metadata-only successor
 `release/2026.12.12-2`; rollback is `release/2026.12.11-4`. Both environments
 passed the real 1440/834/390 support-help, rejected sign-in, valid synthetic
 retry and CSRF logout checks. Protected QA evidence and the original rolled-back
-record are retained. Stripe remains on HOLD. See the
+record are retained. See the
 [release tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#recovery-help-release-closeout).
 Full operational acceptance still requires the reviewed quote to paid-stay
 and cancellation journey, matching staff/financial state, and the role checks
