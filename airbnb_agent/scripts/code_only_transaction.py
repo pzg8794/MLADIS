@@ -82,7 +82,7 @@ LOGIN_PROFILES = {
     RECOVERY_PROFILE: (RECOVERY_BASE, RECOVERY_REVIEWED, RECOVERY_FACTS, LOGIN_CSS_DIGESTS["target"]),
 }
 
-# Only this app pair and the exact archived source snapshots qualify.
+# Each reviewed app pair pins the complete archived sources and their modes.
 AGENT_GUIDANCE_PROFILE = "agent-guidance-e84663c"
 AGENT_GUIDANCE_BASE_TAG = "release/2026.12.12-2"
 AGENT_GUIDANCE_BASE = "4438f31ad361ef70b193bbb2ced890687f4ffba8"
@@ -92,7 +92,24 @@ AGENT_GUIDANCE_SNAPSHOTS = {
     "base": "a9d9c7f3da90d555be20fd69052a35052d58a8b755b5304fd4f7b54589894b60",
     "target": "75c76832188ff3282af23304a3c9e3171130261bfd47feaaa1b888a993a7834c",
 }
-MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, AGENT_GUIDANCE_PROFILE})
+AGENT_PROMPT_PROFILE = "agent-prompt-3853304"
+AGENT_PROMPT_BASE_TAG = "release/2026.12.12-3"
+AGENT_PROMPT_BASE = "cb1b89edb48a25a9213c45cd818cd1e5ad619a4d"
+AGENT_PROMPT_REVIEWED = "38533041309454dc71e744d3682032f4727e8140"
+AGENT_PROMPT_SNAPSHOTS = {
+    "base": AGENT_GUIDANCE_SNAPSHOTS["target"],
+    "target": "13cd8aba1b29a0edaa1fc6d85c627517dedbbea1909adb2cce62f231eb1449ec",
+}
+AGENT_GUIDANCE_PROFILES = {
+    AGENT_GUIDANCE_PROFILE: (
+        AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_REVIEWED, AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_SNAPSHOTS,
+    ),
+    AGENT_PROMPT_PROFILE: (
+        AGENT_PROMPT_BASE, AGENT_PROMPT_REVIEWED, AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_SNAPSHOTS,
+    ),
+}
+AGENT_GUIDANCE_REVIEWED_COMMITS = frozenset(spec[1] for spec in AGENT_GUIDANCE_PROFILES.values())
+MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, *AGENT_GUIDANCE_PROFILES})
 
 
 class ReleaseError(RuntimeError):
@@ -195,13 +212,12 @@ def validate_login_profile(plan):
 
 
 def validate_agent_guidance_profile(plan):
-    if (plan.get("profile") != AGENT_GUIDANCE_PROFILE
-            or (plan["base_sha"], plan["reviewed_sha"], plan["base_tag"]) != (
-                AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_REVIEWED, AGENT_GUIDANCE_BASE_TAG,
-            )
+    spec = AGENT_GUIDANCE_PROFILES.get(plan.get("profile"))
+    if (spec is None
+            or (plan["base_sha"], plan.get("reviewed_sha"), plan["base_tag"]) != spec[:3]
             or set(plan["delta"]) != AGENT_GUIDANCE_PATHS
             or any(digest(json_bytes(plan[side])) != expected
-                   for side, expected in AGENT_GUIDANCE_SNAPSHOTS.items())):
+                   for side, expected in spec[3].items())):
         raise ReleaseError("agent guidance release requires the exact reviewed Python files and rollback")
 
 
@@ -222,7 +238,7 @@ class Transaction:
             raise ReleaseError("invalid release delta")
         profile = plan.get("profile")
         self.frontend = profile in FRONTEND_PROFILES
-        if profile == AGENT_GUIDANCE_PROFILE or plan.get("reviewed_sha") == AGENT_GUIDANCE_REVIEWED:
+        if profile in AGENT_GUIDANCE_PROFILES or plan.get("reviewed_sha") in AGENT_GUIDANCE_REVIEWED_COMMITS:
             validate_agent_guidance_profile(plan)
         elif self.frontend:
             base, reviewed, _, bundle, digests = FRONTEND_PROFILES[profile]

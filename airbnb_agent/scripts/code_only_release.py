@@ -14,8 +14,7 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
-    AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_PATHS,
-    AGENT_GUIDANCE_PROFILE, AGENT_GUIDANCE_REVIEWED,
+    AGENT_GUIDANCE_PATHS, AGENT_GUIDANCE_PROFILES,
     FRONTEND_PROFILES, LOGIN_PROFILES,
     ReleaseError, changeable, digest, encoded, validate_agent_guidance_profile, validate_login_profile,
 )
@@ -98,12 +97,12 @@ def build_plan(root, base_tag, target_tag):
     changes = inputs(base, target)
     frontend = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     login = next((name for name, spec in LOGIN_PROFILES.items() if spec[:2] == (base, reviewed)), None)
-    agent = reviewed == AGENT_GUIDANCE_REVIEWED
-    profile = AGENT_GUIDANCE_PROFILE if agent else login or frontend
+    agent = next((name for name, spec in AGENT_GUIDANCE_PROFILES.items() if spec[1] == reviewed), None)
+    profile = agent or login or frontend
     if agent:
+        expected_base, _, expected_tag, _ = AGENT_GUIDANCE_PROFILES[agent]
         agent_paths = sorted("airbnb_agent/" + name for name in AGENT_GUIDANCE_PATHS)
-        if (base != AGENT_GUIDANCE_BASE or base_tag != AGENT_GUIDANCE_BASE_TAG
-                or changes != agent_paths):
+        if (base, base_tag) != (expected_base, expected_tag) or changes != agent_paths:
             raise ReleaseError("agent guidance release is not the exact reviewed change and rollback")
     elif login:
         login_paths = sorted("airbnb_agent/" + name for name in LOGIN_PROFILES[login][2]["base"])

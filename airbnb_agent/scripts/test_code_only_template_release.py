@@ -23,7 +23,8 @@ import code_only_release as controller
 import code_only_transaction as transaction
 from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd
 from code_only_transaction import (
-    AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_PROFILE, AGENT_GUIDANCE_REVIEWED,
+    AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_PROFILE,
+    AGENT_GUIDANCE_PROFILES, AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_PROFILE,
     FRONTEND_CSS, FRONTEND_JS, LOGIN_PROFILE, LOGIN_PROFILES, LOGIN_TEMPLATE, LOGIN_TEST,
     RECOVERY_PROFILE,
     ReleaseError, Transaction, encoded, file_state, json_bytes,
@@ -45,7 +46,7 @@ GUIDANCE_SOURCE = "bookings/services.py"
 GUIDANCE_TEST = "bookings/tests.py"
 
 
-def agent_wsgi():
+def agent_wsgi(prompts=False):
     from config.wsgi import application
     from bookings.services import BookingAgentService
 
@@ -53,7 +54,11 @@ def agent_wsgi():
         if environ["PATH_INFO"] != "/fixture-agent-replies":
             return application(environ, start_response)
         agent = BookingAgentService(api_key="")
-        body = json_bytes([agent._setup_reply(None), agent._fallback_reply(None)])
+        text = (
+            [agent._instructions(), agent._booking_workflow_context(), agent._response_template_context()]
+            if prompts else [agent._setup_reply(None), agent._fallback_reply(None)]
+        )
+        body = json_bytes(text)
         start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
         return [body]
 
@@ -97,7 +102,7 @@ def worker(app, master, action, receipt, fault, lane):
     try:
         runtime_type = LocalTemplateRuntime if lane == "local" else TemplateRuntime
         runtime = runtime_type(app, int(master), receipt, fault)
-        runtime.observed_path = GUIDANCE_SOURCE if plan["profile"] == AGENT_GUIDANCE_PROFILE else LOGIN_TEMPLATE
+        runtime.observed_path = GUIDANCE_SOURCE if plan["profile"] in AGENT_GUIDANCE_PROFILES else LOGIN_TEMPLATE
         runtime.candidate_fact = plan["target"][runtime.observed_path]
         Transaction(app, plan, runtime).run(action)
     except ReleaseError as exc:
@@ -365,6 +370,18 @@ class TemplateRehearsal(unittest.TestCase):
                 self.work("forward", receipt, fault, code=-signal.SIGKILL)
                 self.assertTrue(tx.journal.exists())
                 self.assertIn("unfinished release", self.work("forward", receipt, code=1).stderr)
+                if self.profile == AGENT_PROMPT_PROFILE and fault == "kill-after-identity":
+                    record = json.loads(tx.journal.read_bytes())
+                    advanced = identity.read_bytes()
+                    self.assertEqual(json.loads(advanced)["commit_sha"], self.plan["target_sha"])
+                    tx.journal.write_bytes(json_bytes({**record, "plan_sha256": "0" * 64}))
+                    self.assertIn("exact original release plan", self.work("recover", code=1).stderr)
+                    self.assertEqual(identity.read_bytes(), advanced)
+                    tx.journal.write_bytes(json_bytes(record))
+                    identity.write_bytes(json_bytes({"release": self.base_tag, "commit_sha": "0" * 40}))
+                    self.assertIn("identity does not match", self.work("recover", code=1).stderr)
+                    self.assertTrue(tx.journal.exists())
+                    identity.write_bytes(advanced)
                 if self.lane == "local" and fault == "kill-after-identity":
                     record = json.loads(tx.journal.read_bytes())
                     self.assertEqual(record["local_modes"], starting_modes)
@@ -510,7 +527,7 @@ class AgentGuidanceRehearsal(TemplateRehearsal):
     wsgi = "test_code_only_template_release:agent_wsgi()"
 
     def revisions(self):
-        return AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_REVIEWED
+        return AGENT_GUIDANCE_PROFILES[self.profile][:2]
 
     def setUp(self):
         super().setUp()
@@ -574,6 +591,32 @@ class LocalAgentGuidanceRehearsal(AgentGuidanceRehearsal):
         identity.chmod(0o600)
         with self.assertRaisesRegex(ReleaseError, "identity does not match"):
             tx.read_identity()
+
+
+class AgentPromptRehearsal(AgentGuidanceRehearsal):
+    profile = AGENT_PROMPT_PROFILE
+    base_tag = AGENT_PROMPT_BASE_TAG
+    wsgi = "test_code_only_template_release:agent_wsgi(True)"
+
+    def assert_served(self, side):
+        opener = build_opener(ProxyHandler({}))
+        with opener.open(HEALTH.removesuffix("/healthz") + "/fixture-agent-replies", timeout=5) as response:
+            prompts = json.load(response)
+        self.assertEqual(len(prompts), 3)
+        for prompt, old_text in zip(prompts, (
+            "the secure deposit-hold step appears", "Make secure deposit hold", "refundable $200 USD",
+        ), strict=True):
+            self.assertEqual(old_text in prompt, side == "base")
+            self.assertEqual("does not charge or authorize payment" in prompt, side == "target")
+            self.assertEqual("follows reviewed terms" in prompt, side == "target")
+
+    def test_prior_agent_profile_cannot_substitute_for_the_exact_prompt_profile(self):
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed Python files and rollback"):
+            Transaction(self.app, {**self.plan, "profile": AGENT_GUIDANCE_PROFILE}, None)
+
+
+class LocalAgentPromptRehearsal(AgentPromptRehearsal, LocalAgentGuidanceRehearsal):
+    pass
 
 
 if __name__ == "__main__":
