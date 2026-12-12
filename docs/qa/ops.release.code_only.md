@@ -37,6 +37,47 @@ binds that same master to its evidence. Do not create a second backlog.
 
 
 
+## Agent Payment Guidance: Exact Local Tooling Rehearsal
+
+Feature `public.agent.payment_guidance`, release tooling `ops.release.code_only`.
+[LOCAL TOOLING GO 7660912729](https://github.com/pzg8794/Viber/issues/3#issuecomment-7660912729).
+The unchanged app is `e84663cd057e38e6cfe0cbb9831913ea13e58cac`;
+the exact starting and rollback release is `release/2026.12.12-2` at
+`4438f31ad361ef70b193bbb2ced890687f4ffba8`.
+
+Tooling `3dc2ceb577ee5f0de841fffcf882472ea8bf156f`, based on `c37c10b`, adds
+`agent-guidance-e84663c`. It pins the 210 archived source bytes/modes on each
+side, including unchanged assets. Only `bookings/services.py` and
+`bookings/tests.py` can change. The existing verified local adapter captures
+and preserves owned 0600/0700 restrictions under lock; strict VM, generic
+Python and all previously supported profiles retain their existing policy.
+Contents, owner/type/link safety, index, identity, backup and journal guards
+remain in the existing transaction.
+
+Disposable Git/SQLite/Gunicorn rehearsals used a loopback-only diagnostic
+response from the real deterministic methods. Forward, rollback, failed-health
+restoration and fresh-process recovery passed in local and strict VM-style
+fixtures, with no database, static, media, fixture owner edit or existing mode
+drift. The fixtures do not establish live launcher or systemd provenance.
+The initial combined regression run found and corrected a generic-plan
+compatibility issue (`reviewed_sha` may be absent). A pre-existing Bash
+here-document sandbox restriction passed on network-denied backend rerun,
+with the backup implementation unchanged. Final results: 11 focused and 42
+existing cases passed across two suites; no skips. The fixture unittest
+reported OK before its parent wrapper returned 127 after a mid-run wrapper
+edit; both wrapper paths were then rechecked. Logs preserve that distinction.
+
+Protected evidence key:
+`ops.release.code_only-e84663c-3dc2ceb-local-modes-2026-12-12.zip`,
+8817 bytes, SHA-256
+`3f215eb553cd2815af0d789c419eddb04ef5fb05e7a19d86cd471eff663f5795`. Existing protected tooling parent and the same five named
+roles verified.
+
+**RELEASE HOLD** under [decision 7660845717](https://github.com/pzg8794/Viber/issues/3#issuecomment-7660845717).
+This rehearsal did not contact either serving environment, prepare a real
+release tag, call a provider or deploy. Do not run live agent POSTs. Stripe
+remains on HOLD.
+
 ## Recovery Help Release Closeout
 
 December 12, 2026 (America/New_York). **LIVE AND CANONICAL LOCAL PASS** under
