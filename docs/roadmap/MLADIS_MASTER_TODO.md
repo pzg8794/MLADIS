@@ -9,9 +9,9 @@ Sensitive values and official private records must stay in the private Google Dr
 ## Website Operational Completion
 
 Website scope reviewed: 2026-12-12 (America/New_York). **Overall: not fully
-operational end to end.** The public site is serving. The last independently
-verified live/local baseline is [Release 2026.12.11-4](https://github.com/pzg8794/MLADIS/tree/release/2026.12.11-4)
-(`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`).
+operational end to end.** The public site is serving. The verified live/local
+baseline is [Release 2026.12.12-2](https://github.com/pzg8794/MLADIS/tree/release/2026.12.12-2)
+(`4438f31ad361ef70b193bbb2ced890687f4ffba8`).
 
 **Start here for completion.** Viber and workers use this table to select and
 close bounded work, the [feature verification ledger](https://github.com/pzg8794/MLADIS/blob/review/website-operational-assessment/docs/qa/feature-verification-ledger.csv)
@@ -25,13 +25,13 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | --- | --- | --- | --- |
 | Public website | Live homepage, featured stay, house rules, terms, privacy, and G-101/G-102/combined pages verified. Booking CTA contrast and focus correction shipped. | Search and full accessibility coverage incomplete. | Verify search results and empty states; check keyboard/assistive tech, Safari/Firefox, and critical layouts beyond the existing Chromium smoke. |
 | Availability, pricing, and inquiries | Live date/guest-fit checks passed. Sandbox confirmed collision handling and payment-free inquiry creation with validation, retry, deduplication, and reservation reference. | Current site requests a quote rather than giving an automatic all-in total. Real current production inquiry and notification delivery not verified. | Run one approved safe inquiry canary. Reconcile guest receipt, staff record, inventory and notification without taking payment. Verify disclosed fees, deposit and terms against a reviewed quote. |
-| Sign-in and account recovery | Sign-out, invalid-credential feedback and desktop/tablet/mobile sign-in layout shipped. Sandbox signup, login and ownership passed. Recovery-help app `df5fb66` remains accepted. | **RELEASE GO** with accepted permission-preserving tooling `64d2222`; successor `2026.12.12-2` authorized, execution/live acceptance pending. Prior `-1` remains rolled back. Automated reset and email delivery unverified. | Complete the exact single-change sequence under [GO d4147d0](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d): both-environment preflight/backups, canonical local first, VM activation, live 1440/834/390 and local parity, then closeout. |
+| Sign-in and account recovery | Sign-out, invalid-credential feedback and responsive sign-in shipped. Support-help `account.authentication.recovery` deployed and passed on production and canonical local at 1440/834/390, including synthetic retry and CSRF logout. | Support help is closed. Automated password reset and email delivery are not verified by this release. | Keep automated recovery and mail verification separate from the shipped support link. |
 | Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
 | Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
 | Booking agent | Live signed-out entry verified. Provider reply provenance, synthetic learning exclusion and payment-free inquiry guidance accepted locally. | Held agent candidate; no current provider-backed reply or current guidance/learning live pass. | Release the reviewed agent changes separately; verify real reply vs. fallback, payment-free guidance and test conversation exclusion with approved test controls. |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
-| Release and parity | Code-only path used for prior fixes. Restored baseline is Release 12.11-4. Independent review accepted `64d2222`; protected archive and 5 focused + 36 regression passes verified. | Successor release authorized; preparation, runtime execution and live closeout pending. Migration-capable paid-workflow delivery remains separate. | Create new metadata-only `release/2026.12.12-2` over app `df5fb66`; preserve rolled-back `-1`. Pin tooling `64d2222`, rollback 12.11-4 and both fresh backups; retain permissions and all six owner edits. |
+| Release and parity | Release `2026.12.12-2` passed preflight, private backup verification, local-first activation, VM activation and live/local acceptance under `64d2222`. All 210 local source modes and six owner edits retained. | Migration-capable paid-workflow delivery remains separate. Prior `2026.12.12-1` remains rolled back. | Use verified `2026.12.12-2` as baseline and `2026.12.11-4` as rollback. Stop after this increment. |
 
 **Record every cycle before starting another.** Select one row and its existing
 feature ID. Record the scope, exact candidate, dependencies, local evidence,
@@ -42,18 +42,14 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate:** **RELEASE GO — exact recovery app `df5fb66` with tooling
-`64d2222`.** [Decision `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d)
-authorizes a new metadata-only `release/2026.12.12-2` successor, rollback
-Release 12.11-4. Preserve `-1` as the historical rolled-back attempt.
-Both environments must pass baseline/content/mode/process preflight and fresh
-private-backup verification before either activation. Advance canonical local
-first, then the VM, perform live 1440/834/390 and local parity checks, update
-these existing records and protected evidence, then stop. No extra routine GO
-is needed between successful phases. Actual execution and live acceptance
-remain pending; the last recorded serving baseline is still Release 12.11-4.
-Stripe remains on HOLD. Detailed conditions are in the
-[existing tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#recovery-help-with-permission-preservation-release-go).
+**Current gate:** **RECOVERY HELP CLOSED; no next release started.** Under
+[GO `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d),
+recovery app `df5fb66` and tooling `64d2222` shipped as metadata-only successor
+`release/2026.12.12-2`; rollback is `release/2026.12.11-4`. Both environments
+passed the real 1440/834/390 support-help, rejected sign-in, valid synthetic
+retry and CSRF logout checks. Protected QA evidence and the original rolled-back
+record are retained. Stripe remains on HOLD. See the
+[release tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#recovery-help-release-closeout).
 Full operational acceptance still requires the reviewed quote to paid-stay
 and cancellation journey, matching staff/financial state, and the role checks
 above. Do not let the separate Stripe HOLD stop unrelated approved work.
