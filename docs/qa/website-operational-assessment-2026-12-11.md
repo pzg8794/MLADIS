@@ -13,14 +13,14 @@ release 2026.12.11-1; the same fixture/evidence approach supported the
 separate CTA release 2026.12.11-2. Do not restart that pilot or describe it
 as awaiting Stripe Support.
 
-Current verified production and canonical local baseline: **`release/2026.12.11-4`**,
-`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`. Rollback remains
-`release/2026.12.11-3`, `442c19fbe63a154e794ebf99807ef29a380a284e`.
+Current verified production and canonical local baseline: **`release/2026.12.12-2`**,
+`4438f31ad361ef70b193bbb2ced890687f4ffba8`. Rollback is
+`release/2026.12.11-4`, `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`.
 The sign-in layout increment is **ACCEPTED AND CLOSED**; see the independent
 closeout below. Earlier assessment results and stage-specific decisions are
 historical and do not reopen a completed individual release.
 
-The release GO applied to `account.authentication.recovery`,
+The original release GO applied to `account.authentication.recovery`,
 accepted application `df5fb661782c7b7b2fbe61b470eccdc72dde4901` with exact
 tooling `6ec70a88e976bf692a92344e210d4763fc2f6838`. Independent source and
 protected-evidence review accepted 6 focused template tests plus 30 release
@@ -31,7 +31,7 @@ Git/Drive closeout as one continuous authorized sequence. Release 12.11-4
 remains the last verified serving baseline until execution is reported and
 accepted. The feature's production verification is not promoted by this GO.
 
-**Execution outcome: ROLLED BACK; local parity gate blocked.** Candidate
+**Historical execution outcome: ROLLED BACK; local parity gate blocked.** Candidate
 `release/2026.12.12-1` (`063497342cd0f04eaef65ad6477ad65ba0395d76`)
 briefly served the reviewed recovery help. The canonical local runner refused
 60 mode-only mismatches (all 210 file contents matched), before changing
@@ -39,15 +39,35 @@ application files. No permissions were widened. A new private backup for the
 active target qualified and the documented rollback restored Release 12.11-4,
 verified on the VM, public site, local loopback and local tunnel. Live
 1440/834/390 acceptance was not executed. No synthetic account was created.
-The accepted isolated candidate remains unchanged. Release retry is blocked
-until the local mode mismatch is addressed through a supported, approved path.
-Stripe remains on HOLD.
+The accepted isolated candidate remained unchanged. This historical attempt is
+closed and its tag was not reused.
 
 Protected evidence key:
 `account.authentication.recovery-release-2026.12.12-1-rollback.md`,
 1,771 bytes, SHA-256
 `a6420b2323dd436244f61248bfb5958a8e3f9dcd3fd2d12243399b57c9efe1b5`;
 existing QA parent and five named-user grants verified.
+
+### Recovery Help Successor: Live and Local PASS
+
+Under [GO `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d),
+exact app `df5fb66` shipped with permission-preserving tooling `64d2222`.
+After both private baseline backups verified, canonical local activated first;
+all 210 source modes and six owner edits were preserved. The VM then activated
+the same metadata-only release, and health, identity, source and unchanged
+bundles passed on both environments. Nothing in the prior tag was changed.
+
+Chromium at 1440, 834 and 390 px passed recovery help with mouse and keyboard,
+visible matching support mailto, no clipping, generic rejection and password
+clearing, synthetic valid retry, CSRF logout and server session invalidation
+on production and canonical local. No uncaught JS or first-party HTTP errors.
+Scoped canaries and their sessions were removed. No OAuth, mail delivery,
+automated password reset, booking, payment or Stripe action was performed.
+
+Protected QA key: `account.authentication.recovery-release-2026.12.12-2-live-qa.zip`,
+4,220,856 bytes, SHA-256 `e61d14bf269e534615b70ee762e5e512408e7b152cbbd83a46fd0a372961b87c`;
+existing parent and five named-user grants verified. Support help is closed;
+full operational acceptance and the separate Stripe HOLD remain unchanged.
 
 ### Fully operational website: current workstream checkpoint
 
@@ -65,14 +85,14 @@ does not report a fresh whole-site execution.
 |---|---|---|
 | Public site | Home, stays, house rules, terms and privacy verified live; booking CTA contrast and focus shipped. | Partial. Verify inventory search and remaining accessibility behaviors. |
 | Availability, pricing and inquiries | Date/capacity checks for all three products; isolated inquiry validation, retry, duplicate protection and reference checks. Pricing remains reviewed-quote based. | Partial. Verify an approved production inquiry, its staff record and notification delivery. |
-| Sign-in and recovery | Sign-out, generic rejection and responsive login shipped; signup/ownership tested in isolation. | Active release: deploy only accepted support-help `df5fb66` under the GO above, then verify live/local. Automated reset and delivery remain unverified. |
+| Sign-in and recovery | Sign-out, generic rejection, responsive sign-in and support help shipped; recovery help live and local PASS at 1440/834/390. | Automated reset and delivery remain unverified; no new recovery increment started. |
 | Guest reservations | Reservation reference/status/history/stay identity/contact/edit/cancel/recovery fixes shipped; synthetic edit/cancel checks passed. | Partial. Verify the current-release signed-in journey, ownership denial, retries and displayed/persisted state. |
 | Staff quotes, receipts and cancellation | Reviewed quote, acceptance, checkout and guest/staff reconciliation passed in isolation; receipt/cancellation/hold/tablet corrections are held candidates. | Next delivery work: review the existing migration-capable path for the smallest accepted checkout increment, then verify guest and staff views on the same release. |
 | Stripe and PayPal | Simulated authorization/retry/duplicate/hold-release checks; isolated signature and terminal-state corrections. | Real provider sandbox checkout/reconciliation unverified. Stripe delivery remains on HOLD. A real-money charge is not required for sandbox validation. |
 | Booking agent | Public sign-in entry shipped; payment guidance, reply provenance and test-learning corrections locally accepted. | Release accepted fixes in separate increments; verify current payment-free inquiry guidance, authentic provider reply and test-conversation exclusion at the appropriate authorized gate. |
 | Owner, staff and admin | Synthetic staff reservation search/selection/status checks; operations pages rendered. | Partial. Verify role permissions and actual property/calendar/payment/deposit/report actions; page rendering alone is not acceptance. |
 
-**Now:** deployment owner executes the bounded recovery-help release.
+**Now:** the bounded recovery-help release has passed live and canonical local.
 **Viber:** independently reviews its closeout and keeps the feature ledger and
 this checkpoint current. **Business milestone:** prove the complete booking
 and financial reconciliation journey in the approved provider sandbox once
