@@ -147,6 +147,30 @@ Setup/fallback replies are fixture-proven only; the broader P1 stays PARTIAL.
 
 Protected evidence: `public.agent.payment_guidance-release-2026.12.12-3-live-qa.zip` (2,431,028 bytes; SHA-256 `d5aaf2c8de30149ff5e04188fe4b2ea55c3b3a7d489e31129691ae221f6f2abc`). Drive confirmed the existing QA parent and five matching named-user grants.
 
+### Agent Payment Guidance: Provider Prompt Candidate
+
+Under [LOCAL GO 7661979214](https://github.com/pzg8794/Viber/issues/3#issuecomment-7661979214),
+`public.agent.payment_guidance` candidate `38533041309454dc71e744d3682032f4727e8140` is a direct child of
+`cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`. Only the three approved prompt
+methods and agent tests changed. The payment-free inquiry is separate from
+any later payment or deposit under reviewed terms.
+
+The baseline failed three method checks and four fake-provider HTTP cases.
+The candidate passed 22/22 AgentAPITests, Django system check, and migration
+drift. SQLite and learning output were disposable; networking was denied.
+Provider-call assertions cover deposit and availability with and without a
+selected stay; metadata and existing setup/fallback, auth, quota, and
+guardrails passed. No financial records or outbound mail in the fixture.
+Static files, source order and data sources are unchanged.
+
+An initial fixture hit the seeded deposit FAQ before the provider. It was
+disabled only within the focused fixture, remains unchanged in the candidate,
+and requires a separate decision. Production FAQ state was not inspected.
+No production or running-local access, deployment, provider connections or
+live agent POSTs. Release `2026.12.12-3` and Stripe HOLD are unchanged.
+
+Protected QA: `public.agent.payment_guidance-3853304-provider-prompt-local-qa.zip` (3271 bytes; SHA-256 `9d6bccb4f1317d8be3712cd1416e305e19677009e73af97c1dc4dd2b06bea667`). The existing QA parent and five named-user grants were verified.
+
 ### Historical sign-in feedback review: Release 12.11-3
 
 The completed sign-in feedback delivery was based on
