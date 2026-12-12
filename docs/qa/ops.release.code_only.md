@@ -107,6 +107,36 @@ production preflight, backup, restart or deployment was performed.
 Stripe remains on HOLD. The concrete activation blocker is this exact
 profile compatibility gap.
 
+### Sign-In Layout: Exact CSS Profile Rehearsed
+
+Feature: `account.authentication.login_layout`. Tested tooling:
+`00906561a11bb0818392049c8b34b835c863e87c` on `review/ops-release-logout-frontend`.
+Profile `login-css-723a6b1` pins `442c19f` to the unchanged application
+candidate `723a6b1`. The existing planner permits only the reviewed CSS
+source/bundle input pair; the runtime replaces only compiled CSS, mode
+0644, and updates one static manifest mapping. Both existing frontend
+profiles, the template profile, and the frontend local-adapter deny rule
+remain in force.
+
+| Isolated verification | Result |
+| --- | --- |
+| Django collected static | `app.c0c6550e48d5.css` to `app.170bb6d94fc2.css` matched Django collectstatic byte for byte, including the existing image URL rewrite |
+| Real Django/WhiteNoise and Gunicorn HTTP | Forward and rollback served the correct login stylesheet and preserved the unchanged JavaScript and image; stale healthy workers were rejected |
+| Interruption recovery | Four forward SIGKILL points restored baseline; one interrupted rollback restored the verified target, then rollback completed |
+| Preservation and fail-closed controls | Wrong reviewed inputs/modes, changed collected image and pre-existing or compressed target rejected; database bytes and sentinel, fixture config, media and other static files retained |
+| Local tests | Focused 3/3; full release regression 33/33, no skips. The accepted application tests were not repeated |
+
+Tests used disposable local Git/SQLite, Django 5.2.15, Gunicorn 26.0.0 and
+WhiteNoise 6.12.0, restricted to loopback TCP 8179. Test fixtures and
+listeners were removed. No production preflight, live backup, release
+tag, deployment or Stripe action was performed. This establishes local
+tooling readiness only. Await Viber's separate release GO.
+
+Protected evidence: `ops.release.code_only-723a6b1-0090656-css-rehearsal-2026-12-11.zip` (3197 bytes);
+SHA-256 `4314d9a94a8ac44726e7b583be10379e9f4ae731966761d083224a6eb4ced97b`. The existing
+`ops.release.code_only` folder and its five named-user grants matched
+on Drive readback.
+
 ## Historical Initial Rehearsal
 
 Release tooling only. Parent release: `release/2026.12.09-11` at
