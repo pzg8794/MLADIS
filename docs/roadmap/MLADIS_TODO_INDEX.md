@@ -7,6 +7,12 @@ This file is the **single source of truth for where MLADIS TODO lists live and w
 Use this file first when asking: "What do we still need to do?"  
 Use the linked/listed documents for the details inside each area.
 
+For current website status, start at
+[Website Operational Completion](MLADIS_MASTER_TODO.md#website-operational-completion)
+in the master checklist. It connects completed, in-progress, blocked, and next
+tasks to the feature ledger, release records, and protected Drive evidence.
+The historical status sweep below is not the website's current release status.
+
 Sensitive records and private evidence stay in the private Google Drive business-record vault. This index should reference private records by safe description only; do not paste EIN values, SSNs, bank numbers, identity-document numbers, private addresses, tax letters, or secret credentials into GitHub.
 
 ---

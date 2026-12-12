@@ -6,6 +6,48 @@ This is the central execution checklist for MLADIS. It consolidates the business
 
 Sensitive values and official private records must stay in the private Google Drive business-record vault, not in GitHub.
 
+## Website Operational Completion
+
+Website scope reviewed: 2026-12-12 (America/New_York). **Overall: not fully
+operational end to end.** The public site is serving. The last independently
+verified live/local baseline is [Release 2026.12.11-4](https://github.com/pzg8794/MLADIS/tree/release/2026.12.11-4)
+(`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`).
+
+**Start here for completion.** Viber and workers use this table to select and
+close bounded work, the [feature verification ledger](https://github.com/pzg8794/MLADIS/blob/review/website-operational-assessment/docs/qa/feature-verification-ledger.csv)
+for feature IDs and per-environment results, and the
+[functional verification plan](../qa/full-site-functional-verification-plan.md)
+for the role and workflow checklist. The [operational assessment](https://github.com/pzg8794/MLADIS/blob/review/website-operational-assessment/docs/qa/website-operational-assessment-2026-12-11.md)
+and individual release records explain the evidence. Use the protected Drive
+copy of this master for evidence-folder links; keep private evidence out of Git.
+
+| Workstream | Done | In Progress / Blocked | Next completion tasks |
+| --- | --- | --- | --- |
+| Public website | Live homepage, featured stay, house rules, terms, privacy, and G-101/G-102/combined pages verified. Booking CTA contrast and focus correction shipped. | Search and full accessibility coverage incomplete. | Verify search results and empty states; check keyboard/assistive tech, Safari/Firefox, and critical layouts beyond the existing Chromium smoke. |
+| Availability, pricing, and inquiries | Live date/guest-fit checks passed. Sandbox confirmed collision handling and payment-free inquiry creation with validation, retry, deduplication, and reservation reference. | Current site requests a quote rather than giving an automatic all-in total. Real current production inquiry and notification delivery not verified. | Run one approved safe inquiry canary. Reconcile guest receipt, staff record, inventory and notification without taking payment. Verify disclosed fees, deposit and terms against a reviewed quote. |
+| Sign-in and account recovery | Sign-out, invalid-credential feedback and desktop/tablet/mobile sign-in layout shipped. Sandbox signup, login and ownership passed. | Recovery help `df5fb66` accepted locally; tooling `6ec70a8` passed activation, rollback and recovery in isolation. Release GO pending. Automated reset and email delivery are not verified. | After Viber GO, verify backup, deploy only recovery help, and verify live 1440/834/390 and local parity. Test automated password recovery and social sign-in separately if authorized. |
+| Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
+| Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
+| Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
+| Booking agent | Live signed-out entry verified. Provider reply provenance, synthetic learning exclusion and payment-free inquiry guidance accepted locally. | Held agent candidate; no current provider-backed reply or current guidance/learning live pass. | Release the reviewed agent changes separately; verify real reply vs. fallback, payment-free guidance and test conversation exclusion with approved test controls. |
+| Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
+| Release and parity | Code-only path used for prior fixes. Recovery tooling rehearsed with 6 focused and 30 regression tests; fixture DB, configuration, media and collected static preserved. | Recovery release GO pending; migration-capable paid-workflow delivery remains separate. | Verify exact app/tooling/rollback, qualifying backup, live behavior and local parity. Update Git and protected Drive together; close only after readback. |
+
+**Record every cycle before starting another.** Select one row and its existing
+feature ID. Record the scope, exact candidate, dependencies, local evidence,
+Viber review decision, release/rollback identity and post-release checks in its
+feature ledger and release record. Update the corresponding summary above and
+the protected Drive master view. A sandbox PASS does not mark a production step
+done. Do not treat a healthy page, a screenshot, or a payment test double as
+end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
+NOT TESTED distinct.
+
+**Current gate:** Recovery help is the next bounded release. See the
+[tooling rehearsal and release record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#account-recovery-help-isolated-tooling-rehearsal).
+Full operational acceptance still requires the reviewed quote to paid-stay
+and cancellation journey, matching staff/financial state, and the role checks
+above. Do not let the separate Stripe HOLD stop unrelated approved work.
+
 ---
 
 ## Status legend
