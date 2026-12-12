@@ -20,7 +20,7 @@ The sign-in layout increment is **ACCEPTED AND CLOSED**; see the independent
 closeout below. Earlier assessment results and stage-specific decisions are
 historical and do not reopen a completed individual release.
 
-Current increment: **RELEASE GO** for `account.authentication.recovery`,
+The release GO applied to `account.authentication.recovery`,
 accepted application `df5fb661782c7b7b2fbe61b470eccdc72dde4901` with exact
 tooling `6ec70a88e976bf692a92344e210d4763fc2f6838`. Independent source and
 protected-evidence review accepted 6 focused template tests plus 30 release
@@ -30,6 +30,24 @@ single-change activation, live checks at 1440/834/390, canonical local parity an
 Git/Drive closeout as one continuous authorized sequence. Release 12.11-4
 remains the last verified serving baseline until execution is reported and
 accepted. The feature's production verification is not promoted by this GO.
+
+**Execution outcome: ROLLED BACK; local parity gate blocked.** Candidate
+`release/2026.12.12-1` (`063497342cd0f04eaef65ad6477ad65ba0395d76`)
+briefly served the reviewed recovery help. The canonical local runner refused
+60 mode-only mismatches (all 210 file contents matched), before changing
+application files. No permissions were widened. A new private backup for the
+active target qualified and the documented rollback restored Release 12.11-4,
+verified on the VM, public site, local loopback and local tunnel. Live
+1440/834/390 acceptance was not executed. No synthetic account was created.
+The accepted isolated candidate remains unchanged. Release retry is blocked
+until the local mode mismatch is addressed through a supported, approved path.
+Stripe remains on HOLD.
+
+Protected evidence key:
+`account.authentication.recovery-release-2026.12.12-1-rollback.md`,
+1,771 bytes, SHA-256
+`a6420b2323dd436244f61248bfb5958a8e3f9dcd3fd2d12243399b57c9efe1b5`;
+existing QA parent and five named-user grants verified.
 
 ### Fully operational website: current workstream checkpoint
 
