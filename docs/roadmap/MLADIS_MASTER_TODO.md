@@ -25,13 +25,13 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | --- | --- | --- | --- |
 | Public website | Live homepage, featured stay, house rules, terms, privacy, and G-101/G-102/combined pages verified. Booking CTA contrast and focus correction shipped. | Search and full accessibility coverage incomplete. | Verify search results and empty states; check keyboard/assistive tech, Safari/Firefox, and critical layouts beyond the existing Chromium smoke. |
 | Availability, pricing, and inquiries | Live date/guest-fit checks passed. Sandbox confirmed collision handling and payment-free inquiry creation with validation, retry, deduplication, and reservation reference. | Current site requests a quote rather than giving an automatic all-in total. Real current production inquiry and notification delivery not verified. | Run one approved safe inquiry canary. Reconcile guest receipt, staff record, inventory and notification without taking payment. Verify disclosed fees, deposit and terms against a reviewed quote. |
-| Sign-in and account recovery | Sign-out, invalid-credential feedback and desktop/tablet/mobile sign-in layout shipped. Sandbox signup, login and ownership passed. | Recovery help `df5fb66` accepted locally. Release `2026.12.12-1` rolled back after the canonical local runner rejected existing mode-only drift. Automated reset and email delivery are not verified. | Resolve the local mode gate through the supported process, then re-run the approved single-change delivery with live 1440/834/390 and canonical local parity. |
+| Sign-in and account recovery | Sign-out, invalid-credential feedback and desktop/tablet/mobile sign-in layout shipped. Sandbox signup, login and ownership passed. Recovery-help app `df5fb66` remains accepted. | **RELEASE GO** with accepted permission-preserving tooling `64d2222`; successor `2026.12.12-2` authorized, execution/live acceptance pending. Prior `-1` remains rolled back. Automated reset and email delivery unverified. | Complete the exact single-change sequence under [GO d4147d0](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d): both-environment preflight/backups, canonical local first, VM activation, live 1440/834/390 and local parity, then closeout. |
 | Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
 | Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
 | Booking agent | Live signed-out entry verified. Provider reply provenance, synthetic learning exclusion and payment-free inquiry guidance accepted locally. | Held agent candidate; no current provider-backed reply or current guidance/learning live pass. | Release the reviewed agent changes separately; verify real reply vs. fallback, payment-free guidance and test conversation exclusion with approved test controls. |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
-| Release and parity | Code-only path used for prior fixes. Production rollback recorded at Release 12.11-4 with a clear journal; canonical local matches that baseline. The permission-preserving successor `64d2222` passed 5 focused fixture tests and 36 release regressions. | Recovery-help release remains blocked on independent review of the tooling successor. Migration-capable paid-workflow delivery remains separate. | Viber independently reviews `64d2222` and its protected evidence. No canonical runtime application or deployment until separately authorized. |
+| Release and parity | Code-only path used for prior fixes. Restored baseline is Release 12.11-4. Independent review accepted `64d2222`; protected archive and 5 focused + 36 regression passes verified. | Successor release authorized; preparation, runtime execution and live closeout pending. Migration-capable paid-workflow delivery remains separate. | Create new metadata-only `release/2026.12.12-2` over app `df5fb66`; preserve rolled-back `-1`. Pin tooling `64d2222`, rollback 12.11-4 and both fresh backups; retain permissions and all six owner edits. |
 
 **Record every cycle before starting another.** Select one row and its existing
 feature ID. Record the scope, exact candidate, dependencies, local evidence,
@@ -42,16 +42,18 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate:** **LOCAL REHEARSAL PASS; INDEPENDENT REVIEW PENDING.**
-Viber's [local GO](https://github.com/pzg8794/MLADIS/commit/1601c601e80fe520246f7c3f5813fbf92d0f7855)
-authorized the exact permission-preserving recovery profile. The
-[tooling successor](https://github.com/pzg8794/MLADIS/commit/64d22227c6ecb0ebf1fd5733278e299e6047cdee)
-preserved existing 0600/0700 modes in fixture forward/rollback/recovery.
-Recovery help remains rolled back; both serving environments stay on
-Release 12.11-4. **No release retry, canonical runtime mutation or deployment
-is authorized.** The
-[existing tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#permission-preserving-local-recovery-release-local-go)
-owns the detailed scope and acceptance checks.
+**Current gate:** **RELEASE GO — exact recovery app `df5fb66` with tooling
+`64d2222`.** [Decision `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d)
+authorizes a new metadata-only `release/2026.12.12-2` successor, rollback
+Release 12.11-4. Preserve `-1` as the historical rolled-back attempt.
+Both environments must pass baseline/content/mode/process preflight and fresh
+private-backup verification before either activation. Advance canonical local
+first, then the VM, perform live 1440/834/390 and local parity checks, update
+these existing records and protected evidence, then stop. No extra routine GO
+is needed between successful phases. Actual execution and live acceptance
+remain pending; the last recorded serving baseline is still Release 12.11-4.
+Stripe remains on HOLD. Detailed conditions are in the
+[existing tooling record](https://github.com/pzg8794/MLADIS/blob/review/ops-release-logout-frontend/docs/qa/ops.release.code_only.md#recovery-help-with-permission-preservation-release-go).
 Full operational acceptance still requires the reviewed quote to paid-stay
 and cancellation journey, matching staff/financial state, and the role checks
 above. Do not let the separate Stripe HOLD stop unrelated approved work.
