@@ -82,6 +82,18 @@ LOGIN_PROFILES = {
     RECOVERY_PROFILE: (RECOVERY_BASE, RECOVERY_REVIEWED, RECOVERY_FACTS, LOGIN_CSS_DIGESTS["target"]),
 }
 
+# Only this app pair and the exact archived source snapshots qualify.
+AGENT_GUIDANCE_PROFILE = "agent-guidance-e84663c"
+AGENT_GUIDANCE_BASE_TAG = "release/2026.12.12-2"
+AGENT_GUIDANCE_BASE = "4438f31ad361ef70b193bbb2ced890687f4ffba8"
+AGENT_GUIDANCE_REVIEWED = "e84663cd057e38e6cfe0cbb9831913ea13e58cac"
+AGENT_GUIDANCE_PATHS = frozenset({"bookings/services.py", "bookings/tests.py"})
+AGENT_GUIDANCE_SNAPSHOTS = {
+    "base": "a9d9c7f3da90d555be20fd69052a35052d58a8b755b5304fd4f7b54589894b60",
+    "target": "75c76832188ff3282af23304a3c9e3171130261bfd47feaaa1b888a993a7834c",
+}
+MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, AGENT_GUIDANCE_PROFILE})
+
 
 class ReleaseError(RuntimeError):
     pass
@@ -182,6 +194,17 @@ def validate_login_profile(plan):
         raise ReleaseError("login release requires the exact reviewed template, contract test and rollback")
 
 
+def validate_agent_guidance_profile(plan):
+    if (plan.get("profile") != AGENT_GUIDANCE_PROFILE
+            or (plan["base_sha"], plan["reviewed_sha"], plan["base_tag"]) != (
+                AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_REVIEWED, AGENT_GUIDANCE_BASE_TAG,
+            )
+            or set(plan["delta"]) != AGENT_GUIDANCE_PATHS
+            or any(digest(json_bytes(plan[side])) != expected
+                   for side, expected in AGENT_GUIDANCE_SNAPSHOTS.items())):
+        raise ReleaseError("agent guidance release requires the exact reviewed Python files and rollback")
+
+
 class Transaction:
     IDENTITY = ".mladis-release-identity.json"
 
@@ -199,7 +222,9 @@ class Transaction:
             raise ReleaseError("invalid release delta")
         profile = plan.get("profile")
         self.frontend = profile in FRONTEND_PROFILES
-        if self.frontend:
+        if profile == AGENT_GUIDANCE_PROFILE or plan.get("reviewed_sha") == AGENT_GUIDANCE_REVIEWED:
+            validate_agent_guidance_profile(plan)
+        elif self.frontend:
             base, reviewed, _, bundle, digests = FRONTEND_PROFILES[profile]
             if ((plan["base_sha"], plan["reviewed_sha"]) != (base, reviewed)
                     or set(plan["delta"]) != {bundle}
@@ -213,7 +238,7 @@ class Transaction:
             validate_login_profile(plan)
         elif profile is not None or any(not changeable(name) for name in plan["delta"]):
             raise ReleaseError("only reviewed booking Python changes are supported")
-        self.preserve_modes = profile == RECOVERY_PROFILE and getattr(
+        self.preserve_modes = profile in MODE_PRESERVING_PROFILES and getattr(
             adapter, "preserve_recovery_modes", lambda app: False
         )(self.app)
         self.local_modes = None

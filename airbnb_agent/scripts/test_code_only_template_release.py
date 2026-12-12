@@ -1,4 +1,4 @@
-"""Exact login-template delivery using disposable Git, Django and loopback HTTP."""
+"""Exact source release rehearsals using disposable Git, Django and loopback HTTP."""
 
 from contextlib import closing
 from copy import deepcopy
@@ -23,6 +23,7 @@ import code_only_release as controller
 import code_only_transaction as transaction
 from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd
 from code_only_transaction import (
+    AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_PROFILE, AGENT_GUIDANCE_REVIEWED,
     FRONTEND_CSS, FRONTEND_JS, LOGIN_PROFILE, LOGIN_PROFILES, LOGIN_TEMPLATE, LOGIN_TEST,
     RECOVERY_PROFILE,
     ReleaseError, Transaction, encoded, file_state, json_bytes,
@@ -40,13 +41,30 @@ RESTRICTED = {
     "bookings/forms.py": 0o600,
     "scripts/resume_airbnb_data_lake.sh": 0o700,
 }
+GUIDANCE_SOURCE = "bookings/services.py"
+GUIDANCE_TEST = "bookings/tests.py"
+
+
+def agent_wsgi():
+    from config.wsgi import application
+    from bookings.services import BookingAgentService
+
+    def fixture(environ, start_response):
+        if environ["PATH_INFO"] != "/fixture-agent-replies":
+            return application(environ, start_response)
+        agent = BookingAgentService(api_key="")
+        body = json_bytes([agent._setup_reply(None), agent._fallback_reply(None)])
+        start_response("200 OK", [("Content-Type", "application/json"), ("Content-Length", str(len(body)))])
+        return [body]
+
+    return fixture
 
 
 class TemplateRuntime(FixtureRuntime):
     def health(self):
         super().health()
         if (self.fault == "health-failure"
-                and file_state(self.app / LOGIN_TEMPLATE)[0] == self.candidate_template[0]):
+                and file_state(self.app / self.observed_path)[0] == self.candidate_fact[0]):
             self.fault = ""
             raise ReleaseError("injected template activation health failure")
 
@@ -79,7 +97,8 @@ def worker(app, master, action, receipt, fault, lane):
     try:
         runtime_type = LocalTemplateRuntime if lane == "local" else TemplateRuntime
         runtime = runtime_type(app, int(master), receipt, fault)
-        runtime.candidate_template = plan["target"][LOGIN_TEMPLATE]
+        runtime.observed_path = GUIDANCE_SOURCE if plan["profile"] == AGENT_GUIDANCE_PROFILE else LOGIN_TEMPLATE
+        runtime.candidate_fact = plan["target"][runtime.observed_path]
         Transaction(app, plan, runtime).run(action)
     except ReleaseError as exc:
         sys.exit(str(exc))
@@ -88,12 +107,20 @@ def worker(app, master, action, receipt, fault, lane):
 class TemplateRehearsal(unittest.TestCase):
     profile = LOGIN_PROFILE
     lane = "strict"
+    base_tag = BASE_TAG
+    observed_path = LOGIN_TEMPLATE
+    companion_path = LOGIN_TEST
+    restricted = RESTRICTED
+    wsgi = "config.wsgi:application"
+
+    def revisions(self):
+        return LOGIN_PROFILES[self.profile][:2]
 
     def git(self, root, *args):
         return controller.git(root, *args).decode().strip()
 
     def setUp(self):
-        self.base, self.reviewed, _, _ = LOGIN_PROFILES[self.profile]
+        self.base, self.reviewed = self.revisions()
         storage = tempfile.TemporaryDirectory(prefix="login-release-test-")
         self.addCleanup(storage.cleanup)
         self.root = Path(storage.name).resolve()
@@ -110,26 +137,29 @@ class TemplateRehearsal(unittest.TestCase):
         self.git(self.repo, "config", "user.name", "Fixture")
         self.git(self.repo, "init", "-q", "--bare", str(self.root / "remote"))
         self.git(self.repo, "remote", "set-url", "origin", str(self.root / "remote"))
-        self.git(self.repo, "tag", BASE_TAG, self.base)
+        if self.base_tag == BASE_TAG:
+            self.git(self.repo, "tag", self.base_tag, self.base)
+        self.assertEqual(self.git(self.repo, "rev-parse", self.base_tag + "^{commit}"), self.base)
         self.git(self.repo, "checkout", "-q", "--detach", self.reviewed)
         manifest = self.repo / "docs/releases/fixture-login.md"
         manifest.write_text(
             f"Release tag: `{TARGET_TAG}`\nDeployment commit: `{TARGET_TAG}^{{commit}}`\n"
-            f"Rollback tag: `{BASE_TAG}`\nRelease mode: `code-only`\nReviewed app commit: `{self.reviewed}`\n"
+            f"Rollback tag: `{self.base_tag}`\nRelease mode: `code-only`\nReviewed app commit: `{self.reviewed}`\n"
         )
         self.git(self.repo, "add", str(manifest))
         self.git(self.repo, "commit", "-qm", "Fixture release metadata only")
         self.git(self.repo, "tag", TARGET_TAG)
-        self.git(self.repo, "push", "-q", "origin", f"refs/tags/{BASE_TAG}", f"refs/tags/{TARGET_TAG}")
-        self.plan = controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
+        self.git(self.repo, "push", "-q", "origin", f"refs/tags/{self.base_tag}", f"refs/tags/{TARGET_TAG}")
+        self.plan = controller.build_plan(self.repo, self.base_tag, TARGET_TAG)
         self.assertEqual(self.plan["profile"], self.profile)
-        self.assertEqual(set(self.plan["delta"]), {LOGIN_TEMPLATE, LOGIN_TEST})
+        self.assertEqual(set(self.plan["delta"]), {self.observed_path, self.companion_path})
         self.app = self.root / "airbnb_agent"
         self.app.mkdir()
 
-    def test_other_template_or_auth_edits_are_not_release_metadata(self):
+    def test_unreviewed_app_edits_are_not_release_metadata(self):
         original = self.plan["target_sha"]
-        for name in (LOGIN_TEMPLATE, "bookings/templates/registration/signup.html", "bookings/social_auth.py"):
+        for name in (self.observed_path, "bookings/templates/registration/signup.html",
+                     "bookings/social_auth.py", FRONTEND_CSS):
             with self.subTest(path=name):
                 self.git(self.repo, "reset", "--hard", original)
                 path = self.repo / "airbnb_agent" / name
@@ -141,7 +171,7 @@ class TemplateRehearsal(unittest.TestCase):
                 self.git(self.repo, "tag", "-f", TARGET_TAG)
                 self.git(self.repo, "push", "-q", "origin", f"+refs/tags/{TARGET_TAG}")
                 with self.assertRaisesRegex(ReleaseError, "incompatible release input"):
-                    controller.build_plan(self.repo, BASE_TAG, TARGET_TAG)
+                    controller.build_plan(self.repo, self.base_tag, TARGET_TAG)
 
     def test_payload_drift_is_rejected_before_runtime_access(self):
         mutations = {
@@ -151,14 +181,14 @@ class TemplateRehearsal(unittest.TestCase):
             "other pinned profile": lambda p: p.update(
                 profile=LOGIN_PROFILE if self.profile == RECOVERY_PROFILE else RECOVERY_PROFILE
             ),
-            "missing template": lambda p: p["delta"].pop(LOGIN_TEMPLATE),
-            "missing contract": lambda p: p["delta"].pop(LOGIN_TEST),
-            "wrong template mode": lambda p: p["target"][LOGIN_TEMPLATE].__setitem__(1, 0o755),
-            "wrong contract mode": lambda p: p["base"][LOGIN_TEST].__setitem__(1, 0o755),
-            "changed template bytes": lambda p: p["delta"][LOGIN_TEMPLATE].__setitem__(1, encoded(b"unreviewed")),
-            "changed contract bytes": lambda p: p["delta"][LOGIN_TEST].__setitem__(1, encoded(b"unreviewed")),
-            "changed rollback bytes": lambda p: p["delta"][LOGIN_TEMPLATE].__setitem__(0, encoded(b"wrong rollback")),
-            "changed contract rollback": lambda p: p["delta"][LOGIN_TEST].__setitem__(0, encoded(b"wrong rollback")),
+            "missing primary": lambda p: p["delta"].pop(self.observed_path),
+            "missing companion": lambda p: p["delta"].pop(self.companion_path),
+            "wrong primary mode": lambda p: p["target"][self.observed_path].__setitem__(1, 0o755),
+            "wrong companion mode": lambda p: p["base"][self.companion_path].__setitem__(1, 0o755),
+            "changed primary bytes": lambda p: p["delta"][self.observed_path].__setitem__(1, encoded(b"unreviewed")),
+            "changed companion bytes": lambda p: p["delta"][self.companion_path].__setitem__(1, encoded(b"unreviewed")),
+            "changed rollback bytes": lambda p: p["delta"][self.observed_path].__setitem__(0, encoded(b"wrong rollback")),
+            "changed companion rollback": lambda p: p["delta"][self.companion_path].__setitem__(0, encoded(b"wrong rollback")),
             "changed unchanged JS": lambda p: p["base"][FRONTEND_JS].__setitem__(0, "0" * 64),
             "changed unchanged CSS": lambda p: p["target"][FRONTEND_CSS].__setitem__(0, "0" * 64),
         }
@@ -226,14 +256,19 @@ class TemplateRehearsal(unittest.TestCase):
             self.git(checkout, "add", note.name)
             note.write_text("unstaged owner note\n")
             (checkout / "fixture-untracked.md").write_text("untracked owner note\n")
-            for name, mode in RESTRICTED.items():
+            for name, mode in self.restricted.items():
                 (self.app / name).chmod(mode)
         else:
             data = controller.git(self.repo, "archive", self.base, "airbnb_agent")
             with tarfile.open(fileobj=io.BytesIO(data)) as baseline:
                 baseline.extractall(self.root, filter="data")
 
-    def test_real_template_forward_rollback_and_interrupted_recovery(self):
+    def assert_served(self, side):
+        html = self.rejected_login()
+        self.assertEqual(html.count(ERROR), int(self.profile == RECOVERY_PROFILE or side == "target"))
+        self.assertEqual(html.count(HELP_TARGET), int(self.profile == RECOVERY_PROFILE and side == "target"))
+
+    def test_forward_rollback_and_interrupted_recovery_with_real_http(self):
         self.prepare_runtime()
         env = {**self.environment, "DEBUG": "False", "ALLOWED_HOSTS": "127.0.0.1",
                "SECRET_KEY": "isolated-template-test", "SITE_DOMAIN": "127.0.0.1:8179",
@@ -257,11 +292,11 @@ class TemplateRehearsal(unittest.TestCase):
             db.execute("CREATE TABLE fixture_guard (value TEXT)")
             db.execute("INSERT INTO fixture_guard VALUES ('preserve')")
         identity = self.app / Transaction.IDENTITY
-        identity.write_bytes(json_bytes({"release": BASE_TAG, "commit_sha": self.base}))
+        identity.write_bytes(json_bytes({"release": self.base_tag, "commit_sha": self.base}))
         if self.lane == "local":
             identity.chmod(0o600)
         self.service = subprocess.Popen(
-            [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", "127.0.0.1:8179"],
+            [sys.executable, "-Bm", "gunicorn", self.wsgi, "--bind", "127.0.0.1:8179"],
             cwd=self.app, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
@@ -277,7 +312,7 @@ class TemplateRehearsal(unittest.TestCase):
         starting_modes = {name: file_state(self.app / name)[1] for name in self.plan["base"]}
         owner_ref = "refs/heads/fixture-owner"
         if self.lane == "local":
-            for name, mode in RESTRICTED.items():
+            for name, mode in self.restricted.items():
                 self.assertEqual(starting_modes[name], mode)
             strict = Transaction(self.app, self.plan, Runtime(self.app, HEALTH))
             with self.assertRaisesRegex(ReleaseError, "unexpected source or owner file"):
@@ -290,9 +325,7 @@ class TemplateRehearsal(unittest.TestCase):
             runtime.expect_bundle(tx, side)
             runtime.health()
             tx.verify(side)
-            html = self.rejected_login()
-            self.assertEqual(html.count(ERROR), int(self.profile == RECOVERY_PROFILE or side == "target"))
-            self.assertEqual(html.count(HELP_TARGET), int(self.profile == RECOVERY_PROFILE and side == "target"))
+            self.assert_served(side)
             self.assertEqual(tx.read_identity()[2], side)
             if self.lane == "local":
                 if identity.exists():
@@ -312,15 +345,15 @@ class TemplateRehearsal(unittest.TestCase):
             self.assertEqual({p for p in (self.app / "staticfiles").rglob("*") if p.is_file()}, static_files)
 
         served("base")
-        receipt = backup_fixture(self.app, self.base, BASE_TAG)
-        with self.subTest("real HTTP forward and rollback refresh cached templates"):
+        receipt = backup_fixture(self.app, self.base, self.base_tag)
+        with self.subTest("real HTTP forward and rollback refresh warmed workers"):
             self.work("forward", receipt)
             served("target")
             next_receipt = backup_fixture(self.app, self.plan["target_sha"], TARGET_TAG)
             self.work("rollback", next_receipt)
             served("base")
-        receipt = backup_fixture(self.app, self.base, BASE_TAG)
-        with self.subTest("failed health restores original template and identity"):
+        receipt = backup_fixture(self.app, self.base, self.base_tag)
+        with self.subTest("failed health restores original source and identity"):
             saved_identity = identity.read_bytes()
             result = self.work("forward", receipt, "health-failure", code=1)
             self.assertIn("injected template activation health failure", result.stderr)
@@ -338,7 +371,7 @@ class TemplateRehearsal(unittest.TestCase):
                     for fields in ({"local_modes": {}}, {"local_modes_sha256": "0" * 64}):
                         tx.journal.write_bytes(json_bytes({**record, **fields}))
                         self.assertIn("mode snapshot", self.work("recover", code=1).stderr)
-                    invalid = {**record, "local_modes": {**starting_modes, LOGIN_TEMPLATE: "0600"}}
+                    invalid = {**record, "local_modes": {**starting_modes, self.observed_path: "0600"}}
                     invalid["local_modes_sha256"] = tx.mode_record_hash(invalid)
                     tx.journal.write_bytes(json_bytes(invalid))
                     self.assertIn("invalid local release mode snapshot", self.work("recover", code=1).stderr)
@@ -369,7 +402,7 @@ class TemplateRehearsal(unittest.TestCase):
         if self.lane == "local":
             with self.subTest("first local release uses private identity and preserves original absence on recovery"):
                 identity.unlink()
-                receipt = backup_fixture(self.app, self.base, BASE_TAG)
+                receipt = backup_fixture(self.app, self.base, self.base_tag)
                 self.work("forward", receipt, "kill-after-identity", code=-signal.SIGKILL)
                 self.assertEqual(file_state(identity)[1], 0o600)
                 self.work("recover")
@@ -462,6 +495,85 @@ class PrivateModeRehearsal(RecoveryTemplateRehearsal):
         templates.symlink_to(original, target_is_directory=True)
         with self.assertRaisesRegex(ReleaseError, "symlink or missing release directory"):
             tx.verify("base")
+
+
+class AgentGuidanceRehearsal(TemplateRehearsal):
+    profile = AGENT_GUIDANCE_PROFILE
+    base_tag = AGENT_GUIDANCE_BASE_TAG
+    observed_path = GUIDANCE_SOURCE
+    companion_path = GUIDANCE_TEST
+    restricted = {
+        **{name: mode for name, mode in RESTRICTED.items() if name not in {LOGIN_TEMPLATE, LOGIN_TEST}},
+        GUIDANCE_SOURCE: 0o600,
+        GUIDANCE_TEST: 0o600,
+    }
+    wsgi = "test_code_only_template_release:agent_wsgi()"
+
+    def revisions(self):
+        return AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_REVIEWED
+
+    def setUp(self):
+        super().setUp()
+        self.environment["PYTHONPATH"] = str(Path(__file__).resolve().parent)
+
+    def assert_served(self, side):
+        opener = build_opener(ProxyHandler({}))
+        with opener.open(HEALTH.removesuffix("/healthz") + "/fixture-agent-replies", timeout=5) as response:
+            replies = json.load(response)
+        self.assertEqual(len(replies), 2)
+        for reply in replies:
+            self.assertIn("Next step\n", reply)
+            self.assertEqual("$200" in reply, side == "base")
+            self.assertEqual("Submitting does not charge or authorize payment" in reply, side == "target")
+
+    def test_same_rollback_sha_under_a_different_tag_is_rejected(self):
+        alias = "release/fixture-wrong-agent-rollback"
+        self.git(self.repo, "tag", alias, self.base)
+        manifest = self.repo / "docs/releases/fixture-login.md"
+        manifest.write_text(manifest.read_text().replace(self.base_tag, alias))
+        self.git(self.repo, "commit", "-qam", "Fixture with wrong rollback tag")
+        self.git(self.repo, "tag", "-f", TARGET_TAG)
+        self.git(self.repo, "push", "-q", "origin", f"refs/tags/{alias}", f"+refs/tags/{TARGET_TAG}")
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed change and rollback"):
+            controller.build_plan(self.repo, alias, TARGET_TAG)
+
+    def test_profile_cannot_be_omitted_or_run_with_drifted_snapshot(self):
+        for mutate in (
+            lambda p: p.pop("profile"),
+            lambda p: p.update(base_tag="release/fixture-wrong-agent-rollback"),
+            lambda p: p["base"]["bookings/forms.py"].__setitem__(0, "0" * 64),
+            lambda p: p["base"].pop("bookings/forms.py") and p["target"].pop("bookings/forms.py"),
+        ):
+            plan = deepcopy(self.plan)
+            mutate(plan)
+            with self.assertRaisesRegex(ReleaseError, "exact reviewed Python files and rollback"):
+                Transaction(self.app, plan, LocalGunicorn(self.app, HEALTH, 2))
+        self.assertFalse((self.app / ".mladis-code-only").exists())
+
+
+class LocalAgentGuidanceRehearsal(AgentGuidanceRehearsal):
+    lane = "local"
+
+    def test_only_verified_local_adapter_preserves_allowed_owned_modes(self):
+        self.prepare_runtime()
+        tx = Transaction(self.app, self.plan, LocalGunicorn(self.app, HEALTH, 2))
+        tx.capture_local_modes()
+        tx.verify("base")
+        for other in (Systemd(self.app, "mladis", HEALTH), LocalGunicorn(self.root, HEALTH, 2)):
+            strict = Transaction(self.app, {**self.plan, "preserve_modes": True}, other)
+            self.assertFalse(strict.preserve_modes)
+            with self.assertRaisesRegex(ReleaseError, "unexpected source"):
+                strict.verify("base")
+        path = self.app / self.observed_path
+        path.chmod(0o640)
+        with self.assertRaisesRegex(ReleaseError, "invalid local release mode snapshot"):
+            tx.capture_local_modes()
+        path.chmod(0o600)
+        identity = self.app / Transaction.IDENTITY
+        identity.write_bytes(json_bytes({"release": self.base_tag, "commit_sha": "0" * 40}))
+        identity.chmod(0o600)
+        with self.assertRaisesRegex(ReleaseError, "identity does not match"):
+            tx.read_identity()
 
 
 if __name__ == "__main__":

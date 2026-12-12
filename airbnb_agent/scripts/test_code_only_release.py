@@ -140,6 +140,12 @@ class ReleaseTests(unittest.TestCase):
     def tx(self, failure=None):
         return Transaction(self.app, self.plan, MockService(self.app, failure))
 
+    def test_generic_python_plan_cannot_enable_local_mode_preservation(self):
+        plan = {**self.plan, "preserve_modes": True}
+        self.assertFalse(Transaction(
+            self.app, plan, LocalGunicorn(self.app, "http://127.0.0.1:8000/healthz", 2),
+        ).preserve_modes)
+
     def test_forward_and_explicit_rollback(self):
         tx = self.tx()
         tx.run("forward")

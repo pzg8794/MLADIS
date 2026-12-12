@@ -14,8 +14,10 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
+    AGENT_GUIDANCE_BASE, AGENT_GUIDANCE_BASE_TAG, AGENT_GUIDANCE_PATHS,
+    AGENT_GUIDANCE_PROFILE, AGENT_GUIDANCE_REVIEWED,
     FRONTEND_PROFILES, LOGIN_PROFILES,
-    ReleaseError, changeable, digest, encoded, validate_login_profile,
+    ReleaseError, changeable, digest, encoded, validate_agent_guidance_profile, validate_login_profile,
 )
 
 TAG = r"(?:release|hotfix|rollback)/[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -96,8 +98,14 @@ def build_plan(root, base_tag, target_tag):
     changes = inputs(base, target)
     frontend = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     login = next((name for name, spec in LOGIN_PROFILES.items() if spec[:2] == (base, reviewed)), None)
-    profile = login or frontend
-    if login:
+    agent = reviewed == AGENT_GUIDANCE_REVIEWED
+    profile = AGENT_GUIDANCE_PROFILE if agent else login or frontend
+    if agent:
+        agent_paths = sorted("airbnb_agent/" + name for name in AGENT_GUIDANCE_PATHS)
+        if (base != AGENT_GUIDANCE_BASE or base_tag != AGENT_GUIDANCE_BASE_TAG
+                or changes != agent_paths):
+            raise ReleaseError("agent guidance release is not the exact reviewed change and rollback")
+    elif login:
         login_paths = sorted("airbnb_agent/" + name for name in LOGIN_PROFILES[login][2]["base"])
         if changes != login_paths:
             raise ReleaseError("login release is not the exact reviewed change")
@@ -113,7 +121,10 @@ def build_plan(root, base_tag, target_tag):
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if login:
+    if agent:
+        if changed != agent_paths:
+            raise ReleaseError("agent guidance release must replace only the two reviewed Python files")
+    elif login:
         if changed != login_paths:
             raise ReleaseError("login release must replace only the reviewed template and contract test")
     elif frontend:
@@ -133,7 +144,9 @@ def build_plan(root, base_tag, target_tag):
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},
     }
-    if login:
+    if agent:
+        validate_agent_guidance_profile(plan)
+    elif login:
         validate_login_profile(plan)
     return plan
 
