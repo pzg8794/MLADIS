@@ -22,11 +22,131 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The sign-in layout release and local parity are complete. **RELEASE GO** is
-recorded below for account recovery help `df5fb66` with exact tooling `6ec70a8`.
-The next stage is execution by the established deployment owner, followed by
-live verification and canonical local parity. This review did not deploy it;
-Release 12.11-4 remains the last verified serving baseline. Stripe remains on HOLD.
+The recovery-help attempt under `be7e205` was executed and closed as
+**ROLLED BACK** at `119bb6d`. Both serving environments remain on
+Release 12.11-4. **LOCAL GO** below authorizes only a permission-preserving
+tooling repair and disposable-fixture verification. It is not a release retry
+or permission change on the canonical local checkout. Stripe remains on HOLD.
+
+The [website master completion checklist](https://github.com/pzg8794/MLADIS/blob/docs/website-operational-completion/docs/roadmap/MLADIS_MASTER_TODO.md#website-operational-completion)
+is the completion record; this file supplies the detailed tooling decision.
+The existing [protected Drive index](https://drive.google.com/file/d/1imaKf0B8Sf9IsdXBV4g6P1K5CVVX_XD7/view)
+binds that same master to its evidence. Do not create a second backlog.
+
+
+
+## Permission-Preserving Local Recovery Release: LOCAL GO
+
+December 12, 2026 (America/New_York). **LOCAL GO** for implementation and
+disposable-fixture verification of the file-mode repair requested in
+[Viber issue 3, comment 7645490132](https://github.com/pzg8794/Viber/issues/3#issuecomment-7645490132).
+Active object: `shipping`; feature `ops.release.code_only`, linked to
+`account.authentication.recovery`. Use the existing
+`review/ops-release-logout-frontend` tooling lane from
+`119bb6d9e8082eee5d77726635e0c65fb1670558`; its executable source remains
+the accepted `6ec70a88e976bf692a92344e210d4763fc2f6838`.
+
+### Finding and approved design
+
+The execution record identifies 59 existing owner-only files and one
+owner-only executable whose content matched the approved application but whose
+permissions differed from archive modes. Source inspection confirms that
+`Transaction.verify` compares both digest and mode, `set_source` writes
+archive mode, and recovery uses those same checks. `LocalCheckout` separately
+validates Git tree/index modes. The current successful identity write uses
+0644 regardless of an existing identity's mode. These are the precise
+integration points; no application repair is needed.
+
+Viber and a separate source reviewer found no material blocker to the design
+below. This is design acceptance only; no new implementation or test result
+is claimed.
+
+1. **Exact local scope:** select the policy only through the existing verified
+   canonical-local adapter for `login-recovery-df5fb66`, baseline
+   `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9` and accepted app
+   `df5fb661782c7b7b2fbe61b470eccdc72dde4901`. Normal matching modes remain
+   valid. The only additional recognized local modes are **0600 for archived
+   0644** and **0700 for archived 0755**. Other deviations fail closed.
+2. **Keep release facts exact:** preserve immutable Git/VM mode validation,
+   content digests, executable classification, exact application/profile
+   pins and Git index/tree modes. Do not rewrite the reviewed plan or globally
+   loosen `file_state`, the generic allowlist or VM behavior. A caller flag or
+   plan field must not enable the exception on another adapter/profile.
+3. **Preserve observed permissions:** capture the relevant per-path existing
+   local modes under the existing transaction lock, validate them against the
+   narrow policy and bind the frozen state to the exact journal/transaction.
+   Cover unchanged source files as well as the two changed files. Forward,
+   rollback, health restoration and fresh-process recovery must retain those
+   permissions. Reject mode drift after capture; recovery must not resample
+   altered files to create a new allowance. Preserve an existing local identity
+   file's mode under this same narrow policy.
+4. **Preserve the existing safety boundaries:** owner/type/link/path checks,
+   exact source and checkout checks, backup/receipt, identity, lock/journal,
+   verified process and worker-generation checks stay in force. Never widen
+   an existing file's permissions, normalize the canonical checkout, change
+   ownership or bypass a failed source check. Use the existing transaction and
+   local-adapter seams rather than a second release mechanism.
+
+### Allowed changes and protected scope
+
+Implementation is limited to:
+
+- `airbnb_agent/scripts/code_only_transaction.py`;
+- `airbnb_agent/scripts/code_only_runtime.py`;
+- focused additions in `airbnb_agent/scripts/test_code_only_template_release.py`
+  and `airbnb_agent/scripts/test_code_only_release.py`;
+- this tooling record and the existing corresponding feature/master/evidence
+  records.
+
+Keep the controller, launchers, application/template/test candidate, static
+assets, settings, dependencies, profile identity/hash pins and SSH/VM behavior
+unchanged. Preserve both running environments and all six owner edits.
+No real runtime invocation, chmod sweep, production access, backup capture,
+release tag, deployment, credential loading or provider work is authorized.
+Use disposable synthetic configurations, data, local Git remotes and the
+established network-isolated fixture. Fixture servers must be cleaned up.
+
+### Acceptance checks
+
+1. Reproduce the mode-only failure against the old source in a disposable
+   local checkout, with restricted changed template/test files, unchanged
+   files and an executable. Show that contents still match and the old runner
+   fails before application mutation.
+2. With the repair, exercise real disposable Git/Django/Gunicorn forward and
+   explicit rollback. Verify exact content, preserved modes for all tracked
+   fixture paths and an existing restricted identity file, correct help
+   presence/absence, retained generic rejection and correct Git/index/identity.
+3. Exercise health-failure restoration, interruption after each changed file,
+   interruption after identity advancement, interrupted rollback and
+   fresh-process journal recovery. All must preserve the frozen permissions,
+   correct release/source/Git state and existing journal-clear behavior.
+4. Reject unsupported modes, lost owner execute permission, special bits,
+   wrong profile/pair/adapter, content drift, unsafe owner/type/link/path
+   state, malformed or mismatched journal mode data and changes after capture.
+   Keep legacy strict journal handling; missing mode data cannot enable a
+   permissive fallback.
+5. Prove that VM and other profiles retain exact-mode rejection and ordinary
+   exact-mode paths still work. Preserve fixture database/configuration/media/
+   static bytes, owner edits, branch refs and index behavior.
+6. Run the affected template/controller/transaction/frontend release
+   regressions once after the focused tests. Report actual counts, failures
+   and skips. Do not repeat the already accepted application/browser QA merely
+   for this tooling change.
+
+### Handoff and stop condition
+
+Return the exact successor tooling SHA, source diff, fixture results and
+reproduction command in this lane. Store sanitized evidence under the existing
+feature ID and protected Drive folder, verify its checksum/size and existing
+named-user grants, update the website master's corresponding release/parity
+row and preserve the per-feature production result. Verify cleanup and clean
+task checkout while preserving owner work.
+
+**Stop after implementation and fixture verification for exact-revision
+independent review. This LOCAL GO does not authorize applying the repair to
+the canonical local runtime, another release attempt or deployment.**
+Release 12.11-4 remains the reported restored baseline; live recovery-help
+acceptance is still incomplete. Stripe remains on HOLD.
 
 
 ## Account Recovery Help: RELEASE GO
