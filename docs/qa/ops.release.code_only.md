@@ -25,7 +25,8 @@ not create a new approval requirement for a later accepted individual change.
 The recovery-help attempt under `be7e205` was executed and closed as
 **ROLLED BACK** at `119bb6d`. Both serving environments remain on
 Release 12.11-4. **LOCAL GO** below authorizes only a permission-preserving
-tooling repair and disposable-fixture verification. It is not a release retry
+tooling repair and disposable-fixture verification. Successor `64d2222`
+passed locally and awaits independent review. This is not a release retry
 or permission change on the canonical local checkout. Stripe remains on HOLD.
 
 The [website master completion checklist](https://github.com/pzg8794/MLADIS/blob/docs/website-operational-completion/docs/roadmap/MLADIS_MASTER_TODO.md#website-operational-completion)
@@ -148,6 +149,48 @@ the canonical local runtime, another release attempt or deployment.**
 Release 12.11-4 remains the reported restored baseline; live recovery-help
 acceptance is still incomplete. Stripe remains on HOLD.
 
+
+### Local permission repair: isolated implementation and result
+
+Exact tooling: `64d22227c6ecb0ebf1fd5733278e299e6047cdee`. Scope
+`ops.release.code_only` linked to `account.authentication.recovery`;
+GO `1601c60`. App `df5fb66`, reviewed plan, controller, VM release policy,
+static assets, and launchers are unchanged. The recovery profile on the local
+adapter snapshots owned tracked-file modes under lock and binds them to the
+journal and exact plan. The original observed mode is used for replacements
+and checked before recovery; existing identity mode is retained. A first
+local activation with no identity creates it at 0600. Unsupported modes,
+changed content or modes, unsafe file state and invalid journal data fail
+closed. Strict Git archived modes and VM/other-profile checks are unchanged.
+
+- **5/5 focused tests passed.** They reproduced the old rejection, verified
+  warmed Django/Gunicorn forward and rollback on the strict local fixture,
+  health-failure restoration, interruption at each write and identity update,
+  interrupted rollback, and fresh-process recovery (including first identity).
+  Source, file modes, Git index/refs, synthetic DB/config/media/static and owner
+  edits were preserved. The sandbox supplies an observed special bit to test
+  policy rejection because the host strips the bit when set in the fixture.
+- **36/36 release regressions passed**, no failures or skips. Tests reused
+  the existing fixture adapter for service process provenance and ran real
+  Git and app HTTP. Test traffic was restricted by macOS to localhost:8179;
+  outbound non-loopback socket access was denied by the OS. No canonical
+  runtime, production access, release tag, private live backup or deploy.
+- Protected Drive artifact:
+  `ops.release.code_only-df5fb66-64d2222-local-modes-2026-12-12.zip`,
+  3,204 bytes, SHA-256
+  `8796cee9e784897af430abc512d7f4d7c110b141aee6a8f732b90260e0386d5d`.
+  Readback matched the existing feature folder and all five named roles.
+
+From `airbnb_agent/scripts`, using the existing app venv and the documented
+loopback-only fixture with a disposable HOME/TMPDIR:
+
+```bash
+python -B -m unittest -v test_code_only_template_release.PrivateModeRehearsal
+MLADIS_TEST_EXACT_PAYLOAD=1 python -B -m unittest -v test_code_only_template_release.TemplateRehearsal test_code_only_template_release.RecoveryTemplateRehearsal test_code_only_release test_code_only_frontend_release
+```
+
+Await exact-revision independent review. Both serving environments remain on
+Release 12.11-4; recovery remains rolled back. Stripe stays on HOLD.
 
 ## Account Recovery Help: RELEASE GO
 
