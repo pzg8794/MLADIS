@@ -5,7 +5,7 @@ Scope: customer, operator, administrator, and agent verification. This is an
 execution record for the existing [feature ledger](feature-verification-ledger.md),
 not release approval or a second feature catalogue.
 
-## Current Delivery Direction — December 11, 2026
+## Current Delivery Direction — December 12, 2026
 
 The approved MLADIS-owned validation pilot is **complete and in use**:
 it reproduced the logout defect, verified its correction and supported
@@ -20,12 +20,48 @@ The sign-in layout increment is **ACCEPTED AND CLOSED**; see the independent
 closeout below. Earlier assessment results and stage-specific decisions are
 historical and do not reopen a completed individual release.
 
-Next approved increment: **LOCAL GO** for `account.authentication.recovery`,
-limited to the actionable support-help repair below. Production remains on
-Release 12.11-4. Local implementation and independent review are accepted at
-`df5fb661782c7b7b2fbe61b470eccdc72dde4901`; the candidate is ready for the
-next single-change release preparation step. No release execution is authorized
-by this local review.
+Current increment: **RELEASE GO** for `account.authentication.recovery`,
+accepted application `df5fb661782c7b7b2fbe61b470eccdc72dde4901` with exact
+tooling `6ec70a88e976bf692a92344e210d4763fc2f6838`. Independent source and
+protected-evidence review accepted 6 focused template tests plus 30 release
+regressions. [Release decision and supported sequence](https://github.com/pzg8794/MLADIS/blob/be7e205a4056e894d890995ee86861ff7cfd4bf6/docs/qa/ops.release.code_only.md#account-recovery-help-release-go).
+The deployment owner may perform preflight, fresh private backup verification,
+single-change activation, live checks at 1440/834/390, canonical local parity and
+Git/Drive closeout as one continuous authorized sequence. Release 12.11-4
+remains the last verified serving baseline until execution is reported and
+accepted. The feature's production verification is not promoted by this GO.
+
+### Fully operational website: current workstream checkpoint
+
+The parent outcome is a usable vacation-rental operation, including a reviewed
+quote, payment/deposit, guest receipt, cancellation and matching staff/financial
+records. Work remains incremental: complete and verify one accepted release
+before starting another deployment.
+
+This checkpoint reconciles the current release records and Piter's latest
+worker handoff. It preserves the distinction between live verification,
+isolated/simulated evidence and unverified provider or production actions; it
+does not report a fresh whole-site execution.
+
+| Workstream | Completed scope | Current stage / next concrete check |
+|---|---|---|
+| Public site | Home, stays, house rules, terms and privacy verified live; booking CTA contrast and focus shipped. | Partial. Verify inventory search and remaining accessibility behaviors. |
+| Availability, pricing and inquiries | Date/capacity checks for all three products; isolated inquiry validation, retry, duplicate protection and reference checks. Pricing remains reviewed-quote based. | Partial. Verify an approved production inquiry, its staff record and notification delivery. |
+| Sign-in and recovery | Sign-out, generic rejection and responsive login shipped; signup/ownership tested in isolation. | Active release: deploy only accepted support-help `df5fb66` under the GO above, then verify live/local. Automated reset and delivery remain unverified. |
+| Guest reservations | Reservation reference/status/history/stay identity/contact/edit/cancel/recovery fixes shipped; synthetic edit/cancel checks passed. | Partial. Verify the current-release signed-in journey, ownership denial, retries and displayed/persisted state. |
+| Staff quotes, receipts and cancellation | Reviewed quote, acceptance, checkout and guest/staff reconciliation passed in isolation; receipt/cancellation/hold/tablet corrections are held candidates. | Next delivery work: review the existing migration-capable path for the smallest accepted checkout increment, then verify guest and staff views on the same release. |
+| Stripe and PayPal | Simulated authorization/retry/duplicate/hold-release checks; isolated signature and terminal-state corrections. | Real provider sandbox checkout/reconciliation unverified. Stripe delivery remains on HOLD. A real-money charge is not required for sandbox validation. |
+| Booking agent | Public sign-in entry shipped; payment guidance, reply provenance and test-learning corrections locally accepted. | Release accepted fixes in separate increments; verify current payment-free inquiry guidance, authentic provider reply and test-conversation exclusion at the appropriate authorized gate. |
+| Owner, staff and admin | Synthetic staff reservation search/selection/status checks; operations pages rendered. | Partial. Verify role permissions and actual property/calendar/payment/deposit/report actions; page rendering alone is not acceptance. |
+
+**Now:** deployment owner executes the bounded recovery-help release.
+**Viber:** independently reviews its closeout and keeps the feature ledger and
+this checkpoint current. **Business milestone:** prove the complete booking
+and financial reconciliation journey in the approved provider sandbox once
+the relevant checkout delivery and provider test gates are satisfied.
+Stripe CLI Support is a deferred-path question and does not block ordinary
+MLADIS releases or the already completed infrastructure pilot.
+
 
 ### Historical sign-in feedback review: Release 12.11-3
 
