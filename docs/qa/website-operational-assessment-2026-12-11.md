@@ -22,8 +22,10 @@ historical and do not reopen a completed individual release.
 
 Next approved increment: **LOCAL GO** for `account.authentication.recovery`,
 limited to the actionable support-help repair below. Production remains on
-Release 12.11-4. Local implementation is verified at `df5fb66`; independent
-review is pending.
+Release 12.11-4. Local implementation and independent review are accepted at
+`df5fb661782c7b7b2fbe61b470eccdc72dde4901`; the candidate is ready for the
+next single-change release preparation step. No release execution is authorized
+by this local review.
 
 ### Historical sign-in feedback review: Release 12.11-3
 
@@ -181,7 +183,66 @@ Stripe remains on HOLD. This decision records no new execution or test PASS.
 Local PASS covers the support-assisted help path only. Automated reset,
 mail delivery and completed recovery remain NOT TESTED. Production FAIL
 is the prior observation, not a new live test. No deploy, provider call or
-production access; Stripe remains on HOLD. Await independent candidate review.
+production access; Stripe remains on HOLD. Independent candidate acceptance follows.
+
+### Account Recovery Help: Independent Local Acceptance
+
+Decision: **ACCEPT exact candidate
+`df5fb661782c7b7b2fbe61b470eccdc72dde4901`** under GO
+`7a68075c0627229c9f1d22cebbf6f838657b56ed`. Reviewer: Viber.
+Source: candidate and QA `3fb4f6faf9e7dd2ee6d407221a5a13d2574e3e24`,
+plus the existing protected archive. Disposition: accepted for local support
+help only; no application correction or additional test replay required.
+
+The Git comparison independently confirms one direct child of Release 12.11-4
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`, changing only the login template,
+focused sign-in tests and sign-in contract. The runtime change adds the labelled,
+focusable help target and reuses the existing configured/fallback contact source.
+Controllers, forms, routes, settings, CSS and JavaScript are unchanged. Copy and
+documentation do not claim automated reset, mail delivery or completed recovery.
+
+Retained evidence reviewed:
+
+- The log reports 11 tests OK, clean Django checks and no migration changes.
+  The added source test covers configured/fallback contact and initial/rejected
+  responses, unauthenticated state and no captured mail.
+- Six baseline-template cases reproduce the missing target. The runner substitutes
+  the released login template into the same isolated fixture runtime; this is
+  not a separately booted full baseline checkout.
+- All 24 unique candidate combinations cover two contacts, two sign-in states,
+  pointer/Enter activation and three widths. Assertions and retained geometry
+  support contact agreement, preserved form state and return path, help focus,
+  onward Tab to the email link, no additional recovery-triggered browser writes,
+  and fitting body/document/content bounds.
+- Viber visually inspected all 12 candidate screenshots and baseline examples.
+  The archive has 24 PNGs total: 12 baseline and 12 candidate, for configured
+  contact and pointer activation. Fallback and keyboard cases retain assertions
+  and geometry. Before captures are full-page; after captures are viewport images.
+- Three synthetic authenticated flows support valid retry, tokenless logout
+  rejection (403), CSRF-backed logout (302), subsequent protected-page redirect,
+  and preserved signup/provider controls. Account count was unchanged and no
+  fixture mail files were emitted.
+
+Evidence integrity: Viber independently downloaded and hashed the same protected
+`account.authentication.recovery-df5fb66-local-2026-12-11.zip`: 14,904,176 bytes,
+SHA-256 `12e5582768e800267af91b469c17f9eb82b939c8a5e13daf0772c6d2967ad950`.
+The established QA parent and all five named-user grants exactly match the
+prior protected sign-in archive. The Drive evidence was left unchanged.
+
+Verification limits: Enter activation starts with programmatic link focus;
+onward Tab to the support link is asserted, while full-page Tab traversal is
+not recorded. Browser routing intercepted and aborted 52 non-local requests;
+the literal zero-sent summary is not independent host-wide egress measurement.
+The narrow no-side-effect checks do not imply an unchanged fixture database:
+the fixture intentionally updates its contact setting and signs users in/out.
+No external provider authentication was exercised. Canonical runtime health,
+preservation of the six owner edits and worker fixture cleanup remain accepted
+operator attestations; Viber did not recheck the host or rerun tests.
+Viber's downloaded review archive and extraction were removed.
+
+Local implementation and review are complete for this candidate. Keep production
+verification unchanged until its separately reviewed release is deployed and
+checked. Automated reset and delivery remain unverified. Stripe remains on HOLD.
 
 ## Independent Release Closeout: Sign-In Layout — December 11, 2026
 
