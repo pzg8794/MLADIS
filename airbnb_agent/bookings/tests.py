@@ -1332,7 +1332,7 @@ class AgentAPITests(TestCase):
         self.assertEqual(fake_responses.kwargs["model"], "gpt-5.4-nano")
         self.assertEqual(fake_responses.kwargs["max_output_tokens"], 280)
         self.assertIn("admin-confirmed", fake_responses.kwargs["instructions"])
-        self.assertIn("secure deposit-hold step", fake_responses.kwargs["instructions"])
+        self.assertIn("for availability and quote review", fake_responses.kwargs["instructions"])
         self.assertIn("same language as the guest", fake_responses.kwargs["instructions"])
         self.assertIn("under 120 words", fake_responses.kwargs["instructions"])
         self.assertIn("only for the minimum details", fake_responses.kwargs["instructions"])
@@ -1356,6 +1356,65 @@ class AgentAPITests(TestCase):
         )
         self.assertEqual(conversation.metadata["agent_mode"], "openai")
         self.assertEqual(conversation.metadata["openai_response_id"], "resp_test")
+
+    def assert_payment_free_inquiry_prompt(self, guidance):
+        for action in ("charge or authorize payment", "collect a deposit", "start checkout", "confirm a reservation"):
+            self.assertIn(action, guidance)
+        self.assertIn("does not charge or authorize payment", guidance)
+        self.assertIn("reviewed terms", guidance)
+        for obsolete in ("secure deposit-hold step", "Make secure deposit hold", "$200", "Stripe", "PayPal", "confirmation by email"):
+            self.assertNotIn(obsolete, guidance)
+
+    def test_agent_prompt_guidance_methods_describe_payment_free_inquiry(self):
+        service = BookingAgentService(api_key="")
+        for method in (service._instructions, service._booking_workflow_context, service._response_template_context):
+            with self.subTest(method=method.__name__):
+                self.assert_payment_free_inquiry_prompt(method())
+
+    @override_settings(OPENAI_API_KEY="sk-test")
+    def test_agent_api_passes_payment_free_prompt_to_provider(self):
+        self.client.force_login(self.user)
+        # Exercise the provider path, not the seeded deposit FAQ.
+        AgentFAQ.objects.update(is_active=False)
+        reply = "MLADIS reviews availability and sends terms separately."
+        fake_client = SimpleNamespace(
+            responses=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(output_text=reply, id="resp_prompt_test"))
+        )
+        with (
+            patch("bookings.services._build_openai_client", return_value=fake_client) as factory,
+            patch.object(fake_client.responses, "create", wraps=fake_client.responses.create) as create,
+        ):
+            for item in (None, self.item):
+                for message in ("Does booking require a deposit?", "Is this stay available for four guests?"):
+                    with self.subTest(selected_stay=item is not None, message=message):
+                        response = self.client.post(
+                            reverse("bookings:agent-api"),
+                            data={"message": message, "item_id": item.pk if item else None},
+                            content_type="application/json",
+                        )
+                        self.assertEqual(response.status_code, 200)
+                        payload = response.json()
+                        self.assertEqual(payload["reply"], reply)
+                        conversation = AgentConversation.objects.get(pk=payload["conversation_id"])
+                        self.assertEqual(conversation.user, self.user)
+                        self.assertEqual(conversation.item, item)
+                        self.assertEqual(conversation.metadata["agent_mode"], "openai")
+                        self.assertEqual(conversation.metadata["openai_response_id"], "resp_prompt_test")
+                        kwargs = create.call_args.kwargs
+                        self.assert_payment_free_inquiry_prompt(kwargs["instructions"])
+                        prompt = kwargs["input"]
+                        self.assertIn(f"Guest message:\n{message}\n", prompt)
+                        self.assertIn(f"Selected stay:\n{item.name if item else 'No stay selected yet.'}", prompt)
+                        workflow = prompt.split("Booking workflow:\n", 1)[1].split("\n\nConcise response guide:", 1)[0]
+                        guide = prompt.split("Concise response guide:\n", 1)[1].split("\n\nRepository-backed guest knowledge:", 1)[0]
+                        self.assert_payment_free_inquiry_prompt(workflow)
+                        self.assert_payment_free_inquiry_prompt(guide)
+            self.assertEqual(factory.call_count, 4)
+            self.assertEqual(create.call_count, 4)
+
+        for model in (BookingInquiry, DamageDeposit, ReservationPaymentHold, Invoice, Donation):
+            self.assertFalse(model.objects.exists())
+        self.assertEqual(mail.outbox, [])
 
     def test_agent_setup_reply_uses_short_structured_steps(self):
         response = BookingAgentService(api_key="").reply(
