@@ -13,6 +13,15 @@ release 2026.12.11-1; the same fixture/evidence approach supported the
 separate CTA release 2026.12.11-2. Do not restart that pilot or describe it
 as awaiting Stripe Support.
 
+Current verified production and canonical local baseline: **`release/2026.12.11-4`**,
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`. Rollback remains
+`release/2026.12.11-3`, `442c19fbe63a154e794ebf99807ef29a380a284e`.
+The sign-in layout increment is **ACCEPTED AND CLOSED**; see the independent
+closeout below. Earlier assessment results and stage-specific decisions are
+historical and do not reopen a completed individual release.
+
+### Historical sign-in feedback review: Release 12.11-3
+
 The completed sign-in feedback delivery was based on
 `a72237eb45ef6147204e76344b10c9276e7050f7`, over stable/rollback
 `cadfb8daf2911e5791312dabb53e5cc27a0a94c7`.
@@ -34,8 +43,8 @@ was not replayed here because Chromium was absent and its download
 unavailable. The existing `horizontalOverflow:false` flag is not full
 responsive-layout acceptance, and the new message does not alter that CSS.
 
-Production and local are now on `release/2026.12.11-3`. See the sign-in
-production follow-up below for verification and the separate layout result.
+`release/2026.12.11-3` was the baseline for the subsequent layout increment.
+The layout defect identified here is now closed in `release/2026.12.11-4`.
 Stripe remains on hold.
 
 Protected tooling evidence key:
@@ -46,6 +55,51 @@ The existing protected tooling folder and five named-user grants were
 verified. Fixtures were reaped and temporary fixture directories removed.
 Stripe's pending response concerns only the deferred CLI subscription
 question; genuine provider delivery remains unverified and separate.
+
+## Independent Release Closeout: Sign-In Layout — December 11, 2026
+
+Decision: **ACCEPTED AND CLOSED** for `account.authentication.login_layout`.
+Viber reviewed QA `4d76ae98c4298605a96c4398006e528b4c355a07`, operations
+`5354e5f401c741e8fc911589c11cb9fae169e229`, and the protected release evidence.
+
+- The annotated `release/2026.12.11-4` tag resolves to
+  `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`. This commit has the accepted
+  application `723a6b1653b979c76678acb1552ea21280ada8b8` as its sole parent
+  and adds only `docs/releases/2026-12-11-4.md`. From rollback Release 12.11-3,
+  the complete delta is login CSS source, generated CSS and that manifest.
+- The manifest and execution records match GO
+  `7db6e3fa1e236130d18143b32d23e9f85c1fcd51`, tooling
+  `00906561a11bb0818392049c8b34b835c863e87c`, profile `login-css-723a6b1`,
+  and rollback `442c19fbe63a154e794ebf99807ef29a380a284e`.
+- Viber inspected all 12 retained initial/rejected screenshots: live and
+  canonical local at 1440, 834 and 390 px. The visible page, form, alert
+  and controls fit. Captured geometry agrees: document/body equal each
+  viewport, zero horizontal scroll, no recorded clipping or overlap.
+  Captured interaction results pass focus/Enter, generic feedback and
+  password clearing in both environments. Successful retry and CSRF logout
+  were executed live at all three widths; no local authenticated replay
+  or external OAuth authentication is claimed.
+- Preflight/postflight records agree on the release transition, healthy
+  services, clear journal, target `app.170bb6d94fc2.css`, unchanged JS/image
+  hashes and retained rollback CSS. The live cleanup record reports the
+  synthetic account absent and zero active test sessions.
+- The existing protected ZIP
+  `account.authentication.login_layout-release-2026.12.11-4-live-qa.zip`
+  was independently downloaded: 8,239,927 bytes, SHA-256
+  `16ed1dc9e4d3a4e3ed8e2e6959b9a9457052384752bbb89a781b6a44698ffffa`.
+  Its established feature parent and five named-user grants matched.
+  The protected evidence was left unchanged.
+
+Verification limits: this was independent source, record and screenshot
+review, not a new deployment or test run. Private backup integrity, the
+210-path runtime check, preservation of the six owner edits and worker
+cleanup are accepted from the retained operator records; Viber did not
+repeat them on the host. Local parity here means release/CSS/JS and the
+specified layout checks, not identical local OAuth configuration.
+Viber's downloaded review archive and extraction were removed.
+
+The P2 clipping defect is closed. No additional release gate, test replay
+or next feature was introduced. Stripe remains on HOLD.
 
 ## Local GO: Sign-In Layout — December 11, 2026
 
