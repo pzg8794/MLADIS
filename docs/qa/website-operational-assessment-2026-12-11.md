@@ -89,11 +89,11 @@ does not report a fresh whole-site execution.
 | Guest reservations | Reservation reference/status/history/stay identity/contact/edit/cancel/recovery fixes shipped; synthetic edit/cancel checks passed. | Partial. Verify the current-release signed-in journey, ownership denial, retries and displayed/persisted state. |
 | Staff quotes, receipts and cancellation | Reviewed quote, acceptance, checkout and guest/staff reconciliation passed in isolation; receipt/cancellation/hold/tablet corrections are held candidates. | Next delivery work: review the existing migration-capable path for the smallest accepted checkout increment, then verify guest and staff views on the same release. |
 | Stripe and PayPal | Simulated authorization/retry/duplicate/hold-release checks; isolated signature and terminal-state corrections. | Real provider sandbox checkout/reconciliation unverified. Stripe delivery remains on HOLD. A real-money charge is not required for sandbox validation. |
-| Booking agent | Public sign-in entry shipped. The deterministic payment-guidance increment passed isolated API and Chromium checks at 1440/834/390. | Review exact `e84663c`; no deployment. Broader prompts, FAQ/context, reply provenance and authentic provider verification remain separate. |
+| Booking agent | Setup/fallback payment guidance shipped in `release/2026.12.12-3`. Local and live signed-out access passed 1440/834/390; actual reply behavior was verified only in isolation. | Broader prompts, FAQ/context, reply provenance and authentic provider verification remain separate. No live agent POST executed. |
 | Owner, staff and admin | Synthetic staff reservation search/selection/status checks; operations pages rendered. | Partial. Verify role permissions and actual property/calendar/payment/deposit/report actions; page rendering alone is not acceptance. |
 
-**Now:** recovery help is closed; the deterministic agent-guidance increment
-is locally verified and with Viber for exact-revision review.
+**Now:** recovery help and the setup/fallback guidance increment are deployed
+and scoped closeouts are complete. Broader end-to-end acceptance stays open.
 **Business milestone:** prove the complete booking
 and financial reconciliation journey in the approved provider sandbox once
 the relevant checkout delivery and provider test gates are satisfied.
@@ -128,6 +128,24 @@ baseline/candidate response evidence, browser screenshots and assertions,
 test summary, and fixture source. No production status changed, no
 genuine provider call occurred, and Stripe remains on HOLD.
 
+### Agent Payment Guidance: Release 2026.12.12-3
+
+Feature `public.agent.payment_guidance`; exact approved app `e84663c` and
+tooling `3dc2ceb` were activated local first, then on the VM under
+[GO 7661719763](https://github.com/pzg8794/Viber/issues/3#issuecomment-7661719763).
+Both serve `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`. Rollback remains
+`release/2026.12.12-2`. Both backups, health, modes, unchanged static assets,
+and preservation of owner work were verified.
+
+Read-only agent access smoke: 24/24 for home and the three stay pages on both
+hosts at 1440/834/390. Signed-out agent entry and inquiry fallback were visible;
+sign-in rendered with its return target. No horizontal clipping of the checked
+controls, first-party HTTP errors or JavaScript page errors. The initial
+harness expected an anonymous textarea; it was corrected to the actual
+signed-out contract. No live agent POST or provider call occurred.
+Setup/fallback replies are fixture-proven only; the broader P1 stays PARTIAL.
+
+Protected evidence: `public.agent.payment_guidance-release-2026.12.12-3-live-qa.zip` (2,431,028 bytes; SHA-256 `d5aaf2c8de30149ff5e04188fe4b2ea55c3b3a7d489e31129691ae221f6f2abc`). Drive confirmed the existing QA parent and five matching named-user grants.
 
 ### Historical sign-in feedback review: Release 12.11-3
 
