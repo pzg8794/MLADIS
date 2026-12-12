@@ -5231,6 +5231,54 @@ details.dashboard-panel[open] {
   font-size: 0.68rem;
 }
 
+/* The desktop columns and page gutters require at least 1184px. */
+@media (max-width: 1184px) {
+  .modern-auth-page--login {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .modern-auth-login-hero,
+  .modern-auth-login-panel {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .modern-auth-login-header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .modern-auth-login-header .modern-auth-help {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .modern-auth-login-trust {
+    grid-column: 1 / -1;
+    gap: 8px;
+  }
+
+  .modern-auth-login-trust span {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+
+  .modern-auth-login-trust i {
+    grid-row: auto;
+  }
+
+  .modern-auth-login-hero,
+  .modern-auth-login-panel {
+    padding: 22px;
+  }
+
+  .modern-auth-login-hero h1 {
+    font-size: 2.5rem;
+  }
+}
+
 .public-skeleton {
   grid-template-columns: 1fr;
 }
