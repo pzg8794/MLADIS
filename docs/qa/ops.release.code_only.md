@@ -23,17 +23,144 @@ not create a new approval requirement for a later accepted individual change.
   concerns the deferred CLI subscription path; it does not block this cycle.
 
 The recovery-help attempt under `be7e205` was executed and closed as
-**ROLLED BACK** at `119bb6d`. Both serving environments remain on
-Release 12.11-4. **LOCAL GO** below authorizes only a permission-preserving
-tooling repair and disposable-fixture verification. Successor `64d2222`
-passed locally and awaits independent review. This is not a release retry
-or permission change on the canonical local checkout. Stripe remains on HOLD.
+**ROLLED BACK** at `119bb6d`. The last recorded serving baseline remains
+Release 12.11-4. **RELEASE GO** below accepts exact permission-preserving
+tooling `64d2222` with unchanged app `df5fb66` and authorizes a new
+`release/2026.12.12-2` metadata-only successor. Both environments must pass
+preflight and fresh-backup verification before either activation. Execution
+and live/local closeout are pending. Stripe remains on HOLD.
 
 The [website master completion checklist](https://github.com/pzg8794/MLADIS/blob/docs/website-operational-completion/docs/roadmap/MLADIS_MASTER_TODO.md#website-operational-completion)
 is the completion record; this file supplies the detailed tooling decision.
 The existing [protected Drive index](https://drive.google.com/file/d/1imaKf0B8Sf9IsdXBV4g6P1K5CVVX_XD7/view)
 binds that same master to its evidence. Do not create a second backlog.
 
+
+
+
+## Recovery Help with Permission Preservation: RELEASE GO
+
+December 12, 2026 (America/New_York). **RELEASE GO** on exactly:
+
+| Item | Authorized identity |
+|---|---|
+| Application | `df5fb661782c7b7b2fbe61b470eccdc72dde4901` |
+| Release tooling | `64d22227c6ecb0ebf1fd5733278e299e6047cdee` |
+| Profile | `login-recovery-df5fb66` |
+| Required starting baseline and rollback | `release/2026.12.11-4` / `8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9` |
+| New release tag | `release/2026.12.12-2`, new metadata-only child of the accepted application |
+
+This answers [issue 3, comment 7646070455](https://github.com/pzg8794/Viber/issues/3#issuecomment-7646070455).
+It supersedes the local-only stop after independent acceptance of this exact
+successor. The prior `-1` attempt remains closed as rolled back; its tag and
+record must remain unchanged.
+
+### Exact review and evidence accepted
+
+Viber reviewed the exact three-file source/test change, and a separate source
+reviewer independently accepted it without a material finding. The local
+adapter capability and exact recovery profile restrict the permission policy;
+a caller plan flag cannot enable it for the VM. All tracked source modes are
+captured under lock, constrained to exact archived modes or the approved
+0600/0700 restrictions, and reused through replacements and journal recovery.
+The plan, content hashes and Git tree/index modes remain exact. Existing
+identity mode is retained; first identity is private. Wrong modes, drift,
+unsafe source state and invalid journal snapshots fail closed. Controller,
+launchers, SSH and VM mode policy are unchanged.
+
+Viber downloaded the protected archive
+[`1Kn1W-rtfLxr5yv2DyRSG_Sk0yVNu7tvG`](https://drive.google.com/file/d/1Kn1W-rtfLxr5yv2DyRSG_Sk0yVNu7tvG/view),
+recomputed its **3,204 bytes** and SHA-256
+`8796cee9e784897af430abc512d7f4d7c110b141aee6a8f732b90260e0386d5d`,
+and verified the existing tooling parent and five matching named-user roles.
+Retained logs show **5 focused plus 36 regression tests: 41 distinct passes,
+no failures or skips**. Original failure reproduction, real Git and warmed
+Django/Gunicorn responses, forward/rollback, health restoration, interruption,
+fresh-process recovery and protected fixture state are covered.
+
+Review limits: source and retained evidence were independently inspected;
+the macOS tests were not rerun. The fixture substitutes its existing
+process-validation/activation adapter, so it does not prove current canonical
+launcher provenance. That unchanged real process check must pass at preflight.
+Worker-host cleanup and restored runtime state remain the recorded worker
+results, not a new live inspection by this review. Application acceptance is
+unchanged and need not be repeated before this bounded delivery.
+
+### Tag decision: prepare a successor, preserve the rolled-back tag
+
+**Use `release/2026.12.12-2`; do not reuse or move `release/2026.12.12-1`.**
+The existing `-1` annotated object
+`9cd7f7985e2bd6816b1bd286e3a9c85e1bce093f` peels to
+`063497342cd0f04eaef65ad6477ad65ba0395d76`; its manifest records old
+tooling `6ec70a8` and GO `be7e205`. A new manifest records the new
+tooling/decision accurately while leaving the application untouched.
+The December 12 tag inventory contained only `-1` during this review.
+Recheck before creation; never overwrite an occupied tag.
+
+Create `docs/releases/2026-12-12-2.md` in a **manifest-only direct child of
+`df5fb66`**, with the exact application/tooling/profile/rollback above,
+`Release mode: code-only`, this release decision reference and the prior
+rolled-back attempt. Publish the new annotated tag through the existing
+procedure and verify local/origin tag objects and peeled commits. Record its
+actual full deployment SHA; do not substitute the tooling or QA commit.
+The unchanged controller supports this documentation-only packaging and
+checks complete application equality with the accepted candidate.
+
+### Authorized continuous execution
+
+The established deployment owner may complete the following as one bounded
+release. No additional routine Viber approval is required between successful
+steps. Keep one executor and stop on an actual failed check or unexpected drift.
+
+1. **Preflight both environments before any activation.** Use a clean tooling
+   checkout pinned to the full `64d22227...` SHA and the documented access
+   lane. Verify VM and canonical-local baseline `8ed0bd5...`, full application
+   contents, unchanged assets, Git/index/ref state, absence of pending
+   journals, service health and real process provenance. For canonical local,
+   verify owned independent files and exact permitted per-path modes, including
+   the existing identity. Preserve all six owner edits. A failed local gate
+   stops the attempt before production activation.
+2. **Package and back up.** Prepare the successor above. Set
+   `MLADIS_CODE_ONLY_TOOLING_SHA` to the full accepted tooling SHA,
+   `MLADIS_CODE_ONLY_RELEASE_SHA` to the new deployment SHA, verified release
+   and rollback tags, `MLADIS_CODE_ONLY_AUTHORIZED=1`, and the existing private
+   runtime inputs. Verify fresh private backups/receipts for **both actual
+   starting environments** before either activation: identity, freshness,
+   checksum, media/SQLite integrity and protected permissions.
+3. **Advance canonical local first.** Use
+   `MLADIS_RELEASE_MODE=code-only bash run_mladis_live.command forward`
+   from the exact tooling checkout with the verified canonical-runtime inputs.
+   Require real launcher/process and worker-replacement checks, correct release
+   identity, help response, health, unchanged assets and preserved source and
+   identity modes/owner edits. If this step fails, production remains untouched.
+4. **Deploy only recovery help.** After local activation passes, use
+   `MLADIS_RELEASE_MODE=code-only bash deploy_mladis_vm.command forward`
+   with the same exact plan and the VM's fresh backup receipt. VM mode checks
+   remain strict. No chmod normalization, application edits, migration,
+   dependency install, broad collectstatic or unrelated release payload.
+5. **Verify and close.** Verify live at 1440, 834 and 390 px in initial and
+   rejected sign-in states: help target/focus, visible contact and matching
+   mailto, no clipping, generic error/password clearing, keyboard activation,
+   scoped synthetic valid retry and CSRF logout. Inspect mailto without
+   sending mail; preserve OAuth controls without provider authentication.
+   Confirm canonical-local parity, actual release identity, health and unchanged
+   static assets. Remove scoped synthetic accounts/sessions and task scratch.
+   Record exact result/evidence/rollback in the existing feature ledger,
+   tooling record, website master and protected Drive binding, verify readback
+   and existing access, then **stop after this one increment**.
+
+Use the same pinned tooling and exact plan for `rollback` or `recover`.
+Recover a pending journal before another action. If an activation or acceptance
+step fails, restore each environment that advanced to Release 12.11-4;
+verify a fresh receipt for the actual starting target wherever explicit
+rollback requires it. Preserve environments that never advanced. Verify
+restored health, source, permissions and cleared journal; do not repair
+unrelated issues during the attempt.
+
+**Stripe remains on HOLD.** This release covers support help, not automated
+reset/mail delivery or provider/payment changes. This review created no
+release tag, accessed no runtime and performed no deployment. GO is recorded;
+execution and live acceptance are not yet claimed.
 
 
 ## Permission-Preserving Local Recovery Release: LOCAL GO
