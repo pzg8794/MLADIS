@@ -1,6 +1,7 @@
 """Exact frontend release rehearsals using disposable Git, SQLite and loopback HTTP."""
 
 from contextlib import closing
+from copy import deepcopy
 import io
 import json
 import os
@@ -13,12 +14,14 @@ import tarfile
 import tempfile
 import time
 import unittest
+from urllib.request import ProxyHandler, Request, build_opener
 
 import code_only_release as controller
 import code_only_transaction as transaction
 from code_only_runtime import Runtime, STATIC_MANIFEST, collected_bundle, frontend_names, local_request
 from code_only_transaction import (
-    CSS_ASSET, CSS_IMAGE_COLLECTED, CSS_PROFILE, FRONTEND_PROFILES, FRONTEND_PROFILE,
+    CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_PROFILE, FRONTEND_JS, FRONTEND_PROFILES,
+    FRONTEND_PROFILE, LOGIN_CSS_PROFILE,
     ReleaseError, Transaction, file_state, json_bytes,
 )
 from test_code_only_release import backup_fixture
@@ -84,6 +87,7 @@ def worker(app, master, action, receipt, fault):
 
 class FrontendRehearsal(unittest.TestCase):
     profile = FRONTEND_PROFILE
+    css_fingerprints = ()
 
     def git(self, root, *args):
         return controller.git(root, *args).decode().strip()
@@ -175,7 +179,7 @@ class FrontendRehearsal(unittest.TestCase):
         static = self.app / STATIC_MANIFEST
         target_asset = self.app / "staticfiles" / names["target"]
         base_static = file_state(static)
-        if self.profile == CSS_PROFILE:
+        if self.css_fingerprints:
             self.check_collected_css(env, names)
         guarded = {dotenv, self.app / "db.sqlite3", self.app / "media/fixture.txt"}
         guarded.update(p for p in (self.app / "staticfiles").rglob("*") if p.is_file() and p != static)
@@ -191,6 +195,15 @@ class FrontendRehearsal(unittest.TestCase):
         def served(side):
             runtime.expect_bundle(tx, side)
             runtime.health()
+            if self.profile == LOGIN_CSS_PROFILE:
+                opener = build_opener(ProxyHandler({}))
+                origin = HEALTH.rsplit("/", 1)[0]
+                with opener.open(Request(origin + "/accounts/login/", headers={"DNT": "1"}), timeout=5) as response:
+                    html = response.read()
+                asset = "/static/" + names[side]
+                self.assertIn(f'href="{asset}?'.encode(), html)
+                with opener.open(origin + asset, timeout=5) as response:
+                    self.assertEqual(response.read(), collected_bundle(self.plan, side)[1])
             self.assertEqual(file_state(source)[0], self.digests[side])
             self.assertFalse(tx.journal.exists())
             altered = sorted(str(p.relative_to(self.app)) for p in guarded if file_state(p) != before_guarded[p])
@@ -205,7 +218,7 @@ class FrontendRehearsal(unittest.TestCase):
             self.assertFalse(tx.journal.exists())
             target_asset.unlink()
             served("base")
-        if self.profile == CSS_PROFILE:
+        if self.css_fingerprints:
             self.check_css_runtime_rejections(target_asset, tx, receipt)
         with self.subTest("real HTTP forward and explicit rollback"):
             self.require_result("forward", receipt)
@@ -261,8 +274,8 @@ class FrontendRehearsal(unittest.TestCase):
             archive.extractall(oracle, filter="data")
         subprocess.run([sys.executable, "-B", "manage.py", "collectstatic", "--noinput", "--verbosity=0"],
                        cwd=oracle / "airbnb_agent", env=env, check=True, timeout=70)
-        self.assertEqual(Path(names["base"]).name, "app.9fa9a8f2d1d5.css")
-        self.assertEqual(Path(names["target"]).name, "app.c0c6550e48d5.css")
+        self.assertEqual(tuple(Path(names[side]).name for side in ("base", "target")),
+                         self.css_fingerprints)
         for side, root in (("base", self.app), ("target", oracle / "airbnb_agent")):
             self.assertEqual(json.loads((root / STATIC_MANIFEST).read_bytes())["paths"][CSS_ASSET], names[side])
             actual = (root / "staticfiles" / names[side]).read_bytes()
@@ -299,6 +312,27 @@ class FrontendRehearsal(unittest.TestCase):
 
 class CSSRehearsal(FrontendRehearsal):
     profile = CSS_PROFILE
+    css_fingerprints = ("app.9fa9a8f2d1d5.css", "app.c0c6550e48d5.css")
+
+
+class LoginCSSRehearsal(FrontendRehearsal):
+    profile = LOGIN_CSS_PROFILE
+    css_fingerprints = ("app.c0c6550e48d5.css", "app.170bb6d94fc2.css")
+
+    def test_profile_pins_rollback_css_and_unchanged_dependencies(self):
+        self.app = self.root / "airbnb_agent"
+        self.app.mkdir()
+        for side, name in (("base", self.bundle), ("target", self.bundle),
+                           ("target", FRONTEND_JS), ("base", "bookings/static/" + CSS_IMAGE)):
+            with self.subTest(side=side, name=name):
+                plan = deepcopy(self.plan)
+                plan[side][name][1] = 0o600
+                with self.assertRaisesRegex(ReleaseError, "exact reviewed bundle and rollback"):
+                    Transaction(self.app, plan, None)
+        for key in ("base_sha", "reviewed_sha"):
+            plan = {**self.plan, key: "0" * 40}
+            with self.assertRaisesRegex(ReleaseError, "exact reviewed bundle and rollback"):
+                Transaction(self.app, plan, None)
 
 
 if __name__ == "__main__":

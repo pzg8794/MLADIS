@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 
 from code_only_transaction import (
-    CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILE,
+    CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILES,
     FRONTEND_ASSET, FRONTEND_DIGESTS, FRONTEND_PROFILES, ReleaseError, Transaction,
     decoded, digest, encoded, file_state, remove, replace, safe_path,
 )
@@ -34,14 +34,14 @@ STATIC_MANIFEST = "staticfiles/staticfiles.json"
 
 
 def frontend_key(plan):
-    return CSS_ASSET if plan["profile"] == CSS_PROFILE else FRONTEND_ASSET
+    return CSS_ASSET if plan["profile"] in CSS_PROFILES else FRONTEND_ASSET
 
 
 def collected_bundle(plan, side):
     key = frontend_key(plan)
     path = FRONTEND_PROFILES[plan["profile"]][3]
     content = decoded(plan["delta"][path][0 if side == "base" else 1])
-    if plan["profile"] == CSS_PROFILE:
+    if plan["profile"] in CSS_PROFILES:
         # Match the Django URL rewrite for the one local URL in both pinned CSS assets.
         source = f"url(/static/{CSS_IMAGE})".encode()
         if content.count(source) != 1:
@@ -364,7 +364,7 @@ class Runtime:
         self.frontend_bundle = None
         if getattr(tx, "frontend", False):
             name, content = collected_bundle(tx.plan, side)
-            if tx.plan["profile"] == CSS_PROFILE:
+            if tx.plan["profile"] in CSS_PROFILES:
                 self.frontend_bundle = {"css": name, "js": FRONTEND_ASSET.removesuffix(".js") + ".54e70f04e2f3.js"}
                 self.bundle["css"] = digest(content)
             else:
@@ -404,7 +404,7 @@ class Runtime:
         allowed = {name: [digest(data), record["mode"]] for name, data in (("base", base), ("target", target))}
         if manifest not in (list(allowed.values()) if partial else [allowed[side]]):
             raise ReleaseError("static manifest changed outside the reviewed transaction")
-        if tx.plan["profile"] == CSS_PROFILE:
+        if tx.plan["profile"] in CSS_PROFILES:
             self.verify_css_dependencies(base)
         for key, name in names.items():
             path = safe_path(self.app, "staticfiles/" + name)

@@ -30,14 +30,25 @@ CSS_DIGESTS = {
     "base": "6c58a36266ddb59df632cd2f45daeb460b0c39bd10410d597044dd90e53322b3",
     "target": "4d21a32b4de125a82c501bce3d06d5dc8ea03805cea029a308f209435023e2ae",
 }
+LOGIN_CSS_PROFILE = "login-css-723a6b1"
+LOGIN_CSS_BASE = "442c19fbe63a154e794ebf99807ef29a380a284e"
+LOGIN_CSS_REVIEWED = "723a6b1653b979c76678acb1552ea21280ada8b8"
+LOGIN_CSS_DIGESTS = {
+    "base": "4d21a32b4de125a82c501bce3d06d5dc8ea03805cea029a308f209435023e2ae",
+    "target": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+}
 CSS_IMAGE = "frontend/modern-dashboard/stays/stay-6br.jpg"
 CSS_IMAGE_COLLECTED = CSS_IMAGE.removesuffix(".jpg") + ".581af208b2c5.jpg"
 CSS_IMAGE_FACT = ["45080d16269ecf3ef4168ef28cf5572437128879dc8c3fa1879476bd50bb09fe", 0o644]
 
-# The two approved profiles have disjoint application and rollback identities.
+# Each CSS profile pins both application identities and uses the same static dependencies.
+CSS_PROFILES = {
+    CSS_PROFILE: (CSS_BASE, CSS_REVIEWED, CSS_SOURCE, FRONTEND_CSS, CSS_DIGESTS),
+    LOGIN_CSS_PROFILE: (LOGIN_CSS_BASE, LOGIN_CSS_REVIEWED, CSS_SOURCE, FRONTEND_CSS, LOGIN_CSS_DIGESTS),
+}
 FRONTEND_PROFILES = {
     FRONTEND_PROFILE: (FRONTEND_BASE, FRONTEND_REVIEWED, FRONTEND_SOURCE, FRONTEND_JS, FRONTEND_DIGESTS),
-    CSS_PROFILE: (CSS_BASE, CSS_REVIEWED, CSS_SOURCE, FRONTEND_CSS, CSS_DIGESTS),
+    **CSS_PROFILES,
 }
 
 # This template profile is separate from static-bundle handling. It permits
@@ -177,7 +188,7 @@ class Transaction:
             if ((plan["base_sha"], plan["reviewed_sha"]) != (base, reviewed)
                     or set(plan["delta"]) != {bundle}
                     or any(plan[side].get(bundle) != [sha, 0o644] for side, sha in digests.items())
-                    or (profile == CSS_PROFILE and any(
+                    or (profile in CSS_PROFILES and any(
                         plan[side].get(FRONTEND_JS) != [FRONTEND_DIGESTS["target"], 0o644]
                         or plan[side].get("bookings/static/" + CSS_IMAGE) != CSS_IMAGE_FACT
                         for side in digests))):
