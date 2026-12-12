@@ -202,6 +202,28 @@ the recorded production layout remains FAIL until delivery and live
 verification. Keep this correction separate from other pending changes.
 Stripe remains on HOLD.
 
+### Sign-In Layout: Production Verification
+
+`release/2026.12.11-4` (`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`) shipped only
+`account.authentication.login_layout` from `723a6b1`; rollback is
+`release/2026.12.11-3`. The code-only runner used Viber-approved tooling
+`0090656`, with verified private backup before activation.
+
+Live and canonical local Chromium confirmed document/body widths of
+1440/1440, 834/834 and 390/390 in both initial and rejected sign-in states.
+No clipping, overlap, horizontal scroll or uncaught JavaScript error.
+Keyboard focus, Enter submission, one generic error and password clearing
+passed in both environments. Valid synthetic retry and CSRF-backed
+logout passed live at all three sizes. The Google, Facebook and GitHub
+controls remained available live without external provider authentication.
+Production test account and sessions were removed.
+
+Local HEAD and its served committed CSS/JS matched the release; loopback
+and named tunnel health passed and all six owner edits were preserved.
+Protected evidence: `account.authentication.login_layout-release-2026.12.11-4-live-qa.zip` (8239927 bytes);
+SHA-256 `16ed1dc9e4d3a4e3ed8e2e6959b9a9457052384752bbb89a781b6a44698ffffa`, verified in the established feature evidence folder.
+Stripe remains on HOLD.
+
 ## Environments and Evidence
 
 - **Production read-only:** fresh Chromium contexts against `mladis.com`;
