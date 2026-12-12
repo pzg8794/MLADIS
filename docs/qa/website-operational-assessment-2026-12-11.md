@@ -20,6 +20,10 @@ The sign-in layout increment is **ACCEPTED AND CLOSED**; see the independent
 closeout below. Earlier assessment results and stage-specific decisions are
 historical and do not reopen a completed individual release.
 
+Next approved increment: **LOCAL GO** for `account.authentication.recovery`,
+limited to the actionable support-help repair below. Production remains on
+Release 12.11-4 while the candidate is implemented and reviewed locally.
+
 ### Historical sign-in feedback review: Release 12.11-3
 
 The completed sign-in feedback delivery was based on
@@ -55,6 +59,96 @@ The existing protected tooling folder and five named-user grants were
 verified. Fixtures were reaped and temporary fixture directories removed.
 Stripe's pending response concerns only the deferred CLI subscription
 question; genuine provider delivery remains unverified and separate.
+
+## Local GO: Account Recovery Help — December 11, 2026
+
+Decision: **LOCAL GO** for `account.authentication.recovery` only.
+Active object: `auth`. Baseline: `release/2026.12.11-4`,
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`.
+Use focused candidate branch `review/account-recovery-help` from that exact
+baseline in the established isolated fixture workflow. Preserve the canonical
+local runtime and all six existing owner edits; do not reset, stash or include
+them in the candidate. This authorizes the local implementation and verification
+below, followed by a single exact-revision review handoff.
+
+### Chosen behavior
+
+The verified ledger records a dead recovery action. In the released login
+template, `Forgot password?` points to `#password-help` without a target.
+The same template already provides the configured support email in its header.
+Repair this one customer action by adding an always-rendered, clearly headed
+account-access help section with `id="password-help"`, a visible support address
+and a matching `mailto:` link. Make the target keyboard-focusable, for example
+with `tabindex="-1"`, and reuse the existing page styles.
+
+Use the existing `site_settings.contact_email` value and its existing
+`support@mladis.com` fallback for both the visible address and link; introduce
+no second contact source. Explain that the user can contact support for help
+accessing the account. Do not promise an automatic reset, sent message, response
+time or guaranteed account restoration, and do not request passwords or codes.
+Do not copy entered form values into an email URL or help content.
+
+This is the support-assisted help path identified by the ledger's existing
+recommendation. It does not establish self-service reset, inbox delivery,
+support handling or completed recovery. Existing allauth URL inclusion alone
+does not establish that complete product workflow.
+
+### Allowed changes
+
+- `airbnb_agent/bookings/templates/registration/login.html`: the missing help
+  target and its concise content; keep login/error/form/provider behavior intact.
+- `airbnb_agent/bookings/test_signin_contracts.py`: focused additions within
+  `SignInContractTests` for the rendered help behavior and its contact source.
+- `docs/sign-in-contract.md`: document this help behavior and its verification
+  boundary without changing existing sign-in/provider requirements.
+- Existing feature records: `docs/qa/feature-verification-ledger.csv` and this
+  assessment document, plus evidence in the existing protected Drive workflow
+  under the same feature ID.
+
+Keep controllers, URL routes, forms, authentication policy, settings, middleware,
+adapters, OAuth configuration, mail configuration, CSS/JS sources and compiled
+assets, dependencies, migrations, deployment tooling and all other features
+outside this change.
+
+### Acceptance checks
+
+1. Test anonymous initial GET and rejected sign-in responses. Each has exactly
+   one reachable help target, a useful heading, readable instructions and a
+   visible address matching its email action. Verify configured and empty
+   contact-email cases, with the existing fallback in the latter.
+2. In the isolated browser at 1440, 834 and 390 px, activate `Forgot password?`
+   by pointer and keyboard in initial and rejected states. Help is reached,
+   readable and keyboard-focusable, with usable focus order. Body/document widths
+   fit the viewport within 1 px; no clipped controls, overlap or horizontal
+   scroll. Retain before/after screenshots and measured geometry under this ID.
+3. Inspect/intercept the mailto destination without opening a mail client or
+   sending a message. It matches the visible configured/fallback address and
+   contains no entered username, password, token or other form state. Opening
+   help does not submit the login form, issue a reset, create an account or mail,
+   or authenticate the visitor.
+4. Preserve the one generic accessible rejection message, password clearing,
+   CSRF protection, existing `next` handling, signup link and OAuth controls.
+   Verify synthetic valid retry and CSRF-backed logout in isolation; no external
+   OAuth authentication or provider request.
+5. Run `bash airbnb_agent/scripts/test_signin_contracts.sh` with the new focused
+   tests in its existing class, using the established test-only environment.
+   This includes Django check, migration-drift check and existing sign-in
+   contracts. Confirm generated CSS/JS remain byte-identical. No frontend
+   rebuild or release-tooling rehearsal is needed for this template-only change.
+
+### Handoff and stop condition
+
+Return the exact candidate commit, actual checks/results, sanitized evidence key,
+private Drive readback size/hash and existing access verification. Preserve
+the current production FAIL for this feature until a separately reviewed release
+has been deployed and checked; local PASS may describe this support-help behavior
+only after its checks pass. Keep automated password recovery explicitly unverified.
+
+Complete this one candidate and stop for review. Report any need for an excluded
+file or a failed invariant rather than extending scope. Remove synthetic fixtures
+and task scratch, leave the candidate clean, and confirm the owner's local site
+and six edits are preserved. No production writes or deployment are authorized.
+Stripe remains on HOLD. This decision records no new execution or test PASS.
 
 ## Independent Release Closeout: Sign-In Layout — December 11, 2026
 
