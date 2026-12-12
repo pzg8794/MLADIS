@@ -47,6 +47,70 @@ verified. Fixtures were reaped and temporary fixture directories removed.
 Stripe's pending response concerns only the deferred CLI subscription
 question; genuine provider delivery remains unverified and separate.
 
+## Local GO: Sign-In Layout — December 11, 2026
+
+Decision: **LOCAL GO** for `account.authentication.login_layout` only.
+Baseline: `release/2026.12.11-3`,
+`442c19fbe63a154e794ebf99807ef29a380a284e`. The annotated release tag
+was independently dereferenced to that exact commit. Reviewed clipping record:
+[`d0a1f5e`](https://github.com/pzg8794/MLADIS/commit/d0a1f5ee5dce84bfd1f3b451e578144b62ce4890).
+Its measured signed-out body widths remain the failed baseline: 1168 px
+at an 834 px viewport and 398 px at a 390 px viewport. This decision is
+source/evidence review, not a new browser execution or a local PASS.
+
+The pinned CSS requires 640 + 500 + 12 = 1152 px for the main login grid
+inside an 802 px tablet container. The header also has minimum tracks and
+gaps requiring at least 382 px inside the 358 px mobile container. Address
+both responsive constraints.
+
+### Authorized implementation and local verification
+
+- Active object: `auth`; feature: `account.authentication.login_layout`.
+  A focused candidate branch `review/account-login-layout` from the exact
+  baseline is authorized. Preserve all six pre-existing local edits;
+  do not reset or include them in this candidate.
+- Application changes are limited to login-scoped selectors in
+  `frontend/src/styles.css` and the corresponding normally rebuilt
+  `airbnb_agent/bookings/static/frontend/modern-dashboard/assets/app.css`.
+  Use the existing frontend build. Generated JavaScript must remain
+  byte-identical. Preserve login template markup, generic feedback text
+  and alert semantics, form actions/methods, CSRF, OAuth controls and
+  callbacks, authentication/logout behavior, settings and launchers.
+- Fix responsive track sizing, wrapping and spacing. Do not use global
+  overflow hiding, clipping, hidden controls or whole-page scaling to
+  conceal the defect. Avoid changes to shared signup or unrelated pages.
+- Reuse the established local/isolated synthetic verification approach,
+  existing scripts and protected evidence folder. No new service,
+  infrastructure or paid resource is needed. Keep the canonical local
+  runtime healthy; preserve its existing configuration.
+- Verify initial and rejected-credential states at 1440, 834 and 390 px
+  after styles and fonts settle, with horizontal scroll reset. Capture
+  viewport, body/document widths and bounding rectangles plus before/after
+  screenshots. Document and body scroll widths must fit the viewport
+  within at most 1 px rounding; header, text, card, alert, fields, submit
+  and provider controls must have no horizontal clipping or overlap.
+  Vertical scrolling is allowed. Check immediately around any new
+  breakpoint as a focused layout sanity check.
+- Confirm one generic rejection alert, cleared password, visible keyboard
+  focus and Enter submission, successful synthetic retry, and CSRF-backed
+  sign-out. Run the existing sign-in contract script before committing;
+  the recorded current suite contains 10 tests. Verify OAuth controls and
+  native form destinations without external provider authentication.
+- Complete implementation and these local checks without another interim
+  approval. Return the exact candidate revision and diff, test results,
+  per-viewport evidence, protected Drive file reference/integrity and
+  cleanup result for review. Update this record and the same feature-ledger
+  row with actual results. Local evidence must not change production
+  status to PASS.
+
+### Assignment boundary
+
+This assignment ends at candidate review. It authorizes no deployment,
+production writes, Stripe/provider interaction, secrets/configuration
+changes or unrelated fixes. Stripe remains on HOLD. These boundaries
+apply to this local assignment; they do not create a blanket hold on
+ordinary MLADIS development.
+
 ## Environments and Evidence
 
 - **Production read-only:** fresh Chromium contexts against `mladis.com`;
