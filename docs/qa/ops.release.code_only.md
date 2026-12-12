@@ -21,8 +21,114 @@ not create a new approval requirement for a later accepted individual change.
   supported the sign-out and CTA releases. Stripe Support's pending answer
   concerns the deferred CLI subscription path; it does not block this cycle.
 
-The exact sign-in CSS release and local parity have been verified. Stripe
-remains on HOLD. No next feature was started.
+The sign-in layout release and local parity are complete. The next accepted
+application candidate is account recovery help `df5fb66`; its release currently
+needs the exact template-profile compatibility update below. LOCAL TOOLING GO
+is active for that one successor. Stripe remains on HOLD.
+
+## Account Recovery Help: RELEASE HOLD and LOCAL TOOLING GO
+
+December 11, 2026 (America/New_York). **RELEASE HOLD** for activating
+`account.authentication.recovery` with the current runner. Application
+`df5fb661782c7b7b2fbe61b470eccdc72dde4901` remains independently accepted at
+QA `7d6e2133f5d827258312aecd7729371707343773`. Required serving baseline
+and rollback are `release/2026.12.11-4`,
+`8ed0bd55919fcc8f7e1f3a217a3885f3daf692d9`; its annotated tag was
+independently dereferenced to that commit.
+
+### Concrete compatibility finding
+
+The current release-tooling branch was read at
+`5354e5f401c741e8fc911589c11cb9fae169e229`; its tested executable source
+remains `00906561a11bb0818392049c8b34b835c863e87c`.
+`code_only_release.py::build_plan` selects the existing template profile
+only for `cadfb8daf2911e5791312dabb53e5cc27a0a94c7` to
+`a72237eb45ef6147204e76344b10c9276e7050f7`.
+The requested `8ed0bd5` to `df5fb66` pair receives no template profile, and
+the generic Python allowlist rejects `bookings/templates/registration/login.html`.
+The transaction validator independently rejects an unknown profile or a
+mismatched pair, content, mode or unchanged asset. The old template profile
+also pins the pre-layout CSS; Release 12.11-4 has the newer CSS.
+This is a source-established runner incompatibility, not a failed application
+test or a production probe. No runner or production action was executed.
+
+### Authorized next work: exact template tooling successor
+
+**LOCAL TOOLING GO** to resolve this compatibility gap in isolation.
+Active object: `shipping`. Use the existing
+`review/ops-release-logout-frontend` tooling branch/workflow and preserve
+the accepted application, canonical local runtime and six owner edits.
+Do not repeat the accepted 11-test or 24-case application verification.
+
+Allowed source changes are limited to:
+
+- `airbnb_agent/scripts/code_only_transaction.py`: add one exact named
+  template profile, proposed `login-recovery-df5fb66`, with the full
+  baseline/reviewed pair above; pin base/target SHA-256 and mode 0644 for
+  `bookings/templates/registration/login.html` and
+  `bookings/test_signin_contracts.py`. Pin the unchanged current JS and CSS.
+  Preserve the old feedback profile and all existing frontend profiles.
+- `airbnb_agent/scripts/code_only_release.py`: extend only the existing
+  template-profile selection and validation sites to the known exact profiles.
+  Preserve exact input checks, reviewed application parity and the docs-only
+  release-manifest allowance. Do not broaden the general Python/template
+  allowlist or permit arbitrary caller-supplied hashes/profiles.
+- `airbnb_agent/scripts/test_code_only_template_release.py`: reuse the existing
+  disposable Git/Django/Gunicorn fixture for the new exact pair while keeping
+  the old profile's coverage.
+- This operations record and the existing matching protected tooling evidence.
+
+No new runtime adapter or static-manifest path is needed. Preserve the existing
+Systemd new-master check, local Gunicorn worker-generation replacement,
+single-executor lock, private backup receipt, source/identity journal, rollback
+bytes, pending-transaction recovery and protected runtime data checks.
+
+### Required bounded rehearsal
+
+Use only the established network-isolated fixture with synthetic configuration,
+records and local Git remotes; no real credentials, provider calls, SSH, cloud
+access or canonical runtime mutation.
+
+1. Build the exact plan for Release 12.11-4 to the accepted candidate (with
+   a fixture manifest-only child). Confirm the two-file template/test delta
+   and unchanged complete application/static scope outside those files.
+2. Warm real Django/Gunicorn login responses. The baseline lacks the
+   `password-help` target; forward shows it; rollback restores its absence.
+   The existing generic rejection message must remain correct on both sides.
+3. Reuse health-failure restoration, interruption after each of the two file
+   writes, interruption after identity advancement and interrupted-rollback
+   recovery. Verify source, identity, served template and cleared journal.
+4. Reject wrong pair/profile, missing or modified template/test bytes or modes,
+   altered rollback bytes, extra template/auth changes and JS/CSS drift.
+   Retain checks that SQLite, fixture configuration, media and every collected
+   static file remain unchanged.
+5. Run the focused template rehearsal and the existing controller/transaction/
+   frontend regression modules once for the successor. Preserve old-profile
+   coverage; report actual counts and any failures/skips.
+
+Return the exact tooling revision and sanitized results with the protected
+archive's size/hash and existing parent/access verification. Clean fixture
+processes and scratch. Application acceptance remains valid throughout.
+
+### Release boundary
+
+After this exact successor is reviewed, the existing code-only entrypoint is
+the intended delivery path:
+
+```bash
+MLADIS_RELEASE_MODE=code-only bash deploy_mladis_vm.command forward
+```
+
+That command is **not authorized for production by this record**. Do not use
+the old template profile, weaken a guard, or switch to standard deployment.
+The eventual release must pin the newly accepted tooling SHA, a manifest-only
+release child of `df5fb66`, exact rollback Release 12.11-4, and a fresh verified
+private backup. Live 1440/834/390 verification, canonical local parity and
+matching Git/Drive closeout remain the later delivery phases.
+
+This decision authorizes only the tooling implementation and isolated rehearsal
+above. No production preflight, backup capture, activation, provider test or
+deployment is authorized in this step. Stripe remains on HOLD.
 
 ## Sign-In Layout: Verified Activation
 
