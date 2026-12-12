@@ -29,7 +29,7 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 | Guest reservation management | Reference, progress, edit, cancel, history, stay identity, contact host, amount preview and load-recovery increments shipped. Synthetic edits and cancellation verified. | Full current production guest journey is not verified; replay and cross-account boundaries still need current evidence. | Verify a protected guest journey across detail, edit, retry, history and cancellation; confirm persisted state and access boundaries. |
 | Staff quote, receipt and cancellation | Sandbox staff-issued quote, guest acceptance, simulated checkout and receipt checks passed on held candidates. Pending/confirmed receipt, hold/cancellation status and tablet overflow fixes verified in isolation. | Financial workflow corrections held; no current production end-to-end sign-off. | Approve exact application/migration release and rollback; verify staff issuance and guest acceptance of stable terms before payment. Reconcile receipt, reservation, inventory and cancellation state. |
 | Payment providers and deposit | Sandbox signed fixture callbacks, retry/deduplication and hold release passed; PayPal terminal-state safeguard and Stripe fail-closed signature checks passed locally. | Stripe on HOLD; upstream signed delivery and real provider sandbox checkout/reconciliation remain open. | Use separately approved Stripe/PayPal test accounts; prove authorization, deposit, callbacks, retry, cancellation and ledger reconciliation without real charges. |
-| Booking agent | Live signed-out entry verified. Setup/fallback guidance `e84663c` verified in isolation; the exact mode-preserving profile was rehearsed locally. | **`public.agent.payment_guidance`: RELEASE HOLD.** Tooling `3dc2ceb` awaits independent review. Provider prompts, FAQ/context, genuine provider usage and live guidance are outside this increment. | Review the unchanged application, exact tooling revision and protected evidence. No deploy or live agent POST; keep the broader P1 open. |
+| Booking agent | Live signed-out entry verified. Setup/fallback guidance `e84663c` verified in isolation; exact mode-preserving tooling `3dc2ceb` independently accepted. | **`public.agent.payment_guidance`: RELEASE GO**, execution and live closeout pending. Provider prompts, FAQ/context, genuine provider usage and broader P1 remain open. | Prepare new metadata-only `release/2026.12.12-3`, baseline/rollback `2026.12.12-2`; preflight/back up both, activate local first then VM and read-only QA (no live agent POST) under [GO 7661719763](https://github.com/pzg8794/Viber/issues/3#issuecomment-7661719763). |
 | Owner, staff, and admin | Sandbox reservation search, selection, staff access and status update worked. Ops route rendering observed. | Broad role/action coverage, reconciliation and reporting incomplete. | Verify owner/staff/admin permissions and actions in calendar, properties, guests, workboard, payments/deposits, maintenance, reports and admin/settings. Verify changes in both UI and durable state. |
 | Release and parity | Release `2026.12.12-2` passed preflight, private backup verification, local-first activation, VM activation and live/local acceptance under `64d2222`. All 210 local source modes and six owner edits retained. | Migration-capable paid-workflow delivery remains separate. Prior `2026.12.12-1` remains rolled back. | Preserve `2026.12.12-2` and rollback `2026.12.11-4`. The next increment is local-only; no new release is authorized. |
 
@@ -42,26 +42,11 @@ done. Do not treat a healthy page, a screenshot, or a payment test double as
 end-to-end acceptance. Preserve prior evidence and keep HOLD, BLOCKED and
 NOT TESTED distinct.
 
-**Current gate: RELEASE HOLD; exact tooling independently reviewable.**
-`public.agent.payment_guidance` setup/fallback candidate
-`e84663cd057e38e6cfe0cbb9831913ea13e58cac` on `review/agent-payment-guidance`
-is based on `4438f31ad361ef70b193bbb2ced890687f4ffba8` under
-[LOCAL GO 7648921293](https://github.com/pzg8794/Viber/issues/3#issuecomment-7648921293).
-Six real isolated Django cases reproduced and then corrected the $200
-instruction. All 20 agent tests and six Chromium checks (1440/834/390) passed.
-System check and migration drift check clean; frontend assets unchanged.
-No inquiry, financial record, mail or provider call was made. Existing live
-results and the wider guidance P1 remain unchanged.
+**Current gate: RELEASE GO — exact app `e84663cd057e38e6cfe0cbb9831913ea13e58cac` and tooling `3dc2ceb577ee5f0de841fffcf882472ea8bf156f`.** [Decision and bounded execution 7661719763](https://github.com/pzg8794/Viber/issues/3#issuecomment-7661719763). Profile `agent-guidance-e84663c`; active feature `public.agent.payment_guidance`. It replaces only `bookings/services.py` and `bookings/tests.py`, preserving the 210-file snapshot and other assets. The 8,817-byte protected rehearsal archive was independently SHA-256 checked; the final retained test logs show 53 passes with no skips. The harness's earlier sandbox and wrapper failures have separately documented successful reruns. Fixture evidence does not replace real runtime process/backup preflight.
 
-Under [LOCAL TOOLING GO 7660912729](https://github.com/pzg8794/Viber/issues/3#issuecomment-7660912729),
-[tooling `3dc2ceb`](https://github.com/pzg8794/MLADIS/commit/3dc2ceb577ee5f0de841fffcf882472ea8bf156f)
-adds only profile `agent-guidance-e84663c`, pinned to the exact application
-pair and rollback `release/2026.12.12-2`. Fixture forward, rollback, failed
-health restoration and fresh-process recovery passed without widening local
-modes or changing strict VM validation. See the existing release tooling
-record, feature ledger and protected Drive binding for test evidence.
-No new release tag, serving-environment access, or deployment. Stripe remains
-on HOLD.
+Create new, available `release/2026.12.12-3` as a *metadata-only direct child* of the reviewed application, with pinned tooling and decision. Do not overwrite existing tags. Required current baseline and rollback: `release/2026.12.12-2` / `4438f31ad361ef70b193bbb2ced890687f4ffba8`. Verify both environments' exact identity, source contents, strict VM modes, canonical-local owner-only 0600/0700 modes, clean tooling state, existing Gunicorn/systemd provenance, protected six owner edits, unchanged static assets and clear journals. Verify fresh private backup receipts for **both** before activating either. Activate canonical local first, then VM with the supported code-only engine; health and source/identity/modes must pass each phase.
+
+Post-release smoke at 1440/834/390 is **read-only**: public pages, sign-in/agent entry, responsive layout, source/bundle parity and health. No live agent POST (conversation/learning contamination), provider, mail, booking, payment or Stripe call. Behavioral setup/fallback verification is covered by the accepted isolated fixture only. On failure stop and recover/rollback using exact plan. Record real deployment/tag identity, both environment results and protected evidence under the same master and feature ledger; then stop. No tag creation, runtime access or deployment occurred during this independent review. Stripe HOLD. The wider booking/payment acceptance and agent P1 remain open.
 
 **Previous increment: recovery help CLOSED.** Under
 [GO `d4147d0`](https://github.com/pzg8794/MLADIS/commit/d4147d0239dc830922809c1e354a069057eab42d),
