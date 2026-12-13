@@ -171,6 +171,30 @@ live agent POSTs. Release `2026.12.12-3` and Stripe HOLD are unchanged.
 
 Protected QA: `public.agent.payment_guidance-3853304-provider-prompt-local-qa.zip` (3271 bytes; SHA-256 `9d6bccb4f1317d8be3712cd1416e305e19677009e73af97c1dc4dd2b06bea667`). The existing QA parent and five named-user grants were verified.
 
+### Agent Payment Guidance: Exact Provider-Prompt Tooling
+
+Under [LOCAL TOOLING GO 7662072042](https://github.com/pzg8794/Viber/issues/3#issuecomment-7662072042),
+tooling `0052f73dadf872855fac8794df1850747a89a8e0` pins exact candidate `3853304` and
+baseline/rollback `release/2026.12.12-3` in `agent-prompt-3853304`.
+The app and runtime adapter were not modified. Only its two reviewed Python
+files may be replaced, and full archived source/mode hashes are required.
+
+All 66 tests passed (13 new exact-profile, 29 existing template/frontend,
+24 existing backend), no skips. Both disposable Django/Gunicorn fixture lanes
+passed warm activation, explicit rollback, failed-health restoration,
+SIGKILL after each source write and identity advancement, and fresh-process
+recovery of forward and interrupted rollback. Local 0600/0700, owner edits,
+SQLite, media and assets were preserved. Strict source checks remained in use.
+Bad app pairs, snapshot or asset drift, altered journals and wrong identities
+were rejected. The initial fresh venv lacked pip; the same tests passed after
+installing pip in that disposable venv, with the guard unchanged.
+
+Protected QA: `ops.release.code_only-3853304-0052f73-local-qa-2026-12-12.zip` (5288 bytes; SHA-256 `c06a98ce76a8c397cc161196bfb0ddbf29ec5bab21573ccc360402ce3c6ea25d`), verified in the existing tooling folder with the same five named users.
+
+No real manifest/tag was prepared and neither running environment was accessed.
+The existing seeded deposit FAQ is outside this scope. Release and Stripe
+remain on HOLD; independent review is pending.
+
 ### Historical sign-in feedback review: Release 12.11-3
 
 The completed sign-in feedback delivery was based on
