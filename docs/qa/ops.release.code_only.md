@@ -2429,3 +2429,59 @@ protected evidence.
 that requires a verified recovery disposition and a separate owner
 authorization. Preserve current data and keep admission closed until
 then.
+
+## Admission-Only Qualification
+
+**Scope:** Viber LOCAL GO `7669112320`; exact tooling base
+`07e936db19ad43878d4205211d8600bbf9dd4cf0`; recovered starting
+application `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`. The new
+command is specifically for the networkless systemd split guest. It is
+not dispatched by any existing release or recovery entrypoint. No changes
+to the supervisor, runtime, transaction engine or application.
+
+- **Prerequisites:** Require the original authenticated journal and
+  retained lease as historical evidence, authenticated recovery
+  disposition and backup, no pending journal, exact restored application
+  and release identity, pinned units and dependencies, drained writer
+  cgroups and no writable data descriptors. Verify the sealed data and
+  private read-only readiness before changing modes.
+- **Before publication:** Use a separate simulated owner key and a
+  short-lived permit for this action, boot, host, recovered identity,
+  disposition, storage and gate only. Durably consume the nonce before
+  restoring the permitted SQLite and media groups/modes. Keep normal
+  starts closed through all partial changes. If interrupted before a
+  positive epoch, a new permit may continue only from verified sealed
+  bytes and approved intermediate modes.
+- **At publication:** Persist the verified permissions receipt before
+  the positive epoch. A real systemd ExecCondition verifies the signed
+  epoch, consumed permit, protected binding and current boot before
+  starting a normal writer. The command does not start a service. The
+  old grant remains closed; no original lease is regenerated.
+- **After publication:** Never retry opening. Revoke durably, stop timer
+  admission, drain the web and job units, verify stopped cgroups and
+  writable descriptor closure, and refreeze the current dataset. Check
+  SQLite integrity and retain newer rows and media; do not restore an
+  old backup. A subsequent boot cannot admit any writer from the old
+  epoch even if explicit revocation had not yet occurred.
+
+**Guest results:** 6/6 phases across two three-boot runs. Both runs
+used real SIGKILL at four admission boundaries: consumed permit,
+partial storage mode restoration, completed permissions receipt, and
+positive epoch. Actual Gunicorn and one timer job committed in the
+successful run. In the failure run, the timer job exited unsuccessfully
+after web changes had already committed; closing drained admission
+without restoring old data. Both third boots rejected automatic,
+timer and manual starts using previous-boot evidence; SQLite and media
+matched the newer state. Separate Linux split binding regression: 1/1.
+Ordinary macOS release/integration: 25/25.
+An earlier fixture log-count failure and a Linux kernel fault were
+retained, not counted as passes.
+
+**Operational prerequisite:** Make an owner maintenance decision only
+after reviewing native macOS parity, enforceable privileged and external
+writer exclusion, protected runtime installation and persistent ingress,
+and payment-callback downtime and reconciliation. Keep the canonical-local
+first sequence and require explicit maintenance approval. This fixture
+uses synthetic credentials, a synthetic job and test-only service bindings;
+it establishes neither actual host coverage nor production readiness.
+Release and Stripe remain on **HOLD**.

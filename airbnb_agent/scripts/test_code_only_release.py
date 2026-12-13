@@ -3910,6 +3910,264 @@ with patch.object(m, "replace", boundary):
         print("Maintenance recovery verified after reboot: original bytes restored; durable history retained", flush=True)
 
 
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_ADMISSION_ONLY_FIXTURE") == "1",
+    "requires the disposable admission-only guest",
+)
+class WriterAdmissionOnlyRehearsal(MaintenanceRecoveryRehearsal):
+    # The unchanged legacy path is still evaluated before an epoch exists.
+    GATE = PersistentWriterAdmissionRehearsal.GATE.replace(
+        '    grant = authenticated(S.state / "startup.json", S.state)',
+        '''    if os.path.lexists(root / "writer-admission/epoch.json"):
+        os.execv(sys.executable, [sys.executable, "-IB",
+            "/fixture/airbnb_agent/scripts/code_only_writer_admission.py", "check-start"])
+    grant = authenticated(S.state / "startup.json", S.state)''',
+    )
+
+    def persist_units(self, case, paths):
+        # ExecCondition checks the full authenticated epoch for each invocation.
+        # Already admitted fixture work additionally honors durable revocation.
+        job = paths.root / "job.py"
+        script = job.read_text().replace("from admission import admitted", '''from admission import admitted as legacy_admitted
+
+def admitted(grant, owner):
+    epoch_root = grant.parent.parent / "writer-admission"
+    if not (epoch_root / "epoch.json").exists():
+        return legacy_admitted(grant, owner)
+    if (epoch_root / "revoked.json").exists():
+        return False
+    import json
+    packet = json.loads((epoch_root / "epoch.json").read_bytes())["payload"]
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    return packet["binding"]["boot"] == boot and (grant.read_bytes() == b"closed-v1\\n")''')
+        script = script.replace("    with closing(sqlite3.connect(", '''    epoch_root = root / "writer-admission"
+    new = (epoch_root / "epoch.json").exists()
+    if new and (root / ("admission-failed-" + kind)).exists():
+        raise RuntimeError("synthetic startup failure")
+    with closing(sqlite3.connect(''')
+        script = script.replace("        if (root / ('fail-' + kind)).exists():", '''        if new and kind == "web":
+            conn.execute("UPDATE fixture_admission_rows SET value='edited' WHERE id='edit'")
+            conn.execute("DELETE FROM fixture_admission_rows WHERE id='delete'")
+            conn.execute("INSERT INTO fixture_admission_rows VALUES ('new', 'web')")
+        if new and kind == "payment":
+            conn.execute("INSERT INTO fixture_admission_rows VALUES ('job', 'scheduled')")
+        if (root / ('fail-' + kind)).exists():''')
+        script = script.replace("    return b'fixture committed'", '''    if new:
+        media = root / "var/media"
+        if kind == "web":
+            media.joinpath("edit.txt").write_bytes(b"updated media")
+            media.joinpath("delete.txt").unlink()
+            media.joinpath("new.txt").write_bytes(b"new web media")
+            media.joinpath("new.txt").chmod(0o600)
+        else:
+            media.joinpath("job.txt").write_bytes(b"new timer media")
+            media.joinpath("job.txt").chmod(0o600)
+    return b'fixture committed' ''')
+        replace(job, script.encode(), 0o644)
+        with closing(sqlite3.connect(paths.db)) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE fixture_admission_rows (id TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO fixture_admission_rows VALUES ('edit','old'), ('delete','remove');
+            """)
+        for name in ("edit.txt", "delete.txt"):
+            replace(paths.media / name, b"before admission", 0o440)
+            os.chown(paths.media / name, 0, paths.uid)
+        super().persist_units(case, paths)
+
+    @staticmethod
+    def exec_admission(action="open", body=None):
+        module = "/fixture/airbnb_agent/scripts"
+        args = ([module + "/code_only_writer_admission.py", action] if body is None else
+                ["-c", f"import sys; sys.path.insert(0, {module!r}); "
+                       "import code_only_writer_admission as a; from unittest.mock import patch\n" + body])
+        return subprocess.Popen([sys.executable, "-IB", *args], env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def admission(self, action="open", failure=None):
+        with self.exec_admission(action) as child:
+            try:
+                out, err = child.communicate(timeout=90)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.communicate()
+                raise
+        if failure:
+            self.assertNotEqual(child.returncode, 0, out + err)
+            self.assertIn(failure, out + err)
+            print("Admission refused: " + failure, flush=True)
+        else:
+            self.assertEqual(child.returncode, 0, out + err)
+            print(out.strip(), flush=True)
+
+    def sign_owner(self, a, **overrides):
+        import hmac
+        import time
+        from code_only_maintenance_recovery import release_lock
+        from code_only_writer_admission import ACTION
+
+        with release_lock(a.tx), a.s.hold():
+            a.bind()
+            now = int(time.time())
+            payload = {**a.binding, "action": ACTION, "issued": now, "expires": now + 600,
+                       "nonce": secrets.token_hex(16), **overrides}
+            mac = hmac.digest(a.key_bytes(), json_bytes(payload), "sha256").hex()
+            replace(a.permit, json_bytes({"payload": payload, "mac": mac}), 0o600)
+
+    def kill_admission(self, path, *, permissions=False):
+        code = f"""
+import signal
+from pathlib import Path
+original = {"a.set_access" if permissions else "a.replace"}
+def boundary(path, *args, **kwargs):
+    original(path, *args, **kwargs)
+    if Path(path) == Path({str(path)!r}):
+        print("durable boundary", flush=True)
+        signal.pause()
+with patch.object({"a, 'set_access'" if permissions else "a, 'replace'"}, boundary):
+    a.WriterAdmission().open()
+"""
+        self.kill_at(lambda body: self.exec_admission(body=body), code, timeout=90)
+        print("Admission SIGKILL at " + path.name, flush=True)
+
+    @staticmethod
+    def current_contents(paths):
+        with closing(sqlite3.connect(paths.db.as_uri() + "?mode=ro", uri=True)) as conn:
+            rows = conn.execute("SELECT id, value FROM fixture_admission_rows ORDER BY id").fetchall()
+        return {"db": digest(paths.db.read_bytes()), "rows": [list(row) for row in rows],
+                "media": {p.name: digest(p.read_bytes()) for p in paths.media.iterdir()}}
+
+    def verify_new_boot(self, cls, paths, record, old_open):
+        from code_only_maintenance_recovery import MaintenanceRecovery
+        from code_only_writer_admission import WriterAdmission
+        from code_only_writer_supervisor import CLOSED
+
+        web, pay, timer = cls.writer_units
+        wait = SystemdServiceBinding()
+        result_path = paths.root / "admission-reboot.json"
+        if result_path.exists():
+            expected = json.loads(result_path.read_bytes())
+            self.assertNotEqual(expected["boot"], self.boot_id())
+            a = WriterAdmission()
+            self.assertEqual(a.revoked.exists(), expected["previously_drained"])
+            for unit in (web, pay):
+                wait.eventually(lambda: "previous boot or expired admission epoch" in self.log(unit))
+            self.control("stop", timer)
+            self.denied(web, "previous boot or expired admission epoch", verb="restart")
+            self.denied(pay, "previous boot or expired admission epoch")
+            self.admission(failure="never retry")
+            self.admission("close")
+            self.assertEqual(expected["data"], self.current_contents(paths))
+            self.assertEqual(cls.grant.read_bytes(), CLOSED)
+            self.assert_storage_denied(paths, cls)
+            print("Third boot denied both stale epoch starts; newer SQLite and media match", flush=True)
+            return
+
+        original = json.loads(record.read_bytes())
+        self.assertEqual(original["state"], self.preservation(cls, paths))
+        self.assertEqual(cls.grant.read_bytes(), old_open)
+        for unit in (web, pay):
+            wait.eventually(lambda: "denied: previous boot" in self.log(unit))
+        self.control("stop", timer)
+        rec = MaintenanceRecovery()
+        rec.root.mkdir(mode=0o700)
+        replace(rec.authority, os.urandom(32), 0o600)
+        self.sign_maintenance(rec)
+        self.run_maintenance()
+        self.assertFalse(rec.tx.journal.exists())
+        history = rec.history.read_bytes()
+        disposition = rec.disposition.read_bytes()
+        (paths.root / "writer-admission").mkdir(mode=0o755)
+        a = WriterAdmission()
+        replace(a.key, os.urandom(32), 0o600)
+        self.admission(failure="authorize.json")
+        self.sign_owner(a, issued=1, expires=2)
+        self.admission(failure="stale or foreign")
+        self.sign_owner(a, boot=original["boot"])
+        self.admission(failure="stale or foreign")
+        self.sign_owner(a, action="deploy")
+        self.admission(failure="stale or foreign")
+        self.sign_owner(a)
+        rec.disposition.write_bytes(b'{"payload":{},"mac":"tampered"}\n')
+        self.admission(failure="maintenance authentication failed")
+        rec.disposition.write_bytes(disposition)
+        rec.disposition.rename(rec.root / "kept.json")
+        self.admission(failure="missing without authenticated disposition")
+        (rec.root / "kept.json").rename(rec.disposition)
+        rec.tx.journal.write_bytes(history)
+        self.admission(failure="pending journal")
+        rec.tx.journal.unlink()
+        self.assert_storage_denied(paths, cls)
+
+        def issue():
+            self.sign_owner(a)
+            return a.packet(a.permit)[1]["nonce"]
+
+        first = issue()
+        self.kill_admission(a.root / f"{first}.spent")
+        self.admission(failure="permit already consumed")
+        issue()
+        self.kill_admission(paths.db, permissions=True)
+        self.denied(web, "previous boot")
+        third = issue()
+        self.kill_admission(a.root / f"{third}.ready")
+        self.assertFalse(a.epoch.exists())
+        replace(cls.grant, old_open, 0o644)
+        try:
+            self.denied(web, "previous boot", verb="restart")
+            self.control("start", timer)
+            wait.eventually(lambda: self.log(pay).count("denied: previous boot") >= 2)
+        finally:
+            self.control("stop", timer)
+            replace(cls.grant, CLOSED, 0o644)
+        issue()
+        self.kill_admission(a.epoch)
+        self.admission(failure="never retry")
+        self.assertEqual(cls.grant.read_bytes(), CLOSED)
+        for marker in ("payment.ready", "web.ready"):
+            (paths.root / "results" / marker).unlink()
+        failed_case = os.getenv("MLADIS_ADMISSION_FAILED_FIXTURE") == "1"
+        if failed_case:
+            (paths.root / "admission-failed-payment").touch()
+        # One real web request always commits, including the failed-job case.
+        self.control("start", web)
+        wait.eventually(lambda: wait.web_reply(200))
+        self.assertEqual(wait.request(18117, "/fixture-hold"), (200, b"fixture committed"))
+        self.assertRegex(self.control("show", web, "-p", "MainPID"), r"MainPID=[1-9][0-9]*")
+        completed_before = self.log(pay).count("synthetic job completed")
+        self.control("start", timer)
+        if failed_case:
+            wait.eventually(lambda: "synthetic startup failure" in self.log(pay))
+            wait.eventually(lambda: "Result=exit-code" in self.control("show", pay, "-p", "Result"))
+        else:
+            wait.eventually(lambda: self.log(pay).count("synthetic job completed") > completed_before)
+        self.control("stop", timer)
+        if failed_case:
+            self.admission("close")
+            self.denied(web, "epoch is closed")
+            self.denied(pay, "epoch is closed")
+            self.admission(failure="never retry")
+        else:
+            # Reboot with the positive record still present and not revoked.
+            self.control("stop", web, pay)
+            self.assertEqual(self.log(pay).count("synthetic job completed"), completed_before + 1)
+            self.assertFalse(a.revoked.exists())
+        frozen = self.current_contents(paths)
+        self.assertEqual(frozen["rows"], [["edit", "edited"], ["new", "web"]] if failed_case
+                         else [["edit", "edited"], ["job", "scheduled"], ["new", "web"]])
+        self.assertEqual(set(frozen["media"]), {"edit.txt", "new.txt", "sentinel.txt"} if failed_case
+                         else {"edit.txt", "job.txt", "new.txt", "sentinel.txt"})
+        self.assertEqual(frozen["media"]["edit.txt"], digest(b"updated media"))
+        self.assertEqual(frozen["media"]["new.txt"], digest(b"new web media"))
+        self.assertEqual(rec.history.read_bytes(), history)
+        self.assertEqual(rec.disposition.read_bytes(), disposition)
+        if failed_case:
+            self.assert_storage_denied(paths, cls)
+        replace(result_path, json_bytes({"boot": self.boot_id(), "data": frozen,
+                                        "previously_drained": failed_case}), 0o600)
+        print("Authorized web executed; timer " + ("failed and was drained" if failed_case else "committed once")
+              + "; newer database and media retained", flush=True)
+
+
 class MockService:
     def __init__(self, app, failure=None):
         self.app = app
