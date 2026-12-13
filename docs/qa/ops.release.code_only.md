@@ -1877,3 +1877,55 @@ and every normal, manual, privileged and external write path. A prior
 probe result, a lease file alone, or reacquisition cannot replace that
 proof. No serving-host access, deployment, provider, payment, learning,
 Stripe or release-tag activity was used for this adapter.
+
+## Standalone Linux Supervisor Qualification
+
+**RELEASE HOLD.** [Viber LOCAL TOOLING GO 7666125251](https://github.com/pzg8794/Viber/issues/3#issuecomment-7666125251).
+Base `d83cbea803c279c8a061252d4a27e120043447bf`. The accepted adapter and
+transaction stay unchanged. The standalone executable is fixed to the
+networkless systemd guest's root-owned tool installation, app, plan,
+unit names, interpreter, lease and readiness service. It accepts only
+enumerated fixture operations and is not a sudo rule, remote endpoint or
+ordinary dispatch option. No application, launch script, deployment,
+production unit or account configuration is installed by the change.
+
+The trusted supervisor closes the existing positive admission grant
+under the admission lock. Original boot, host, protected configuration,
+mount view, tool/dependency installation, app/spool/lock identities and
+admitted invocations are authenticated and retained. Separate seal and
+transaction processes verify that original intent. They reject a stalled
+invocation, missing completion evidence, a substituted grant or lease,
+unrecognized descriptor coverage and a changed runtime. Freezing sets
+the disposable DB and its parent to the probe's read-only modes; absence
+of equivalent operating-system enforcement is not a successful seal.
+The unchanged adapter performs backup, application, identity, asset and
+journal checks. No rollback or reopen on missing proof; the fixture
+requires a separate, protected reopen authorization. A crashed or
+partially reopened epoch is not automatically reinitialized.
+
+### Owner Review Before Any VM Installation
+
+- Replace the last-recorded shared operator/web/payment write-and-replace
+  boundary with a trusted installation and protected DB/sidecar parent.
+  Inventory the actual VM checkout, virtualenv/dependencies, dotenv and
+  service files, then move privileged control code and credentials out
+  of operator-writable ancestry. Give the web and payment writers named,
+  non-login service identities and no uncontrolled execution/DB access.
+  Install a private, separate read-only probe; do not run arbitrary
+  application or operator-controlled commands as root.
+- Require a separately approved maintenance window and reversible
+  transition plan for ingress, web, payment timers, and manual/external
+  writers. Verify callbacks, missed triggers and eventual catch-up.
+  Inventory/revoke conflicting sudo, root/SSH, cloud and automation
+  rights during the window and audit the named break-glass authority.
+  Root can defeat the guest controls; if this authority is unbounded,
+  stop. The guest has no real WAN, provider, host mounts or unknown
+  external ingress. Keep the last verified backup, exact previous
+  service/ownership bindings and rollback identity, and prove recovery
+  before granting write access again. The single-boot proof does not
+  carry across reboot or mount changes.
+- Canonical local/macOS remains separate: its operator-owned service
+  and storage ancestry, launcher with write-capable startup stages,
+  and lack of systemd/cgroups prevent direct reuse. A separate reviewed
+  trust boundary, launchd lifecycle and process/descriptor proof are
+  prerequisites. No live access or changes were made for this task.

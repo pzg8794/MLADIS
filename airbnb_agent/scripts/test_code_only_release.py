@@ -1643,6 +1643,7 @@ if __name__ == '__main__':
         self.fence = LinuxSupervisorRehearsal("test_unmanaged_holder_and_incomplete_coverage_prevent_freeze")
         self.addCleanup(self.fence.doCleanups)
         self.fence.setUp()
+        self.configure_supervisor_root()
         self.root = self.fence.root
         self.app = self.root / "airbnb_agent"
         sources = Path(os.environ["MLADIS_FIXTURE_SNAPSHOTS"])
@@ -1698,7 +1699,7 @@ if __name__ == '__main__':
         self.fence.grant.chmod(0o644)
         (self.root / "job.py").write_text(self.JOB)
         shutil.copyfile("/fixture/admission.py", self.root / "admission.py")
-        self.tag = "mladis-fixture-" + self.root.name.rsplit("-", 1)[1].lower()
+        self.tag = "mladis-fixture-" + self.root.name.rsplit("-", 1)[-1].lower()
         self.web, self.pay, self.timer, self.private = (
             self.tag + "-" + unit for unit in ("web.service", "payment.service", "payment.timer", "private.service")
         )
@@ -1754,6 +1755,9 @@ ExecStart={gunicorn} --no-control-socket --workers 1 --bind 127.0.0.1:18118 conf
         self.systemctl("daemon-reload")
         # Guest-only: no configured NIC exists for the distribution's wait-online job.
         self.systemctl("mask", "--runtime", "systemd-networkd-wait-online.service")
+
+    def configure_supervisor_root(self):
+        pass
 
     @staticmethod
     def command(*args, **kwargs):
@@ -2180,6 +2184,250 @@ sys.stdin.readline()
         self.assertEqual(tx.read_identity()[2], "base")
         self.assertFalse(tx.journal.exists())
         print("\nLost commit observation retained journal; unchanged lease and storage required for recovery", flush=True)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_DISPOSABLE_SYSTEMD_FIXTURE") == "1",
+    "requires an opted-in disposable Linux systemd guest",
+)
+class StandaloneSupervisorQualification(unittest.TestCase):
+    """The harness arranges the guest; the separately exec'd supervisor owns the proof."""
+
+    def test_fresh_exec_retains_original_systemd_drain(self):
+        import code_only_writer_supervisor as supervisor
+
+        class Guest(SystemdServiceBinding):
+            JOB = SystemdServiceBinding.JOB.replace(
+                "    execute('payment')", "    execute('payment')\n    print('synthetic job completed', flush=True)",
+            )
+
+            def configure_supervisor_root(self):
+                old = self.fence.root
+                self.addCleanup(shutil.rmtree, supervisor.ROOT)
+                old.rename(supervisor.ROOT)
+                self.fence.root = supervisor.ROOT
+                self.fence.slot = supervisor.ROOT / "slot"
+                self.fence.grant = supervisor.GRANT
+                self.fence.verified = supervisor.ROOT / "verified"
+                self.fence.journal = supervisor.ROOT / "lease"
+                os.chown(supervisor.GRANT.parent, 0, 0)
+
+        case = Guest("test_graceful_services_and_fenced_release")
+        self.addCleanup(case.doCleanups)
+        case.setup_services()
+        self.assertEqual((case.web, case.pay, case.timer, case.private), supervisor.UNITS)
+        supervisor.STATE.mkdir(mode=0o700)
+        replace(supervisor.STATE / "authority.key", os.urandom(32), 0o600)
+        replace(supervisor.STATE / "plan.json", json_bytes(case.plan), 0o600)
+        (case.root / "admission.lock").chmod(0o644)
+        self.addCleanup((case.root / "finish-payment").touch)
+        self.addCleanup((case.root / "finish-web").touch)
+        script = supervisor.INSTALL / "code_only_writer_supervisor.py"
+        env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+
+        def run(action, *, ok=True):
+            result = subprocess.run([str(supervisor.PYTHON), "-IB", str(script), action],
+                                    env=env, text=True, capture_output=True, timeout=40)
+            if ok and result.returncode:
+                (case.root / "finish-web").touch()
+                (case.root / "finish-payment").touch()
+            self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+            return result.stderr
+
+        def exec_test(code):
+            return subprocess.Popen(
+                [str(supervisor.PYTHON), "-IB", "-c",
+                 f"import sys; sys.path.insert(0, {str(supervisor.INSTALL)!r}); " + code],
+                env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+
+        def backup(side):
+            return backup_fixture(case.app, case.revisions[side], case.plan[side + "_tag"])
+
+        case.systemctl("start", case.web)
+        case.eventually(lambda: case.web_reply(200))
+        visitor = case.fence.watch(subprocess.Popen(
+            [sys.executable, "-IB", "-c", "from urllib.request import urlopen; "
+             "print(urlopen('http://127.0.0.1:18117/fixture-hold', timeout=25).read().decode())"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ))
+        case.eventually((case.root / "results/web.ready").is_file)
+        case.systemctl("start", case.timer)
+        case.eventually((case.root / "results/payment.ready").is_file)
+        began = monotonic()
+        run("close")
+        intent = file_state(supervisor.StandaloneSupervisor.intent)
+        self.assertIn("not drained", run("seal", ok=False))
+        self.assertEqual(case.request(18117, "/fixture-hold")[0], 503)
+        case.systemctl("stop", "--no-block", case.web)
+        (case.root / "finish-web").touch()
+        self.assertIn("fixture committed", visitor.communicate(timeout=20)[0])
+        case.eventually(lambda: case.unit(case.web)["ActiveState"] == "inactive")
+        (case.root / "finish-payment").touch()
+        case.eventually(lambda: case.unit(case.pay)["ActiveState"] == "inactive")
+        case.systemctl("stop", case.timer)
+        self.assertEqual(case.outcomes(), [("payment",), ("web",)])
+        with case.db.open("r+b") as holder:
+            self.assertIn("writable SQLite descriptor", run("seal", ok=False))
+            self.assertFalse(holder.closed)
+        import mmap
+        with case.db.open("r+b") as handle:
+            mapping = mmap.mmap(handle.fileno(), 0)
+        with mapping:
+            # The kernel may retain a writable duplicate as well as the map.
+            self.assertRegex(run("seal", ok=False), "writable (SQLite descriptor|shared SQLite mapping)")
+        run("seal")
+        print(f"\nStandalone closed and sealed in {round((monotonic()-began)*1000)}ms", flush=True)
+        drain = file_state(supervisor.StandaloneSupervisor.drain)
+        stable = file_state(case.db)
+        case.systemctl("start", case.private)
+        case.eventually(GuestWriterSupervisor.listeners)
+        case.fence.exercise_denial(supervisor.PROBE, case.db)
+        unsafe = """
+from unittest.mock import patch
+import code_only_writer_supervisor as s
+original = s.systemd_show
+def wrong_user(unit):
+    props = original(unit)
+    return dict(props, User="0") if unit == s.PRIVATE else props
+with patch.object(s, 'systemd_show', wrong_user):
+    s.StandaloneSupervisor().private_identity()
+"""
+        with exec_test(unsafe) as proc:
+            _, err = proc.communicate(timeout=15)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("unsafe private service", err)
+
+        # Non-login identities cannot use direct storage, admission or service-control paths.
+        denied = """
+from pathlib import Path
+import os, subprocess, sys
+root, script = map(Path, sys.argv[1:])
+app = root / "airbnb_agent"
+for path in (app / "db.sqlite3", app / "db.sqlite3-wal", app / "db.sqlite3-shm",
+             root / "control/grant", root / "release-lease/fenced-release.json", script):
+    try: path.open("ab").close()
+    except PermissionError: pass
+    else: raise AssertionError("write allowed")
+try: app.rename(app.with_name("replacement"))
+except PermissionError: pass
+else: raise AssertionError("directory replacement allowed")
+try: os.setuid(61002)
+except PermissionError: pass
+else: raise AssertionError("writer identity acquired")
+r = subprocess.run(["/usr/bin/systemctl", "--no-ask-password", "start",
+                    "mladis-fixture-standalone-payment.service"], capture_output=True, timeout=8)
+assert r.returncode
+"""
+        for uid in (case.fence.OPERATOR, case.fence.COORDINATOR):
+            with case.fence.invoke(uid, ["-IB", "-c", denied, str(case.root), str(script)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                _, err = proc.communicate(timeout=15)
+                self.assertEqual(proc.returncode, 0, err)
+        self.assertIn("operation", run("/usr/bin/id", ok=False))
+        run("prepare-forward")
+        backup("base")
+        before = case.unit(case.web), case.unit(case.pay), case.unit(case.timer)
+        fixture = supervisor.StandaloneSupervisor()
+        with patch.object(fixture, "lease_file", supervisor.STATE / "missing-lease.json"):
+            with self.assertRaises(FileNotFoundError):
+                fixture.execute("forward")
+        run("forward")
+        run("prepare-rollback")
+        backup("target")
+        run("rollback")
+        self.assertEqual((case.unit(case.web), case.unit(case.pay), case.unit(case.timer)), before)
+        print("\nIndependent CLI forward and rollback passed; writer invocations unchanged", flush=True)
+        run("prepare-forward")
+        backup("base")
+        failed_health = """
+import code_only_writer_supervisor as s
+from code_only_runtime import FencedSystemd
+from unittest.mock import patch
+old = FencedSystemd.health
+def reject(self):
+    if s.file_state(s.APP / 'bookings/services.py') == self.supervisor.plan['target']['bookings/services.py']:
+        self.bundle['js'] = '0' * 64
+    return old(self)
+with patch.object(FencedSystemd, 'health', reject):
+    s.StandaloneSupervisor().execute('forward')
+"""
+        with exec_test(failed_health) as proc:
+            _, err = proc.communicate(timeout=30)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("served js bundle differs", err)
+        self.assertFalse((case.app / ".mladis-code-only/pending.json").exists())
+        self.assertEqual(file_state(case.db), stable)
+        print("\nReal private asset mismatch restored the original source and identity", flush=True)
+
+        interruption = """
+import os, signal
+from unittest.mock import patch
+import code_only_writer_supervisor as s
+import code_only_transaction as t
+old = t.replace
+def pause(path, *args, **kwargs):
+    old(path, *args, **kwargs)
+    if path == s.APP / 'bookings/services.py':
+        print("durable source write", flush=True)
+        signal.pause()
+with patch.object(t, 'replace', pause):
+    s.StandaloneSupervisor().execute('forward')
+"""
+        guest = case.fence.watch(exec_test(interruption))
+        self.assertTrue(select([guest.stdout], [], [], 30)[0], "exec controller did not reach source write")
+        self.assertEqual(guest.stdout.readline().strip(), "durable source write", guest.stderr.read() if guest.poll() else "")
+        guest.kill()
+        self.assertEqual(guest.wait(timeout=8), -signal.SIGKILL)
+        pending = case.app / ".mladis-code-only/pending.json"
+        self.assertTrue(pending.exists())
+        self.assertEqual(file_state(supervisor.StandaloneSupervisor.intent), intent)
+        self.assertEqual(file_state(supervisor.StandaloneSupervisor.drain), drain)
+        self.assertIn("unfinished", run("prepare-forward", ok=False))
+        run("reopen", ok=False)
+        lost = """
+from unittest.mock import patch
+import code_only_writer_supervisor as s
+with patch.object(s.StandaloneSupervisor, 'drain', s.STATE / 'missing-drain.json'):
+    s.StandaloneSupervisor().execute('recover')
+"""
+        with exec_test(lost) as proc:
+            _, err = proc.communicate(timeout=25)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("missing-drain.json", err)
+        self.assertTrue(pending.exists())
+        self.assertTrue(case.fence.grant_is(case.fence.CLOSED))
+        proof = supervisor.StandaloneSupervisor.drain
+        saved = proof.read_bytes()
+        bad = supervisor.STATE / "bad-drain.json"
+        replace(bad, saved.replace(b'"mac":"', b'"mac":"0'), 0o600)
+        tamper = """
+from unittest.mock import patch
+import code_only_writer_supervisor as s
+with patch.object(s.StandaloneSupervisor, 'drain', s.STATE / 'bad-drain.json'):
+    s.StandaloneSupervisor().execute('recover')
+"""
+        with exec_test(tamper) as proc:
+            _, err = proc.communicate(timeout=25)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("authentication failed", err)
+        self.assertTrue(pending.exists())
+        run("recover")
+        self.assertFalse(pending.exists())
+        self.assertEqual(file_state(case.db), stable)
+        self.assertEqual(case.outcomes(), [("payment",), ("web",)])
+        print("\nFresh exec recovered after controller SIGKILL without sampling a new drain", flush=True)
+        run("reopen", ok=False)
+        fixture = supervisor.StandaloneSupervisor()
+        release_lease = supervisor.read(fixture.lease_file, 0o600)[0]
+        supervisor.publish(supervisor.STATE / "reopen.json", [release_lease, fixture.tx.read_identity()[2]])
+        run("reopen")
+        self.assertTrue(case.fence.grant_is(case.fence.OPEN))
+        self.assertIn("original admission context changed", run("reopen", ok=False))
+        self.assertEqual(digest(case.db.read_bytes()), stable[0])
+        self.assertEqual(case.unit(case.web)["ActiveState"], "inactive")
+        self.assertEqual(case.unit(case.pay)["ActiveState"], "inactive")
+        case.fence.exercise_denial(case.fence.OPERATOR, case.db)
 
 
 class MockService:
