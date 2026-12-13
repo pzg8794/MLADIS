@@ -3,6 +3,7 @@
 import fcntl
 from contextlib import closing
 from datetime import datetime, timezone
+import hashlib
 import io
 import json
 import os
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from time import monotonic
 import unittest
 from unittest.mock import patch
 
@@ -26,6 +28,248 @@ TARGET = "2" * 40
 FIRST = "bookings/agent_faq.py"
 SECOND = "bookings/agent_inquiry_guidance.py"
 ENV = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
+
+
+def _fixture_logical_snapshot(database, *, timeout=1, on_pinned=None):
+    """Diagnostic only: compare snapshots of ordinary SQLite tables in a disposable fixture."""
+    deadline = monotonic() + timeout
+
+    def check_time():
+        if monotonic() >= deadline:
+            raise ReleaseError("SQLite diagnostic ran out of time")
+
+    def quote(name):
+        return '"' + name.replace('"', '""') + '"'
+
+    def typed(value):
+        if isinstance(value, bytes):
+            return ["blob", value.hex()]
+        if isinstance(value, float):
+            return ["real", value.hex()]
+        return [type(value).__name__, value]
+
+    try:
+        with (
+            closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0)) as source,
+            closing(sqlite3.connect(":memory:")) as copy,
+        ):
+            source.execute("PRAGMA query_only=ON")
+            source.execute("BEGIN")
+            source.execute("SELECT name FROM main.sqlite_schema").fetchone()
+            if on_pinned:
+                on_pinned()
+            source.backup(copy, pages=32, sleep=0, progress=lambda *_: check_time())
+            source.rollback()
+            copy.set_progress_handler(lambda: int(monotonic() >= deadline), 1000)
+            if copy.execute("PRAGMA main.integrity_check").fetchall() != [("ok",)]:
+                raise ReleaseError("SQLite diagnostic integrity check failed")
+            if copy.execute("PRAGMA main.foreign_key_check").fetchone() is not None:
+                raise ReleaseError("SQLite diagnostic foreign key check failed")
+            schema = list(copy.execute(
+                "SELECT type, name, tbl_name, sql FROM main.sqlite_schema ORDER BY type, name"
+            ))
+            headers = [copy.execute(f"PRAGMA main.{name}").fetchone()[0]
+                       for name in ("application_id", "user_version", "encoding")]
+            tables = {}
+            for _, name, table_type, _, without_rowid, _ in copy.execute("PRAGMA main.table_list"):
+                check_time()
+                if table_type == "view" or name in {"sqlite_schema", "sqlite_temp_schema"}:
+                    continue
+                if table_type != "table":
+                    raise ReleaseError("SQLite diagnostic does not support virtual or shadow tables")
+                columns = [row[1] for row in copy.execute(f"PRAGMA main.table_xinfo({quote(name)})")]
+                selected = [quote(c) for c in columns]
+                if not without_rowid:
+                    rowid = next((key for key in ("rowid", "_rowid_", "oid")
+                                  if key not in {col.lower() for col in columns}), None)
+                    if rowid is None:
+                        raise ReleaseError("SQLite diagnostic cannot identify rowids")
+                    selected.insert(0, rowid)
+                rows = []
+                for row in copy.execute(f'SELECT {", ".join(selected)} FROM main.{quote(name)}'):
+                    check_time()
+                    rows.append(digest(json_bytes([typed(value) for value in row])))
+                tables[name] = (len(rows), digest(json_bytes(sorted(rows))))
+            check_time()
+            return {"schema": digest(json_bytes([headers, schema])), "tables": tables}
+    except sqlite3.Error as error:
+        # Never treat a missing, locked or corrupt snapshot as evidence of equality.
+        raise ReleaseError("SQLite diagnostic could not take a trustworthy snapshot") from error
+
+
+class SQLitePreservationDiagnostics(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix="sqlite-preservation-")
+        self.addCleanup(scratch.cleanup)
+        self.database = Path(scratch.name).resolve() / "db.sqlite3"
+        self.writer = sqlite3.connect(self.database)
+        self.addCleanup(self.writer.close)
+        self.writer.executescript(
+            "CREATE TABLE reservations (id INTEGER PRIMARY KEY, state TEXT);"
+            "INSERT INTO reservations VALUES (1, 'requested');"
+            "CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT);"
+        )
+
+    def snapshot(self, **kwargs):
+        return _fixture_logical_snapshot(self.database, **kwargs)
+
+    def wal(self):
+        self.assertEqual(self.writer.execute("PRAGMA journal_mode=WAL").fetchone(), ("wal",))
+        self.writer.execute("PRAGMA wal_autocheckpoint=0")
+
+    def insert_event(self):
+        with self.writer:
+            self.writer.execute("INSERT INTO events(note) VALUES ('synthetic background commit')")
+
+    def raw(self):
+        return hashlib.sha256(self.database.read_bytes()).hexdigest()
+
+    def test_page_size_and_vacuum_change_bytes_without_logical_change(self):
+        original = self.snapshot()
+        raw_before = self.raw()
+        original_size = self.writer.execute("PRAGMA page_size").fetchone()[0]
+        size = 4096 if original_size != 4096 else 8192
+        self.writer.execute(f"PRAGMA page_size={size}")
+        self.writer.execute("VACUUM")
+        self.assertNotEqual(self.raw(), raw_before)
+        self.assertEqual(self.snapshot(), original)
+
+    def test_wal_commit_changes_rows_before_main_file_and_checkpoint_only_changes_bytes(self):
+        self.wal()
+        original = self.snapshot()
+        raw_before = self.raw()
+        self.insert_event()
+        committed = self.snapshot()
+        self.assertEqual(self.raw(), raw_before)
+        self.assertNotEqual(committed["tables"]["events"], original["tables"]["events"])
+        self.assertEqual(committed["tables"]["reservations"], original["tables"]["reservations"])
+        self.assertEqual(committed["schema"], original["schema"])
+        wal = self.database.with_suffix(".sqlite3-wal")
+        self.assertGreater(wal.stat().st_size, 0)
+        self.assertEqual(self.writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone(), (0, 0, 0))
+        self.assertNotEqual(self.raw(), raw_before)
+        self.assertEqual(wal.stat().st_size, 0)
+        self.assertEqual(self.snapshot(), committed)
+
+    def test_writer_commits_during_pinned_snapshot_but_cannot_change_that_view(self):
+        self.wal()
+        original = self.snapshot()
+
+        def commit_other_connection():
+            with closing(sqlite3.connect(self.database, timeout=0)) as other, other:
+                other.execute("INSERT INTO events(note) VALUES ('known fixture writer')")
+
+        self.assertEqual(self.snapshot(on_pinned=commit_other_connection), original)
+        self.assertNotEqual(self.snapshot(), original)
+
+    def test_same_committed_delta_does_not_identify_writer(self):
+        self.wal()
+        original = self.snapshot()
+        alternate = self.database.with_name("alternate.sqlite3")
+        with closing(sqlite3.connect(alternate)) as other:
+            self.writer.backup(other)
+        self.insert_event()  # The known fixture background actor.
+        with closing(sqlite3.connect(alternate)) as other, other:
+            # The same SQL could also be reached from the release or new worker.
+            other.execute("INSERT INTO events(note) VALUES ('synthetic background commit')")
+        self.assertNotEqual(self.snapshot(), original)
+        self.assertEqual(self.snapshot(), _fixture_logical_snapshot(alternate))
+
+    def test_unauthorized_same_count_row_edit_and_schema_edit_are_detectable(self):
+        original = self.snapshot()
+        with self.writer:
+            self.writer.execute("UPDATE reservations SET state='confirmed' WHERE id=1")
+        mutated = self.snapshot()
+        self.assertEqual(mutated["schema"], original["schema"])
+        self.assertEqual(mutated["tables"]["reservations"][0], original["tables"]["reservations"][0])
+        self.assertNotEqual(mutated["tables"]["reservations"][1], original["tables"]["reservations"][1])
+        self.writer.execute("CREATE INDEX reservation_state ON reservations(state)")
+        schema_changed = self.snapshot()
+        self.assertNotEqual(schema_changed["schema"], mutated["schema"])
+        self.assertEqual(schema_changed["tables"], mutated["tables"])
+
+    def test_typed_values_duplicate_rows_and_without_rowid_keys(self):
+        self.writer.executescript(
+            'CREATE TABLE "by key" (unit TEXT, day TEXT, value, PRIMARY KEY(unit, day)) WITHOUT ROWID;'
+            'INSERT INTO "by key" VALUES (\'G-101\', \'2026-12-12\', 1);'
+            "CREATE TABLE duplicates (value);"
+            "INSERT INTO duplicates VALUES (X'31'), ('1'), ('1');"
+        )
+        original = self.snapshot()
+        with self.writer:
+            self.writer.execute('UPDATE "by key" SET value=1.0')
+            self.writer.execute("DELETE FROM duplicates WHERE rowid=3")
+        updated = self.snapshot()
+        self.assertNotEqual(updated["tables"]["by key"], original["tables"]["by key"])
+        self.assertEqual(updated["tables"]["duplicates"][0], 2)
+        self.assertNotEqual(updated["tables"]["duplicates"], original["tables"]["duplicates"])
+
+    def test_committed_transient_edit_is_not_visible_to_endpoint_comparison(self):
+        self.wal()
+        original = self.snapshot()
+        with closing(sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True)) as observer:
+            before = observer.execute("PRAGMA data_version").fetchone()
+            with self.writer:
+                self.writer.execute("UPDATE reservations SET state='confirmed'")
+            self.assertNotEqual(self.snapshot(), original)
+            with self.writer:
+                self.writer.execute("UPDATE reservations SET state='requested'")
+            self.assertNotEqual(observer.execute("PRAGMA data_version").fetchone(), before)
+        self.assertEqual(self.snapshot(), original)
+
+    def test_writer_exclusion_can_cover_snapshots_but_blocks_background_commits(self):
+        self.wal()
+        original = self.snapshot()
+        self.writer.execute("BEGIN IMMEDIATE")
+        try:
+            with closing(sqlite3.connect(self.database, timeout=0)) as other:
+                with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
+                    other.execute("BEGIN IMMEDIATE")
+            self.assertEqual(self.snapshot(), original)
+        finally:
+            self.writer.rollback()
+        self.insert_event()
+        self.assertNotEqual(self.snapshot(), original)
+
+    def test_corrupt_missing_locked_and_timed_out_snapshots_never_return_evidence(self):
+        corrupt = self.database.with_name("corrupt.sqlite3")
+        corrupt.write_bytes(b"not SQLite" * 1000)
+        for path in (corrupt, self.database.with_name("missing.sqlite3")):
+            with self.subTest(path=path.name), self.assertRaisesRegex(ReleaseError, "trustworthy snapshot"):
+                _fixture_logical_snapshot(path)
+        self.writer.execute("BEGIN EXCLUSIVE")
+        try:
+            with self.assertRaisesRegex(ReleaseError, "trustworthy snapshot"):
+                self.snapshot()
+        finally:
+            self.writer.rollback()
+        with self.assertRaisesRegex(ReleaseError, "ran out of time"):
+            self.snapshot(timeout=0)
+
+    def test_corrupt_table_page_with_valid_sqlite_header_is_not_comparable(self):
+        page_number = self.writer.execute(
+            "SELECT rootpage FROM sqlite_schema WHERE name='reservations'"
+        ).fetchone()[0]
+        page_size = self.writer.execute("PRAGMA page_size").fetchone()[0]
+        damaged = self.database.with_name("damaged-table.sqlite3")
+        shutil.copyfile(self.database, damaged)
+        with damaged.open("r+b") as file:
+            file.seek((page_number - 1) * page_size)
+            file.write(b"\0")
+        self.assertTrue(damaged.read_bytes().startswith(b"SQLite format 3\0"))
+        with self.assertRaisesRegex(ReleaseError, "integrity check failed|trustworthy snapshot"):
+            _fixture_logical_snapshot(damaged)
+
+    def test_foreign_key_violations_and_virtual_tables_are_not_comparable(self):
+        self.writer.executescript(
+            "CREATE TABLE child (reservation_id INT REFERENCES reservations(id));"
+            "INSERT INTO child VALUES (99);"
+        )
+        with self.assertRaisesRegex(ReleaseError, "foreign key check"):
+            self.snapshot()
+        self.writer.executescript("DELETE FROM child; CREATE VIRTUAL TABLE boxes USING rtree(id, lo, hi);")
+        with self.assertRaisesRegex(ReleaseError, "virtual or shadow tables"):
+            self.snapshot()
 
 
 def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
@@ -263,6 +507,21 @@ class ReleaseTests(unittest.TestCase):
             fresh.run("recover")
             healthy.assert_called_once()
         self.assertFalse(fresh.journal.exists())
+
+    def test_malformed_pending_journal_refuses_activation_and_recovery(self):
+        tx = self.tx()
+        tx.state.mkdir(mode=0o700)
+        malformed = b'{"plan_sha256":'
+        tx.journal.write_bytes(malformed)
+        tx.journal.chmod(0o600)
+        with self.assertRaisesRegex(ReleaseError, "unfinished release"):
+            tx.run("forward")
+        with self.assertRaises(json.JSONDecodeError):
+            tx.run("recover")
+        tx.verify("base")
+        self.assertEqual(tx.journal.read_bytes(), malformed)
+        self.assertEqual(self.identity.read_bytes(), self.before)
+        self.assertFalse((self.root / "service.log").exists())
 
     def test_backup_gate_refuses_before_any_promotion_write(self):
         tx = self.tx()
