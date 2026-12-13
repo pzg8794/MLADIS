@@ -240,6 +240,28 @@ not authorization or proof that a backup succeeded.
   python3 -B airbnb_agent/scripts/test_code_only_release.py
 ```
 
+## Guest Ratings Readiness Decision
+
+Scope marker: `S-20261213-RATINGS-GATE`. The accepted app candidate is
+`860585d5b3adcc5281f309d4fe42d6b0082a6f8b`; the exact tooling
+`12e7e97d2a36254ced1210d8a0f87a6b655aaff7` has isolated PASS only.
+This is a CHECK/DESIGN readback: no runtime or approval state changes.
+Local candidate activation and production ratings acceptance remain NOT TESTED;
+release and Stripe remain HOLD.
+
+Earliest incomplete gate: matched independent Viber disposition on the exact
+tooling and maintenance review, plus owner authority for bounded metadata
+verification/maintenance. Before any activation, demonstrate the existing
+admission/drain, privileged or external writer control, private write-denied
+readiness, and rollback/reopen controls. Normal entrypoints activate the
+ordinary Gunicorn runtime and cannot attest writer exclusion or private
+write-denied readiness; isolated Linux evidence establishes neither host's
+readiness. If the controls are not demonstrated, stay HOLD and identify the
+missing control; do not broaden into a generalized prototype. After gates and
+authority, obtain fresh protected backups for both hosts before either
+activation, then verify canonical local at 1440/834/390 before a separate
+production decision. No app/dev change, release, or approval is implied.
+
 ## Limits and release gate
 
 No VM, tunnel, running process, scheduler, credential, provider, or production

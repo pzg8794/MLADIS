@@ -262,25 +262,9 @@ remains untested. The owner local runtime was independently rechecked.
 
 ## Public Guest Ratings
 
-`public.stays.guest_ratings`: [exact candidate `860585d`](https://github.com/pzg8794/MLADIS/commit/860585d5b3adcc5281f309d4fe42d6b0082a6f8b)
-from `cb1b89e`. Isolated Django and served-bundle PASS: homepage,
-cards, and three stay pages at 1440, 834 and 390 px. Each listing
-uses its own stored Airbnb rating, review count and valid category
-scores; no ratings are invented or pooled. The nine unapproved
-seeded highlights and private feedback remain excluded. Focused
-46/46, bookings 341/341, no schema drift. Before/after screenshots
-are indexed in the protected Drive master (archive SHA-256
-`7abb271c0343ebe7b6317a6b18941d23555d3eb7384c30a2e70ded4cf4468c1e`).
-Canonical local candidate activation and production verification
-remain NOT_TESTED. No release GO.
+`public.stays.guest_ratings`: [exact candidate `860585d`](https://github.com/pzg8794/MLADIS/commit/860585d5b3adcc5281f309d4fe42d6b0082a6f8b) from `cb1b89e`. Isolated Django and served-bundle evidence passed for homepage, cards, and three stay pages at 1440, 834 and 390 px. Each listing uses its own stored Airbnb rating, review count and valid category scores; no ratings are invented or pooled. The nine unapproved seeded highlights and private feedback remain excluded. Focused 46/46, bookings 341/341, no schema drift. Canonical local candidate activation and production verification remain NOT TESTED. No release GO.
 
-[Exact code-only tooling `12e7e97`](https://github.com/pzg8794/MLADIS/commit/12e7e97d2a36254ced1210d8a0f87a6b655aaff7) passed isolated
-source-served and collected paired JS/CSS activation, rollback and
-interruption recovery. Actual canonical local remains on the rollback
-release, with baseline JS/CSS and 210/210 tracked app paths verified.
-Writer-exclusion and both-host backup gates remain; see the existing
-[release QA ledger](https://github.com/pzg8794/MLADIS/blob/12e7e97d2a36254ced1210d8a0f87a6b655aaff7/docs/qa/ops.release.code_only.md#exact-guest-ratings-release-preparation).
-
+**Status checkpoint `S-20261213-RATINGS-GATE`: APP ACCEPTED; RELEASE HOLD; Stripe HOLD.** Exact tooling `12e7e97` has isolated PASS only; matched independent Viber disposition and maintenance review, plus owner authority for bounded metadata verification/maintenance, are pending. First demonstrate existing admission/drain, privileged/external writer control, private write-denied readiness, and rollback/reopen controls. If not demonstrated, remain HOLD and isolate the missing control; do not generalize into a prototype. After gates and authority, obtain fresh protected backups for both hosts before either activation, then verify canonical local at 1440/834/390 before any separately approved production step. No app/dev change, release or approval is implied. See [exact candidate QA](ops.release.code_only.md#guest-ratings-readiness-decision).
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
