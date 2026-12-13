@@ -260,6 +260,20 @@ landing selection and existing Django access guards are unchanged.
 deployed-bundle fixtures. Actual authenticated production route identity
 remains untested. The owner local runtime was independently rechecked.
 
+## Public Guest Ratings
+
+`public.stays.guest_ratings`: [exact candidate `860585d`](https://github.com/pzg8794/MLADIS/commit/860585d5b3adcc5281f309d4fe42d6b0082a6f8b)
+from `cb1b89e`. Isolated Django and served-bundle PASS: homepage,
+cards, and three stay pages at 1440, 834 and 390 px. Each listing
+uses its own stored Airbnb rating, review count and valid category
+scores; no ratings are invented or pooled. The nine unapproved
+seeded highlights and private feedback remain excluded. Focused
+46/46, bookings 341/341, no schema drift. Before/after screenshots
+are indexed in the protected Drive master (archive SHA-256
+`7abb271c0343ebe7b6317a6b18941d23555d3eb7384c30a2e70ded4cf4468c1e`).
+Canonical local candidate activation and production verification
+remain NOT_TESTED. No release GO.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
