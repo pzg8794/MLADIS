@@ -27,7 +27,7 @@ from unittest.mock import patch
 import code_only_release as controller
 import code_only_transaction as transaction_module
 from code_only_runtime import (
-    PROBE, FencedSystemd, LocalCheckout, LocalGunicorn, Runtime, Systemd, WriterSupervisor,
+    PROBE, STATIC_DIR, FencedSystemd, LocalCheckout, LocalGunicorn, Runtime, Systemd, WriterSupervisor,
     inspect_backup_archive, verify_backup_receipt,
 )
 from code_only_transaction import (
@@ -2428,6 +2428,662 @@ with patch.object(s.StandaloneSupervisor, 'drain', s.STATE / 'bad-drain.json'):
         self.assertEqual(case.unit(case.web)["ActiveState"], "inactive")
         self.assertEqual(case.unit(case.pay)["ActiveState"], "inactive")
         case.fence.exercise_denial(case.fence.OPERATOR, case.db)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_SPLIT_DISK_FIXTURE") == "1",
+    "requires networkless systemd guest with a disposable persistent disk",
+)
+class SplitInstallationRehearsal(unittest.TestCase):
+    BASELINE = "cb1b89edb48a25a9213c45cd818cd1e5ad619a4d"
+    TAG = "release/2026.12.12-3"
+    ROOT = Path("/rehearsal")
+    OLD_UID, WEB, PROBE, PAYMENT, DATA = 61001, 61002, 61004, 61005, 61006
+    PRIVATE = "fixture-cutover-private.service"
+    WRITER = "fixture-cutover-web.service"
+    ORIGIN_UNIT = "fixture-cutover-origin.service"
+    JOB = "fixture-cutover-payment.service"
+    TIMER = "fixture-cutover-payment.timer"
+    SYNTHETIC = """
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import time
+
+root = Path("/rehearsal")
+grant = root / "grant"
+marker = root / "signals"
+mode = sys.argv[1]
+if not grant.is_file() or grant.read_bytes() != b"open\\n":
+    raise SystemExit(77)
+db, media = map(Path, sys.argv[2:4])
+if mode.startswith("job"):
+    marker.joinpath(mode + ".ready").touch()
+    limit = time.monotonic() + 12
+    while mode == "job-held" and not marker.joinpath("complete").exists():
+        if time.monotonic() > limit:
+            raise SystemExit(2)
+        time.sleep(.025)
+    if mode == "job-failed":
+        print("OUTCOME synthetic failure", flush=True)
+        raise SystemExit(3)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        for item in ("event-A", "event-A", "event-B"):
+            conn.execute("INSERT OR IGNORE INTO callbacks VALUES (?)", (item,))
+    print("OUTCOME committed event-A event-B", flush=True)
+else:
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE fixture_rows SET value='new-value' WHERE id='edit'")
+        conn.execute("DELETE FROM fixture_rows WHERE id='delete'")
+        conn.execute("INSERT INTO fixture_rows VALUES ('new', 'post-reopen')")
+    media.joinpath("edit.txt").write_bytes(b"new-media")
+    media.joinpath("delete.txt").unlink()
+    media.joinpath("new.txt").write_bytes(b"post-reopen-media")
+    print("OUTCOME web committed newer rows and media", flush=True)
+"""
+    ORIGIN = """
+import time
+from pathlib import Path
+from config.wsgi import application as django
+
+def application(environ, start_response):
+    grant = Path("/rehearsal/grant")
+    if not grant.is_file() or grant.read_bytes() != b"open\\n":
+        start_response("503 Service Unavailable", [("Retry-After", "120"), ("Cache-Control", "no-store")])
+        return [b"fixture maintenance"]
+    if environ["PATH_INFO"] == "/fixture-admitted":
+        signals = Path("/rehearsal/signals")
+        signals.joinpath("web.ready").touch()
+        limit = time.monotonic() + 10
+        while not signals.joinpath("web.finish").exists():
+            if time.monotonic() >= limit:
+                raise RuntimeError("synthetic admitted request timed out")
+            time.sleep(.025)
+        start_response("200 OK", [])
+        return [b"admitted before closure"]
+    return django(environ, start_response)
+"""
+
+    def setUp(self):
+        self.assertEqual(Path("/proc/1/comm").read_text().strip(), "systemd")
+        self.assertEqual(os.listdir("/sys/class/net"), ["lo"])
+        self.assertNotEqual(self.ROOT.stat().st_dev, Path("/").stat().st_dev)
+        self.assertTrue(any(" /rehearsal " in line and " - ext4 /dev/vda " in line
+                            for line in Path("/proc/self/mountinfo").read_text().splitlines()))
+        self.old = self.ROOT / "legacy/airbnb_agent"
+        self.new = self.ROOT / "opt/airbnb_agent"
+        self.store = self.ROOT / "var/data"
+        self.state = self.ROOT / "install-state"
+        self.conf = self.ROOT / "config"
+        self.grant = self.ROOT / "grant"
+        self.boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        self.units = (self.PRIVATE, self.ORIGIN_UNIT, self.WRITER, self.JOB, self.TIMER)
+        self.addCleanup(self.remove_units)
+
+    @staticmethod
+    def shell(*args, **kwargs):
+        return subprocess.run(args, text=True, capture_output=True, timeout=45,
+                              env={"PATH": "/usr/local/bin:/usr/bin:/bin"}, **kwargs)
+
+    def command(self, *args, **kwargs):
+        proc = self.shell(*args, **kwargs)
+        self.assertEqual(proc.returncode, 0, f"{args}: {proc.stdout} {proc.stderr}")
+        return proc.stdout.strip()
+
+    def systemd(self, *args):
+        return self.command("/usr/bin/systemctl", *args)
+
+    def show(self, service):
+        out = self.systemd("show", "--all", service, "-p",
+                           "MainPID,ActiveState,SubState,ControlGroup,InvocationID,Result,User,ConditionResult")
+        return dict(line.split("=", 1) for line in out.splitlines())
+
+    def wait_until(self, callback, timeout=10):
+        until = monotonic() + timeout
+        while monotonic() < until:
+            result = callback()
+            if result:
+                return result
+            select([], [], [], .025)
+        self.fail("timed out waiting for guest observation")
+
+    def remove_units(self):
+        for unit in self.units:
+            reported = self.shell("/usr/bin/journalctl", "-u", unit, "-n", "12", "-o", "cat", "--no-pager")
+            if reported.stdout.strip() != "-- No entries --":
+                print(reported.stdout.strip(), flush=True)
+            self.shell("/usr/bin/systemctl", "stop", unit)
+            (Path("/run/systemd/system") / unit).unlink(missing_ok=True)
+        self.shell("/usr/bin/systemctl", "daemon-reload")
+
+    def unit(self, name, settings):
+        path = Path("/run/systemd/system") / name
+        replace(path, ("[Unit]\nDefaultDependencies=no\n" + settings).encode(), 0o644)
+
+    def binding(self, side):
+        app = self.old if side == "legacy" else self.new
+        data = app if side == "legacy" else self.store
+        return app, data / "db.sqlite3", data / "media"
+
+    def write_binding(self, side, db, media):
+        app, _, _ = self.binding(side)
+        # This module is fixture service configuration, not a changed app file.
+        # Use pinned settings and supply only relocated DB/media and offline test policy.
+        replace(self.conf / "fixture_settings.py", f"""
+from config.settings import *
+DATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', 'NAME': {db.as_uri() + '?mode=ro'!r},
+                          'OPTIONS': {{'uri': True}}}}}}
+MEDIA_ROOT = {str(media)!r}
+EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+""".encode(), 0o644)
+        self.unit(self.PRIVATE, f"""[Service]
+User={self.PROBE}
+Group={self.PROBE}
+WorkingDirectory={app}
+Environment=PYTHONPATH={self.conf} DJANGO_SETTINGS_MODULE=fixture_settings
+Environment=SECRET_KEY=synthetic-only DEBUG=False ALLOWED_HOSTS=127.0.0.1 SITE_DOMAIN=127.0.0.1
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+ExecStart={sys.executable} -B -m gunicorn --no-control-socket --workers 1 --bind 127.0.0.1:18118 config.wsgi:application
+""")
+        self.systemd("daemon-reload")
+
+    def exercise_origin(self, side, db, media):
+        app, _, _ = self.binding(side)
+        self.write_binding(side, db, media)
+        uid = self.OLD_UID if side == "legacy" else self.WEB
+        self.unit(self.ORIGIN_UNIT, f"""[Service]
+User={uid}
+Group={uid}
+SupplementaryGroups={self.DATA} {self.PROBE}
+WorkingDirectory={app}
+Environment=PYTHONPATH={self.conf} DJANGO_SETTINGS_MODULE=fixture_settings
+Environment=SECRET_KEY=synthetic-only DEBUG=False ALLOWED_HOSTS=127.0.0.1 SITE_DOMAIN=127.0.0.1
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+KillMode=mixed
+TimeoutStopSec=15
+ExecStart={sys.executable} -B -m gunicorn --no-control-socket --workers 1 --threads 2 --bind 127.0.0.1:18117 fixture_origin:application
+""")
+        self.systemd("daemon-reload")
+        self.systemd("start", self.ORIGIN_UNIT)
+
+        def response():
+            try:
+                return SystemdServiceBinding.request(18117, "/healthz")[0]
+            except (OSError, TimeoutError):
+                return None
+        self.assertEqual(self.wait_until(response), 503)
+        # This fixture gate admits GET only to a read-only Django binding.
+        replace(self.grant, b"open\n", 0o644)
+        try:
+            self.assertEqual(response(), 200)
+            running = self.show(self.ORIGIN_UNIT)
+            signals = self.ROOT / "signals"
+            for item in ("web.ready", "web.finish"):
+                (signals / item).unlink(missing_ok=True)
+            with subprocess.Popen([sys.executable, "-IB", "-c",
+                                   "from urllib.request import urlopen; "
+                                   "print(urlopen('http://127.0.0.1:18117/fixture-admitted', timeout=10).read().decode())"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as client:
+                self.wait_until((signals / "web.ready").exists)
+                replace(self.grant, b"closed\n", 0o644)
+                self.assertEqual(response(), 503)
+                self.systemd("stop", "--no-block", self.ORIGIN_UNIT)
+                self.assertIsNone(client.poll())
+                (signals / "web.finish").touch()
+                out, err = client.communicate(timeout=12)
+                self.assertEqual(client.returncode, 0, err)
+                self.assertEqual(out.strip(), "admitted before closure")
+        finally:
+            replace(self.grant, b"closed\n", 0o644)
+        self.wait_until(lambda: self.show(self.ORIGIN_UNIT)["ActiveState"] == "inactive")
+        log = self.command("/usr/bin/journalctl", "-o", "cat", "--no-pager",
+                           "_SYSTEMD_INVOCATION_ID=" + running["InvocationID"])
+        self.assertIn("Shutting down: Master", log)
+        print(f"{side} origin: 503 closed, 200 admitted, 503 on drain, graceful stopped unit", flush=True)
+
+    def verify_readiness(self, side, db, media):
+        app, _, _ = self.binding(side)
+        frozen = self.manifest(db, media)
+        self.write_binding(side, db, media)
+        self.systemd("restart", self.PRIVATE)
+        start = monotonic()
+        runtime = Runtime(app, "http://127.0.0.1:18118/healthz")
+        runtime.bundle = {kind: digest((app / "bookings" / "static" / STATIC_DIR / f"app.{kind}").read_bytes())
+                          for kind in ("js", "css")}
+        runtime.health()
+        status = self.show(self.PRIVATE)
+        pid = status["MainPID"]
+        self.assertEqual(status["User"], str(self.PROBE))
+        self.assertEqual(Path(f"/proc/{pid}/cwd").resolve(), app)
+        verify = """
+import django, os, sqlite3, sys
+from pathlib import Path
+from django.conf import settings
+django.setup()
+db, media = map(Path, sys.argv[1:])
+with sqlite3.connect(settings.DATABASES['default']['NAME'], uri=True) as conn:
+    assert Path(conn.execute('PRAGMA database_list').fetchone()[2]) == db
+    assert conn.execute('PRAGMA quick_check').fetchone() == ('ok',)
+    assert Path(settings.MEDIA_ROOT) == media
+    try: conn.execute('CREATE TABLE forbidden (x)')
+    except sqlite3.OperationalError as exc: assert 'readonly' in str(exc)
+    else: raise AssertionError('private SQL write allowed')
+assert media.joinpath('edit.txt').is_file()
+try: os.open(db, os.O_RDWR)
+except PermissionError: pass
+else: raise AssertionError('probe can open db writable')
+for path in (Path(str(db)+'-wal'), Path(str(db)+'-shm'), media/'edit.txt'):
+    try: path.open('ab').close()
+    except PermissionError: pass
+    else: raise AssertionError('probe can write to '+str(path))
+"""
+        proc = subprocess.run([sys.executable, "-B", "-c", verify, str(db), str(media)],
+                              cwd=app, user=self.PROBE, group=self.PROBE, extra_groups=[],
+                              env={"PATH": os.defpath, "PYTHONPATH": str(self.conf),
+                                   "DJANGO_SETTINGS_MODULE": "fixture_settings", "SECRET_KEY": "synthetic-only"},
+                              capture_output=True, text=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(frozen, self.manifest(db, media))
+        self.systemd("stop", self.PRIVATE)
+        print(f"private {side} health/home/assets/binding passed: {round((monotonic()-start)*1000)}ms", flush=True)
+
+    def sidecars_absent(self, db):
+        self.assertFalse(any(os.path.lexists(str(db) + s) for s in ("-wal", "-shm", "-journal")))
+
+    def manifest(self, db, media):
+        self.sidecars_absent(db)
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+            self.assertEqual(conn.execute("PRAGMA quick_check").fetchall(), [("ok",)])
+            return {
+                "db_sha256": digest(db.read_bytes()), "db_size": db.stat().st_size,
+                "logical_sha256": digest(json_bytes(list(conn.iterdump()))),
+                "rows": conn.execute("SELECT * FROM fixture_rows ORDER BY id").fetchall(),
+                "callbacks": conn.execute("SELECT * FROM callbacks ORDER BY event").fetchall(),
+                "media": {str(p.relative_to(media)): [p.stat().st_size, digest(p.read_bytes())]
+                          for p in sorted(media.rglob("*")) if p.is_file()},
+            }
+
+    def publish(self, stage, **facts):
+        record = {"boot": self.boot, "stage": stage, **facts}
+        dst = self.state / (stage + ".json")
+        self.assertFalse(os.path.lexists(dst))
+        replace(dst, json_bytes(record), 0o600)
+        return dst
+
+    def interrupt_controller(self, boundary):
+        """Real child death, with no writer grant and no fabricated release journal."""
+        state = self.state / (boundary + ".json")
+        script = """
+import os, signal, sys
+from pathlib import Path
+from code_only_transaction import replace
+path = Path(sys.argv[1])
+if sys.argv[2] == 'publish':
+    replace(path, b'{"installation_fixture":"completed"}\\n', 0o600)
+print('at boundary', flush=True)
+signal.pause()
+"""
+        hooks = str(Path(__file__).parent)
+        with subprocess.Popen(
+            [sys.executable, "-B", "-c", script, str(state), "publish" if boundary == "after-complete" else "wait"],
+            env={"PATH": os.defpath, "PYTHONPATH": hooks}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ) as child:
+            try:
+                self.assertTrue(select([child.stdout], [], [], 8)[0])
+                self.assertEqual(child.stdout.readline().strip(), "at boundary")
+            finally:
+                child.kill()
+                child.wait(timeout=8)
+        self.assertEqual(child.returncode, -signal.SIGKILL)
+        self.assertEqual(self.grant.read_bytes(), b"closed\n")
+        self.assertEqual(state.exists(), boundary == "after-complete")
+        print(f"controller SIGKILL at {boundary}: positive grant absent", flush=True)
+
+    def stage_source(self):
+        sources = Path("/snapshots") / self.BASELINE
+        manifest = json.loads((sources / "source.json").read_bytes())
+        for app in (self.old, self.new):
+            app.parent.mkdir(parents=True)
+            shutil.copytree(sources / "airbnb_agent", app)
+            self.verify_source(app, manifest)
+            replace(app / Transaction.IDENTITY,
+                    json_bytes({"release": self.TAG, "commit_sha": self.BASELINE}), 0o644)
+            (app / ".venv/bin").mkdir(parents=True)
+            (app / ".venv/bin/python").symlink_to(sys.executable)
+            # Only synthetic fixture values are readable by the private probe.
+            replace(app / ".env", b"SECRET_KEY=synthetic-only\nDEBUG=False\nALLOWED_HOSTS=127.0.0.1\n", 0o644)
+            env = {"PATH": os.defpath, "DEBUG": "False", "SECRET_KEY": "synthetic-only"}
+            if app == self.old:
+                # Build a synthetic baseline database, never advance the baseline afterward.
+                self.command(sys.executable, "-B", "manage.py", "migrate", "--noinput", "--verbosity=0", cwd=app)
+                self.command(sys.executable, "-B", "manage.py", "shell", "-c",
+                             "from bookings.models import SiteSettings; SiteSettings.current()", cwd=app)
+            proc = subprocess.run([sys.executable, "-B", "manage.py", "collectstatic", "--noinput", "--verbosity=0"],
+                                  cwd=app, env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        return manifest
+
+    def verify_source(self, app, manifest):
+        for rel, sha in manifest.items():
+            self.assertEqual(digest((app / rel).read_bytes()), sha, rel)
+
+    def freeze(self, db, media):
+        self.sidecars_absent(db)
+        os.chown(db.parent, 0, self.PROBE)
+        db.parent.chmod(0o750)
+        os.chown(db, 0, self.PROBE)
+        db.chmod(0o440)
+        for path in (media, *media.rglob("*")):
+            os.chown(path, 0, self.PROBE)
+            path.chmod(0o750 if path.is_dir() else 0o440)
+
+    def verify_trusted_tools(self):
+        import pwd
+
+        for uid in (self.OLD_UID, self.WEB, self.PAYMENT, self.PROBE, 61003):
+            self.assertEqual(pwd.getpwuid(uid).pw_shell, "/usr/sbin/nologin")
+        targets = (Path(sys.executable).resolve(), Path(sys.prefix) / "lib/python3.13",
+                   self.conf, self.new, self.state)
+        for target in targets:
+            for path in (target, *target.parents):
+                info = path.lstat()
+                self.assertEqual(info.st_uid, 0, str(path))
+                self.assertFalse(info.st_mode & 0o022, str(path))
+
+    def permissions_for_writes(self, db, media, *, legacy=False):
+        owner, group = (self.OLD_UID, self.OLD_UID) if legacy else (0, self.DATA)
+        for path in (db.parent, db, media, *media.rglob("*")):
+            os.chown(path, owner, group)
+            path.chmod((0o755 if legacy else 0o2770) if path.is_dir() else (0o644 if legacy else 0o660))
+
+    def move_data(self, source, destination):
+        _, db, media = self.binding(source)
+        _, target_db, target_media = self.binding(destination)
+        self.assertEqual(self.grant.read_bytes(), b"closed\n")
+        self.assertTrue(db.is_file() and media.is_dir() and not db.is_symlink() and not media.is_symlink())
+        self.assertFalse(os.path.lexists(target_db) or os.path.lexists(target_media))
+        self.sidecars_absent(db)
+        db.rename(target_db)
+        media.rename(target_media)
+        for folder in (db.parent, target_db.parent):
+            transaction_module.sync_dir(folder)
+        self.assertFalse(os.path.lexists(db) or os.path.lexists(media))
+        self.assertEqual(target_db.stat().st_nlink, 1)
+        return target_db, target_media
+
+    def require_no_writers(self, db):
+        from code_only_writer_supervisor import writer_holders
+
+        st = db.stat()
+        writer_holders({(os.major(st.st_dev), os.minor(st.st_dev), st.st_ino)})
+        for unit in (self.WRITER, self.ORIGIN_UNIT, self.JOB, self.TIMER):
+            self.assertNotIn(self.show(unit).get("ActiveState"), ("active", "activating", "deactivating"))
+
+    def check_actor_denials(self, db, media):
+        script = """
+import os, sys
+from pathlib import Path
+db, media, old, config, control, grant = map(Path, sys.argv[1:])
+for path in (db, Path(str(db)+'-wal'), Path(str(db)+'-shm'), media/'edit.txt', old,
+             config/'fixture_settings.py', control/'override.json', grant):
+    try: path.open('ab').close()
+    except PermissionError: pass
+    else: raise AssertionError(str(path))
+for path in (db.parent, media):
+    try: path.rename(path.with_name('replaced'))
+    except PermissionError: pass
+    else: raise AssertionError('replace: '+str(path))
+try: os.setuid(61002)
+except PermissionError: pass
+else: raise AssertionError('writer identity allowed')
+"""
+        for uid in (self.OLD_UID, 61003):
+            r = subprocess.run([sys.executable, "-IB", "-c", script, str(db), str(media),
+                                str(self.old / "db.sqlite3"), str(self.conf), str(self.state), str(self.grant)],
+                               user=uid, group=uid, extra_groups=[], capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def write_job(self, name, mode, db, media, *, uid=None):
+        uid = self.PAYMENT if uid is None else uid
+        self.unit(name, f"""[Service]
+Type=oneshot
+User={uid}
+Group={uid}
+SupplementaryGroups={self.DATA}
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ExecCondition={sys.executable} -I -c "import sys; from pathlib import Path; sys.exit(0 if Path('/rehearsal/grant').read_bytes()==bytes((111,112,101,110,10)) else 1)"
+ExecStart={sys.executable} -IB {self.conf}/synthetic.py {mode} {db} {media}
+""")
+        self.systemd("daemon-reload")
+
+    def check_skipped(self, unit):
+        reported = self.show(unit)
+        self.assertEqual(reported["ActiveState"], "inactive")
+        log = self.command("/usr/bin/journalctl", "-o", "cat", "--no-pager", "-u", unit)
+        self.assertIn("Skipped due to 'exec-condition'", log)
+
+    def job_outcomes(self, db, media):
+        self.write_job(self.JOB, "job-held", db, media)
+        self.unit(self.TIMER, f"[Timer]\nUnit={self.JOB}\nOnActiveSec=0.05s\nAccuracySec=0.01s\n")
+        self.systemd("daemon-reload")
+        self.assertEqual(self.show(self.JOB)["ActiveState"], "inactive")
+        # A real timer queues the oneshot behind an ordering dependency; the
+        # execution condition must sample the closed grant when it is released.
+        blocker = "fixture-cutover-queue.service"
+        self.addCleanup((Path("/run/systemd/system") / blocker).unlink, missing_ok=True)
+        self.unit(blocker, "[Service]\nType=oneshot\nExecStart=/usr/bin/sleep 1\n")
+        path = Path("/run/systemd/system") / self.JOB
+        replace(path, path.read_bytes().replace(b"[Service]", f"After={blocker}\n[Service]".encode()), 0o644)
+        self.systemd("daemon-reload")
+        self.systemd("start", "--no-block", blocker, self.JOB)
+        self.wait_until(lambda: self.JOB in self.systemd("list-jobs", "--no-legend", "--no-pager"))
+        replace(self.grant, b"closed\n", 0o644)
+        self.wait_until(lambda: self.JOB not in self.systemd("list-jobs", "--no-legend", "--no-pager"))
+        self.check_skipped(self.JOB)
+        self.assertFalse((self.ROOT / "signals/job-held.ready").exists())
+        self.write_job(self.JOB, "job-held", db, media)
+        replace(self.grant, b"open\n", 0o644)
+        self.systemd("start", self.TIMER)
+        self.wait_until((self.ROOT / "signals/job-held.ready").exists)
+        original = self.show(self.JOB)
+        self.assertEqual(original["ActiveState"], "activating")
+        replace(self.grant, b"closed\n", 0o644)
+        self.systemd("stop", self.TIMER)
+        (self.ROOT / "signals/complete").touch()
+        self.wait_until(lambda: self.show(self.JOB)["ActiveState"] == "inactive")
+        self.systemd("start", self.JOB)
+        self.check_skipped(self.JOB)
+        history = self.command("/usr/bin/journalctl", "-o", "cat", "--no-pager",
+                               "_SYSTEMD_INVOCATION_ID=" + original["InvocationID"])
+        self.assertIn("OUTCOME committed event-A event-B", history)
+        group = Path("/sys/fs/cgroup") / original["ControlGroup"].lstrip("/") / "cgroup.events"
+        if group.exists():
+            self.assertIn("populated 0", group.read_text())
+        self.write_job(self.JOB, "job-failed", db, media)
+        replace(self.grant, b"open\n", 0o644)
+        self.systemd("start", "--no-block", self.JOB)
+        self.wait_until(lambda: self.show(self.JOB)["ActiveState"] == "failed")
+        failed = self.show(self.JOB)
+        self.assertEqual(failed["Result"], "exit-code")
+        failure = self.command("/usr/bin/journalctl", "-o", "cat", "--no-pager",
+                               "_SYSTEMD_INVOCATION_ID=" + failed["InvocationID"])
+        self.assertIn("OUTCOME synthetic failure", failure)
+        replace(self.grant, b"closed\n", 0o644)
+        self.assertNotEqual(original["InvocationID"], failed["InvocationID"])
+        print("idle, queued denial, timer-active original commit, later gated start and failed epoch distinct", flush=True)
+
+    def adapter_refusals(self, db, media, receipt):
+        import code_only_writer_supervisor as standalone
+        baseline_only = {"profile": "installation-baseline-only", "target_sha": self.BASELINE}
+        s = object.__new__(standalone.StandaloneSupervisor)
+        adapter = FencedSystemd(self.new, s.health, str(receipt), s)
+        self.assertNotEqual(db, self.new / "db.sqlite3")
+        self.assertNotEqual(media, self.new / "media")
+        with self.assertRaisesRegex(FenceLost, "unexpected supervisor directory mode") as mode:
+            adapter.runtime_fact()
+        self.new.chmod(0o750)
+        try:
+            with self.assertRaises(FileNotFoundError) as absent:
+                adapter.runtime_fact()
+        finally:
+            self.new.chmod(0o755)
+        self.assertEqual(Path(absent.exception.filename), self.new / "db.sqlite3")
+        staged_receipt = self.state / receipt.name
+        replace(staged_receipt, receipt.read_bytes(), 0o600)
+        with self.assertRaisesRegex(ReleaseError, "existing runtime backup directory") as incompatible:
+            verify_backup_receipt(self.new, staged_receipt, self.BASELINE, self.TAG, self.state)
+        with self.assertRaisesRegex(FenceLost, "exact isolated application pair") as profile:
+            with adapter.hold_fence(type("BaselineOnly", (), {"plan": baseline_only, "app": self.new})(), "forward"):
+                self.fail("unchanged fenced release accepted an installation action")
+        cmd = [sys.executable, "-IB", str(standalone.INSTALL / "code_only_writer_supervisor.py"), "seal"]
+        result = self.shell(*cmd)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"'{standalone.ROOT}'", result.stderr)
+        for error in (mode.exception, absent.exception, incompatible.exception, profile.exception):
+            print(f"UNCHANGED CONTRACT HOLD: {error}", flush=True)
+        print("UNCHANGED SUPERVISOR HOLD: " + result.stderr.strip(), flush=True)
+        self.assertFalse((self.new / ".mladis-code-only/pending.json").exists())
+
+    def test_install_inverse_with_newer_data(self):
+        if os.getenv("MLADIS_REHEARSAL_REBOOT") == "1":
+            record = self.state / "reboot-record.json"
+            proof = json.loads(record.read_bytes())
+            self.assertNotEqual(proof["boot"], self.boot)
+            self.assertEqual(self.grant.read_bytes(), b"closed\n")
+            for unit in self.units:
+                self.assertNotIn(self.show(unit).get("ActiveState"), ("active", "activating"))
+            db, media = self.binding("legacy")[1:]
+            self.assertEqual(json_bytes(self.manifest(db, media)), json_bytes(proof["manifest"]))
+            self.assertFalse((self.store / "db.sqlite3").exists())
+            self.assertEqual(file_state(record)[1], 0o600)
+            print("REBOOT PASS: different boot ID, retained current dataset and original record, admission closed, no new lease", flush=True)
+            return
+
+        self.state.mkdir(mode=0o700)
+        self.conf.mkdir(mode=0o755)
+        self.store.mkdir(parents=True, mode=0o755)
+        signals = self.ROOT / "signals"
+        signals.mkdir()
+        os.chown(signals, 0, self.DATA)
+        signals.chmod(0o2770)
+        replace(self.conf / "synthetic.py", self.SYNTHETIC.encode(), 0o644)
+        replace(self.conf / "fixture_origin.py", self.ORIGIN.encode(), 0o644)
+        replace(self.grant, b"closed\n", 0o644)
+        sources = self.stage_source()
+        self.verify_trusted_tools()
+        app, db, media = self.binding("legacy")
+        media.mkdir(exist_ok=True)
+        for name, data in {"edit.txt": b"old-media", "delete.txt": b"remove-media",
+                           "retained.bin": b"fixture-media\0" * (1 << 16)}.items():
+            (media / name).write_bytes(data)
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE fixture_rows (id TEXT PRIMARY KEY, value TEXT);
+                INSERT INTO fixture_rows VALUES ('edit','old'), ('delete','remove'), ('keep','stable');
+                CREATE TABLE callbacks (event TEXT PRIMARY KEY);
+                CREATE TABLE padding (payload BLOB);
+                INSERT INTO padding VALUES (zeroblob(1048576));
+            """)
+        self.permissions_for_writes(db, media, legacy=True)
+        os.chown(app.parent, self.OLD_UID, self.OLD_UID)
+        self.assertEqual((app.parent.stat().st_uid, app.stat().st_uid, db.stat().st_uid), (self.OLD_UID,) * 3)
+        can_replace = subprocess.run(
+            [sys.executable, "-IB", "-c",
+             "import os,sys; from pathlib import Path; p=Path(sys.argv[1]); "
+             "assert os.access(p,os.W_OK) and os.access(p.parent,os.W_OK) and os.access(p.parent.parent,os.W_OK)",
+             str(db)], user=self.OLD_UID, group=self.OLD_UID, extra_groups=[], capture_output=True, timeout=10,
+        )
+        self.assertEqual(can_replace.returncode, 0, can_replace.stderr)
+        os.chown(app.parent, 0, 0)
+        self.freeze(db, media)
+        sealed = self.manifest(db, media)
+        identity = file_state(app / Transaction.IDENTITY)
+        receipt = backup_fixture(app, self.BASELINE, self.TAG)
+        self.assertEqual(verify_backup_receipt(app, receipt, self.BASELINE, self.TAG, self.state)["starting_sha"],
+                         self.BASELINE)
+        backup_identity = file_state(receipt)
+        self.publish("closed-intent", baseline=self.BASELINE)
+        self.verify_readiness("legacy", db, media)
+        self.exercise_origin("legacy", db, media)
+        self.require_no_writers(db)
+        self.interrupt_controller("before-staging")
+        print(f"sealed source SQLite={sealed['db_size']} bytes; media={sum(i[0] for i in sealed['media'].values())} bytes", flush=True)
+        start = monotonic()
+        db, media = self.move_data("legacy", "split")
+        self.freeze(db, media)
+        self.publish("staged", baseline=self.BASELINE)
+        self.interrupt_controller("after-staging")
+        self.adapter_refusals(db, media, receipt)
+        self.check_actor_denials(db, media)
+        self.assertEqual(sealed, self.manifest(db, media))
+        db, media = self.move_data("split", "legacy")
+        self.freeze(db, media)
+        self.assertEqual(sealed, self.manifest(db, media))
+        self.verify_readiness("legacy", db, media)
+        self.exercise_origin("legacy", db, media)
+        print(f"pre-write inverse restored exact legacy baseline: {round((monotonic()-start)*1000)}ms", flush=True)
+
+        db, media = self.move_data("legacy", "split")
+        self.freeze(db, media)
+        self.verify_readiness("split", db, media)
+        self.exercise_origin("split", db, media)
+        self.interrupt_controller("before-complete")
+        self.publish("private-ready", baseline=self.BASELINE)
+        self.interrupt_controller("after-complete")
+        self.permissions_for_writes(db, media)
+        self.interrupt_controller("during-reopen")
+        # Partial ACL restoration is not positive admission. Real unit start is gated.
+        self.write_job(self.WRITER, "web", db, media, uid=self.WEB)
+        self.systemd("start", self.WRITER)
+        self.check_skipped(self.WRITER)
+        self.assertEqual(sealed, self.manifest(db, media))
+        self.publish("reopen-authorized", baseline=self.BASELINE, db=sealed["db_sha256"])
+        replace(self.grant, b"open\n", 0o644)
+        self.systemd("start", self.WRITER)
+        self.assertEqual(self.show(self.WRITER)["Result"], "success")
+        self.job_outcomes(db, media)
+        self.freeze(db, media)
+        self.require_no_writers(db)
+        current = self.manifest(db, media)
+        self.assertNotEqual(sealed, current)
+        self.assertEqual(current["rows"], [("edit", "new-value"), ("keep", "stable"), ("new", "post-reopen")])
+        self.assertEqual(current["callbacks"], [("event-A",), ("event-B",)])
+        expected_callbacks = {"event-A", "event-B", "event-C"}
+        self.assertEqual(expected_callbacks - {event for (event,) in current["callbacks"]}, {"event-C"})
+        print("synthetic reconciliation: delayed event-A deduplicated; event-C remains missing, no replay", flush=True)
+        self.assertEqual(set(current["media"]), {"edit.txt", "new.txt", "retained.bin"})
+        self.assertEqual(current["media"]["new.txt"][1], digest(b"post-reopen-media"))
+        self.assertEqual(current["media"]["edit.txt"][1], digest(b"new-media"))
+        self.assertEqual(current["media"]["retained.bin"], sealed["media"]["retained.bin"])
+        start = monotonic()
+        # An unexplained second entry must stop the inverse before either move.
+        ambiguous = app / "db.sqlite3"
+        replace(ambiguous, b"uncertain fixture entry", 0o600)
+        with self.assertRaises(AssertionError):
+            self.move_data("split", "legacy")
+        self.assertEqual(self.grant.read_bytes(), b"closed\n")
+        self.assertEqual(current, self.manifest(db, media))
+        ambiguous.unlink()  # exact fixture-created negative case
+        print("ambiguous destination refused without reopening or changing current dataset", flush=True)
+        db, media = self.move_data("split", "legacy")
+        self.freeze(db, media)
+        self.assertEqual(current, self.manifest(db, media))
+        self.assertEqual(file_state(app / Transaction.IDENTITY), identity)
+        self.assertEqual(file_state(receipt), backup_identity)
+        self.verify_source(app, sources)
+        self.verify_source(self.new, sources)
+        self.verify_readiness("legacy", db, media)
+        self.exercise_origin("legacy", db, media)
+        self.assertEqual(current, self.manifest(db, media))
+        print(f"post-write inverse preserved edit/delete/new SQL and media; no archive restore: {round((monotonic()-start)*1000)}ms", flush=True)
+        self.publish("reboot-record", manifest=current)
 
 
 class MockService:

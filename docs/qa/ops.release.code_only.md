@@ -2146,3 +2146,78 @@ or retry either serving release. Separately authorize the metadata-only
 checks above before considering an owner-approved maintenance window.
 Unknown live privileges/external writers, real ingress/callback coverage
 and native macOS remain release blockers.
+
+## Offline Split-Layout Installation And Rollback Rehearsal
+
+**RELEASE HOLD / STRIPE HOLD.** [Viber LOCAL GO 7666859491](https://github.com/pzg8794/Viber/issues/3#issuecomment-7666859491).
+Tooling base `01670b77cbc91633011d0478b1fffdadfd4e6fb9`; application
+under test only `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d` /
+`release/2026.12.12-3`. Test harness and this ledger only. The
+standalone supervisor, adapter, release journal and normal dispatch were
+not changed. No target application candidate, release, live binding or
+provider lifecycle was executed.
+
+### Per-Stage Disposition
+
+| Plan stage | Result and boundary |
+| --- | --- |
+| 0. Offline staging | **PASS in guest.** Network-isolated systemd, dedicated ext4 virtio disk, separate non-login principals. Existing app bytes and identity, trusted interpreter/dependencies, protected evidence, SQLite and media verified independently of the old operator's shared write access. Synthetic-only initial Django schema and static fixture setup, no cutover migration. Dataset 1,839,104 DB bytes and 917,525 media bytes before writes. |
+| 1. Close admission | **PASS in guest; live ingress UNKNOWN.** Actual loopback origin rejected closed requests, drained a request admitted before closure and stopped gracefully. Synthetic systemd timer/oneshot and manual start covered idle, ordered queued, active, failed and later-gated outcomes. Journal history of the original invocation established completion, not a later service result. |
+| 2. Drain, seal, backup | **PASS in guest.** Checked units, scoped writable FD/shared-map coverage, no unresolved sidecars, single inode and write denial. Captured and verified a private synthetic archive and receipt using the original legacy check. The receipt survived both inverses unchanged. Same-disk archive only; off-VM production backup and risk remain outside this rehearsal. |
+| 3. Split storage cutover | **PASS for the installation fixture; unchanged release adapter BLOCKED.** Same-filesystem moves, not a second writable dataset. Probe and writer paths are explicit; operator/coordinator cannot replace DB/media, grant or protected config. Aborted pre-write cutover and verified exact baseline bytes, identity and legacy service/storage bindings under maintenance. |
+| 4. Private readiness and completion | **PASS for the fixture; production binding BLOCKED.** Actual read-only Django/Gunicorn health, homepage and served JS/CSS hashes in legacy/split/legacy, with frozen DB/media and explicit fixture-only settings. Missing completion did not imply permission to reopen. |
+| 5. Reopen and synthetic writes | **PASS in guest.** Separate positive grant after synthetic authorization; actual service refused admission between permission restore and grant. Committed insert/update/delete in SQL and media. Synthetic callback/job trace observed two unique events, deduplicated the replay and flagged a missing event without replay. No finding about real provider retry/delivery. |
+| 6. Post-write inverse | **PASS in guest.** Reclosed, checked original job dispositions, drained and reversed the bindings using the current authoritative data, **not the old backup**. Exact DB bytes, logical SQL and complete media hash inventory matched pre-inverse state. New/edited items survived, deleted items stayed absent, and the unchanged legacy baseline identity/health and sole authoritative dataset were verified. An unexpected second DB entry caused refusal before moving either dataset, with admission still closed. |
+
+Private readiness uses a root-owned, fixture-only settings module that
+imports the exact `config.settings` and supplies the relocated SQLite
+read-only URI and `MEDIA_ROOT`, plus in-memory mail. The module does not
+alter app files. Its loopback response runs with a distinct probe UID,
+without provider credentials; direct SQL, raw file/sidecar and media
+writes are denied. The guest uses Git-derived source hashes, real
+systemd and role-scoped synthetic service operations, not the production
+installer or a guest transport for live authority.
+
+**Exact unchanged refusals:** The standalone executable seeks its
+original hardwired `/fixture/work/standalone` instead of the split
+layout. `FencedSystemd.runtime_fact()` refused the protected app's
+0755 mode and, in a separate restrictive-mode negative check, the
+missing `APP/db.sqlite3`. `verify_backup_receipt()` refused a receipt
+outside `APP/runtime_backups`. `hold_fence()` refused the baseline-only
+installation operation (no exact authorized app pair for a release).
+These are observed checks, not repaired by symlink, mocked verifier, or
+application patch. `Runtime.preflight`, the backup manifest's
+APP-relative media/DB assumptions and exact journal placement still
+need reviewed compatibility; the fixture uses neither a new release
+journal nor a deployment override.
+
+The guest killed real fixture child controllers at staged and completion
+boundaries and during permission restoration. Files and grants were
+checked after death; separately authorized continuation happened only
+in the test. These checkpoint injections are not claims of recovery
+from a half-completed compound rename or the real release-journal
+completion gap. A second disposable boot with the same ext4 disk
+checks retained evidence and a different boot ID with admission closed,
+no new lease and preserved current dataset; no continuity of a live
+lease across a reboot is inferred. Guest measurements are not a
+maintenance-window commitment. Retain failed setup and kernel transcripts
+with the exact final run and ordinary regression results.
+
+Exact final run: Debian 13 ARM64, Linux 6.18.60, systemd 257.13,
+Gunicorn 27.0.1, Django 5.2.20. The install/inverse case passed in
+37.221 s; the separate boot readback passed in 0.169 s. The observed
+pre-write and post-write inverse intervals were 6.231 s and 5.758 s
+including matched legacy guest readiness, not thresholds. Earlier
+fixture permission, supervisor-path/result assertions and virtual
+kernel faults were retained. The accepted final runs use one virtual
+CPU, a fresh persistent guest disk and the same pinned application.
+
+**Next prerequisite:** independently review a **minimal explicit
+path/binding contract** for canonical app, SQLite/media, trusted
+configuration/interpreter and backup receipt paths, while preserving
+same-filesystem journal and verified runtime identity guarantees.
+Do not implement it here. Native macOS, canonical-local-first
+application sequencing, privileged/external authority, actual ingress
+and callback reconciliation remain separate gates. No serving-host
+access, release tags, live installation, deployment, real payments,
+provider activity, learning or Stripe work.
