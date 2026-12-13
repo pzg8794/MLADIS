@@ -264,7 +264,8 @@ readiness. Before any activation require demonstrated writer closure, private
 write-denied readiness/recovery, fresh verified private backups for both
 hosts, rollback/reopen and callback reconciliation; canonical local first,
 ratings check at 1440/834/390 after authorized reopen, and production separately
-cleared. No worker ACK, owner approval, release, or Stripe GO is inferred.
+cleared. SolEH read back Viber's decision; no owner approval, release, or Stripe GO.
+
 ## Limits and release gate
 
 No VM, tunnel, running process, scheduler, credential, provider, or production
