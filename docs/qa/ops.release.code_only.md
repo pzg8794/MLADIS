@@ -1689,3 +1689,70 @@ journal checks and interrupted recovery. The six Linux-only cases are
 separate from those 44. The protected QA archive
 `ops.release.code_only-storage-separation-qa-2026-12-12.zip` records the
 exact final runs, limitations and fixture setup.
+
+## Isolated Linux Supervisor Rehearsal
+
+**RELEASE HOLD.** [Viber LOCAL GO 7664831417](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664831417)
+allows one disposable-guest rehearsal at base `fc2d3398`. Serving baseline
+`cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`, reviewed application
+`38533041309454dc71e744d3682032f4727e8140` and runner `0052f73` are immutable
+inputs. No serving-host access, release preparation, tag change, or
+production runner/application changes.
+
+- **Containment:** the root-only guest supervisor hands a fixed worker its
+  admission slot and attaches it to a real, undelegated cgroup v2 before
+  releasing it. A child double-forks, changes session, execs, retains a
+  duplicated writable DB descriptor and creates a writable shared mapping.
+  Neither session detachment nor original runner exit empties the cgroup.
+  The fixed writer cannot move itself outside the cgroup or open sockets
+  for descriptor handoffs; the fixture uses no delegated authority, no
+  inherited IPC sockets and no external network. The restriction is a
+  fixture boundary, not a general production sandbox for arbitrary code.
+- **Closure, drain and recovery:** the separate coordinator atomically
+  publishes and fsyncs the closed grant; SIGKILL does not reopen it. The
+  fresh supervisor refuses storage freeze while a cgroup is populated, an
+  unmanaged holder exists, inspection is incomplete, or lease/DB identity
+  drifts. It verifies `cgroup.events` and against guest `/proc` for matching
+  writable FDs and shared mappings after `cgroup.kill`. This is a test of
+  forced termination of synthetic holders, not approval to kill a live
+  writer; a serving plan must first prove orderly drain or stop with a
+  recovery requirement. Reopen stays denied without approval/readback;
+  a simulated interruption before the positive grant retains admission
+  closure. A stopped-before-execution child is also killed by cgroup teardown.
+- **Private Django:** exact baseline and target sources and asset hashes
+  are staged in the guest with a disposable migrated/seeded SQLite DB.
+  The baseline or target runs unmodified Django/Gunicorn on a socket
+  bound exclusively to guest loopback and inherited by that exact
+  master. Dedicated unprivileged probe UID can read but not write the
+  database or create its sidecars. The existing runner's compatibility
+  probe and health/homepage/served CSS and JS checks are used unchanged.
+  File bytes and SQLite integrity are checked afterward, with no database
+  hash drift or writable holders. The synthetic database has a seeded
+  SiteSettings record; the result is not a guarantee that other routes,
+  missing settings, arbitrary journals or public sessions are write-free.
+
+Scope limits: only a Linux guest and bounded synthetic paths, not the
+actual systemd/launchd units or privileged/external writers. Native macOS
+containment, auditable root/break-glass authority and delayed callback
+maintenance are not closed. A guest scan identifies the known storage
+inodes; it is not proof against kernel-queued or pre-opened descriptors
+from unclassified external sources. This does not replace the existing
+private backup, journal, release identity or rollback safeguards.
+
+**Next prerequisite:** review one Linux service-manager binding in a
+disposable systemd guest that composes this gate and complete FD drain
+with the existing release adapter and actual web/payment supervision.
+Prove graceful completion, live-equivalent journal handling and a
+write-denied private readiness/reopen transition before any proposed host
+changes. No new release GO; Stripe remains on HOLD.
+
+Observed: 10 Linux guest tests passed, including four supervisor/readiness
+cases and six prior OS-storage cases. Both pinned snapshots passed real
+write-denied Django/Gunicorn checks; the database bytes were unchanged.
+On macOS, 44 focused existing release regressions passed. The two prior
+synthetic HTTP 404 cases passed in separate, sequential reruns with
+port 8179 clear at each boundary. Preserve the prior failure archive;
+neither the earlier overlap nor the new passes prove its original cause.
+Temporary disk exhaustion interrupted intervening prompt-case reruns;
+the passing run followed task-only cleanup. See the existing protected
+feature index for the run logs and checksums.

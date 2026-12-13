@@ -11,6 +11,7 @@ from pathlib import Path
 from select import select
 import signal
 import shutil
+import socket
 import sqlite3
 import stat
 import subprocess
@@ -22,7 +23,7 @@ import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
+from code_only_runtime import PROBE, LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
 from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes, remove, replace
 
 BASE = "1" * 40
@@ -946,6 +947,490 @@ with db.open('r+b') as handle:
         # This recovery is safe only after supervised descendants/access are rechecked.
         self.seal()
         self.assertTrue(self.frozen())
+
+
+class FixtureCgroup:
+    """Control one undelegated guest cgroup; never attach a serving process."""
+
+    def __init__(self, case, name):
+        self.path = Path("/sys/fs/cgroup") / case.root.name / name
+        self.path.parent.mkdir(exist_ok=True)
+        self.path.mkdir(exist_ok=True)
+        self.case = case
+        case.addCleanup(self.cleanup)
+        if not (self.path / "cgroup.kill").is_file():
+            raise ReleaseError("guest cgroup v2 kill support is required")
+
+    def attach(self, pid):
+        (self.path / "cgroup.procs").write_text(str(pid))
+        self.case.assertEqual(Path(f"/proc/{pid}/cgroup").read_text().strip(),
+                              "0::/" + self.path.relative_to("/sys/fs/cgroup").as_posix())
+
+    def populated(self):
+        return dict(line.split() for line in (self.path / "cgroup.events").read_text().splitlines())["populated"] == "1"
+
+    def kill(self):
+        (self.path / "cgroup.kill").write_text("1")
+        deadline = monotonic() + 5
+        while self.populated() and monotonic() < deadline:
+            select([], [], [], .02)
+        if self.populated():
+            raise ReleaseError("writer cgroup did not become empty")
+
+    def cleanup(self):
+        if self.path.exists():
+            self.kill()
+            self.path.rmdir()
+            if not any(p.is_dir() for p in self.path.parent.iterdir()):
+                self.path.parent.rmdir()
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_ISOLATED_UID_FIXTURE") == "1",
+    "requires the opted-in disposable Linux guest with sudo-free guest-root and cgroup v2",
+)
+class LinuxSupervisorRehearsal(unittest.TestCase):
+    OPERATOR, WRITER, COORDINATOR, PROBE_UID = range(61001, 61005)
+    BASELINE = "cb1b89edb48a25a9213c45cd818cd1e5ad619a4d"
+    TARGET = "38533041309454dc71e744d3682032f4727e8140"
+    OPEN = b"mladis-writers-open-v1\n"
+    CLOSED = b"closed-v1\n"
+    WRITER_CODE = """
+import ctypes, errno, fcntl, mmap, os, platform, socket, sys, time
+from pathlib import Path
+
+# Block creating sockets and sending/receiving ancillary descriptors. No socket
+# or storage descriptor is inherited at admission. The writer cannot join
+# another cgroup; the supervisor alone owns the hierarchy.
+class Insn(ctypes.Structure):
+    _fields_ = [('code', ctypes.c_ushort), ('jt', ctypes.c_ubyte),
+                ('jf', ctypes.c_ubyte), ('k', ctypes.c_uint)]
+class Program(ctypes.Structure):
+    _fields_ = [('len', ctypes.c_ushort), ('filter', ctypes.POINTER(Insn))]
+arch, calls = {
+    'aarch64': (0xc00000b7, (198, 199, 211, 212, 243, 269)),
+    'x86_64': (0xc000003e, (41, 53, 46, 47, 299, 307)),
+}[platform.machine()]
+instructions = [(0x20, 0, 0, 4), (0x15, 1, 0, arch), (6, 0, 0, 0x80000000), (0x20, 0, 0, 0)]
+if platform.machine() == 'x86_64':
+    instructions += [(0x45, 0, 1, 0x40000000), (6, 0, 0, 0x80000000)]
+for number in (*calls, 425, 426, 427, 438):  # io_uring and pidfd_getfd
+    instructions += [(0x15, 0, 1, number), (6, 0, 0, 0x00050000 | errno.EPERM)]
+instructions += [(6, 0, 0, 0x7fff0000)]
+array = (Insn * len(instructions))(*(Insn(*row) for row in instructions))
+prog = Program(len(array), array)
+libc = ctypes.CDLL(None, use_errno=True)
+assert libc.prctl(38, 1, 0, 0, 0) == 0
+assert libc.prctl(22, 2, ctypes.byref(prog), 0, 0) == 0, ctypes.get_errno()
+for factory in (socket.socket, socket.socketpair):
+    try:
+        factory()
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError('descriptor transfer socket allowed')
+db, slot, outside_procs = sys.argv[1:]
+try:
+    Path(outside_procs).write_text(str(os.getpid()))
+except PermissionError:
+    pass
+else:
+    raise AssertionError('cgroup escape allowed')
+if os.fork() == 0:
+    os.setsid()
+    if os.fork() == 0:
+        fd = os.open(db, os.O_RDWR)
+        duplicated = os.dup(fd)
+        os.set_inheritable(duplicated, True)
+        os.set_inheritable(int(slot), True)
+        child = (
+            "import mmap, os, sys, time; fd=int(sys.argv[1]); slot=int(sys.argv[2]); "
+            "m=mmap.mmap(fd,0); "
+            "print('detached',os.getpid(),os.getsid(0),fd,flush=True); time.sleep(60)"
+        )
+        os.execv(sys.executable, [sys.executable, '-IB', '-c', child, str(duplicated), slot])
+    os._exit(0)
+os.wait()
+"""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="mladis-supervised-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.root.chmod(0o755)
+        self.dbdir = self.root / "state"
+        self.dbdir.mkdir()
+        self.db = self.dbdir / "db.sqlite3"
+        self.slot = self.root / "slot"
+        self.slot.touch(mode=0o644)
+        control = self.root / "control"
+        control.mkdir(mode=0o755)
+        os.chown(control, self.COORDINATOR, self.COORDINATOR)
+        self.grant = control / "grant"
+        self.journal = self.root / "lease"
+        self.verified = self.root / "verified"
+        self.writers = FixtureCgroup(self, "writers")
+        # The hierarchy must be mounted in the disposable guest, not delegated.
+        self.assertEqual(self.writers.path.stat().st_uid, 0)
+        self.lease = {"device": self.dbdir.stat().st_dev, "directory": self.dbdir.stat().st_ino}
+        replace(self.grant, self.OPEN, 0o644)
+
+    def invoke(self, uid, args, **kwargs):
+        return subprocess.Popen(
+            [sys.executable, "-B", *args], cwd=kwargs.pop("cwd", "/"),
+            env=kwargs.pop("env", {"PATH": "/usr/local/bin:/usr/bin:/bin"}),
+            user=uid, group=uid, extra_groups=(), umask=0o077, **kwargs,
+        )
+
+    def watch(self, child):
+        self.addCleanup(child.__exit__, None, None, None)
+        self.addCleanup(SQLiteWriterExclusionFeasibility.stop, child)
+        return child
+
+    def lock(self):
+        handle = self.slot.open("rb")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return handle
+        except BlockingIOError as error:
+            handle.close()
+            raise ReleaseError("supervised writer still holds admission slot") from error
+
+    def launch_writer(self, group, *, release=True):
+        if not self.grant_is(self.OPEN) or self.journal.exists():
+            raise ReleaseError("writer admission closed")
+        with self.lock() as slot:
+            if not self.grant_is(self.OPEN) or self.journal.exists():
+                raise ReleaseError("writer admission closed")
+            bootstrap = "import sys; assert sys.stdin.readline() == '\\n'\n" + self.WRITER_CODE
+            child = self.watch(self.invoke(
+                self.WRITER, ["-IB", "-c", bootstrap, self.db, str(slot.fileno()), "/sys/fs/cgroup/cgroup.procs"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                pass_fds=(slot.fileno(),),
+            ))
+            group.attach(child.pid)
+            if release:
+                child.stdin.write("\n")
+                child.stdin.flush()
+        return child
+
+    def launch_unmanaged_holder(self):
+        return self.watch(self.invoke(
+            self.WRITER, ["-IB", "-c",
+                          "import sys; f=open(sys.argv[1], 'r+b'); print('outside',flush=True);sys.stdin.readline()",
+                          self.db], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        ))
+
+    def read_line(self, child):
+        self.assertTrue(select([child.stdout], [], [], 8)[0], "fixture worker did not report")
+        line = child.stdout.readline().strip()
+        if not line:
+            self.fail(child.stderr.read() if child.stderr else "fixture worker did not report")
+        return line
+
+    def holders(self):
+        paths = [self.db, *(Path(str(self.db) + suffix) for suffix in ("-wal", "-shm", "-journal"))]
+        identities = set()
+        for target in paths:
+            try:
+                info = target.stat()
+                identities.add((os.major(info.st_dev), os.minor(info.st_dev), info.st_ino))
+            except FileNotFoundError:
+                if target == self.db:
+                    raise ReleaseError("database identity missing")
+        writers = set()
+        for proc in Path("/proc").iterdir():
+            if not proc.name.isdecimal():
+                continue
+            start = proc / "stat"
+            try:
+                epoch = start.read_text().rpartition(") ")[2].split()[19]
+                for fd in (proc / "fd").iterdir():
+                    try:
+                        info = fd.stat()
+                        if (os.major(info.st_dev), os.minor(info.st_dev), info.st_ino) not in identities:
+                            continue
+                        flags = next(line.split()[1] for line in (proc / "fdinfo" / fd.name).read_text().splitlines()
+                                     if line.startswith("flags:"))
+                        if int(flags, 8) & os.O_ACCMODE != os.O_RDONLY:
+                            writers.add((int(proc.name), "fd"))
+                    except FileNotFoundError:
+                        continue
+                for entry in (proc / "maps").read_text().splitlines():
+                    _, perm, _, device, inode, *_ = entry.split()
+                    if perm[1] == "w" and perm[3] == "s":
+                        major, minor = (int(n, 16) for n in device.split(":"))
+                        if (major, minor, int(inode)) in identities:
+                            writers.add((int(proc.name), "shared mapping"))
+                if epoch != start.read_text().rpartition(") ")[2].split()[19]:
+                    raise ReleaseError("PID reused during descriptor inventory")
+            except (FileNotFoundError, ProcessLookupError):
+                if proc.exists():
+                    raise ReleaseError("process descriptor coverage incomplete") from None
+            except (OSError, ValueError, IndexError, StopIteration) as error:
+                raise ReleaseError("process descriptor coverage incomplete") from error
+        return writers
+
+    def initialize_db(self):
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("CREATE TABLE test_state (name TEXT)")
+        self.writable_storage()
+
+    def writable_storage(self):
+        os.chown(self.dbdir, 0, self.WRITER)
+        self.dbdir.chmod(0o2770)
+        os.chown(self.db, 0, self.WRITER)
+        self.db.chmod(0o660)
+
+    def close(self):
+        info = self.db.stat()
+        lease = {**self.lease, "inode": info.st_ino, "dev": info.st_dev, "links": info.st_nlink}
+        replace(self.grant, self.CLOSED, 0o644)
+        replace(self.journal, json_bytes(lease), 0o600)
+        return lease
+
+    def grant_is(self, expected):
+        try:
+            with os.fdopen(os.open(self.grant, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as fd:
+                st = os.fstat(fd.fileno())
+                return (st.st_uid in (0, self.COORDINATOR) and st.st_nlink == 1
+                        and stat.S_ISREG(st.st_mode) and stat.S_IMODE(st.st_mode) == 0o644
+                        and fd.read(len(expected) + 1) == expected)
+        except OSError:
+            return False
+
+    def freeze(self, recovered, *, inventory_known=True):
+        if not inventory_known:
+            raise ReleaseError("writer inventory unknown")
+        db = self.db.stat()
+        actual = {**self.lease, "inode": db.st_ino, "dev": db.st_dev, "links": db.st_nlink}
+        if (not self.grant_is(self.CLOSED) or not self.journal.is_file()
+                or json.loads(self.journal.read_bytes()) != recovered or recovered != actual
+                or db.st_nlink != 1 or self.db.is_symlink()
+                or self.dbdir.is_symlink() or self.dbdir.stat().st_ino != recovered["directory"]):
+            raise ReleaseError("retained lease or storage identity differs")
+        if self.writers.populated() or self.holders():
+            raise ReleaseError("writer process or descriptor remains")
+        with self.lock():
+            if self.writers.populated() or self.holders():
+                raise ReleaseError("writer process or descriptor remains")
+            if any(Path(str(self.db) + s).exists() for s in ("-wal", "-shm", "-journal")):
+                raise ReleaseError("unresolved SQLite sidecars")
+            os.chown(self.dbdir, 0, self.PROBE_UID)
+            self.dbdir.chmod(0o750)
+            os.chown(self.db, 0, self.PROBE_UID)
+            self.db.chmod(0o440)
+
+    def guarded_reopen(self, lease, expected, *, approved=False, stop_before_grant=False):
+        self.freeze(lease)
+        with self.lock():
+            if (not approved or not self.verified.is_file() or json.loads(self.verified.read_bytes()) != expected
+                    or expected != [lease, digest(self.db.read_bytes())]):
+                raise ReleaseError("reopen verification missing or changed")
+            self.writable_storage()
+            if stop_before_grant:
+                return
+            remove(self.journal)
+            replace(self.grant, self.OPEN, 0o644)
+
+    def exercise_denial(self, uid, db):
+        result = self.invoke(uid, ["-IB", "-c", """
+from pathlib import Path
+import sqlite3, sys
+db = Path(sys.argv[1])
+for path in (db, *(Path(str(db)+suffix) for suffix in ('-wal', '-shm', '-journal'))):
+    try:
+        path.open('ab').close()
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError('write allowed')
+try:
+    db.rename(db.with_name('replacement'))
+except PermissionError:
+    pass
+else:
+    raise AssertionError('replacement allowed')
+try:
+    with sqlite3.connect(db, timeout=0) as conn:
+        conn.execute('CREATE TABLE unauthorized (id INT)')
+except sqlite3.OperationalError as error:
+    assert error.sqlite_errorcode & 255 in (sqlite3.SQLITE_READONLY, sqlite3.SQLITE_CANTOPEN)
+else:
+    raise AssertionError('SQL write allowed')
+""", db], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        with result:
+            _, err = result.communicate(timeout=10)
+        self.assertEqual(result.returncode, 0, err)
+
+    def test_detached_fd_and_mmap_drain_recovery_and_reopen(self):
+        self.initialize_db()
+        leader = self.launch_writer(self.writers)
+        mark, pid, session, _ = self.read_line(leader).split()
+        pid = int(pid)
+        self.assertEqual(mark, "detached")
+        self.assertNotEqual(int(session), os.getsid(leader.pid) if leader.poll() is None else leader.pid)
+        self.assertEqual(leader.wait(timeout=8), 0)
+        self.assertTrue(self.writers.populated())
+        self.assertEqual(self.holders(), {(pid, "fd"), (pid, "shared mapping")})
+        coordinator = self.watch(self.invoke(
+            self.COORDINATOR, ["-IB", "-c", """
+from pathlib import Path
+import os, sys
+grant = Path(sys.argv[1])
+pending = grant.with_name('pending-close')
+with pending.open('xb') as out:
+    os.fchmod(out.fileno(), 0o644)
+    out.write(bytes.fromhex(sys.argv[2]))
+    out.flush()
+    os.fsync(out.fileno())
+pending.replace(grant)
+dir_fd = os.open(grant.parent, os.O_RDONLY | os.O_DIRECTORY)
+os.fsync(dir_fd)
+os.close(dir_fd)
+print('closed on disk', flush=True)
+sys.stdin.readline()
+""", self.grant, self.CLOSED.hex()],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        ))
+        self.assertEqual(self.read_line(coordinator), "closed on disk")
+        self.assertEqual(self.grant.stat().st_uid, self.COORDINATOR)
+        SQLiteWriterExclusionFeasibility.stop(coordinator)
+        self.assertEqual(coordinator.returncode, -signal.SIGKILL)
+        self.assertTrue(self.grant_is(self.CLOSED))
+        with self.assertRaisesRegex(ReleaseError, "admission closed"):
+            self.launch_writer(self.writers)
+        fresh = FixtureCgroup(self, "writers")
+        lease = self.close()
+        self.assertTrue(fresh.populated())
+        with self.assertRaisesRegex(ReleaseError, "descriptor remains"):
+            self.freeze(lease)
+        fresh.kill()
+        self.assertFalse(fresh.populated())
+        self.assertEqual(self.holders(), set())
+        self.freeze(lease)
+        self.exercise_denial(self.WRITER, self.db)
+        self.exercise_denial(self.PROBE_UID, self.db)
+        expected = [lease, digest(self.db.read_bytes())]
+        with self.assertRaisesRegex(ReleaseError, "verification missing"):
+            self.guarded_reopen(lease, expected, approved=True)
+        replace(self.verified, json_bytes(expected), 0o600)
+        with self.assertRaisesRegex(ReleaseError, "verification missing"):
+            self.guarded_reopen(lease, expected)
+        self.guarded_reopen(lease, expected, approved=True, stop_before_grant=True)
+        with self.assertRaisesRegex(ReleaseError, "admission closed"):
+            self.launch_writer(fresh)
+        self.exercise_denial(self.OPERATOR, self.db)
+        self.freeze(lease)
+        self.guarded_reopen(lease, expected, approved=True)
+        self.exercise_denial(self.OPERATOR, self.db)
+        late = self.launch_writer(fresh, release=False)
+        self.close()
+        fresh.kill()
+        self.assertEqual(late.wait(timeout=8), -signal.SIGKILL)
+        self.assertEqual(self.holders(), set())
+
+    def test_unmanaged_holder_and_incomplete_coverage_prevent_freeze(self):
+        self.initialize_db()
+        outside = self.launch_unmanaged_holder()
+        self.assertEqual(self.read_line(outside), "outside")
+        lease = self.close()
+        self.assertFalse(self.writers.populated())
+        self.assertIn((outside.pid, "fd"), self.holders())
+        with self.assertRaisesRegex(ReleaseError, "descriptor remains"):
+            self.freeze(lease)
+        with self.assertRaisesRegex(ReleaseError, "inventory unknown"):
+            self.freeze(lease, inventory_known=False)
+        with patch.object(self, "holders", side_effect=ReleaseError("process descriptor coverage incomplete")):
+            with self.assertRaisesRegex(ReleaseError, "coverage incomplete"):
+                self.freeze(lease)
+        self.assertFalse(self.verified.exists())
+        SQLiteWriterExclusionFeasibility.stop(outside)
+        self.assertEqual(self.holders(), set())
+        with self.assertRaisesRegex(ReleaseError, "lease or storage identity"):
+            self.freeze({**lease, "inode": lease["inode"] + 1})
+        self.freeze(lease)
+
+    def test_private_django_baseline(self):
+        self.run_django(self.BASELINE)
+
+    def test_private_django_target(self):
+        self.run_django(self.TARGET)
+
+    def run_django(self, sha):
+        parent = Path(os.environ["MLADIS_FIXTURE_SNAPSHOTS"])
+        app = parent / sha / "airbnb_agent"
+        env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "DEBUG": "False", "SECRET_KEY": "fixture-only",
+               "DJANGO_SETTINGS_MODULE": "config.settings",
+               "ALLOWED_HOSTS": "127.0.0.1,localhost", "SITE_DOMAIN": "127.0.0.1",
+               "ACCOUNT_DEFAULT_HTTP_PROTOCOL": "http", "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend"}
+        files = json.loads((app.parent / "source.json").read_bytes())
+        for name, expected in files.items():
+            self.assertEqual(digest((app / name).read_bytes()), expected, name)
+        self.db = app / "db.sqlite3"
+        # Migrate and seed only this isolated synthetic runtime, before write denial.
+        for args in (["manage.py", "migrate", "--noinput", "--verbosity=0"],
+                     ["manage.py", "collectstatic", "--noinput", "--verbosity=0"],
+                     ["manage.py", "shell", "-c", "from bookings.models import SiteSettings; SiteSettings.current()"]):
+            result = subprocess.run([sys.executable, "-B", *args], cwd=app, env=env, timeout=90,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            print(f"\n{sha[:7]} fixture {args[1]} complete", flush=True)
+        app.chmod(0o755)
+        os.chown(self.db, 0, self.PROBE_UID)
+        self.db.chmod(0o440)
+        self.exercise_denial(self.PROBE_UID, self.db)
+        before = digest(self.db.read_bytes())
+        result = self.watch(self.invoke(self.PROBE_UID, ["-B", "-c", PROBE, self.db], cwd=app, env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+        _, error = result.communicate(timeout=30)
+        self.assertEqual(result.returncode, 0, error)
+        print(f"{sha[:7]} denied writes + exact Django preflight OK", flush=True)
+        group = FixtureCgroup(self, "private-probe")
+        log = self.root / "gunicorn.log"
+        with socket.socket() as listener, log.open("wb") as output:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            # Pass the already-bound private listener: no fixed-port race or fallback.
+            launcher = ("import os, sys; assert sys.stdin.readline()=='\\n'; "
+                        "os.execv(sys.executable,[sys.executable,'-Bm','gunicorn','--workers','1',"
+                        "'--bind','fd://'+sys.argv[1],'config.wsgi:application'])")
+            service = self.watch(self.invoke(
+                self.PROBE_UID, ["-B", "-c", launcher, str(listener.fileno())],
+                cwd=app, env=env, stdin=subprocess.PIPE, stdout=output, stderr=output, text=True,
+                pass_fds=(listener.fileno(),),
+            ))
+            group.attach(service.pid)
+            service.stdin.write("\n")
+            service.stdin.flush()
+            runtime = Runtime(app, f"http://127.0.0.1:{port}/healthz")
+            for kind in ("js", "css"):
+                self.assertIn(f"bookings/static/frontend/modern-dashboard/assets/app.{kind}", files)
+            runtime.expect_bundle(type("FixturePlan", (), {"plan": {"base": {k: [v] for k, v in files.items()}}})(), "base")
+            try:
+                runtime.health()
+                self.assertIsNone(service.poll())
+                self.assertEqual(Path(f"/proc/{service.pid}/cwd").resolve(), app)
+                self.assertTrue(group.populated())
+                pids = (group.path / "cgroup.procs").read_text().split()
+                self.assertGreaterEqual(len(pids), 2)
+                for pid in pids:
+                    status = Path(f"/proc/{pid}/status").read_text().splitlines()
+                    self.assertEqual([int(n) for n in next(l for l in status if l.startswith("Uid:")).split()[1:]],
+                                     [self.PROBE_UID] * 4)
+                self.assertEqual(self.holders(), set())
+                self.assertEqual(digest(self.db.read_bytes()), before)
+                self.assertFalse(any(Path(str(self.db) + s).exists() for s in ("-wal", "-shm", "-journal")))
+                with closing(sqlite3.connect(self.db.as_uri() + "?mode=ro", uri=True)) as database:
+                    self.assertEqual(database.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+                for name, expected in files.items():
+                    self.assertEqual(digest((app / name).read_bytes()), expected, name)
+            except Exception as error:
+                raise AssertionError(f"{sha} private readiness failed: {error}\n{log.read_text()[-6000:]}") from error
+            finally:
+                group.kill()
+                service.wait(timeout=8)
 
 
 class MockService:
