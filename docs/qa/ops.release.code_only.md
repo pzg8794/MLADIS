@@ -2365,3 +2365,67 @@ admission. Do not replay or recreate the old lease. This test does not
 qualify the actual VM boot installation, native macOS, privileged or
 external writer coverage, or ingress and payment callback handling.
 Preserve canonical-local-first order for any future authorized release.
+
+## Post-Reboot Maintenance Recovery
+
+**Guest only; RELEASE HOLD / STRIPE HOLD.**
+[Viber LOCAL GO 7668745505](https://github.com/pzg8794/Viber/issues/3#issuecomment-7668745505),
+base `84eb47c469a186a7e27a2a315a9a4f3dd45dd815`. No ordinary
+dispatch, runtime, transaction, supervisor, profile or application changes.
+The separately invoked recovery path has no release or admission command.
+
+### Recovery Contract
+
+1. Take the existing release and supervisor admission locks in the
+   original order. Authenticate the old intent, drain, prepared lease
+   and exact pending journal. Check the plan/profile, journal MAC,
+   captured identity, known source/mode states, and original backup
+   bytes against the old authenticated record. The historical backup
+   is not a fresh backup. Never reuse the old lease for execution.
+2. Require a separate authority and time-bounded permit for one action,
+   current boot, original boot, plan and full journal digest. The permit
+   pins the protected boot marker, deny gate, startup evidence and real
+   unit configuration. Recheck stable authenticated context; exclude
+   only scoped boot facts (boot ID, volatile mount IDs and fresh
+   root filesystem inode facts) while matching persistent inodes,
+   hashes, modes, dependency content and unit definitions. Verify
+   blocked service starts, empty current writer cgroups, no writable
+   descriptors/mappings, exact protected SQLite/media seal and no
+   sidecars. Record the old positive grant as historical evidence,
+   then force closed under both locks.
+3. Take a new protected backup of the sealed authoritative dataset,
+   match its manifest, complete media inventory, SQLite bytes and
+   integrity, and hold the archive identity throughout recovery. If
+   the dataset or current exclusion differs, refuse to restore code;
+   never use either backup to overwrite database or media.
+4. Save an exact protected copy of the pending journal, restore only
+   its authenticated starting source and identity, and run private
+   Django checks under the existing read-only runtime binding. The
+   archive, journal, production writer state and identity are
+   rechecked around writes and readiness. Publish a separately
+   authenticated disposition and verify it *before* retiring the
+   pending journal. A missing journal alone is not completion.
+   Same-boot fresh-process continuation is allowed only under the
+   identical current authorization and retained evidence; another
+   boot or expired authorization fails closed.
+
+**Limits:** The authorized fixture tests interrupt the original forward
+at the source and identity boundaries; interrupted rollback is not part
+of this fixture qualification. A further reboot during maintenance is
+not treated as a continuation of its permit. Live service mappings,
+host privilege/external automation, native macOS and maintenance/
+callback reconciliation are not qualified. No writer grant is minted.
+
+Guest result: both two-boot scenarios passed (identity: 41.510s then
+49.383s; partial source: 39.513s then 56.231s). A new controller resumed
+after real SIGKILLs at the restored source, identity and disposition
+boundaries. Negative checks rejected unknown source/identity, missing or
+tampered journal, lost current gate, and missing, expired, wrong-action
+or previous-boot permits. Ordinary macOS release/integration: 25/25
+(15.969s). Earlier fixture or host-backed guest failures remain in
+protected evidence.
+
+**Next prerequisite:** Independently review an admission-only procedure
+that requires a verified recovery disposition and a separate owner
+authorization. Preserve current data and keep admission closed until
+then.

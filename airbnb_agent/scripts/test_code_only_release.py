@@ -3210,6 +3210,7 @@ class SplitBindingFixture:
         case.systemctl("start", case.timer)
         case.eventually((paths.root / "results/payment.ready").is_file)
         self.run_split("instance.close()")
+        case.systemctl("stop", case.timer)
         self.assertEqual(case.request(18117, "/fixture-hold")[0], 503)
         case.systemctl("stop", "--no-block", case.web)
         (paths.root / "finish-web").touch()
@@ -3217,7 +3218,6 @@ class SplitBindingFixture:
         case.eventually(lambda: case.unit(case.web)["ActiveState"] == "inactive")
         (paths.root / "finish-payment").touch()
         case.eventually(lambda: case.unit(case.pay)["ActiveState"] == "inactive")
-        case.systemctl("stop", case.timer)
         self.run_split("instance.seal()")
         case.systemctl("start", case.private)
         case.eventually(GuestWriterSupervisor.listeners)
@@ -3621,28 +3621,9 @@ for target in (db, media / "sentinel.txt", Path(str(db) + "-journal"),
         self.assertEqual(case.outcomes(), [("payment",), ("web",)])
         self.run_split("instance.prepare('forward')")
         backup_fixture(paths.app, case.revisions["base"], case.plan["base_tag"], binding=paths)
-        controller = """
-import signal
-original = t.replace
-def stop_at_identity(path, *args, **kwargs):
-    original(path, *args, **kwargs)
-    if path == instance.app / t.Transaction.IDENTITY:
-        print("durable identity", flush=True)
-        signal.pause()
-with patch.object(t, "replace", stop_at_identity):
-    instance.execute("forward")
-"""
-        with self.exec_split(controller) as child:
-            try:
-                self.assertTrue(select([child.stdout], [], [], 50)[0])
-                self.assertEqual(child.stdout.readline().strip(), "durable identity")
-            finally:
-                child.kill()
-                child.wait(timeout=10)
-        self.assertEqual(child.returncode, -signal.SIGKILL)
+        self.interrupt_original()
         instance = cls()
-        instance.tx.verify("target")
-        self.assertEqual(instance.tx.read_identity()[2], "target")
+        self.check_interrupted_source(instance.tx)
         retained = json.loads(instance.tx.journal.read_bytes())
         with instance.adapter.hold_fence(instance.tx, "recover") as fence:
             fence.checkpoint(instance.tx, retained)
@@ -3657,6 +3638,38 @@ with patch.object(t, "replace", stop_at_identity):
         verification = {"boot": self.boot_id(), "state": self.preservation(cls, paths)}
         replace(record, json_bytes(verification), 0o600)
         print("First boot: controller SIGKILL, exact pending journal retained, late starts denied even with old OPEN", flush=True)
+
+    def interrupt_original(self):
+        self.kill_at(self.exec_split, self.original_stop_code())
+
+    def original_stop_code(self):
+        return """
+import signal
+original = t.replace
+def stop_at_identity(path, *args, **kwargs):
+    original(path, *args, **kwargs)
+    if path == instance.app / t.Transaction.IDENTITY:
+        print("durable boundary", flush=True)
+        signal.pause()
+with patch.object(t, "replace", stop_at_identity):
+    instance.execute("forward")
+"""
+
+    def kill_at(self, launcher, body, *, timeout=50):
+        with launcher(body) as child:
+            try:
+                self.assertTrue(select([child.stdout], [], [], timeout)[0], "controller did not reach durable boundary")
+                line = child.stdout.readline().strip()
+                self.assertTrue(line or child.poll() is None, child.stderr.read() if not line else "")
+                self.assertEqual(line, "durable boundary")
+            finally:
+                child.kill()
+                child.wait(timeout=10)
+        self.assertEqual(child.returncode, -signal.SIGKILL)
+
+    def check_interrupted_source(self, tx):
+        tx.verify("target")
+        self.assertEqual(tx.read_identity()[2], "target")
 
     def verify_new_boot(self, cls, paths, record, old_open):
         before = json.loads(record.read_bytes())
@@ -3723,6 +3736,178 @@ instance.execute("recover")
             self.assertNotEqual(listener.connect_ex(("127.0.0.1", 18117)), 0)
         self.control("stop", cls.private_unit)
         print("New boot: enabled service, timer, manual and restart denied; original proof retained; private Django passed", flush=True)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_MAINTENANCE_RECOVERY_FIXTURE") == "1",
+    "requires the disposable maintenance-recovery guest",
+)
+class MaintenanceRecoveryRehearsal(PersistentWriterAdmissionRehearsal):
+    """Run the original release and separate maintenance with real process death."""
+
+    @property
+    def partial(self):
+        return os.getenv("MLADIS_MAINTENANCE_PARTIAL_FIXTURE") == "1"
+
+    def original_stop_code(self):
+        if not self.partial:
+            return super().original_stop_code()
+        return super().original_stop_code().replace(
+            'path == instance.app / t.Transaction.IDENTITY',
+            'path == instance.app / "bookings/services.py"',
+        )
+
+    def check_interrupted_source(self, tx):
+        if not self.partial:
+            super().check_interrupted_source(tx)
+            return
+        self.assertEqual(tx.read_identity()[2], "base")
+        tx.verify("base", partial=True)
+        self.assertEqual(file_state(tx.app / "bookings/services.py"), tx.plan["target"]["bookings/services.py"])
+        self.assertEqual(file_state(tx.app / "bookings/tests.py"), tx.plan["base"]["bookings/tests.py"])
+        print("Original controller killed after first source file; mixed approved source proven", flush=True)
+
+    def exec_maintenance(self, body=None):
+        from code_only_runtime import SPLIT_GUEST_PATHS as paths
+
+        module = "/fixture/airbnb_agent/scripts"
+        if body is None:
+            args = [module + "/code_only_maintenance_recovery.py"]
+        else:
+            args = ["-c", f"import sys; sys.path.insert(0, {module!r}); "
+                    "import code_only_maintenance_recovery as m; from unittest.mock import patch\n" + body]
+        return subprocess.Popen([str(paths.python), "-IB", *args],
+                                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def run_maintenance(self, *, failure=None):
+        with self.exec_maintenance() as child:
+            try:
+                out, err = child.communicate(timeout=90)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.communicate()
+                raise
+        if failure:
+            self.assertNotEqual(child.returncode, 0, out + err)
+            self.assertIn(failure, err)
+            print(f"Maintenance refused: {failure}", flush=True)
+        else:
+            self.assertEqual(child.returncode, 0, out + err)
+            print(out.strip(), flush=True)
+
+    def sign_maintenance(self, recovery, **overrides):
+        import hmac
+        import time
+        from code_only_maintenance_recovery import ACTION
+
+        recovery.historical()
+        now = int(time.time())
+        payload = {"action": ACTION, "boot": self.boot_id(), "old_boot": recovery.old_boot,
+                   "journal": digest(recovery.journal_bytes), "plan": recovery.tx.plan_sha,
+                   "issued": now, "expires": now + 800, "gate": digest(json_bytes(recovery.gate())), **overrides}
+        mac = hmac.digest(recovery.authority.read_bytes(), json_bytes(payload), "sha256").hex()
+        replace(recovery.authorization, json_bytes({"payload": payload, "mac": mac}), 0o600)
+
+    def verify_new_boot(self, cls, paths, record, old_open):
+        from code_only_maintenance_recovery import MaintenanceRecovery, stable_data
+        from code_only_writer_supervisor import CLOSED
+
+        original = json.loads(record.read_bytes())
+        self.assertNotEqual(self.boot_id(), original["boot"])
+        self.assertEqual(cls.grant.read_bytes(), old_open)
+        web, pay, timer = cls.writer_units
+        for unit in (web, pay):
+            SystemdServiceBinding().eventually(lambda: "denied: previous boot" in self.log(unit))
+        self.control("stop", timer)
+        self.denied(web, "previous boot", verb="restart")
+        self.denied(pay, "previous boot")
+        before = stable_data(paths.frozen())
+        self.assertEqual(original["state"], self.preservation(cls, paths))
+        r = MaintenanceRecovery()
+        r.root.mkdir(mode=0o700)
+        replace(r.authority, os.urandom(32), 0o600)
+        self.run_maintenance(failure="authorize.json")
+        self.sign_maintenance(r, action="open")
+        self.run_maintenance(failure="foreign current-boot maintenance authorization")
+        self.sign_maintenance(r, boot=original["boot"])
+        self.run_maintenance(failure="foreign current-boot maintenance authorization")
+        self.sign_maintenance(r, issued=1, expires=2)
+        self.run_maintenance(failure="expired or foreign")
+        self.sign_maintenance(r)
+        tx = r.tx
+        historical = tx.journal.read_bytes()
+        # Only change fixture evidence at the boundary; restore the *same inode*
+        # where its identity is authenticated and verify refusal before writes.
+        invalid = json.loads(historical)
+        invalid["fence"]["mac"] = "a" * 64
+        tx.journal.write_bytes(json_bytes(invalid))
+        self.run_maintenance(failure="original journal authentication failed")
+        tx.journal.write_bytes(historical)
+        aside = r.root / "pending-kept.json"
+        tx.journal.rename(aside)
+        self.run_maintenance(failure="missing without authenticated disposition")
+        aside.rename(tx.journal)
+        service_file = paths.app / "bookings/services.py"
+        source = service_file.read_bytes()
+        service_file.write_bytes(b"invalid synthetic source")
+        self.run_maintenance(failure="unexpected source or owner file")
+        service_file.write_bytes(source)
+        expected_identity = tx.identity.read_bytes()
+        tx.identity.write_bytes(b"{}\n")
+        self.run_maintenance(failure="current release identity changed")
+        tx.identity.write_bytes(expected_identity)
+        self.assertFalse(r.archive.exists())
+        self.assertFalse(r.disposition.exists())
+
+        def kill_after(path):
+            body = f"""
+import signal
+from pathlib import Path
+original = m.replace
+def boundary(path, *args, **kwargs):
+    original(path, *args, **kwargs)
+    if path == Path({str(path)!r}):
+        print("durable boundary", flush=True)
+        signal.pause()
+with patch.object(m, "replace", boundary):
+    m.MaintenanceRecovery().run()
+"""
+            self.kill_at(self.exec_maintenance, body, timeout=90)
+            self.assertEqual(tx.journal.read_bytes(), historical)
+            self.assertEqual(stable_data(paths.frozen()), before)
+            self.assertEqual(cls.grant.read_bytes(), CLOSED)
+            print(f"Maintenance SIGKILL at {path.name}; evidence retained and writers closed", flush=True)
+
+        kill_after(service_file)
+        self.assertFalse(r.disposition.exists())
+        # Refuse continuation while original current proof is missing, even
+        # after the first partial source restoration.
+        gate_script = paths.root / "startup-check.py"
+        saved_gate = paths.root / "saved-startup-check.py"
+        gate_script.rename(saved_gate)
+        try:
+            self.run_maintenance(failure=gate_script.name)
+        finally:
+            saved_gate.rename(gate_script)
+        if not self.partial:
+            kill_after(tx.identity)
+        kill_after(r.disposition)
+        self.assertTrue(r.disposition.is_file())
+        self.run_maintenance()
+        self.assertFalse(tx.journal.exists())
+        self.assertEqual(r.history.read_bytes(), historical)
+        self.run_maintenance()
+        tx.verify("base")
+        self.assertEqual(tx.read_identity()[2], "base")
+        self.assertEqual(stable_data(paths.frozen()), before)
+        self.assert_storage_denied(paths, cls)
+        self.denied(web, "previous boot")
+        self.denied(pay, "previous boot")
+        self.assertFalse((cls.state / "reopen.json").exists())
+        self.assertEqual(cls.grant.read_bytes(), CLOSED)
+        self.control("stop", cls.private_unit)
+        print("Maintenance recovery verified after reboot: original bytes restored; durable history retained", flush=True)
 
 
 class MockService:
