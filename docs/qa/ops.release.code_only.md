@@ -244,24 +244,27 @@ not authorization or proof that a backup succeeded.
 
 Scope marker: `S-20261213-RATINGS-GATE`. The accepted app candidate is
 `860585d5b3adcc5281f309d4fe42d6b0082a6f8b`; the exact tooling
-`12e7e97d2a36254ced1210d8a0f87a6b655aaff7` has isolated PASS only.
-This is a CHECK/DESIGN readback: no runtime or approval state changes.
-Local candidate activation and production ratings acceptance remain NOT TESTED;
-release and Stripe remain HOLD.
+`12e7e97d2a36254ced1210d8a0f87a6b655aaff7` has Viber source-level packaging
+ACCEPT only. The bounded isolated admission design/source evidence
+`4faaec12c992d9a8fef428c9319d8b0b3683caf5` is accepted at source level, not
+as native proof. Reported isolated test results were not independently rerun;
+protected archive evidence was not independently verified. This is a
+CHECK/DESIGN readback: no runtime or approval state changes. Local candidate
+activation and production ratings acceptance remain NOT TESTED; release and
+Stripe remain HOLD.
 
-Earliest incomplete gate: matched independent Viber disposition on the exact
-tooling and maintenance review, plus owner authority for bounded metadata
-verification/maintenance. Before any activation, demonstrate the existing
-admission/drain, privileged or external writer control, private write-denied
-readiness, and rollback/reopen controls. Normal entrypoints activate the
+Actual host metadata inspection is HOLD pending separate explicit Piter
+authorization. After authorization, the bounded next step is metadata-only
+review from existing authorized access and records; no app/DB content reads,
+writes, service changes, provisioning or privilege changes. Any subsequent
+maintenance decision remains separate. Normal entrypoints activate the
 ordinary Gunicorn runtime and cannot attest writer exclusion or private
 write-denied readiness; isolated Linux evidence establishes neither host's
-readiness. If the controls are not demonstrated, stay HOLD and identify the
-missing control; do not broaden into a generalized prototype. After gates and
-authority, obtain fresh protected backups for both hosts before either
-activation, then verify canonical local at 1440/834/390 before a separate
-production decision. No app/dev change, release, or approval is implied.
-
+readiness. Before any activation require demonstrated writer closure, private
+write-denied readiness/recovery, fresh verified private backups for both
+hosts, rollback/reopen and callback reconciliation; canonical local first,
+ratings check at 1440/834/390 after authorized reopen, and production separately
+cleared. No worker ACK, owner approval, release, or Stripe GO is inferred.
 ## Limits and release gate
 
 No VM, tunnel, running process, scheduler, credential, provider, or production
