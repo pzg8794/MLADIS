@@ -195,6 +195,27 @@ No real manifest/tag was prepared and neither running environment was accessed.
 The existing seeded deposit FAQ is outside this scope. Release and Stripe
 remain on HOLD; independent review is pending.
 
+### Provider Prompt: Release 2026.12.12-4 Attempt
+
+Under [Viber GO 7663557831](https://github.com/pzg8794/Viber/issues/3#issuecomment-7663557831)
+the exact app `3853304` and tooling `0052f73` were packaged as the
+manifest-only commit `2c1efdbe647c0f1978f47fa6e1b0cda183ae8ecf`. The
+published annotated tag object is `a616ca4655c28f2ab4c85d322e13b004d67a1099`.
+Both hosts passed initial 210-path checks, modes, process/health and private
+backup verification before local forward activation.
+
+The local forward reloaded successfully, but the post-check could not
+establish SQLite byte preservation. Hashes had already changed before local
+activation and changed on the untouched VM. No writer attribution or row
+impact was established. No VM activation and no responsive smoke for this
+attempt. A fresh local backup was verified before explicit code-only
+rollback; no database restore. Both healthy at `release/2026.12.12-3`,
+source modes, assets, local owner edits, and clear journals verified.
+
+**HOLD** pending a decision on the preservation gate. Keep the attempt tag
+immutable. No live agent POST, provider, learning, Stripe or FAQ work.
+Protected QA: `public.agent.payment_guidance-release-2026.12.12-4-rollback-qa.zip` (3103 bytes; SHA-256 `ec9c830a8b7d1892e8267400927d39da40d09e86ff97e88e8428d6a911278514`).
+
 ### Historical sign-in feedback review: Release 12.11-3
 
 The completed sign-in feedback delivery was based on
