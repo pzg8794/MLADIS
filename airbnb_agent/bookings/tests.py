@@ -70,6 +70,7 @@ from .models import (
     DepositProvider,
     DepositStatus,
     EmailDeliveryStatus,
+    GuestReviewHighlight,
     Invoice,
     InvoiceLineItem,
     InvoiceStatus,
@@ -3467,25 +3468,69 @@ class MarketingPageTests(TestCase):
         self.assertContains(response, "frontend/modern-dashboard/assets/app.js")
         self.assertContains(response, 'name="available-languages" content="en,es"')
 
-    def test_site_summary_api_keeps_photos_but_suppresses_unapproved_review_copy(self):
+    def test_site_summary_api_serves_each_listings_stored_ratings_without_unapproved_review_copy(self):
+        g101 = "mladis-santo-domingo-guest-home"
+        g102 = "mladis-three-bedroom-vacation-home"
+        group = "mladis-santo-domingo-vacation-home"
+        samples = {g101: ("4.71", 13), g102: ("4.82", 27), group: ("4.15", 1)}
+        for slug, (score, count) in samples.items():
+            BookableItem.objects.filter(slug=slug).update(
+                airbnb_rating=Decimal(score), review_count=count,
+                rating_accuracy=Decimal("4.65"), rating_checkin=None, rating_cleanliness=Decimal("0"),
+                rating_communication=Decimal("5"), rating_location=Decimal("5.01"), rating_value=None,
+            )
+        item = BookableItem.objects.get(slug=g101)
+        GuestReviewHighlight.objects.create(
+            item=item, title="Not cleared for publication", body="Unapproved review fixture",
+            source_label="Airbnb public review signal", source_url=item.airbnb_url,
+        )
+        CustomerFeedback.objects.create(item=item, guest_name="Private feedback fixture", feedback_text="Private note")
+
         response = self.client.get(reverse("bookings:site-summary-api"))
 
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertTrue(payload["stays"])
         self.assertIn("https://a0.muscache.com/im/pictures/", payload["stays"][0]["image_url"])
-        self.assertEqual(payload["stays"][0]["rating"], "")
-        self.assertEqual(payload["stays"][0]["review_label"], "")
+        self.assertTrue(all(stay["highlights"] == [] for stay in payload["stays"]))
+        self.assertNotContains(response, "Unapproved review fixture")
+        self.assertNotContains(response, "Private feedback fixture")
+        self.assertNotContains(response, "Private note")
         self.assertNotIn("deposit_amount", payload)
         self.assertTrue(all(not image["caption"] for stay in payload["stays"] for image in stay["gallery"]))
         self.assertTrue(all("property photo" in image["alt_text"] for stay in payload["stays"] for image in stay["gallery"]))
         by_slug = {stay["slug"]: stay for stay in payload["stays"]}
+        for slug, (score, count) in samples.items():
+            with self.subTest(slug=slug):
+                self.assertEqual(by_slug[slug]["rating"], score)
+                self.assertEqual(by_slug[slug]["review_count"], count)
+                self.assertEqual(
+                    by_slug[slug]["rating_breakdown"], {"accuracy": "4.65", "communication": "5.00"},
+                )
         self.assertEqual(by_slug["mladis-santo-domingo-guest-home"]["pricing"], {"max_guests": 7})
         self.assertEqual(by_slug["mladis-three-bedroom-vacation-home"]["pricing"], {"max_guests": 7})
         self.assertEqual(by_slug["mladis-santo-domingo-vacation-home"]["pricing"], {"max_guests": 14})
         self.assertIn("7 guests", by_slug["mladis-santo-domingo-guest-home"]["stat_list"])
         self.assertIn("14 guests", by_slug["mladis-santo-domingo-vacation-home"]["stat_list"])
         self.assertIsNone(payload["chatkit"])
+
+    def test_site_summary_api_omits_incomplete_or_invalid_ratings(self):
+        item = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        complete = {"airbnb_rating": Decimal("4.80"), "review_count": 1, "airbnb_listing_id": "123"}
+        missing = (
+            {"airbnb_rating": None}, {"airbnb_rating": Decimal("0")}, {"airbnb_rating": Decimal("5.25")},
+            {"review_count": None}, {"review_count": 0}, {"airbnb_listing_id": ""}, {"airbnb_listing_id": "unknown"},
+        )
+        for override in missing:
+            with self.subTest(override=override):
+                BookableItem.objects.filter(pk=item.pk).update(**{**complete, **override})
+                response = self.client.get(reverse("bookings:site-summary-api"))
+                self.assertEqual(response.status_code, 200)
+                stay = next(stay for stay in response.json()["stays"] if stay["id"] == item.pk)
+                self.assertEqual(stay["rating"], "")
+                self.assertIsNone(stay["review_count"])
+                self.assertEqual(stay["review_label"], "")
+                self.assertEqual(stay["rating_breakdown"], {})
 
     @override_settings(
         OPENAI_API_KEY="sk-test-chatkit",

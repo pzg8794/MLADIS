@@ -5,6 +5,7 @@ import {
   PublicChatKitConfig,
   PublicGalleryImage,
   PublicHouseRule,
+  type PublicRatingBreakdown,
   PublicReviewHighlight,
   PublicSiteSnapshot,
   PublicStay,
@@ -38,7 +39,8 @@ interface ApiStay {
   location: string;
   image_url: string;
   rating: string;
-  review_label: string;
+  review_count?: number | null;
+  rating_breakdown?: PublicRatingBreakdown;
   price_label: string;
   stat_list: string[];
   detail_url: string;
@@ -130,7 +132,8 @@ export class ApiPublicSiteRepository implements PublicSiteRepository {
         stay.location,
         stay.image_url,
         stay.rating,
-        stay.review_label,
+        stay.review_count ?? null,
+        stay.rating_breakdown ?? {},
         stay.price_label,
         stay.stat_list,
         stay.detail_url,

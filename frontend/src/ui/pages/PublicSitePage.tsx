@@ -45,6 +45,7 @@ import {
   PublicStay,
   PublicUserContext,
   ReservationRequestDraft,
+  type PublicRatingCategory,
   type ReservationRequestField,
 } from '../../domain/models';
 import { getConfiguredLogoUrl } from '../helpers/brand';
@@ -596,6 +597,51 @@ function PublicNav({
   );
 }
 
+const reviewCategories: ReadonlyArray<readonly [PublicRatingCategory, string, string]> = [
+  ['accuracy', 'Accuracy', 'Exactitud'],
+  ['check_in', 'Check-in', 'Llegada'],
+  ['cleanliness', 'Cleanliness', 'Limpieza'],
+  ['communication', 'Communication', 'Comunicaci\u00f3n'],
+  ['location', 'Location', 'Ubicaci\u00f3n'],
+  ['value', 'Value', 'Relaci\u00f3n calidad-precio'],
+];
+
+function StayGuestRating({ stay, language }: { stay: PublicStay; language: Language }) {
+  const count = stay.reviewCount;
+  if (!stay.rating || !count) return null;
+  const locale = language === 'es' ? 'es-DO' : 'en-US';
+  const score = Number(stay.rating).toLocaleString(locale, { minimumFractionDigits: 2 });
+  const reviews = language === 'es'
+    ? (count === 1 ? 'rese\u00f1a en Airbnb' : 'rese\u00f1as en Airbnb')
+    : (count === 1 ? 'Airbnb review' : 'Airbnb reviews');
+  return (
+    <span className="public-guest-rating">
+      <Star aria-hidden="true" size={15} />
+      <strong>{score}/5</strong>
+      <span>{count.toLocaleString(locale)} {reviews}</span>
+    </span>
+  );
+}
+
+function StayRatingBreakdown({ stay, language }: { stay: PublicStay; language: Language }) {
+  const entries = reviewCategories.filter(([key]) => stay.ratingBreakdown[key]);
+  if (!stay.rating || entries.length === 0) return null;
+  const locale = language === 'es' ? 'es-DO' : 'en-US';
+  return (
+    <section className="public-section public-rating-breakdown" aria-labelledby="public-rating-heading">
+      <h2 id="public-rating-heading">{language === 'es' ? 'Valoraciones en Airbnb' : 'Airbnb ratings by category'}</h2>
+      <dl>
+        {entries.map(([key, en, es]) => (
+          <div key={key}>
+            <dt>{language === 'es' ? es : en}</dt>
+            <dd>{Number(stay.ratingBreakdown[key]).toLocaleString(locale, { minimumFractionDigits: 2 })}/5</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 function StayCard({ stay, language }: { stay: PublicStay; language: Language }) {
   const t = copy[language];
   const displayName = stay.name.replace(/^MLADIS\s+/i, '');
@@ -605,6 +651,7 @@ function StayCard({ stay, language }: { stay: PublicStay; language: Language }) 
       <div className="public-stay-card__body">
         <div>
           <h3>{displayName}</h3>
+          <StayGuestRating stay={stay} language={language} />
           <p>{stay.headline || stay.description}</p>
         </div>
         <div className="public-stay-card__stats">
@@ -1541,6 +1588,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
               <a className="public-home-v5-hero-card__title-link" href={heroStay.detailUrl}>
                 <h2>{formatStayName(heroStay.name)}</h2>
               </a>
+              <StayGuestRating stay={heroStay} language={language} />
               <div className="public-hero__stay-metrics">
                 {heroStay.statList.slice(0, 3).map((stat) => <b key={stat}>{normaliseStayStatLabel(stat)}</b>)}
               </div>
@@ -1633,6 +1681,7 @@ function StayDetailExperience({ snapshot, userContext, stay, language }: { snaps
         <div>
           <a className="public-subtle-link" href="/#stays">All stays</a>
           <h1>{stay.name}</h1>
+          <StayGuestRating stay={stay} language={language} />
           <p>{stay.description}</p>
           <div className="public-proof-strip">
             <span><MapPin size={16} /> {stay.location}</span>
@@ -1661,6 +1710,8 @@ function StayDetailExperience({ snapshot, userContext, stay, language }: { snaps
           ))}
         </div>
       </section>
+
+      <StayRatingBreakdown stay={stay} language={language} />
 
       {stay.highlights.length > 0 && <section className="public-section public-feature-shell">
         <div className="public-two-col">

@@ -190,6 +190,9 @@ export class ReservationPricingPolicy {
   }
 }
 
+export type PublicRatingCategory = 'accuracy' | 'check_in' | 'cleanliness' | 'communication' | 'location' | 'value';
+export type PublicRatingBreakdown = Partial<Record<PublicRatingCategory, string>>;
+
 export class PublicStay {
   constructor(
     public readonly id: number,
@@ -200,7 +203,8 @@ export class PublicStay {
     public readonly location: string,
     public readonly imageUrl: string,
     public readonly rating: string,
-    public readonly reviewLabel: string,
+    public readonly reviewCount: number | null,
+    public readonly ratingBreakdown: PublicRatingBreakdown,
     public readonly priceLabel: string,
     public readonly statList: string[],
     public readonly detailUrl: string,

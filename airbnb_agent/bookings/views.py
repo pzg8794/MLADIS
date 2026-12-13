@@ -244,7 +244,7 @@ class PublicSiteSummaryAPIView(View):
 
         stays = list(
             BookableItem.objects.filter(**HOMEPAGE_STAY_FILTER)
-            .prefetch_related("gallery_images", "guest_review_highlights", "house_rules")
+            .prefetch_related("gallery_images", "house_rules")
             .order_by("-is_featured", "name")
         )
         featured_stay = settings_obj.resolve_homepage_featured_stay(stays)
@@ -322,8 +322,7 @@ class PublicSiteSummaryAPIView(View):
             "description": stay.marketing_description or stay.description or stay.short_description,
             "location": stay.location_label,
             "image_url": image_url,
-            "rating": "",
-            "review_label": "",
+            **self._rating_payload(stay),
             "price_label": stay.headline_price,
             "stat_list": stay.stat_list,
             "detail_url": detail_url,
@@ -337,6 +336,8 @@ class PublicSiteSummaryAPIView(View):
                 }
                 for image in gallery[:8]
             ],
+            # Stored highlights have no publication approval flag. Never use
+            # seeded paraphrases or private guest feedback as public reviews.
             "highlights": [],
             "rules": [
                 {
@@ -346,6 +347,27 @@ class PublicSiteSummaryAPIView(View):
                 for rule in stay.house_rules.filter(is_active=True)[:6]
                 if "pool" not in f"{rule.title} {rule.description}".lower()
             ],
+        }
+
+    @staticmethod
+    def _rating_payload(stay):
+        # Use only this listing's stored scores; do not pool component units.
+        def valid_score(score):
+            return score is not None and score.is_finite() and 1 <= score <= 5
+
+        if not (stay.airbnb_listing_id.strip().isdecimal() and valid_score(stay.airbnb_rating)
+                and stay.review_count and stay.review_count > 0):
+            return {"rating": "", "review_count": None, "review_label": "", "rating_breakdown": {}}
+
+        return {
+            "rating": f"{stay.airbnb_rating:.2f}",
+            "review_count": stay.review_count,
+            "review_label": stay.review_label,
+            "rating_breakdown": {
+                label.lower().replace("-", "_"): f"{score:.2f}"
+                for label, score in stay.rating_breakdown
+                if valid_score(score)
+            },
         }
 
     @staticmethod
