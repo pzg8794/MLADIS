@@ -4,6 +4,7 @@ import fcntl
 from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
+from http.client import HTTPConnection
 import io
 import json
 import os
@@ -24,7 +25,10 @@ from unittest.mock import patch
 
 import code_only_release as controller
 from code_only_runtime import PROBE, LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
-from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes, remove, replace
+from code_only_transaction import (
+    AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_PROFILE, ReleaseError, Transaction, digest, encoded, file_state, json_bytes,
+    remove, replace,
+)
 
 BASE = "1" * 40
 TARGET = "2" * 40
@@ -1431,6 +1435,422 @@ sys.stdin.readline()
             finally:
                 group.kill()
                 service.wait(timeout=8)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_DISPOSABLE_SYSTEMD_FIXTURE") == "1",
+    "requires an opted-in disposable Linux systemd guest",
+)
+class SystemdServiceBinding(unittest.TestCase):
+    """Exercise systemd lifecycle around the real transaction using only fixture bindings."""
+
+    JOB = """
+import fcntl
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import time
+from contextlib import closing
+from admission import admitted
+
+root = Path(os.environ['FIXTURE_ROOT'])
+
+def execute(kind):
+    with (root / 'admission.lock').open('rb') as slot:
+        fcntl.flock(slot, fcntl.LOCK_SH)
+        if not admitted(root / 'control/grant', 0):
+            return None
+    with closing(sqlite3.connect(root / 'airbnb_agent/db.sqlite3')) as conn, conn:
+        conn.execute('BEGIN')
+        (root / 'results' / (kind + '.ready')).write_text(str(os.getpid()))
+        deadline = time.monotonic() + 30
+        while not (root / ('finish-' + kind)).exists():
+            if time.monotonic() >= deadline:
+                raise RuntimeError('synthetic work did not finish')
+            time.sleep(.01)
+        conn.execute('INSERT INTO fixture_outcomes VALUES (?)', (kind,))
+        if (root / ('fail-' + kind)).exists():
+            raise RuntimeError('synthetic rollback')
+    return b'fixture committed'
+
+def application(environ, start_response):
+    # The WSGI gate also covers direct origin requests, not only the proxy.
+    body = execute('web') if environ['PATH_INFO'] == '/fixture-hold' else None
+    if environ['PATH_INFO'] != '/fixture-hold':
+        if admitted(root / 'control/grant', 0):
+            start_response('200 OK', [('Content-Type', 'text/plain')])
+            return [b'fixture origin']
+    elif body is not None:
+        start_response('200 OK', [('Content-Type', 'text/plain')])
+        return [body]
+    start_response('503 Service Unavailable', [('Retry-After', '120')])
+    return [b'writer admission closed']
+
+if __name__ == '__main__':
+    execute('payment')
+"""
+
+    def setup_services(self):
+        self.assertEqual(Path("/proc/1/comm").read_text().strip(), "systemd")
+        self.assertEqual(set(os.listdir("/sys/class/net")), {"lo"})
+        self.assertTrue(Path("/sys/fs/cgroup/cgroup.controllers").exists())
+        self.fence = LinuxSupervisorRehearsal("test_unmanaged_holder_and_incomplete_coverage_prevent_freeze")
+        self.addCleanup(self.fence.doCleanups)
+        self.fence.setUp()
+        self.root = self.fence.root
+        self.app = self.root / "airbnb_agent"
+        sources = Path(os.environ["MLADIS_FIXTURE_SNAPSHOTS"])
+        self.revisions = {"base": self.fence.BASELINE, "target": self.fence.TARGET}
+        shutil.copytree(sources / self.fence.BASELINE / "airbnb_agent", self.app, symlinks=True)
+        self.fence.dbdir, self.fence.db = self.app, self.app / "db.sqlite3"
+        info = self.app.stat()
+        self.fence.lease = {"device": info.st_dev, "directory": info.st_ino}
+        self.db = self.fence.db
+        self.plan = {f"{side}_sha": sha for side, sha in self.revisions.items()}
+        self.plan.update(base_tag=AGENT_PROMPT_BASE_TAG, target_tag="fixture/target", delta={},
+                         profile=AGENT_PROMPT_PROFILE, reviewed_sha=self.revisions["target"])
+        for side, sha in self.revisions.items():
+            path = sources / sha / "airbnb_agent"
+            self.plan[side] = {}
+            for name, expected in json.loads((path.parent / "source.json").read_bytes()).items():
+                state = file_state(path / name)
+                self.assertEqual(state[0], expected, name)
+                self.plan[side][name] = state
+        for filename, state in self.plan["base"].items():
+            other = self.plan["target"][filename]
+            if state != other:
+                self.plan["delta"][filename] = [
+                    encoded((sources / self.revisions[side] / "airbnb_agent" / filename).read_bytes())
+                    for side in ("base", "target")
+                ]
+        self.assertEqual(set(self.plan["delta"]), {"bookings/services.py", "bookings/tests.py"})
+        self.env = {"DEBUG": "False", "SECRET_KEY": "fixture-systemd-only", "ALLOWED_HOSTS": "127.0.0.1,localhost",
+                    "SITE_DOMAIN": "127.0.0.1", "ACCOUNT_DEFAULT_HTTP_PROTOCOL": "http",
+                    "DJANGO_SETTINGS_MODULE": "config.settings", "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1",
+                    "EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend", "FIXTURE_ROOT": str(self.root)}
+        (self.app / ".env").write_text("".join(f"{k}={v}\n" for k, v in self.env.items()))
+        (self.app / ".env").chmod(0o644)  # synthetic values only, used by the compatibility probe
+        (self.app / "media").mkdir(exist_ok=True)
+        (self.app / ".venv/bin").mkdir(parents=True)
+        (self.app / ".venv/bin/python").symlink_to(sys.executable)
+        for args in (["migrate", "--noinput", "--verbosity=0"],
+                     ["collectstatic", "--noinput", "--verbosity=0"],
+                     ["shell", "-c", "from bookings.models import SiteSettings; SiteSettings.current()"]):
+            self.command(sys.executable, "-B", "manage.py", *args, cwd=self.app, env={**self.env, "PATH": os.defpath})
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("CREATE TABLE fixture_outcomes (kind TEXT)")
+        (self.app / Transaction.IDENTITY).write_bytes(json_bytes({
+            "release": self.plan["base_tag"], "commit_sha": self.revisions["base"],
+        }))
+        (self.root / "admission.lock").touch(mode=0o644)
+        results = self.root / "results"
+        results.mkdir()
+        os.chown(results, 0, self.fence.WRITER)
+        results.chmod(0o2770)
+        # The writer group may create synthetic SQLite sidecars in the app directory.
+        self.fence.writable_storage()
+        self.fence.grant.chmod(0o644)
+        (self.root / "job.py").write_text(self.JOB)
+        shutil.copyfile("/fixture/admission.py", self.root / "admission.py")
+        self.tag = "mladis-fixture-" + self.root.name.rsplit("-", 1)[1].lower()
+        self.web, self.pay, self.timer, self.private = (
+            self.tag + "-" + unit for unit in ("web.service", "payment.service", "payment.timer", "private.service")
+        )
+        self.unit_files = [Path("/run/systemd/system") / name for name in (self.web, self.pay, self.timer, self.private)]
+        self.addCleanup(self.remove_units)
+        gunicorn = self.app / ".venv/bin/gunicorn"
+        gunicorn.write_text(f"#!{sys.executable}\nfrom gunicorn.app.wsgiapp import run\nrun()\n")
+        gunicorn.chmod(0o755)
+        self.condition = f"{sys.executable} -IB {self.root}/admission.py {self.fence.grant} 0"
+        base = f"""WorkingDirectory={self.app}
+EnvironmentFile={self.app}/.env
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+Delegate=no
+RestrictAddressFamilies=AF_INET AF_UNIX
+"""
+        writer = base + f"User={self.fence.WRITER}\nGroup={self.fence.WRITER}\nExecCondition={self.condition}\n"
+        unit_header = "[Unit]\nDefaultDependencies=no\n"
+        self.unit_files[0].write_text(f"""{unit_header}[Service]
+{writer}
+Environment=PYTHONPATH={self.root}
+ExecStart={gunicorn} --no-control-socket --workers 1 --threads 2 --graceful-timeout 45 --access-logfile - --bind 127.0.0.1:18117 job:application
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=90
+""")
+        pinned_payment = Path("/fixture/payment.service").read_text()
+        self.assertIn("Type=oneshot", pinned_payment)
+        self.assertIn("manage.py process_payment_lifecycle", pinned_payment)
+        self.unit_files[1].write_text(f"""{unit_header.rstrip()}
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+{writer}
+ExecStart={sys.executable} -B {self.root}/job.py
+""")
+        original_timer = Path("/fixture/payment.timer").read_text()
+        self.assertIn("Persistent=true", original_timer)
+        self.assertIn("OnUnitActiveSec=5min", original_timer)
+        self.unit_files[2].write_text(f"""{unit_header}[Timer]
+Unit={self.pay}
+OnActiveSec=0.25s
+AccuracySec=0.01s
+Persistent=true
+""")
+        self.unit_files[3].write_text(f"""{unit_header}[Service]
+{base}
+User={self.fence.PROBE_UID}
+Group={self.fence.PROBE_UID}
+ExecStart={gunicorn} --no-control-socket --workers 1 --bind 127.0.0.1:18118 config.wsgi:application
+""")
+        self.systemctl("daemon-reload")
+        # Guest-only: no configured NIC exists for the distribution's wait-online job.
+        self.systemctl("mask", "--runtime", "systemd-networkd-wait-online.service")
+
+    @staticmethod
+    def command(*args, **kwargs):
+        proc = subprocess.run(args, timeout=90, capture_output=True, text=True, **kwargs)
+        if proc.returncode:
+            print(f"\nfixture command {args!r}: {proc.stdout}{proc.stderr}", flush=True)
+            proc.check_returncode()
+        return proc.stdout.strip()
+
+    def systemctl(self, *args):
+        return self.command("systemctl", *args)
+
+    def remove_units(self):
+        for name in (self.web, self.pay, self.private):
+            subprocess.run(["journalctl", "-b", "-u", name, "--no-pager", "-n", "16", "-o", "cat"],
+                           timeout=10, check=False)
+        subprocess.run(["systemctl", "stop", self.timer, self.web, self.pay, self.private], timeout=40,
+                       capture_output=True, check=False)
+        for path in self.unit_files:
+            path.unlink(missing_ok=True)
+        self.systemctl("daemon-reload")
+
+    def unit(self, unit):
+        keys = ("ActiveState", "SubState", "MainPID", "ControlGroup", "InvocationID",
+                "Type", "Result", "ExecMainStatus", "Slice", "KillMode", "TimeoutStopUSec", "Restart")
+        return dict(line.split("=", 1) for line in self.systemctl("show", unit, "-p", ",".join(keys)).splitlines())
+
+    def eventually(self, predicate, seconds=12):
+        deadline = monotonic() + seconds
+        while monotonic() < deadline:
+            value = predicate()
+            if value:
+                return value
+            select([], [], [], .025)
+        self.fail("timed out waiting for a fixture observation")
+
+    @staticmethod
+    def request(port, path):
+        with closing(HTTPConnection("127.0.0.1", port, timeout=15)) as conn:
+            conn.request("GET", path, headers={"DNT": "1", "Sec-GPC": "1"})
+            with conn.getresponse() as response:
+                return response.status, response.read()
+
+    def web_reply(self, expected):
+        try:
+            return self.request(18117, "/")[0] == expected
+        except (ConnectionError, TimeoutError):
+            return False
+
+    def assert_drained(self, lease, group_paths):
+        for path in group_paths:
+            events = Path("/sys/fs/cgroup" + path) / "cgroup.events"
+            if events.exists() and "populated 1" in events.read_text().splitlines():
+                raise ReleaseError("service cgroup still populated")
+        # A later gated start changes systemd Result to exec-condition. Retain
+        # completion proof of the admitted invocation, not a status read later.
+        if (not self.completions or any(self.unit(name)["Result"] not in {"success", "exec-condition"}
+                                        for name in (self.web, self.pay))):
+            raise ReleaseError("no successful writer completion proof")
+        self.fence.freeze(lease)
+
+    def outcomes(self):
+        with closing(sqlite3.connect(self.db.as_uri() + "?mode=ro", uri=True)) as conn:
+            return conn.execute("SELECT kind FROM fixture_outcomes ORDER BY kind").fetchall()
+
+    def test_graceful_services_and_fenced_release(self):
+        self.setup_services()
+        self.completions = False
+        self.systemctl("start", self.web)
+        self.eventually(lambda: self.web_reply(200))
+        web = self.unit(self.web)
+        self.assertEqual((web["KillMode"], web["TimeoutStopUSec"], web["Restart"]), ("mixed", "1min 30s", "on-failure"))
+        client = self.fence.watch(subprocess.Popen(
+            [sys.executable, "-IB", "-c", "from urllib.request import urlopen; "
+             "print(urlopen('http://127.0.0.1:18117/fixture-hold', timeout=20).read().decode())"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ))
+        self.eventually((self.root / "results/web.ready").is_file)
+        self.systemctl("start", self.timer)
+        self.eventually((self.root / "results/payment.ready").is_file)
+        pay = self.unit(self.pay)
+        self.assertEqual((pay["Type"], pay["ActiveState"]), ("oneshot", "activating"))
+        paths = (web["ControlGroup"], pay["ControlGroup"])
+        for unit in (web, pay):
+            self.assertRegex(unit["InvocationID"], r"^[0-9a-f]{32}$")
+            self.assertTrue((Path("/sys/fs/cgroup" + unit["ControlGroup"]) / "cgroup.procs").read_text().split())
+        for kind, unit in (("web", web), ("payment", pay)):
+            pid = int((self.root / f"results/{kind}.ready").read_bytes())
+            self.assertIn(str(pid), (Path("/sys/fs/cgroup" + unit["ControlGroup"]) / "cgroup.procs").read_text().split())
+            self.assertIn((pid, "fd"), self.fence.holders())
+            print(f"\n{kind} invocation={unit['InvocationID']} slice={unit['Slice']} "
+                  f"cgroup={unit['ControlGroup']} pid={pid}", flush=True)
+        timer = self.systemctl("show", self.timer, "-p", "Triggers,LastTriggerUSecMonotonic,ActiveState")
+        self.assertIn(self.pay, timer)
+        print(timer, flush=True)
+        closed_at = monotonic()
+        broker = self.fence.watch(subprocess.Popen([sys.executable, "-IB", "-c", """
+import os, sys
+from pathlib import Path
+grant = Path(sys.argv[1])
+tmp = grant.with_name('close-pending')
+with tmp.open('xb') as handle:
+    handle.write(b'closed-v1\\n')
+    os.fchmod(handle.fileno(), 0o644)
+    handle.flush()
+    os.fsync(handle.fileno())
+tmp.replace(grant)
+directory = os.open(grant.parent, os.O_RDONLY | os.O_DIRECTORY)
+os.fsync(directory)
+os.close(directory)
+print('closed', flush=True)
+sys.stdin.readline()
+""", str(self.fence.grant)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE, text=True))
+        self.assertEqual(self.fence.read_line(broker), "closed")
+        SQLiteWriterExclusionFeasibility.stop(broker)
+        self.assertEqual(broker.returncode, -signal.SIGKILL)
+        lease = self.fence.close()
+        with self.assertRaisesRegex(ReleaseError, "populated"):
+            self.assert_drained(lease, paths)
+        self.assertEqual(self.request(18117, "/fixture-hold")[0], 503)
+        self.systemctl("stop", "--no-block", self.web)
+        self.assertIsNone(client.poll())
+        (self.root / "finish-web").touch()
+        out, err = client.communicate(timeout=15)
+        self.assertEqual(client.returncode, 0, err)
+        self.assertEqual(out.strip(), "fixture committed")
+        self.eventually(lambda: self.unit(self.web)["ActiveState"] == "inactive")
+        web_ms = round((monotonic() - closed_at) * 1000)
+        (self.root / "finish-payment").touch()
+        self.eventually(lambda: self.unit(self.pay)["ActiveState"] == "inactive")
+        pay_ms = round((monotonic() - closed_at) * 1000)
+        log = self.command("journalctl", "--no-pager", "-o", "cat", "_SYSTEMD_INVOCATION_ID=" + web["InvocationID"])
+        self.assertIn("Handling signal: term", log)
+        self.assertIn("Shutting down: Master", log)
+        self.assertIn(f"Worker exiting (pid: {int((self.root / 'results/web.ready').read_bytes())})", log)
+        self.assertNotRegex(log, r"SIGKILL|WORKER TIMEOUT|force killing")
+        self.completions = all(self.unit(name)["Result"] == "success" for name in (self.web, self.pay))
+        self.assertTrue(self.completions)
+        self.assertEqual(self.outcomes(), [("payment",), ("web",)])
+        # Prove the positive gate independently, while the writer still has
+        # filesystem access. Once frozen, CHDIR denial is a second barrier.
+        self.assertEqual(self.fence.holders(), set())
+        self.systemctl("restart", self.timer)
+        self.eventually(lambda: self.unit(self.timer)["SubState"] == "elapsed")
+        self.systemctl("restart", self.web)
+        self.systemctl("start", self.pay)
+        for name in (self.web, self.pay):
+            self.assertEqual(self.unit(name)["ActiveState"], "inactive")
+            history = self.command("journalctl", "--no-pager", "-o", "cat", "-u", name)
+            self.assertIn("Skipped due to 'exec-condition'", history)
+            self.assertNotIn("Failed at step CHDIR", history)
+        with self.assertRaises(ConnectionError):
+            self.request(18117, "/fixture-hold")
+        self.assertEqual(self.outcomes(), [("payment",), ("web",)])
+        self.assert_drained(lease, paths)
+        self.fence.exercise_denial(self.fence.PROBE_UID, self.db)
+        stable = file_state(self.db)
+        print(f"\nGraceful web retirement={web_ms}ms payment retirement={pay_ms}ms, empty cgroups + writable FD scan",
+              flush=True)
+        self.rehearse_transaction(lease, paths, stable)
+
+    def rehearse_transaction(self, lease, groups, stable):
+        case = self
+        self.systemctl("start", self.private)
+        strict = Systemd(self.app, self.web, "http://127.0.0.1:18118/healthz")
+        with self.assertRaisesRegex(ReleaseError, "not a verified direct Gunicorn service"):
+            strict.validate(recovery=False)
+
+        class PrivateSystemdRuntime(Runtime):
+            def validate(self, recovery):
+                case.assert_drained(lease, groups)
+                case.assertEqual(file_state(case.db), stable)
+
+            def activate(self):
+                before = case.unit(case.private)["MainPID"]
+                case.systemctl("restart", case.private)
+                fresh = case.unit(case.private)
+                case.assertNotIn(fresh["MainPID"], (before, "0"))
+
+            def health(self):
+                begun = monotonic()
+                super().health()
+                private = case.unit(case.private)
+                pid = private["MainPID"]
+                uid = next(line for line in Path(f"/proc/{pid}/status").read_text().splitlines() if line.startswith("Uid:"))
+                case.assertEqual({int(v) for v in uid.split()[1:]}, {case.fence.PROBE_UID})
+                case.assertEqual(Path(f"/proc/{pid}/cwd").resolve(), case.app)
+                case.assertEqual(case.fence.holders(), set())
+                print(f"\nPrivate exact release readiness={round((monotonic()-begun)*1000)}ms", flush=True)
+
+        runtime = PrivateSystemdRuntime(self.app, "http://127.0.0.1:18118/healthz")
+        runtime.backup_receipt = str(self.app / "outside-backup-receipt.json")
+        transaction = Transaction(self.app, self.plan, runtime)
+        with self.assertRaisesRegex(ReleaseError, "backup"):
+            transaction.run("forward")
+        self.assertFalse(transaction.journal.exists())
+        for action, before, after in (("forward", "base", "target"), ("rollback", "target", "base")):
+            self.assert_drained(lease, groups)
+            runtime.backup_receipt = str(backup_fixture(self.app, self.revisions[before], self.plan[before + "_tag"]))
+            transaction.run(action)
+            transaction.verify(after)
+            self.assertEqual(transaction.read_identity()[2], after)
+            self.assertFalse(transaction.journal.exists())
+            self.assertEqual(file_state(self.db), stable)
+        runtime.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"]))
+        # Simulate process interruption without bypassing the existing journal.
+        with patch.object(runtime, "after_file", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                transaction.run("forward")
+        self.assertTrue(transaction.journal.exists())
+        self.assertTrue(self.fence.grant_is(self.fence.CLOSED))
+        with self.assertRaisesRegex(ReleaseError, "unfinished release"):
+            transaction.run("forward")
+        Transaction(self.app, self.plan, runtime).run("recover")
+        self.assertFalse(transaction.journal.exists())
+        transaction.verify("base")
+        self.assertEqual(transaction.read_identity()[2], "base")
+        self.assertEqual(file_state(self.db), stable)
+        self.systemctl("stop", self.private, self.timer)
+        proof = [lease, digest(self.db.read_bytes())]
+        replace(self.fence.verified, json_bytes(proof), 0o600)
+        with self.assertRaisesRegex(ReleaseError, "verification missing"):
+            self.fence.guarded_reopen(lease, proof)
+        self.fence.guarded_reopen(lease, proof, approved=True, stop_before_grant=True)
+        self.systemctl("start", self.pay)
+        self.assertEqual(self.outcomes(), [("payment",), ("web",)])
+        self.fence.guarded_reopen(lease, proof, approved=True)
+        self.fence.exercise_denial(self.fence.OPERATOR, self.db)
+        self.systemctl("start", self.web)
+        self.eventually(lambda: self.web_reply(200))
+        (self.root / "fail-payment").touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.systemctl("start", self.pay)
+        self.assertEqual(self.unit(self.pay)["Result"], "exit-code")
+        self.assertEqual(self.outcomes(), [("payment",), ("web",)])
+        failed = self.fence.close()
+        self.systemctl("stop", self.web)
+        with self.assertRaisesRegex(ReleaseError, "successful writer completion"):
+            self.assert_drained(failed, groups)
+        self.assertTrue(self.fence.grant_is(self.fence.CLOSED))
+        self.assertEqual(digest(self.db.read_bytes()), stable[0])
+        self.assertEqual(stat.S_IMODE(self.db.stat().st_mode), 0o660)  # guarded reopen restored writer mode
 
 
 class MockService:

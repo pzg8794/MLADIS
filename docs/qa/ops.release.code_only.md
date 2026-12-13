@@ -1756,3 +1756,72 @@ neither the earlier overlap nor the new passes prove its original cause.
 Temporary disk exhaustion interrupted intervening prompt-case reruns;
 the passing run followed task-only cleanup. See the existing protected
 feature index for the run logs and checksums.
+
+## Disposable Systemd Service Binding
+
+**RELEASE HOLD.** [Viber LOCAL GO 7665245951](https://github.com/pzg8794/Viber/issues/3#issuecomment-7665245951),
+exact test base `cf12b2111ca16aab496ddf16ff0c96e1f306cf27`. This extends only
+the disposable rehearsal for `ops.release.code_only`. No serving access
+or application, production runner, service, account or tag changes.
+
+| Binding | Source contract versus guest test |
+| --- | --- |
+| Web | Pinned `0052f73` expects an active direct Gunicorn `config.wsgi:application` unit, then restarts that writer. The guest web writer instead runs a synthetic transaction-only WSGI app under actual Gunicorn and systemd, with an invocation-scoped cgroup, positive `ExecCondition`, per-request origin gate, `KillMode=mixed`, 45s Gunicorn grace, 90s unit stop and `Restart=on-failure`. This exercises direct loopback denial; it does not install or exercise live Caddy, production Django write routes or public ingress. |
+| Payment | Pinned `0052f73` has a `Type=oneshot` unit with `network-online.target` and a timer using `OnBootSec=2min`, `OnUnitActiveSec=5min`, 30s random delay, `Persistent=true`. The guest keeps systemd oneshot/timer semantics but uses an accelerated monotonic `OnActiveSec`, no network, and a synthetic SQLite transaction instead of `process_payment_lifecycle`. It tests a fresh trigger and a subsequent closed trigger/manual start, not provider callbacks or persistence/catch-up across boot. |
+| Storage | Root-controlled gate and units; separate non-login writer and private probe UIDs in the guest. The authorized supervisor owns the grant and lease, not the writer. The previous cgroup/descriptor tests cover detached holders; this increment requires normal service exit before declaring the admitted service work drained. |
+
+The guest starts a real Gunicorn origin request and independent timer
+job, verifies their invocation IDs, unit cgroups and writable handles,
+then closes the positive grant before graceful web stop. A direct late
+loopback request gets a 503. The grant survives actual publisher SIGKILL.
+Each prior transaction commits exactly one row; the matched Gunicorn
+invocation logs TERM, normal worker exit and master shutdown. After both
+services retire, a subsequent timer trigger, manual payment start and web
+restart are refused while writer storage permissions are still available.
+Only then does the fixture require unpopulated service cgroups and zero
+matching writable FDs/shared mappings, and seal storage against writes.
+An intentionally failing synthetic payment after guarded reopen rolls back
+and blocks a fresh seal. A partially reopened permission state with the
+grant still closed cannot admit a payment. No forced worker kill is counted
+as graceful success.
+
+The exact prompt profile checks both pinned source byte/mode maps.
+The real `Transaction`, compatibility and asset checks and private
+backup receipt validation run unchanged; a fixture adapter reloads only
+a separate systemd Django/Gunicorn probe on guest loopback. OS-level
+DB/sidecar denial is verified before forward, explicit rollback and
+journal recovery after a test interruption. An invalid backup reference
+and an unfinished journal are refused; source/mode and release identity
+are checked on each side. DB bytes and frozen file mode remain stable
+through those transitions. Guarded reopening separately restores fixture
+writer rights, not operator rights. Existing production `Systemd.validate`
+rejects the drained/gated writer arrangement; no bypass or change was
+added to the actual runner.
+
+**Next prerequisite:** obtain independent approval for one bounded design
+that lets the existing transaction validate the retained writer lease
+and deliberately use a separate private service while the real writer
+unit remains stopped. The present production adapter cannot do this.
+Preserve every backup, source, identity and recovery check. Native
+macOS, full privileged/external coverage, actual ingress attribution
+and owner-approved downtime/callback reconciliation remain open.
+
+Run the systemd lane only in an expendable networkless Linux guest
+booted with real systemd PID 1, with
+`MLADIS_DISPOSABLE_SYSTEMD_FIXTURE=1` and the same exact snapshots,
+previous admission helper, and pinned payment unit artifacts staged
+from Git. Existing OS supervisor tests additionally use
+`MLADIS_ISOLATED_UID_FIXTURE=1`. Never run these guest units on a serving
+host. Guest timings are measurements of this rehearsal, not live
+maintenance commitments.
+
+Final Debian 13 guest: systemd 257.13 as PID 1, Linux 6.18.60 ARM64,
+Gunicorn 27.0.1, Django 5.2.20; **11 tests passed, zero skipped**.
+Observed from the start of closure: web retirement 316 ms, synthetic
+payment retirement 353 ms. Seven private checks took 26-1543 ms including
+the post-restart polls (three after forward/rollback/recovery reloads).
+The intentionally failed synthetic payment was the expected negative
+control, not a suite failure. The release-transaction interruption
+uses a fixture-injected interruption; the durable gate publisher is
+an actual SIGKILL case. Earlier guest setup failures and negative
+attempts are preserved with the final execution log.
