@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -186,8 +187,9 @@ class LocalCheckout:
             self.git("update-ref", "--no-deref", "HEAD", sha, sha)
 
 
-def private_backup_file(app, path):
-    if (not path.is_absolute() or path.parent != app / "runtime_backups"
+def private_backup_file(app, path, binding=None):
+    directory = binding.backups if binding else app / "runtime_backups"
+    if (not path.is_absolute() or path.parent != directory
             or path.resolve(strict=True) != path):
         raise ReleaseError("backup evidence must be in the existing runtime backup directory")
     info = path.lstat()
@@ -197,9 +199,15 @@ def private_backup_file(app, path):
 
 
 def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
+    return _inspect_backup_archive(app, archive, sha, tag, scratch, expected)
+
+
+def _inspect_backup_archive(app, archive, sha, tag, scratch, expected=None, *, binding=None, sealed=None):
     if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", archive.name):
         raise ReleaseError("invalid MLADIS runtime backup reference")
-    info = private_backup_file(app, archive)
+    info = private_backup_file(app, archive, binding)
+    if binding:
+        archive_fact = binding.file_fact(archive, 0o600)
     with archive.open("rb") as source:
         actual = hashlib.file_digest(source, "sha256").hexdigest()
         if expected is not None and (not SHA256.fullmatch(str(expected.get("sha256", "")))
@@ -214,6 +222,7 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
                 seen = set()
                 metadata = {}
                 media = False
+                media_members = {}
                 for member in bundle:
                     path_parts = Path(member.name).parts
                     if (not path_parts or ".." in path_parts or Path(member.name).is_absolute()
@@ -224,6 +233,8 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
                     if path_parts[0] != payload:
                         raise ReleaseError("runtime backup contains multiple payloads")
                     rel = path_parts[1:]
+                    if binding and member.name != "/".join(path_parts):
+                        raise ReleaseError("noncanonical split backup member")
                     if rel == ("db.sqlite3",) and member.isfile():
                         with database.open("xb") as output:
                             shutil.copyfileobj(bundle.extractfile(member), output)
@@ -234,11 +245,17 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
                         media = member.isdir()
                     elif rel and rel[0] != "media":
                         raise ReleaseError("unexpected runtime backup member")
+                    elif binding and len(rel) > 1:
+                        media_members["/".join(rel[1:])] = (
+                            None if member.isdir() else hashlib.file_digest(
+                                bundle.extractfile(member), "sha256",
+                            ).hexdigest()
+                        )
             if (not database.is_file() or not media
                     or metadata.get("app_dir") != str(app)
-                    or metadata.get("db_path") != str(app / "db.sqlite3")
-                    or metadata.get("media_dir") != str(app / "media")
-                    or metadata.get("git_commit") not in {sha, "unknown"}):
+                    or metadata.get("db_path") != str(binding.db if binding else app / "db.sqlite3")
+                    or metadata.get("media_dir") != str(binding.media if binding else app / "media")
+                    or metadata.get("git_commit") not in ({sha} if binding else {sha, "unknown"})):
                 raise ReleaseError("backup payload does not match this runtime")
             try:
                 captured = datetime.strptime(metadata["created_at_utc"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
@@ -249,20 +266,39 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
             with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
                 if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise ReleaseError("backup SQLite integrity check failed")
-    return {"archive": archive.name, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
-            "created_at_utc": metadata["created_at_utc"]}
+            if binding and (digest(database.read_bytes()) != sealed["db"][-1]
+                            or media_members != {name: fact[-1] for name, fact in sealed["media"].items()}):
+                raise ReleaseError("split backup differs from the sealed database or media")
+    result = {"archive": archive.name, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
+              "created_at_utc": metadata["created_at_utc"]}
+    if binding:
+        if binding.file_fact(archive, 0o600) != archive_fact:
+            raise FenceLost("split backup archive replaced during verification")
+        result["archive_fact"] = archive_fact
+    return result
 
 
-def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
+def verify_backup_receipt(app, receipt_path, sha, tag, scratch, *, binding=None, sealed=None):
     """Verify an existing operator-created backup without restoring runtime files."""
     path = Path(receipt_path)
-    private_backup_file(app, path)
+    if binding and (path != binding.receipt or sealed is None):
+        raise ReleaseError("split backup receipt or sealed dataset not bound")
+    private_backup_file(app, path, binding)
+    if binding:
+        receipt_fact = binding.file_fact(path, 0o600)
     receipt = json.loads(path.read_bytes())
     if not isinstance(receipt, dict) or not isinstance(receipt.get("archive"), str):
         raise ReleaseError("runtime backup receipt must name its archive")
     if Path(receipt["archive"]).name != receipt["archive"]:
         raise ReleaseError("runtime backup receipt must name a file, not a path")
-    return inspect_backup_archive(app, path.parent / receipt["archive"], sha, tag, scratch, expected=receipt)
+    if not binding:
+        return inspect_backup_archive(app, path.parent / receipt["archive"], sha, tag, scratch, expected=receipt)
+    result = _inspect_backup_archive(app, path.parent / receipt["archive"], sha, tag, scratch,
+                                     expected=receipt, binding=binding, sealed=sealed)
+    if binding.file_fact(path, 0o600) != receipt_fact:
+        raise FenceLost("split backup receipt replaced during verification")
+    result["receipt_fact"] = receipt_fact
+    return result
 
 PROBE = """
 from importlib.metadata import PackageNotFoundError, version
@@ -291,16 +327,28 @@ for line in Path("requirements.txt").read_text().splitlines():
 
 app = Path.cwd()
 source_db = Path(sys.argv[1]).resolve()
-load_dotenv(source_db.parent / ".env")
+split = len(sys.argv) == 6
+load_dotenv(sys.argv[2] if split else source_db.parent / ".env")
 from django.conf import settings
 from django.core.management import call_command
 
 db = settings.DATABASES["default"]
-if (set(settings.DATABASES) != {"default"} or db["ENGINE"] != "django.db.backends.sqlite3"
-        or Path(db["NAME"]).resolve() not in {source_db, app / "db.sqlite3"}
-        or set(db.get("OPTIONS", {}))):
-    raise SystemExit("unsupported database configuration")
-db.update(NAME=source_db.as_uri() + "?mode=ro", OPTIONS={"uri": True})
+if split:
+    import config.settings
+    import fixture_split_settings
+    if (Path(sys.executable) != Path(sys.argv[4])
+            or Path(fixture_split_settings.__file__) != Path(sys.argv[5])
+            or Path(config.settings.__file__) != app / "config/settings.py"
+            or Path(settings.MEDIA_ROOT) != Path(sys.argv[3])
+            or set(settings.DATABASES) != {"default"} or db["ENGINE"] != "django.db.backends.sqlite3"
+            or db["NAME"] != source_db.as_uri() + "?mode=ro" or db.get("OPTIONS") != {"uri": True}):
+        raise SystemExit("split probe effective paths or settings differ")
+else:
+    if (set(settings.DATABASES) != {"default"} or db["ENGINE"] != "django.db.backends.sqlite3"
+            or Path(db["NAME"]).resolve() not in {source_db, app / "db.sqlite3"}
+            or set(db.get("OPTIONS", {}))):
+        raise SystemExit("unsupported database configuration")
+    db.update(NAME=source_db.as_uri() + "?mode=ro", OPTIONS={"uri": True})
 if Path(settings.STATIC_ROOT) != app / "staticfiles":
     raise SystemExit("unexpected static configuration")
 
@@ -316,6 +364,15 @@ if (executor.migration_plan(executor.loader.graph.leaf_nodes())
 
 from bookings.models import AgentConversation
 with connection.cursor() as cursor:
+    if split:
+        import bookings.models
+        if (Path(bookings.models.__file__) != app / "bookings/models.py"
+                or Path(cursor.execute("PRAGMA database_list").fetchone()[2]) != source_db):
+            raise SystemExit("split probe used unexpected model source or SQLite inode")
+        import os
+        for path in (source_db, *(Path(str(source_db) + s) for s in ("-wal", "-shm", "-journal"))):
+            if os.access(path if path.exists() else path.parent, os.W_OK):
+                raise SystemExit("split probe has SQLite write access")
     actual = {item.name for item in connection.introspection.get_table_description(
         cursor, AgentConversation._meta.db_table,
     )}
@@ -463,13 +520,13 @@ class Runtime:
         raise ReleaseError("activated service did not return the expected health response")
 
     def preflight(self, tx, side):
-        dotenv, db = (self.app / name for name in (".env", "db.sqlite3"))
+        dotenv, db, probe_env, extra_args = self.compatibility_inputs()
         if any(path.is_symlink() or not path.is_file() for path in (dotenv, db)) or not self.python.is_file():
             raise ReleaseError("existing dotenv, SQLite database and virtualenv are required")
         config_state = file_state(dotenv)
         self.expect_bundle(tx, ("base" if side == "target" else "target") if tx.frontend else side)
         env = {"PATH": "/usr/bin:/bin", "DJANGO_SETTINGS_MODULE": "config.settings",
-               "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
+               "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1", **probe_env}
         if self.compatibility_command([str(self.python), "-IBm", "pip", "--isolated", "check"],
                                       env=env, timeout=30).returncode:
             raise ReleaseError("existing dependencies failed pip check")
@@ -484,7 +541,7 @@ class Runtime:
                     shutil.copyfile(safe_path(self.app, rel), target)
             preflight_env = {**env, "HOME": str(stage), "TMPDIR": str(stage)}
             probe = self.compatibility_command(
-                [str(self.python), "-Bs", "-c", PROBE, str(db)], cwd=stage,
+                [str(self.python), "-Bs", "-c", PROBE, str(db), *extra_args], cwd=stage,
                 env=preflight_env, timeout=60,
             )
             if probe.returncode:
@@ -492,6 +549,9 @@ class Runtime:
         if file_state(dotenv) != config_state:
             raise ReleaseError("runtime dotenv changed during preflight")
         self.health()
+
+    def compatibility_inputs(self):
+        return self.app / ".env", self.app / "db.sqlite3", {}, ()
 
     @contextmanager
     def compatibility_stage(self, tx):
@@ -596,6 +656,134 @@ class WriterSupervisor:
     def private_identity(self, *, active=True, wait=False):
         raise NotImplementedError
 
+    def uses_fixed_split_paths(self):
+        return False
+
+
+@dataclass(frozen=True, init=False)
+class _SplitGuestPaths:
+    """One fixed isolated topology; no values are supplied by a request."""
+
+    root: Path = Path("/rehearsal/split-binding")
+    app: Path = root / "opt/airbnb_agent"
+    db: Path = root / "var/sqlite/db.sqlite3"
+    media: Path = root / "var/media"
+    config: Path = root / "config"
+    dotenv: Path = config / "fixture.env"
+    settings: Path = config / "fixture_split_settings.py"
+    python: Path = Path("/usr/local/bin/python3.13")
+    dependencies: Path = Path("/usr/local/lib/python3.13")
+    backups: Path = root / "backups"
+    receipt: Path = backups / "fixture-receipt.json"
+    stage: Path = root / "probe"
+    unit: str = "mladis-fixture-split-binding-private.service"
+    uid: int = 61004
+
+    def path_fact(self, path, mode=None, *, group=None, directory=False):
+        if path.resolve(strict=True) != path or not path.is_absolute():
+            raise FenceLost("split path alias")
+        for part in (path, *path.parents):
+            st = part.lstat()
+            if st.st_uid != 0 or st.st_mode & 0o022 or any(
+                    "posix_acl" in attr for attr in os.listxattr(part, follow_symlinks=False)):
+                raise FenceLost("split path has writable ancestry or an ACL")
+        info = path.lstat()
+        valid_type = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        if not valid_type:
+            raise FenceLost("split path type or hard link differs")
+        if (mode is not None and stat.S_IMODE(info.st_mode) != mode
+                or group is not None and info.st_gid != group):
+            raise FenceLost("split path owner, group or mode differs")
+        return [str(path), info.st_dev, info.st_ino, stat.S_IMODE(info.st_mode), info.st_gid]
+
+    def directory(self, path, mode, group=None):
+        return self.path_fact(path, mode, group=group, directory=True)
+
+    def file_fact(self, path, mode, group=None):
+        facts = self.path_fact(path, mode, group=group)
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if (before.st_dev, before.st_ino, before.st_nlink) != (facts[1], facts[2], 1):
+                raise FenceLost("split file replaced while opening")
+            content = hashlib.file_digest(stream, "sha256").hexdigest()
+        if (path.stat().st_ctime_ns != before.st_ctime_ns
+                or self.path_fact(path, mode, group=group) != facts):
+            raise FenceLost("split file changed while reading")
+        return [*facts, before.st_ctime_ns, content]
+
+    def settings_source(self):
+        return (
+            "from config.settings import *\n"
+            f"DATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', "
+            f"'NAME': {self.db.as_uri() + '?mode=ro'!r}, 'OPTIONS': {{'uri': True}}}}}}\n"
+            f"MEDIA_ROOT = {str(self.media)!r}\n"
+            "EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'\n"
+        ).encode()
+
+    def mount_fact(self):
+        device = self.root.stat().st_dev
+        table = Path("/proc/self/mountinfo").read_text().splitlines()
+        rows = [row for row in table if row.split()[2] == f"{os.major(device)}:{os.minor(device)}"]
+        if (len(rows) != 1 or rows[0].split()[3:5] != ["/", "/rehearsal"]
+                or " - ext4 /dev/vda " not in rows[0]
+                or any(Path(row.split()[4]).is_relative_to(self.root) for row in table)):
+            raise FenceLost("split fixture mount or aliases differ")
+        return rows[0]
+
+    def context(self):
+        settings = self.file_fact(self.settings, 0o644)
+        if self.settings.read_bytes() != self.settings_source():
+            raise FenceLost("protected split settings composition differs")
+        if any(os.path.lexists(self.app / name) for name in (
+            "db.sqlite3", "db.sqlite3-wal", "db.sqlite3-shm", "db.sqlite3-journal", "media", ".env", ".venv",
+        )):
+            raise FenceLost("alternate app-relative split runtime path")
+        legacy = Path("/rehearsal/legacy/airbnb_agent")
+        if any(os.path.lexists(legacy / name) for name in (
+            "db.sqlite3", "db.sqlite3-wal", "db.sqlite3-shm", "db.sqlite3-journal", "media",
+        )):
+            raise FenceLost("alternate legacy dataset present")
+        app = self.directory(self.app, 0o755)
+        data_dirs = [self.db.parent, self.media]
+        directories = []
+        for path in data_dirs:
+            if path.resolve(strict=True) != path or not path.is_dir() or path.stat().st_uid != 0:
+                raise FenceLost("split data directory identity differs")
+            self.path_fact(path.parent, directory=True)
+            directories.append([str(path), path.stat().st_dev, path.stat().st_ino])
+        journal_dir = self.app / ".mladis-code-only"
+        if os.path.lexists(journal_dir) and self.directory(journal_dir, 0o700)[1] != app[1]:
+            raise FenceLost("split journal must share the application filesystem")
+        return {
+            "app": app, "mount": self.mount_fact(), "config": self.directory(self.config, 0o755),
+            "dotenv": self.file_fact(self.dotenv, 0o644), "settings": settings,
+            "python": self.file_fact(self.python, 0o755),
+            "dependencies": self.path_fact(self.dependencies, directory=True),
+            "backup_directory": self.directory(self.backups, 0o700), "receipt": str(self.receipt),
+            "probe_staging": self.directory(self.stage, 0o755), "unit": self.unit, "uid": self.uid,
+            "db": str(self.db), "media": str(self.media), "data_directories": directories,
+        }
+
+    def frozen(self):
+        context = self.context()
+        if any(os.path.lexists(str(self.db) + s) for s in ("-wal", "-shm", "-journal")):
+            raise FenceLost("split SQLite sidecar remains")
+        db = self.file_fact(self.db, 0o440, self.uid)
+        dbdir = [*self.directory(self.db.parent, 0o750, self.uid), self.db.parent.stat().st_ctime_ns]
+        media = [*self.directory(self.media, 0o750, self.uid), self.media.stat().st_ctime_ns]
+        entries = {}
+        for path in sorted(self.media.rglob("*")):
+            entries[path.relative_to(self.media).as_posix()] = (
+                [*self.directory(path, 0o750, self.uid), path.stat().st_ctime_ns, None] if path.is_dir()
+                else self.file_fact(path, 0o440, self.uid)
+            )
+        if any(fact[1] != context["app"][1] for fact in (db, dbdir, media, *entries.values())):
+            raise FenceLost("split data escaped the protected filesystem")
+        return {"binding": context, "db": db, "dbdir": dbdir, "media_root": media, "media": entries}
+
+
+SPLIT_GUEST_PATHS = _SplitGuestPaths()
+
 
 class FencedSystemd(Runtime):
     """Exact agent-prompt profile, explicit supervisor, private readiness only."""
@@ -611,6 +799,14 @@ class FencedSystemd(Runtime):
             raise ReleaseError("invalid private readiness binding")
         self.supervisor = supervisor
         self.unit = supervisor.private_unit
+        self.split = getattr(supervisor, "split_paths", None)
+        if self.split is not None:
+            if (self.split is not SPLIT_GUEST_PATHS or self.app != self.split.app
+                    or not supervisor.uses_fixed_split_paths()
+                    or Path(backup_receipt) != self.split.receipt or self.unit != self.split.unit
+                    or supervisor.probe_uid != self.split.uid or supervisor.probe_parent != self.split.stage):
+                raise FenceLost("unexpected fixed split guest binding")
+            self.python = self.split.python
         self._lease = None
         self._transaction = None
 
@@ -641,15 +837,19 @@ class FencedSystemd(Runtime):
                 self._lease, self._document = self.read_lease()
                 document = self._document
                 fields = {"boot", "host", "app", "database", "sealed", "key", "action", "plan_sha256"}
+                if self.split:
+                    fields.add("split_binding")
                 if (not isinstance(document, dict) or set(document) != fields or document["plan_sha256"] != tx.plan_sha
                         or document["action"] not in {"forward", "rollback"}
                         or action not in {document["action"], "recover"}
-                        or not SHA256.fullmatch(document["key"])):
+                        or not SHA256.fullmatch(document["key"])
+                        or (self.split and document["split_binding"] != digest(json_bytes(self.split.context())))):
                     raise FenceLost("writer lease is not for this plan and action")
                 self._recovering = action == "recover"
                 self._record_hash = None
                 self._identities = None
                 self._private = None
+                self._backup_facts = None
                 self._transaction = tx
                 self._sealed = datetime.strptime(document["sealed"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
                 if self._sealed > datetime.now(timezone.utc):
@@ -663,6 +863,8 @@ class FencedSystemd(Runtime):
                 self._transaction = None
 
     def runtime_fact(self):
+        if self.split:
+            return self.split.frozen()
         db = self.app / "db.sqlite3"
         protected_directory(self.app, 0o750)
         parent = db.parent.lstat()
@@ -696,6 +898,11 @@ class FencedSystemd(Runtime):
                     or self._document["plan_sha256"] != tx.plan_sha):
                 raise FenceLost("retained writer lease or protected runtime changed")
             self.supervisor.verify_closed()
+            if self.split and self._backup_facts is not None:
+                receipt, archive = self._backup_facts
+                if (self.split.file_fact(Path(receipt[0]), 0o600) != receipt
+                        or self.split.file_fact(Path(archive[0]), 0o600) != archive):
+                    raise FenceLost("verified split backup identity changed")
             if self._private is not None and self.supervisor.private_identity() != self._private:
                 raise FenceLost("private readiness identity changed outside activation")
             if self._record_hash is not None or record is not None:
@@ -741,7 +948,14 @@ class FencedSystemd(Runtime):
         self._recovering = False
 
     def verify_backup(self, tx, side):
-        result = super().verify_backup(tx, side)
+        if self.split:
+            result = verify_backup_receipt(
+                self.app, self.backup_receipt, tx.plan[f"{side}_sha"], tx.plan[f"{side}_tag"],
+                tx.state, binding=self.split, sealed=self._document["database"],
+            )
+            self._backup_facts = (result["receipt_fact"], result["archive_fact"])
+        else:
+            result = super().verify_backup(tx, side)
         captured = datetime.strptime(result["created_at_utc"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
         # The manifest has second precision; the protected archive must also have
         # been written after lease issuance, not merely rediscovered in that second.
@@ -749,6 +963,17 @@ class FencedSystemd(Runtime):
                 < self.supervisor.lease_file.stat().st_ctime_ns):
             raise ReleaseError("backup is not from the original sealed writer window")
         return result
+
+    def compatibility_inputs(self):
+        if not self.split:
+            return super().compatibility_inputs()
+        split = self.split
+        if self.python != split.python:
+            raise FenceLost("split compatibility interpreter differs")
+        split.context()
+        return split.dotenv, split.db, {
+            "PYTHONPATH": str(split.config), "DJANGO_SETTINGS_MODULE": "fixture_split_settings",
+        }, (str(split.dotenv), str(split.media), str(split.python), str(split.settings))
 
     def validate(self, recovery):
         del recovery

@@ -70,7 +70,7 @@ if __name__ == "__main__":
         trust_path(pinned)
     sys.path.insert(0, str(INSTALL))
 
-from code_only_runtime import FencedSystemd, WriterSupervisor
+from code_only_runtime import FencedSystemd, SPLIT_GUEST_PATHS, WriterSupervisor
 from code_only_transaction import FenceLost, Transaction, digest, file_state, json_bytes, replace, sync_dir
 
 
@@ -132,8 +132,8 @@ def protected_tree(root):
     return digest(json_bytes(entries))
 
 
-def authenticated(path):
-    _, key = read(STATE / "authority.key", 0o600)
+def authenticated(path, state=STATE):
+    _, key = read(state / "authority.key", 0o600)
     _, data = read(path, 0o600)
     packet = json.loads(data)
     if set(packet) != {"payload", "mac"} or not hmac.compare_digest(
@@ -142,15 +142,15 @@ def authenticated(path):
     return packet["payload"]
 
 
-def publish(path, payload):
-    _, key = read(STATE / "authority.key", 0o600)
+def publish(path, payload, state=STATE):
+    _, key = read(state / "authority.key", 0o600)
     if os.path.lexists(path):
         raise FenceLost("refusing to overwrite original evidence")
     replace(path, json_bytes({"payload": payload,
                               "mac": hmac.digest(key, json_bytes(payload), "sha256").hex()}), 0o600)
 
 
-def socket_owners(pids, master):
+def socket_owners(pids, master, app=APP):
     seen = set()
     for name in ("tcp", "tcp6"):
         table = Path("/proc/net") / name
@@ -170,7 +170,7 @@ def socket_owners(pids, master):
         status = dict(line.split(":", 1) for line in (proc / "status").read_text().splitlines())
         if (any({int(v) for v in status[k].split()} != {PROBE} for k in ("Uid", "Gid"))
                 or any(int(status[k], 16) for k in ("CapEff", "CapPrm", "CapAmb"))
-                or status["NoNewPrivs"].strip() != "1" or (proc / "cwd").resolve() != APP
+                or status["NoNewPrivs"].strip() != "1" or (proc / "cwd").resolve() != app
                 or (proc / "exe").resolve() != PYTHON):
             raise FenceLost("private readiness process differs")
         if pid == master and not any(os.readlink(fd) == f"socket:[{inode}]" for fd in (proc / "fd").iterdir()):
@@ -225,19 +225,28 @@ class StandaloneSupervisor(WriterSupervisor):
     lease_file = STATE / "fenced-release.json"
     intent = STATE / "closed-intent.json"
     drain = STATE / "original-drain.json"
+    root, app, state, db, grant, lock = ROOT, APP, STATE, DB, GRANT, LOCK
+    units, web, payment, timer = UNITS, WEB, PAYMENT, TIMER
+    split_paths = None
 
     def __init__(self):
         self._locked = False
-        self.plan_fact, payload = read(STATE / "plan.json", 0o600)
+        self.plan_fact, payload = read(self.state / "plan.json", 0o600)
         self.plan = json.loads(payload)
-        self.receipt = APP / "runtime_backups/fixture-receipt.json"
-        self.adapter = FencedSystemd(APP, HEALTH, str(self.receipt), self)
-        self.tx = Transaction(APP, self.plan, self.adapter)
+        self.receipt = self.split_paths.receipt if self.split_paths else self.app / "runtime_backups/fixture-receipt.json"
+        self.adapter = FencedSystemd(self.app, HEALTH, str(self.receipt), self)
+        self.tx = Transaction(self.app, self.plan, self.adapter)
+
+    def authenticated(self, path):
+        return authenticated(path, self.state)
+
+    def publish(self, path, payload):
+        return publish(path, payload, self.state)
 
     @contextmanager
     def hold(self):
-        read(LOCK, 0o644)
-        with LOCK.open("rb") as fd:
+        read(self.lock, 0o644)
+        with self.lock.open("rb") as fd:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self._locked = True
             try:
@@ -259,11 +268,11 @@ class StandaloneSupervisor(WriterSupervisor):
         if set(os.listdir("/sys/class/net")) != {"lo"} or not self._locked:
             raise FenceLost("uncontained or unlocked supervisor")
         boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-        if read(STATE / "plan.json", 0o600)[0] != self.plan_fact:
+        if read(self.state / "plan.json", 0o600)[0] != self.plan_fact:
             raise FenceLost("protected plan changed")
-        app = APP.lstat()
-        spool = STATE.lstat()
-        if not stat.S_ISDIR(app.st_mode) or app.st_uid != 0 or APP.resolve() != APP:
+        app = self.app.lstat()
+        spool = self.state.lstat()
+        if not stat.S_ISDIR(app.st_mode) or app.st_uid != 0 or self.app.resolve() != self.app:
             raise FenceLost("unexpected storage ancestry")
         if not stat.S_ISDIR(spool.st_mode) or stat.S_IMODE(spool.st_mode) != 0o700:
             raise FenceLost("unexpected supervisor state directory mode")
@@ -271,23 +280,26 @@ class StandaloneSupervisor(WriterSupervisor):
             identity = pwd.getpwuid(uid)
             if identity.pw_gid != uid or identity.pw_shell != "/usr/sbin/nologin":
                 raise FenceLost("fixture principal is not separate and non-login")
-        for name in (ROOT, INSTALL, STATE, APP / ".venv/bin"):
+        runtime_config = (self.app / ".env", self.app / ".venv/bin/gunicorn") if not self.split_paths else ()
+        for name in (self.root, INSTALL, self.state, *(() if self.split_paths else (self.app / ".venv/bin",))):
             trust_path(name, allow_writer_directory=True)
         config = {
-            "boot": boot, "host": os.uname().nodename, "app": str(APP), "spool": str(STATE),
+            "boot": boot, "host": os.uname().nodename, "app": str(self.app), "spool": str(self.state),
             "mount": digest(Path("/proc/self/mountinfo").read_bytes()),
             "directory": [app.st_dev, app.st_ino], "plan": self.tx.plan_sha,
-            "spool_identity": [spool.st_dev, spool.st_ino], "lock": read(LOCK, 0o644)[0],
-            "authority": read(STATE / "authority.key", 0o600)[0],
-            "units": {unit: self.unit_config(unit) for unit in UNITS},
+            "spool_identity": [spool.st_dev, spool.st_ino], "lock": read(self.lock, 0o644)[0],
+            "authority": read(self.state / "authority.key", 0o600)[0],
+            "units": {unit: self.unit_config(unit) for unit in self.units},
             "files": {str(path): file_digest(path) for path in (
-                PYTHON, APP / ".env", APP / ".venv/bin/gunicorn", ROOT / "job.py", ROOT / "admission.py",
+                PYTHON, *runtime_config, self.root / "job.py", self.root / "admission.py",
                 *(INSTALL / file for file in ("code_only_writer_supervisor.py", "code_only_runtime.py",
                                               "code_only_transaction.py")),
                 *(Path("/etc") / file for file in ("passwd", "group")),
             )},
         }
-        if (APP / ".venv/bin/python").resolve(strict=True) != PYTHON:
+        if self.split_paths:
+            config["split_binding"] = self.split_paths.context()
+        elif (self.app / ".venv/bin/python").resolve(strict=True) != PYTHON:
             raise FenceLost("Django runtime interpreter changed")
         if full:
             config["dependencies"] = protected_tree(Path("/usr/local/lib/python3.13"))
@@ -296,36 +308,36 @@ class StandaloneSupervisor(WriterSupervisor):
     def close(self):
         with self.hold():
             if (any(os.path.lexists(p) for p in (self.intent, self.drain, self.lease_file, self.tx.journal))
-                    or read(GRANT, 0o644)[1] != OPEN):
+                    or read(self.grant, 0o644)[1] != OPEN):
                 raise FenceLost("cannot establish original admission epoch")
             context = self.context(full=True)
-            admitted = {unit: systemd_show(unit) for unit in (WEB, PAYMENT)}
+            admitted = {unit: systemd_show(unit) for unit in (self.web, self.payment)}
             if any(not re.fullmatch("[a-f0-9]{32}", p.get("InvocationID", ""))
                    or p.get("ActiveState") not in ("active", "activating")
                    or not p.get("ControlGroup", "").startswith("/system.slice/")
                    for p in admitted.values()):
                 raise FenceLost("cannot identify admitted writers")
-            replace(GRANT, CLOSED, 0o644)
-            original_db = DB.lstat()
+            replace(self.grant, CLOSED, 0o644)
+            original_db = self.db.lstat()
             if (not stat.S_ISREG(original_db.st_mode) or original_db.st_uid != 0
                     or original_db.st_nlink != 1):
                 raise FenceLost("cannot identify the original SQLite file")
-            publish(self.intent, {"context": context, "admitted": admitted, "grant": read(GRANT, 0o644)[0],
-                                  "database_id": [original_db.st_dev, original_db.st_ino]})
+            self.publish(self.intent, {"context": context, "admitted": admitted, "grant": read(self.grant, 0o644)[0],
+                                       "database_id": [original_db.st_dev, original_db.st_ino]})
             # The fixture controller waits for those exact invocations to exit.
 
     def verify_intent(self, *, full=False):
-        intent = authenticated(self.intent)
+        intent = self.authenticated(self.intent)
         context = dict(intent["context"])
         if not full:
             del context["dependencies"]
-        if (self.context(full=full) != context or read(GRANT, 0o644) != (intent["grant"], CLOSED)):
+        if (self.context(full=full) != context or read(self.grant, 0o644) != (intent["grant"], CLOSED)):
             raise FenceLost("original admission context changed")
         return intent
 
     def stopped(self):
         state = {}
-        for unit in (WEB, PAYMENT, TIMER):
+        for unit in self.writer_units:
             props = systemd_show(unit)
             state[unit] = {k: props.get(k, "") for k in LIFECYCLE}
             if props.get("ActiveState") != "inactive" or props.get("MainPID", "0") != "0":
@@ -339,7 +351,7 @@ class StandaloneSupervisor(WriterSupervisor):
             if group.name != unit or (group.exists() and
                     "populated 0" not in (group / "cgroup.events").read_text().splitlines()):
                 raise FenceLost("writer cgroup remains or coverage is incomplete")
-        facts = DB.lstat()
+        facts = self.db.lstat()
         if (facts.st_nlink != 1 or not stat.S_ISREG(facts.st_mode)
                 or [facts.st_dev, facts.st_ino] != intent["database_id"]):
             raise FenceLost("untrusted SQLite inode")
@@ -349,7 +361,10 @@ class StandaloneSupervisor(WriterSupervisor):
             own = os.readlink(f"/proc/self/ns/{name}")
             if os.readlink(f"/proc/1/ns/{name}") != own:
                 raise FenceLost("supervisor namespace differs from guest PID 1")
-        writer_holders({(os.major(facts.st_dev), os.minor(facts.st_dev), facts.st_ino)})
+        files = [facts]
+        if self.split_paths:
+            files.extend(p.lstat() for p in self.split_paths.media.rglob("*") if not p.is_dir())
+        writer_holders({(os.major(f.st_dev), os.minor(f.st_dev), f.st_ino) for f in files})
 
     def seal(self):
         with self.hold():
@@ -360,7 +375,7 @@ class StandaloneSupervisor(WriterSupervisor):
             for unit, original in intent["admitted"].items():
                 history = command("/usr/bin/journalctl", "--no-pager", "-o", "json",
                                   "_SYSTEMD_INVOCATION_ID=" + original["InvocationID"])
-                expected = "Shutting down: Master" if unit == WEB else "synthetic job completed"
+                expected = "Shutting down: Master" if unit == self.web else "synthetic job completed"
                 completed = any(expected in entry.get("MESSAGE", "") and entry.get("_SYSTEMD_UNIT") == unit
                                 and entry.get("_UID") == str(WRITER)
                                 for entry in map(json.loads, history.splitlines()))
@@ -368,75 +383,92 @@ class StandaloneSupervisor(WriterSupervisor):
                         or not completed):
                     raise FenceLost(f"original writer completion unverified: {unit}")
             self.verify_descriptors(intent)
-            if any(os.path.lexists(str(DB) + suffix) for suffix in ("-wal", "-shm", "-journal")):
+            if any(os.path.lexists(str(self.db) + suffix) for suffix in ("-wal", "-shm", "-journal")):
                 raise FenceLost("SQLite sidecar still present")
-            os.chown(APP, 0, PROBE)
-            APP.chmod(0o750)
-            os.chown(DB, 0, PROBE)
-            DB.chmod(0o440)
+            os.chown(self.db.parent, 0, PROBE)
+            self.db.parent.chmod(0o750)
+            os.chown(self.db, 0, PROBE)
+            self.db.chmod(0o440)
             self.verify_descriptors(intent)
-            publish(self.drain, {"intent": read(self.intent, 0o600)[0], "units": stopped,
-                                 "database": self.adapter.runtime_fact()})
+            self.publish(self.drain, {"intent": read(self.intent, 0o600)[0], "units": stopped,
+                                      "database": self.adapter.runtime_fact()})
 
-    def verify_closed(self):
+    def verify_original_drain(self):
         intent = self.verify_intent()
-        proof = authenticated(self.drain)
+        proof = self.authenticated(self.drain)
         if (read(self.intent, 0o600)[0] != proof["intent"] or self.stopped() != proof["units"]
                 or self.adapter.runtime_fact() != proof["database"]):
             raise FenceLost("original sealed writer drain changed")
         self.verify_descriptors(intent)
 
+    def verify_closed(self):
+        self.verify_original_drain()
+        if self.split_paths:
+            self.verify_prepared()
+
     def prepare(self, action):
         with self.hold():
             self.verify_intent(full=True)
-            self.verify_closed()
+            self.verify_original_drain()
             if os.path.lexists(self.tx.journal):
                 raise FenceLost("unfinished fenced journal")
             if os.path.lexists(self.lease_file):
-                previous = authenticated(STATE / "completed.json")
+                previous = self.authenticated(self.state / "completed.json")
                 if previous != self.completion():
                     raise FenceLost("cannot replace an uncompleted lease")
-                (STATE / "completed.json").unlink()
-                sync_dir(STATE)
+                (self.state / "completed.json").unlink()
+                sync_dir(self.state)
             original = "base" if action == "forward" else "target"
             if self.tx.read_identity()[2] != original:
                 raise FenceLost("unexpected starting identity")
-            prepared = STATE / "prepared.json"
+            prepared = self.state / "prepared.json"
             if prepared.exists():
                 prepared.unlink()
-                sync_dir(STATE)
-            replace(self.lease_file, json_bytes({
+                sync_dir(self.state)
+            document = {
                 "boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-                "host": os.uname().nodename, "app": str(APP), "database": self.adapter.runtime_fact(),
+                "host": os.uname().nodename, "app": str(self.app), "database": self.adapter.runtime_fact(),
                 "sealed": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
                 "key": secrets.token_hex(32), "action": action, "plan_sha256": self.tx.plan_sha,
-            }), 0o600)
-            publish(prepared, self.prepared_lease())
+            }
+            if self.split_paths:
+                document["split_binding"] = digest(json_bytes(self.split_paths.context()))
+            replace(self.lease_file, json_bytes(document), 0o600)
+            self.publish(prepared, self.prepared_lease())
 
     def prepared_lease(self):
         return [read(self.lease_file, 0o600)[0], read(self.drain, 0o600)[0]]
 
     def verify_prepared(self):
-        if authenticated(STATE / "prepared.json") != self.prepared_lease():
+        if self.authenticated(self.state / "prepared.json") != self.prepared_lease():
             raise FenceLost("original prepared lease or drain was replaced")
 
     def private_identity(self, *, active=True, wait=False):
-        _, props = self.unit_config(PRIVATE)
-        argv = f"{APP}/.venv/bin/gunicorn --no-control-socket --workers 1 --bind 127.0.0.1:18118 config.wsgi:application"
+        _, props = self.unit_config(self.private_unit)
+        launch = f"{self.app}/.venv/bin/gunicorn"
+        env_file = self.app / ".env"
+        env = ""
+        if self.split_paths:
+            launch = f"{self.split_paths.python} -B -m gunicorn"
+            env_file = self.split_paths.dotenv
+            env = f"PYTHONPATH={self.split_paths.config} DJANGO_SETTINGS_MODULE=fixture_split_settings"
+            self.split_paths.context()
+        argv = f"{launch} --no-control-socket --workers 1 --bind 127.0.0.1:18118 config.wsgi:application"
         if (props["User"] != str(PROBE) or props["Group"] != str(PROBE) or props["SupplementaryGroups"]
                 or props["NoNewPrivileges"] != "yes" or props["CapabilityBoundingSet"]
-                or props["Delegate"] != "no" or props["WorkingDirectory"] != str(APP)
+                or props["Delegate"] != "no" or props["WorkingDirectory"] != str(self.app)
                 or f"argv[]={argv} ;" not in props["ExecStart"]
-                or props["EnvironmentFiles"] != f"{APP}/.env (ignore_errors=no)"
+                or props["EnvironmentFiles"] != f"{env_file} (ignore_errors=no)"
+                or props["Environment"] != env
                 or any(props[k] for k in ("ExecCondition", "ExecStartPre", "ExecStartPost", "ExecStop",
-                                          "ExecStopPost", "Environment"))):
+                                          "ExecStopPost"))):
             raise FenceLost("unsafe private service")
-        status = systemd_show(PRIVATE)
+        status = systemd_show(self.private_unit)
         if status["ActiveState"] != "active" and not active:
             return None
         pid, invocation = status["MainPID"], status["InvocationID"]
         cgroup = Path("/sys/fs/cgroup") / status["ControlGroup"].lstrip("/")
-        if (status["ActiveState"] != "active" or cgroup.name != PRIVATE or not pid.isdecimal()
+        if (status["ActiveState"] != "active" or cgroup.name != self.private_unit or not pid.isdecimal()
                 or not re.fullmatch("[a-f0-9]{32}", invocation)):
             raise FenceLost("private unit not active")
         deadline = time.monotonic() + 5
@@ -444,7 +476,7 @@ class StandaloneSupervisor(WriterSupervisor):
             pids = (cgroup / "cgroup.procs").read_text().split()
             if pid not in pids:
                 raise FenceLost("private master not in expected cgroup")
-            listener = socket_owners(pids, pid)
+            listener = socket_owners(pids, pid, self.app)
             if listener:
                 return invocation, pid, listener
             if not wait or time.monotonic() >= deadline:
@@ -456,18 +488,20 @@ class StandaloneSupervisor(WriterSupervisor):
             self.verify_intent(full=True)
             self.verify_closed()
             self.verify_prepared()
-            if os.path.lexists(STATE / "completed.json"):
+            if os.path.lexists(self.state / "completed.json"):
                 raise FenceLost("this lease already completed")
         self.tx.run(action)
         with self.hold():
             self.verify_closed()
             self.verify_prepared()
-            publish(STATE / "completed.json", self.completion())
+            self.publish(self.state / "completed.json", self.completion())
 
     def completion(self):
         return [read(self.lease_file, 0o600)[0], self.tx.identity_state(), self.tx.read_identity()[2]]
 
     def reopen(self):
+        if self.split_paths:
+            raise FenceLost("split release qualification does not authorize a writer reopen")
         with self.hold():
             self.verify_intent(full=True)
             self.verify_closed()
@@ -485,6 +519,24 @@ class StandaloneSupervisor(WriterSupervisor):
             os.chown(APP, 0, WRITER)
             APP.chmod(0o2770)
             replace(GRANT, OPEN, 0o644)
+
+
+class SplitGuestSupervisor(StandaloneSupervisor):
+    """Fixed name and paths for the isolated split-binding guest only."""
+
+    split_paths = SPLIT_GUEST_PATHS
+    root, app, db = split_paths.root, split_paths.app, split_paths.db
+    state, grant, lock = root / "release-lease", root / "control/grant", root / "admission.lock"
+    probe_parent = split_paths.stage
+    private_unit = split_paths.unit
+    web, payment, timer = tuple(unit.replace("standalone", "split-binding") for unit in (WEB, PAYMENT, TIMER))
+    writer_units = (web, payment, timer)
+    units = (*writer_units, private_unit)
+    lease_file, intent, drain = (state / "fenced-release.json", state / "closed-intent.json",
+                                state / "original-drain.json")
+
+    def uses_fixed_split_paths(self):
+        return True
 
 
 def main():

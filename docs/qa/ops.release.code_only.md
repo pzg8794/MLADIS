@@ -2221,3 +2221,81 @@ application sequencing, privileged/external authority, actual ingress
 and callback reconciliation remain separate gates. No serving-host
 access, release tags, live installation, deployment, real payments,
 provider activity, learning or Stripe work.
+
+## Protected Split-Path Binding
+
+**RELEASE HOLD / STRIPE HOLD.** [Viber LOCAL TOOLING GO
+7667403347](https://github.com/pzg8794/Viber/issues/3#issuecomment-7667403347).
+Base `b1bdb9d9dd44321b1e35b1a8e4ddbe987388d768`. Scope is the
+four-file binding/test/QA change only: no installation or new entrypoint,
+ordinary dispatch, application, release profile or transaction changes.
+
+### Contract And Trust Boundary
+
+- The only split topology is a frozen descriptor selected by the trusted
+  split guest supervisor, not CLI, environment, plan, or arbitrary
+  paths. App, SQLite, media, dotenv, exact fixture settings composition,
+  interpreter/dependencies, backup directory/receipt, private unit/UID
+  and staging are separately pinned. No symlink compatibility aliases.
+  The app stays on its protected path; its journal and scratch stay on the
+  same filesystem. The split mode checks the actual SQLite parent and
+  media freeze, not legacy APP-as-DB-parent permissions.
+- Original authenticated intent captures descriptor, mount, device/inode,
+  configuration, dependencies and effective unit observations. The
+  authenticated drain and retained lease carry the frozen SQLite identity
+  and byte hash, sidecar absence, media directory/file identities and
+  manifest. The existing transaction journal authenticates that exact
+  lease with the existing MAC and schema. Fresh execution must validate
+  the original prepared record. Observations reject permission, ACL,
+  symlink, hard-link and known alternate-dataset changes in the guest
+  topology. No claim about arbitrary privileged users or an unobserved
+  host mount namespace.
+- Split receipts keep the legacy age, integrity, checksum, length, paths,
+  ownership and sealed-window checks. They additionally require the exact
+  split runtime paths and commit in the archive manifest, and require the
+  copied SQLite bytes and full media inventory to match the seal. The
+  fixture takes a byte-preserving copy only while all writers are
+  excluded and no sidecars remain; this is not a new backup producer.
+  Receipt/archive identity is retained and rechecked across transaction
+  checkpoints and authenticated on recovery. No restoring of data by
+  this adapter. Legacy receipt defaults are unchanged.
+- The unprivileged compatibility check loads the protected synthetic
+  settings module and dotenv, checks exact interpreter, SQLite/media/
+  static settings and module origins, and runs the real Django/schema
+  checks using staged application files and the sealed read-only DB.
+  The real private systemd service supplies loopback health, homepage,
+  and served JS/CSS checks. Normal writer units are unchanged by the
+  adapter, and the split rehearsal supervisor cannot reopen them.
+
+### Verification Boundary
+
+Only the previously reviewed `agent-prompt-3853304` pair is used for
+forward/rollback: baseline `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`
+and reviewed `38533041309454dc71e744d3682032f4727e8140` with the
+test-only identity. A baseline-only installation is not a release. Use
+the actual transaction, private service and retained lease; compare
+frozen SQLite/media and original writer observations before/after.
+Fault injections exercise bad served JS, missing/altered evidence and
+observations, phase-specific negative cases and a parent-driven real
+SIGKILL after durable identity advancement. Preserve any earlier
+fixture failures and report total tests and skips separately.
+
+The exact runtime and test bytes passed the split end-to-end guest test
+(1/1, 181.396 seconds). Forward, explicit rollback, failed served-asset
+readiness and fresh-process recovery after actual controller SIGKILL
+all used the bound database and media and the original supervisor proof.
+The test also verified that lost proof after private activation stops
+commit, that altered journals or a missing lease block recovery, and
+that data, writer observations and closed admission survive recovery.
+The exact ordinary macOS release and integration retest passed 25/25.
+An earlier unit-name collision and a separate pre-test Linux guest
+kernel fault are retained in protected QA, not counted as passes.
+
+**Remaining prerequisite:** separately review a persistent, owner-approved
+VM supervisor installation and boot/admission binding that can prove
+complete writer coverage before enabling this adapter. This change does
+not qualify compound installation moves/recovery, live boot behavior,
+external/privileged writer control, ingress/callback reconciliation or
+native macOS. Canonical local remains first for a future authorized
+application deployment. No serving-host activity, installation,
+deployment, tags, provider, payment, learning or Stripe.

@@ -284,17 +284,18 @@ class SQLitePreservationDiagnostics(unittest.TestCase):
             self.snapshot()
 
 
-def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
-    parent = app / "runtime_backups"
+def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None, binding=None, db_source=None, media_source=None):
+    parent = binding.backups if binding else app / "runtime_backups"
+    db, media = (binding.db, binding.media) if binding else (app / "db.sqlite3", app / "media")
     parent.mkdir(exist_ok=True)
     archive = parent / "mladis-runtime-fixture.tar.gz"
     with tarfile.open(archive, "w:gz") as output:
-        output.add(app / "db.sqlite3", arcname="fixture/db.sqlite3")
-        output.add(app / "media", arcname="fixture/media")
+        output.add(db_source or db, arcname="fixture/db.sqlite3")
+        output.add(media_source or media, arcname="fixture/media")
         now = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         content = (
-            f"created_at_utc={now}\napp_dir={app}\ndb_path={app}/db.sqlite3\n"
-            f"media_dir={app}/media\ngit_commit={manifest_sha or sha}\n"
+            f"created_at_utc={now}\napp_dir={app}\ndb_path={db}\n"
+            f"media_dir={media}\ngit_commit={manifest_sha or sha}\n"
         ).encode()
         member = tarfile.TarInfo("fixture/manifest.txt")
         member.size = len(content)
@@ -1699,7 +1700,7 @@ if __name__ == '__main__':
         self.fence.grant.chmod(0o644)
         (self.root / "job.py").write_text(self.JOB)
         shutil.copyfile("/fixture/admission.py", self.root / "admission.py")
-        self.tag = "mladis-fixture-" + self.root.name.rsplit("-", 1)[-1].lower()
+        self.tag = self.fixture_service_prefix()
         self.web, self.pay, self.timer, self.private = (
             self.tag + "-" + unit for unit in ("web.service", "payment.service", "payment.timer", "private.service")
         )
@@ -1758,6 +1759,9 @@ ExecStart={gunicorn} --no-control-socket --workers 1 --bind 127.0.0.1:18118 conf
 
     def configure_supervisor_root(self):
         pass
+
+    def fixture_service_prefix(self):
+        return "mladis-fixture-" + self.root.name.rsplit("-", 1)[-1].lower()
 
     @staticmethod
     def command(*args, **kwargs):
@@ -3084,6 +3088,316 @@ ExecStart={sys.executable} -IB {self.conf}/synthetic.py {mode} {db} {media}
         self.assertEqual(current, self.manifest(db, media))
         print(f"post-write inverse preserved edit/delete/new SQL and media; no archive restore: {round((monotonic()-start)*1000)}ms", flush=True)
         self.publish("reboot-record", manifest=current)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_SPLIT_DISK_FIXTURE") == "1",
+    "requires the networkless split-binding guest",
+)
+class SplitBindingReleaseRehearsal(unittest.TestCase):
+    def test_exact_split_release_and_retained_recovery(self):
+        import code_only_writer_supervisor as supervisor
+        from code_only_runtime import SPLIT_GUEST_PATHS as paths
+        from unittest.mock import patch
+
+        class Guest(SystemdServiceBinding):
+            JOB = SystemdServiceBinding.JOB.replace(
+                "root / 'airbnb_agent/db.sqlite3'", "root / 'var/sqlite/db.sqlite3'",
+            ).replace("    execute('payment')", "    execute('payment')\n    print('synthetic job completed', flush=True)")
+
+            def fixture_service_prefix(self):
+                return paths.unit.removesuffix("-private.service")
+
+            def configure_supervisor_root(self):
+                original = self.fence.root
+                shutil.copytree(original, paths.root, symlinks=True)
+                self.addCleanup(shutil.rmtree, paths.root)
+                self.fence.root = paths.root
+                self.fence.slot = paths.root / "slot"
+                self.fence.grant = paths.root / "control/grant"
+                os.chown(self.fence.grant.parent, 0, 0)
+
+            def setup_services(self):
+                super().setup_services()
+                paths.app.parent.mkdir(mode=0o755)
+                self.app.rename(paths.app)
+                self.app = paths.app
+                paths.db.parent.mkdir(parents=True, mode=0o755)
+                (paths.app / "db.sqlite3").rename(paths.db)
+                (paths.app / "media").rename(paths.media)
+                self.db = paths.db
+                self.fence.dbdir, self.fence.db = paths.db.parent, paths.db
+                self.fence.writable_storage()
+                os.chown(paths.app, 0, 0)
+                paths.app.chmod(0o755)
+                paths.config.mkdir(mode=0o755)
+                paths.stage.mkdir(mode=0o755)
+                paths.backups.mkdir(mode=0o700)
+                env = (paths.app / ".env").read_text().splitlines()
+                replace(paths.dotenv, ("\n".join(line for line in env
+                                                  if not line.startswith("DJANGO_SETTINGS_MODULE=")) + "\n").encode(), 0o644)
+                (paths.app / ".env").unlink()
+                shutil.rmtree(paths.app / ".venv")
+                replace(paths.settings, paths.settings_source(), 0o644)
+                replace(paths.media / "sentinel.txt", b"frozen synthetic media\n", 0o440)
+                for path in (paths.media, paths.media / "sentinel.txt"):
+                    os.chown(path, 0, paths.uid)
+                paths.media.chmod(0o750)
+                for unit in self.unit_files:
+                    raw = unit.read_text().replace(str(paths.root / "airbnb_agent/.venv/bin/gunicorn"),
+                                                   f"{paths.python} -B -m gunicorn")
+                    raw = raw.replace(str(paths.root / "airbnb_agent/.env"), str(paths.dotenv))
+                    raw = raw.replace(str(paths.root / "airbnb_agent"), str(paths.app))
+                    if unit.name == paths.unit:
+                        raw = raw.replace("[Service]\n", f"[Service]\nEnvironment=PYTHONPATH={paths.config} "
+                                          "DJANGO_SETTINGS_MODULE=fixture_split_settings\n")
+                    replace(unit, raw.encode(), 0o644)
+                self.systemctl("daemon-reload")
+
+        # The harness opts in explicitly. No public command or env variable selects this adapter.
+        self.assertNotEqual(Path("/rehearsal").stat().st_dev, Path("/").stat().st_dev)
+        case = Guest("test_graceful_services_and_fenced_release")
+        self.addCleanup(case.doCleanups)
+        case.setup_services()
+        cls = supervisor.SplitGuestSupervisor
+        self.assertEqual((case.web, case.pay, case.timer, case.private), cls.units)
+        cls.state.mkdir(mode=0o700)
+        replace(cls.state / "authority.key", os.urandom(32), 0o600)
+        replace(cls.state / "plan.json", json_bytes(case.plan), 0o600)
+        (paths.root / "admission.lock").chmod(0o644)
+        self.addCleanup((paths.root / "finish-payment").touch)
+        self.addCleanup((paths.root / "finish-web").touch)
+
+        def exec_test(body):
+            preamble = (
+                "import sys; sys.path.insert(0, '/fixture/airbnb_agent/scripts'); "
+                "import code_only_writer_supervisor as s; "
+                "import code_only_transaction as t; "
+                "from code_only_runtime import FencedSystemd; "
+                "from unittest.mock import patch; instance = s.SplitGuestSupervisor()\n"
+            )
+            return subprocess.Popen([str(paths.python), "-IB", "-c", preamble + body],
+                                    env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def run(body, failure=None):
+            with exec_test(body) as process:
+                out, err = process.communicate(timeout=50)
+            if failure is None:
+                self.assertEqual(process.returncode, 0, out + err)
+            else:
+                self.assertNotEqual(process.returncode, 0, out + err)
+                self.assertIn(failure, err)
+            return out
+
+        def backup(side, **kwargs):
+            return backup_fixture(paths.app, case.revisions[side], case.plan[side + "_tag"], binding=paths, **kwargs)
+
+        case.systemctl("start", case.web)
+        case.eventually(lambda: case.web_reply(200))
+        visitor = case.fence.watch(subprocess.Popen(
+            [sys.executable, "-IB", "-c", "from urllib.request import urlopen; "
+             "print(urlopen('http://127.0.0.1:18117/fixture-hold',timeout=25).read().decode())"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ))
+        case.eventually((paths.root / "results/web.ready").is_file)
+        case.systemctl("start", case.timer)
+        case.eventually((paths.root / "results/payment.ready").is_file)
+        run("instance.close()")
+        self.assertEqual(case.request(18117, "/fixture-hold")[0], 503)
+        case.systemctl("stop", "--no-block", case.web)
+        (paths.root / "finish-web").touch()
+        self.assertIn("fixture committed", visitor.communicate(timeout=20)[0])
+        case.eventually(lambda: case.unit(case.web)["ActiveState"] == "inactive")
+        (paths.root / "finish-payment").touch()
+        case.eventually(lambda: case.unit(case.pay)["ActiveState"] == "inactive")
+        case.systemctl("stop", case.timer)
+        run("instance.seal()")
+        case.systemctl("start", case.private)
+        case.eventually(GuestWriterSupervisor.listeners)
+        case.fence.exercise_denial(paths.uid, paths.db)
+        initial = paths.frozen()
+        drained = file_state(cls.drain)
+        writers = [case.unit(unit) for unit in cls.writer_units]
+        instance = cls()
+        tx = instance.tx
+        tx.verify("base")
+        self.assertEqual(case.outcomes(), [("payment",), ("web",)])
+        # Operate against the actual inode and permissions, before authorizing
+        # any release lease. A replacement is never accepted as the same proof.
+        alias = paths.root / "foreign-binding"
+        alias.symlink_to(paths.db)
+        try:
+            with self.assertRaisesRegex(FenceLost, "split path alias"):
+                paths.file_fact(alias, 0o440)
+        finally:
+            alias.unlink()
+        duplicate = paths.app / "db.sqlite3"
+        sample = paths.root / "unrelated-protected-file"
+        replace(sample, b"synthetic hard-link test only", 0o440)
+        try:
+            os.link(sample, duplicate)
+            with self.assertRaisesRegex(FenceLost, "alternate app-relative"):
+                paths.frozen()
+            with self.assertRaisesRegex(FenceLost, "hard link"):
+                paths.file_fact(sample, 0o440)
+        finally:
+            duplicate.unlink(missing_ok=True)
+            sample.unlink()
+        paths.config.chmod(0o775)
+        try:
+            with self.assertRaisesRegex(FenceLost, "writable ancestry"):
+                paths.context()
+        finally:
+            paths.config.chmod(0o755)
+        print("\nSplit fixture admitted writers drained; real private service started with frozen data", flush=True)
+
+        run("instance.prepare('forward')")
+        backup("base")
+        run("""
+with patch.object(instance.adapter, 'backup_receipt', str(instance.split_paths.root / 'wrong.json')):
+    instance.execute('forward')
+""", "split backup receipt or sealed dataset not bound")
+        run("""
+with patch.object(instance.adapter, 'python', instance.split_paths.root / 'foreign-python'):
+    from code_only_runtime import FencedSystemd
+    with instance.adapter.hold_fence(instance.tx, 'forward'):
+        FencedSystemd.preflight(instance.adapter, instance.tx, 'target')
+""", "interpreter")
+        run("instance.execute('forward')")
+        tx.verify("target")
+        self.assertEqual(tx.read_identity()[2], "target")
+        run("instance.prepare('rollback')")
+        backup("target")
+        run("instance.execute('rollback')")
+        tx.verify("base")
+        self.assertEqual(tx.read_identity()[2], "base")
+        self.assertEqual(paths.frozen(), initial)
+        print("\nExact agent-prompt forward and rollback passed with split private Django and receipts", flush=True)
+
+        run("instance.prepare('forward')")
+        run("""
+with patch.object(instance.adapter, 'compatibility_inputs', return_value=(
+    instance.split_paths.dotenv, instance.split_paths.db,
+    {'DJANGO_SETTINGS_MODULE':'config.settings'}, (str(instance.split_paths.dotenv),
+    str(instance.split_paths.media), str(instance.split_paths.python), str(instance.split_paths.settings)))):
+    instance.execute('forward')
+""", "Django compatibility preflight failed")
+        backup("base", stamp="20000101T000000Z")
+        run("instance.execute('forward')", "preceding hour")
+        backup("base", manifest_sha="unknown")
+        run("instance.execute('forward')", "backup payload does not match")
+        alien = paths.root / "other-db.sqlite3"
+        shutil.copyfile(paths.db, alien)
+        with closing(sqlite3.connect(alien)) as conn, conn:
+            conn.execute("CREATE TABLE foreign_fixture (id INT)")
+        backup("base", db_source=alien)
+        run("instance.execute('forward')", "differs from the sealed database or media")
+        alien.unlink()
+        empty = paths.root / "empty-media"
+        empty.mkdir()
+        backup("base", media_source=empty)
+        run("instance.execute('forward')", "differs from the sealed database or media")
+        empty.rmdir()
+        backup("base")
+        self.assertFalse(tx.journal.exists())
+        print("\nSplit backup stale, wrong release, other dataset and missing media refused", flush=True)
+
+        wrong_unit = run("""
+original = s.systemd_show
+def altered(unit):
+    info = original(unit)
+    if unit == instance.private_unit:
+        info['User'] = '0'
+    return info
+with patch.object(s, 'systemd_show', altered):
+    instance.execute('forward')
+""", "original admission context changed")
+        self.assertEqual(wrong_unit, "")
+        with patch.object(cls, "split_paths", object()):
+            with self.assertRaises((FenceLost, AttributeError)):
+                cls()
+        run("""
+with patch.object(instance, 'lease_file', instance.state / 'missing-binding-lease.json'):
+    instance.execute('forward')
+""", "missing-binding-lease")
+        self.assertTrue(cls.lease_file.is_file())
+        run("""
+before = instance.adapter.activate
+def lost_after_activation():
+    before()
+    raise t.FenceLost('injected split binding observation loss after activation')
+with patch.object(instance.adapter, 'activate', lost_after_activation):
+    instance.execute('forward')
+""", "observation loss after activation")
+        self.assertTrue(tx.journal.is_file())
+        tx.verify("target")
+        self.assertEqual(tx.read_identity()[2], "base")
+        self.assertTrue(case.fence.grant_is(case.fence.CLOSED))
+        run("instance.execute('recover')")
+        tx.verify("base")
+        self.assertFalse(tx.journal.exists())
+        run("instance.prepare('forward')")
+        backup("base")
+
+        run("""
+original = FencedSystemd.health
+def bad_after_activate(self):
+    if t.file_state(self.app / 'bookings/services.py') == instance.plan['target']['bookings/services.py']:
+        self.bundle['js'] = '0' * 64
+    return original(self)
+with patch.object(FencedSystemd, 'health', bad_after_activate):
+    instance.execute('forward')
+""", "served js bundle differs")
+        tx.verify("base")
+        self.assertFalse(tx.journal.exists())
+        self.assertEqual(paths.frozen(), initial)
+        print("\nPrivate served-asset failure restored the exact baseline under the retained split lease", flush=True)
+
+        interruption = """
+import signal
+original = t.replace
+def pause(path, *args, **kwargs):
+    original(path, *args, **kwargs)
+    if path == instance.app / t.Transaction.IDENTITY:
+        print('durable identity', flush=True)
+        signal.pause()
+with patch.object(t, 'replace', pause):
+    instance.execute('forward')
+"""
+        with exec_test(interruption) as controller_proc:
+            try:
+                self.assertTrue(select([controller_proc.stdout], [], [], 45)[0])
+                self.assertEqual(controller_proc.stdout.readline().strip(), "durable identity")
+            finally:
+                controller_proc.kill()
+                controller_proc.wait(timeout=10)
+        self.assertEqual(controller_proc.returncode, -signal.SIGKILL)
+        self.assertTrue(tx.journal.exists())
+        self.assertEqual(tx.read_identity()[2], "target")
+        run("instance.prepare('rollback')", "unfinished fenced journal")
+        journal = tx.journal.read_bytes()
+        record = json.loads(journal)
+        record["plan_sha256"] = "0" * 64
+        tx.journal.write_bytes(json_bytes(record))
+        run("instance.execute('recover')", "unexpected fenced journal record")
+        tx.journal.write_bytes(journal)
+        # With the original evidence temporarily unavailable the controller may
+        # not mutate or reopen. Restore the original file, not a new lease.
+        run("""
+with patch.object(instance, 'lease_file', instance.state / 'missing-lease.json'):
+    instance.execute('recover')
+""", "missing-lease")
+        self.assertTrue(tx.journal.exists())
+        run("instance.execute('recover')")
+        tx.verify("base")
+        self.assertEqual(tx.read_identity()[2], "base")
+        self.assertFalse(tx.journal.exists())
+        self.assertEqual(file_state(cls.drain), drained)
+        self.assertEqual(paths.frozen(), initial)
+        self.assertEqual([case.unit(unit) for unit in cls.writer_units], writers)
+        self.assertTrue(case.fence.grant_is(case.fence.CLOSED))
+        print("\nActual controller SIGKILL after identity write; fresh exec recovered original split evidence", flush=True)
 
 
 class MockService:
