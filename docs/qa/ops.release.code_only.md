@@ -2299,3 +2299,69 @@ external/privileged writer control, ingress/callback reconciliation or
 native macOS. Canonical local remains first for a future authorized
 application deployment. No serving-host activity, installation,
 deployment, tags, provider, payment, learning or Stripe.
+
+## Persistent Writer Admission Across Reboot
+
+**Isolated qualification only. RELEASE HOLD / STRIPE HOLD.**
+[Viber LOCAL GO 7668010464](https://github.com/pzg8794/Viber/issues/3#issuecomment-7668010464);
+exact base `c8521d4f2c60c5b5b086b19252ab9938555a4d32`. Test and QA
+changes only. The original application pair, runtime, supervisor,
+transaction engine, profiles and ordinary dispatch are unchanged.
+
+### What Was Exercised
+
+- A networkless Debian 13 ARM64 guest booted twice with the same ext4
+  disk and different kernel boot IDs. Protected unit definitions and
+  actual web/timer enablement persisted on the disk. The guest init
+  exposes those definitions to systemd before PID 1 starts; only the
+  boot gate creates a volatile boot marker, never authorization.
+  Both writer services require that gate and have a per-start
+  `ExecCondition`; the scheduled service uses the same check as a
+  manual start. The synthetic payment job has no network dependency.
+- Missing, tampered and expired startup evidence skipped real service
+  starts without starting writer processes. A protected first-boot
+  fixture grant let one web request and one synthetic payment job
+  finish. The original supervisor captured their invocations and
+  sealed their drain. A real controller SIGKILL left the authenticated
+  pending journal after the exact target identity write. A fresh
+  process verified the journal on that original boot. Late start and
+  restart remained denied, including when the fixture supplied an
+  old positive legacy grant to model a stale input.
+- On reboot, systemd queued the enabled web unit and the timer
+  attempted the synthetic payment unit before the test initiated
+  manual starts. Both rejected the old startup evidence; manual
+  starts and restarts did too. Brief writer-group reassignment of an
+  outer directory did not thaw the SQLite/media leaves. No writer
+  PID, writable DB/media descriptor, writable sidecar, new file,
+  or public writer listener was observed. Actual private Django
+  health, homepage and served assets passed under the read-only
+  binding with OS write denials verified for operator, writer and
+  probe identities.
+- The original journal, authenticated intent/drain/prepared record,
+  retained lease, configuration and release identity retained their
+  exact file evidence. The authoritative SQLite and media retained
+  their content hashes, protected inode/owner/mode facts and no
+  sidecars. The existing supervisor refused recovery and prepare
+  with `original admission context changed`, refused to manufacture a
+  replacement admission epoch, and refused split reopen. The private
+  readiness pass does not authorize acceptance of the incomplete
+  release. The pending journal and old lease remain evidence, not
+  valid current authorization.
+
+### Result And Boundary
+
+Two-boot acceptance: first boot 1/1 (39.373s), reboot 1/1 (14.759s);
+no skips. Existing split binding regression: 1/1 (169.208s), in a
+separate Linux disk with the same shared fixture helpers; no skips.
+Ordinary release/integration tests: 25/25 on macOS, no skips (17.285s).
+Early guest kernel, journal-socket mode, and offline
+wait-online harness failures are preserved in the protected evidence,
+not counted as passes. These timings are not a live downtime estimate.
+
+**Next prerequisite:** independently review a distinct post-reboot
+maintenance recovery procedure that reconciles the pending journal
+against preserved data before any new, explicitly authorized writer
+admission. Do not replay or recreate the old lease. This test does not
+qualify the actual VM boot installation, native macOS, privileged or
+external writer coverage, or ingress and payment callback handling.
+Preserve canonical-local-first order for any future authorized release.

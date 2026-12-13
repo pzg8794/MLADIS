@@ -3090,12 +3090,8 @@ ExecStart={sys.executable} -IB {self.conf}/synthetic.py {mode} {db} {media}
         self.publish("reboot-record", manifest=current)
 
 
-@unittest.skipUnless(
-    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_SPLIT_DISK_FIXTURE") == "1",
-    "requires the networkless split-binding guest",
-)
-class SplitBindingReleaseRehearsal(unittest.TestCase):
-    def test_exact_split_release_and_retained_recovery(self):
+class SplitBindingFixture:
+    def setup_split_guest(self, *, retain=False):
         import code_only_writer_supervisor as supervisor
         from code_only_runtime import SPLIT_GUEST_PATHS as paths
         from unittest.mock import patch
@@ -3111,7 +3107,8 @@ class SplitBindingReleaseRehearsal(unittest.TestCase):
             def configure_supervisor_root(self):
                 original = self.fence.root
                 shutil.copytree(original, paths.root, symlinks=True)
-                self.addCleanup(shutil.rmtree, paths.root)
+                if not retain:
+                    self.addCleanup(shutil.rmtree, paths.root)
                 self.fence.root = paths.root
                 self.fence.slot = paths.root / "slot"
                 self.fence.grant = paths.root / "control/grant"
@@ -3165,34 +3162,43 @@ class SplitBindingReleaseRehearsal(unittest.TestCase):
         replace(cls.state / "authority.key", os.urandom(32), 0o600)
         replace(cls.state / "plan.json", json_bytes(case.plan), 0o600)
         (paths.root / "admission.lock").chmod(0o644)
-        self.addCleanup((paths.root / "finish-payment").touch)
-        self.addCleanup((paths.root / "finish-web").touch)
+        if not retain:
+            self.addCleanup((paths.root / "finish-payment").touch)
+            self.addCleanup((paths.root / "finish-web").touch)
+        return case
 
-        def exec_test(body):
-            preamble = (
-                "import sys; sys.path.insert(0, '/fixture/airbnb_agent/scripts'); "
-                "import code_only_writer_supervisor as s; "
-                "import code_only_transaction as t; "
-                "from code_only_runtime import FencedSystemd; "
-                "from unittest.mock import patch; instance = s.SplitGuestSupervisor()\n"
-            )
-            return subprocess.Popen([str(paths.python), "-IB", "-c", preamble + body],
-                                    env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    @staticmethod
+    def exec_split(body):
+        from code_only_runtime import SPLIT_GUEST_PATHS
 
-        def run(body, failure=None):
-            with exec_test(body) as process:
+        preamble = (
+            "import sys; sys.path.insert(0, '/fixture/airbnb_agent/scripts'); "
+            "import code_only_writer_supervisor as s; "
+            "import code_only_transaction as t; "
+            "from code_only_runtime import FencedSystemd; "
+            "from unittest.mock import patch; instance = s.SplitGuestSupervisor()\n"
+        )
+        return subprocess.Popen([str(SPLIT_GUEST_PATHS.python), "-IB", "-c", preamble + body],
+                                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def run_split(self, body, failure=None):
+        with self.exec_split(body) as process:
+            try:
                 out, err = process.communicate(timeout=50)
-            if failure is None:
-                self.assertEqual(process.returncode, 0, out + err)
-            else:
-                self.assertNotEqual(process.returncode, 0, out + err)
-                self.assertIn(failure, err)
-            return out
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                raise
+        if failure is None:
+            self.assertEqual(process.returncode, 0, out + err)
+        else:
+            self.assertNotEqual(process.returncode, 0, out + err)
+            self.assertIn(failure, err)
+        return out
 
-        def backup(side, **kwargs):
-            return backup_fixture(paths.app, case.revisions[side], case.plan[side + "_tag"], binding=paths, **kwargs)
-
+    def drain_split(self, case):
+        from code_only_runtime import SPLIT_GUEST_PATHS as paths
         case.systemctl("start", case.web)
         case.eventually(lambda: case.web_reply(200))
         visitor = case.fence.watch(subprocess.Popen(
@@ -3203,7 +3209,7 @@ class SplitBindingReleaseRehearsal(unittest.TestCase):
         case.eventually((paths.root / "results/web.ready").is_file)
         case.systemctl("start", case.timer)
         case.eventually((paths.root / "results/payment.ready").is_file)
-        run("instance.close()")
+        self.run_split("instance.close()")
         self.assertEqual(case.request(18117, "/fixture-hold")[0], 503)
         case.systemctl("stop", "--no-block", case.web)
         (paths.root / "finish-web").touch()
@@ -3212,10 +3218,28 @@ class SplitBindingReleaseRehearsal(unittest.TestCase):
         (paths.root / "finish-payment").touch()
         case.eventually(lambda: case.unit(case.pay)["ActiveState"] == "inactive")
         case.systemctl("stop", case.timer)
-        run("instance.seal()")
+        self.run_split("instance.seal()")
         case.systemctl("start", case.private)
         case.eventually(GuestWriterSupervisor.listeners)
         case.fence.exercise_denial(paths.uid, paths.db)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_SPLIT_DISK_FIXTURE") == "1",
+    "requires the networkless split-binding guest",
+)
+class SplitBindingReleaseRehearsal(SplitBindingFixture, unittest.TestCase):
+    def test_exact_split_release_and_retained_recovery(self):
+        from code_only_writer_supervisor import SplitGuestSupervisor as cls
+        from code_only_runtime import SPLIT_GUEST_PATHS as paths
+
+        case = self.setup_split_guest()
+        run, exec_test = self.run_split, self.exec_split
+
+        def backup(side, **kwargs):
+            return backup_fixture(paths.app, case.revisions[side], case.plan[side + "_tag"], binding=paths, **kwargs)
+
+        self.drain_split(case)
         initial = paths.frozen()
         drained = file_state(cls.drain)
         writers = [case.unit(unit) for unit in cls.writer_units]
@@ -3398,6 +3422,307 @@ with patch.object(instance, 'lease_file', instance.state / 'missing-lease.json')
         self.assertEqual([case.unit(unit) for unit in cls.writer_units], writers)
         self.assertTrue(case.fence.grant_is(case.fence.CLOSED))
         print("\nActual controller SIGKILL after identity write; fresh exec recovered original split evidence", flush=True)
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_PERSISTENT_ADMISSION_FIXTURE") == "1",
+    "requires the two-boot disposable systemd guest",
+)
+class PersistentWriterAdmissionRehearsal(SplitBindingFixture, unittest.TestCase):
+    UNIT_STORE = Path("/rehearsal/boot-systemd")
+    BOOT_UNIT = "fixture-writer-admission.service"
+    MARKER = Path("/run/fixture-writer-admission.boot")
+    GATE = """
+import json, os, sys, time
+from pathlib import Path
+sys.path.insert(0, "/fixture/airbnb_agent/scripts")
+from code_only_writer_supervisor import SplitGuestSupervisor as S, authenticated, read
+from code_only_transaction import FenceLost, replace
+
+def deny(reason):
+    print("fixture writer admission denied: " + reason, flush=True)
+    raise SystemExit(1)
+
+boot = Path("/proc/sys/kernel/random/boot_id").read_bytes()
+marker = Path("/run/fixture-writer-admission.boot")
+root = S.root
+try:
+    if sys.argv[1:] == ["boot"]:
+        if set(os.listdir("/sys/class/net")) != {"lo"} or root.stat().st_dev == Path("/").stat().st_dev:
+            deny("unexpected fixture host or mount")
+        replace(marker, boot, 0o644)
+        print("fixture boot gate initialized (no writer authorization)", flush=True)
+        raise SystemExit(0)
+    if read(marker, 0o644)[1] != boot:
+        deny("boot gate missing or stale")
+    grant = authenticated(S.state / "startup.json", S.state)
+    if grant["boot"] != boot.decode().strip():
+        deny("previous boot")
+    if not time.time() < grant["expires"]:
+        deny("expired")
+    if any(os.path.lexists(path) for path in (
+        S.state / "boot-closed", S.intent, S.drain, S.lease_file,
+        S.app / ".mladis-code-only/pending.json",
+    )):
+        deny("protected release evidence or durable closure")
+    if read(S.grant, 0o644)[1] != b"mladis-writers-open-v1\\n":
+        deny("legacy admission closed")
+except FileNotFoundError:
+    deny("missing evidence")
+except (ValueError, KeyError, TypeError, OSError, RuntimeError, FenceLost):
+    deny("invalid evidence")
+print("fixture writer admission authorized in installation boot", flush=True)
+"""
+
+    @staticmethod
+    def control(*args):
+        return SystemdServiceBinding.command("systemctl", *args)
+
+    @staticmethod
+    def boot_id():
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+    def persist_units(self, case, paths):
+        gate = paths.root / "startup-check.py"
+        replace(gate, self.GATE.encode(), 0o644)
+        launch = f"{paths.python} -IB {gate}"
+        boot = Path("/run/systemd/system") / self.BOOT_UNIT
+        replace(boot, f"""[Unit]
+DefaultDependencies=no
+Before={case.web} {case.pay} {case.timer}
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={launch} boot
+""".encode(), 0o644)
+        for unit in case.unit_files[:3]:
+            text = unit.read_text().replace("[Unit]\n", f"[Unit]\nRequires={self.BOOT_UNIT}\nAfter={self.BOOT_UNIT}\n")
+            if unit.name in {case.web, case.pay}:
+                text = text.replace(f"ExecCondition={case.condition}\n", f"ExecCondition=+{launch}\n")
+            if unit.name == case.pay:
+                # This synthetic payment job has no network dependency. Do not
+                # delay the boot-time admission test on an offline wait-online.
+                text = text.replace("After=network-online.target\nWants=network-online.target\n", "")
+            if unit.name == case.timer:
+                text += "OnCalendar=*-*-* *:*:00\n"
+            replace(unit, text.encode(), 0o644)
+        self.UNIT_STORE.mkdir(mode=0o755)
+        enabled = self.UNIT_STORE / "fixture.target.wants"
+        enabled.mkdir(mode=0o755)
+        for unit in [boot, *case.unit_files]:
+            replace(self.UNIT_STORE / unit.name, unit.read_bytes(), 0o644)
+        for name in (case.web, case.timer):
+            (enabled / name).symlink_to("../" + name)
+        self.control("daemon-reload")
+        self.control("start", self.BOOT_UNIT)
+        self.assertEqual(self.MARKER.read_text().strip(), self.boot_id())
+
+    def log(self, unit):
+        return SystemdServiceBinding.command("journalctl", "-b", "-u", unit, "--no-pager", "-o", "cat")
+
+    def denied(self, unit, reason, *, verb="start"):
+        self.control("reset-failed", unit)
+        message = "fixture writer admission denied: " + reason
+        before = self.log(unit).count(message)
+        self.control(verb, unit)
+        SystemdServiceBinding().eventually(lambda: self.log(unit).count(message) > before)
+        info = self.control("show", unit, "-p", "Result", "-p", "MainPID", "-p", "ActiveState")
+        self.assertEqual(dict(line.split("=", 1) for line in info.splitlines()),
+                         {"Result": "exec-condition", "MainPID": "0", "ActiveState": "inactive"})
+        group = Path("/sys/fs/cgroup/system.slice") / unit / "cgroup.events"
+        if group.exists():
+            self.assertIn("populated 0", group.read_text().splitlines())
+        print(f"Denied {verb} {unit}: {reason}; no writer PID", flush=True)
+
+    def signed_startup(self, cls, *, expires):
+        import code_only_writer_supervisor as supervisor
+
+        supervisor.publish(cls.state / "startup.json", {"boot": self.boot_id(), "expires": expires}, cls.state)
+
+    def preservation(self, cls, paths):
+        current = {}
+        for path in (cls.intent, cls.drain, cls.lease_file, cls.state / "prepared.json",
+                     cls.state / "plan.json", cls.state / "authority.key", cls.state / "startup.json",
+                     cls.state / "boot-closed", paths.app / Transaction.IDENTITY,
+                     paths.app / ".mladis-code-only/pending.json", paths.receipt,
+                     paths.root / "startup-check.py", cls.grant):
+            info = path.stat()
+            current[str(path.relative_to(paths.root))] = [
+                info.st_ino, info.st_ctime_ns, info.st_uid, info.st_gid, *file_state(path),
+            ]
+        data = paths.frozen()
+        # Device enumeration and the /proc mount identifier can differ at reboot.
+        for name in ("db", "dbdir", "media_root"):
+            current[name] = [data[name][0], *data[name][2:]]
+        current["media"] = {name: [fact[0], *fact[2:]] for name, fact in data["media"].items()}
+        current["units"] = {str(path.relative_to(self.UNIT_STORE)):
+                            (["link", os.readlink(path)] if path.is_symlink() else file_state(path))
+                            for path in sorted(self.UNIT_STORE.rglob("*")) if not path.is_dir()}
+        return current
+
+    def assert_storage_denied(self, paths, cls):
+        code = """
+import errno, os, sys
+from pathlib import Path
+db, media = map(Path, sys.argv[1:])
+for target in (db, media / "sentinel.txt", Path(str(db) + "-journal"),
+               Path(str(db) + "-shm"), Path(str(db) + "-wal"), media / "bad-write"):
+    try:
+        fd = os.open(target, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as error:
+        assert error.errno in {errno.EPERM, errno.EACCES, errno.EROFS}, (target, error)
+    else:
+        os.close(fd)
+        raise AssertionError("writable: " + str(target))
+"""
+        for uid in (61001, cls.probe_uid, 61002):
+            SystemdServiceBinding.command(str(paths.python), "-IB", "-c", code, str(paths.db), str(paths.media),
+                                          user=uid, group=uid, extra_groups=[])
+        from code_only_writer_supervisor import writer_holders
+        facts = [p.stat() for p in (paths.db, paths.media / "sentinel.txt")]
+        writer_holders({(os.major(f.st_dev), os.minor(f.st_dev), f.st_ino) for f in facts})
+
+    def test_writer_admission_survives_coordinator_kill_and_reboot(self):
+        import time
+        from code_only_runtime import SPLIT_GUEST_PATHS as paths
+        from code_only_writer_supervisor import SplitGuestSupervisor as cls, OPEN, CLOSED
+
+        self.assertEqual(set(os.listdir("/sys/class/net")), {"lo"})
+        self.assertNotEqual(Path("/rehearsal").stat().st_dev, Path("/").stat().st_dev)
+        record = paths.root / "reboot-record.json"
+        if record.exists():
+            self.verify_new_boot(cls, paths, record, OPEN)
+            return
+
+        case = self.setup_split_guest(retain=True)
+        self.persist_units(case, paths)
+        self.denied(case.web, "missing evidence")
+        token = cls.state / "startup.json"
+        replace(token, b'{"payload":{},"mac":"tampered"}\n', 0o600)
+        self.denied(case.pay, "invalid evidence")
+        token.unlink()
+        self.signed_startup(cls, expires=int(time.time()) - 10)
+        self.denied(case.web, "expired")
+        token.unlink()
+        self.signed_startup(cls, expires=int(time.time()) + 1800)
+        print("First boot: real service starts denied for missing, tampered and expired evidence", flush=True)
+
+        # Keep the one-time boot grant separate from the release supervisor.
+        # The latter must capture the original web/payment invocations itself.
+        original_run = self.run_split
+
+        def close_with_marker(body, failure=None):
+            if body == "instance.close()":
+                replace(cls.state / "boot-closed", b"closed\n", 0o600)
+            return original_run(body, failure)
+
+        with patch.object(self, "run_split", close_with_marker):
+            self.drain_split(case)
+        self.assertEqual(case.outcomes(), [("payment",), ("web",)])
+        self.run_split("instance.prepare('forward')")
+        backup_fixture(paths.app, case.revisions["base"], case.plan["base_tag"], binding=paths)
+        controller = """
+import signal
+original = t.replace
+def stop_at_identity(path, *args, **kwargs):
+    original(path, *args, **kwargs)
+    if path == instance.app / t.Transaction.IDENTITY:
+        print("durable identity", flush=True)
+        signal.pause()
+with patch.object(t, "replace", stop_at_identity):
+    instance.execute("forward")
+"""
+        with self.exec_split(controller) as child:
+            try:
+                self.assertTrue(select([child.stdout], [], [], 50)[0])
+                self.assertEqual(child.stdout.readline().strip(), "durable identity")
+            finally:
+                child.kill()
+                child.wait(timeout=10)
+        self.assertEqual(child.returncode, -signal.SIGKILL)
+        instance = cls()
+        instance.tx.verify("target")
+        self.assertEqual(instance.tx.read_identity()[2], "target")
+        retained = json.loads(instance.tx.journal.read_bytes())
+        with instance.adapter.hold_fence(instance.tx, "recover") as fence:
+            fence.checkpoint(instance.tx, retained)
+        self.denied(case.web, "protected release evidence or durable closure", verb="restart")
+        self.denied(case.pay, "protected release evidence or durable closure")
+        self.assert_storage_denied(paths, cls)
+        self.assertEqual(cls().grant.read_bytes(), CLOSED)
+        # Deliberately leave an old positive legacy grant for boot two. This
+        # is a negative fixture input, not a request to open either writer.
+        replace(cls.grant, OPEN, 0o644)
+        self.denied(case.web, "protected release evidence or durable closure")
+        verification = {"boot": self.boot_id(), "state": self.preservation(cls, paths)}
+        replace(record, json_bytes(verification), 0o600)
+        print("First boot: controller SIGKILL, exact pending journal retained, late starts denied even with old OPEN", flush=True)
+
+    def verify_new_boot(self, cls, paths, record, old_open):
+        before = json.loads(record.read_bytes())
+        self.assertNotEqual(self.boot_id(), before["boot"])
+        self.assertEqual(self.MARKER.read_text().strip(), self.boot_id())
+        self.assertEqual(cls.grant.read_bytes(), old_open)
+        # These starts are queued by systemd enablement, not the test.
+        web, pay, timer = cls.writer_units
+        wait = SystemdServiceBinding()
+        wait.eventually(lambda: "fixture writer admission denied: previous boot" in self.log(web))
+        wait.eventually(lambda: "fixture writer admission denied: previous boot" in self.log(pay))
+        self.assertIn("ActiveState=active", self.control("show", timer, "-p", "ActiveState"))
+        self.assertRegex(self.control("show", timer, "-p", "LastTriggerUSecMonotonic"),
+                         r"^LastTriggerUSecMonotonic=[^\n]+")
+        self.assertIn("fixture boot gate initialized", self.log(self.BOOT_UNIT))
+        print("Boot-queued web and timer-triggered payment rejected previous-boot evidence", flush=True)
+        self.control("stop", timer)
+        for unit, verb in ((web, "start"), (web, "restart"), (pay, "start"), (pay, "restart")):
+            self.denied(unit, "previous boot", verb=verb)
+        journal = cls().tx.journal
+        self.assertTrue(journal.is_file())
+        self.run_split("""from pathlib import Path
+_, original = instance.adapter.read_lease()
+assert original["boot"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+assert instance.authenticated(instance.intent)["context"]["boot"] == original["boot"]
+instance.execute("recover")
+""", "original admission context changed")
+        self.run_split("instance.prepare('forward')", "original admission context changed")
+        self.run_split("instance.close()", "cannot establish original admission epoch")
+        self.run_split("instance.reopen()", "does not authorize a writer reopen")
+        self.assertEqual(before["state"], self.preservation(cls, paths))
+        self.assert_storage_denied(paths, cls)
+
+        # Restore only writer-group traversal of the outer data directory.
+        # Neither the SQLite parent nor media permissions are relaxed.
+        parent = paths.db.parent.parent
+        group = parent.stat().st_gid
+        mode = stat.S_IMODE(parent.stat().st_mode)
+        try:
+            os.chown(parent, 0, 61002)
+            parent.chmod(0o2750)
+            self.denied(web, "previous boot")
+            self.denied(pay, "previous boot")
+            self.assert_storage_denied(paths, cls)
+        finally:
+            os.chown(parent, 0, group)
+            parent.chmod(mode)
+
+        self.control("start", cls.private_unit)
+        instance = cls()
+        instance.private_identity(wait=True)
+        tx = instance.tx
+        side = tx.read_identity()[2]
+        tx.verify("target")
+        self.assertEqual(side, "target")
+        instance.adapter.expect_bundle(tx, side)
+        instance.adapter.health()
+        self.assert_storage_denied(paths, cls)
+        self.assertEqual(before["state"], self.preservation(cls, paths))
+        self.assertFalse((cls.state / "completed.json").exists())
+        self.assertFalse((cls.state / "reopen.json").exists())
+        self.assertEqual(cls.grant.read_bytes(), old_open)
+        with socket.socket() as listener:
+            self.assertNotEqual(listener.connect_ex(("127.0.0.1", 18117)), 0)
+        self.control("stop", cls.private_unit)
+        print("New boot: enabled service, timer, manual and restart denied; original proof retained; private Django passed", flush=True)
 
 
 class MockService:
