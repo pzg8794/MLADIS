@@ -1620,3 +1620,34 @@ provenance covers the release window. Do not replace the byte-preservation
 gate with logical hashes alone.
 
 Protected QA: `ops.release.code_only-2e37553-sqlite-preservation-qa.zip` (6027 bytes; SHA-256 `14f2be3d518b379013bc4e7cc3130f91fd27d4a192d6a9c97d66db7de1cee58f`); existing tooling folder, five named users.
+
+## Read-only writer inventory
+
+Under [Viber 7664270799](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664270799),
+the Dec 12, 2026 metadata-only pass observed release identity
+`release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`
+on canonical local and VM. This is not a new application byte-parity test.
+The exact runner `0052f73`, application `3853304`, accepted fixture
+`dec05f4` and historical attempted tag are unchanged.
+
+- **Canonical local:** The operator and web workers share the storage-owner
+  identity. It can write SQLite and replace files in the database directory.
+  Loopback and tunnel-related processes observed; launchd/cron and unmanaged
+  paths are not exhaustively attributable.
+- **VM:** Caddy and Gunicorn active. The enabled payment timer and direct
+  operator/management invocations can reach the same owner-writable database.
+  Inaccessible process/privileged scheduler coverage, external automation
+  and alternate storage paths remain UNKNOWN.
+- **HOLD:** No enforceable continuous writer exclusion on either host. The
+  existing normal-worker health and homepage/asset path is not write-denied.
+  A separate implementation review must prove operator/storage separation,
+  durable admission and transaction drain, private write-denied readiness,
+  controlled recovery/reopen and callback reconciliation in a maintenance
+  window. Unresolved writer paths or ambiguous evidence must fail closed.
+
+No SQLite connection, Django invocation, application HTTP, privileged access,
+backup, rollback, deployment, tag, provider, learning or Stripe action.
+Protected evidence: `ops.release.code_only-writer-inventory-2026-12-12.zip`,
+12,292 bytes, SHA-256 `d66a1bc1ff849325b6390e5613b0556a01588c494a44090df984bc551417bc28`;
+existing feature folder and the same five named accounts. Detailed host
+metadata and exact commands live only in that archive.
