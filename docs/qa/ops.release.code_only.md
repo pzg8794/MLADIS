@@ -1625,3 +1625,67 @@ HOLD. No deploy, tag, provider, learning or Stripe activity.
 SQLite references: [transaction modes](https://sqlite.org/lang_transaction.html),
 [checkpoint return values](https://sqlite.org/pragma.html#pragma_wal_checkpoint),
 and [file replacement and alias hazards](https://sqlite.org/howtocorrupt.html).
+
+## Isolated Storage-Access Separation
+
+**RELEASE HOLD.** [Viber LOCAL GO 7664503679](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664503679)
+authorizes only disposable fixtures based on `dec05f42`. Reuse the
+[direct operator drain design](https://github.com/pzg8794/MLADIS/blob/42be1b140b2dff8ea6fbc08b2d45877712fd22f4/docs/qa/ops.release.migration_capable.operator_drain.md)
+and the [prior host inventory](https://github.com/pzg8794/MLADIS/blob/f786e2343a786e31899b81c5ad17a7b300802bf0/docs/qa/ops.release.code_only.md#read-only-writer-inventory).
+Runner `0052f73`, accepted app `3853304` and last reported serving baseline
+`release/2026.12.12-3` remain unchanged; do not reuse or edit the historical
+attempt tag. This work made no contact with either serving environment.
+
+| Control | Fixture behavior and limit |
+| --- | --- |
+| Filesystem | Linux guest kernel enforced four distinct effective identities with empty supplementary groups: operator, writer, coordinator, read-only probe. Storage ancestors are trusted; the root-owned store grants write only to its writer group when open. Operator and coordinator cannot mutate or replace the main DB, existing WAL/SHM, database directory or symlink alias. Operator cannot alter the coordinator grant. Extra hard links fail verification; this is not a scan for real mounts or inherited descriptors. |
+| Admission and crash | A fixed writer inherits the locked admission slot through commit/checkpoint/disconnect. Closure publishes an atomically replaced, fsynced grant. An admitted transaction prevented freeze; a new launch was denied. SIGKILL of the distinct coordinator did not reopen admission. After the child finished, a fresh coordinator read the retained closed grant. An independent supervisor authorization stays required even if the coordinator publishes an open grant. Transition restores authorized writer access under the lock before publishing supervisor approval. Simulated interruption before the grant leaves new supervised work denied; recovery first reestablishes the fence. This is not a real service broker or full descendant tracker. |
+| Readiness | After closing, draining and checking the main inode and sidecars, the fixture changes the trusted storage group to a separate read-only probe and denies writer access. That probe executes SQLite integrity/row reads with `mode=ro`, verifies exact source and asset digests, and fails direct writes and a SQL insert. Reopening rejects a pending journal, missing approval, unknown writers, or failing readiness. This exercised a self-contained closed fixture database, not a live WAL database or a Django route. Do not change live journal mode based on this example; review [SQLite read-only WAL prerequisites](https://sqlite.org/wal.html#read_only_databases). |
+| Negative controls | Guest root could change the DB; persistent drift invalidated reopening, not attribution. A bypassed-runtime process with a writable FD obtained before sealing could change the inode contents after permissions tightened. The test deliberately misdeclares that inventory complete to demonstrate the gap; the normal unknown-inventory case rejects sealing. Neither DAC nor an endpoint checksum proves an uninterrupted interval when privileged or unmanaged writers are unbounded. |
+
+### Host implementation boundary
+
+- **Linux/systemd:** A later approved rehearsal should use a non-login
+  writer group under a trusted storage owner, root-controlled admission
+  and a fixed launcher (no arbitrary commands or environment). Combine
+  Caddy/loopback admission, service and payment-timer drain, and Linux cgroup
+  verification that all writer descendants and writable descriptors are
+  gone. Prevent arbitrary invocation as the runtime identity and verify
+  effective mounts, ACLs, groups, restart policy and privileged controls.
+  `systemd` path restrictions do not fence separate operator processes.
+- **macOS/launchd:** Requires owner-approved separate service identities and
+  a protected storage root outside any operator-writable ancestor. An
+  ordinary LaunchAgent under the operator account and a Cloudflared-only
+  stop cannot establish it. Review a trusted LaunchDaemon/supervisor and
+  explicit process/descriptor accounting; Linux cgroups and systemd controls
+  do not transfer. macOS fixtures did not exercise UID/ACL changes.
+- **Both:** Establish how privileged users, automation and alternate paths
+  are excluded within an explicitly reviewed trust boundary. Keep admission
+  closed and log durable review state through drain, authorized backup,
+  activation, rollback/recovery and proven private readiness. Preauthorize a
+  maintenance window; guest traffic and callbacks may queue or retry while
+  writers are stopped. Prove expected callback handling and idempotent
+  reconciliation before reopening. Unresolved writer access, ambiguous
+  crashes, unexpected state or incomplete drain must hold closed.
+
+**Recommendation:** Authorize only an isolated Linux service-supervisor
+rehearsal next: prove complete cgroup/descriptor drain and a private
+write-denied Django check under the real launcher contract. Keep the
+existing backup, application identity, journal and file verification
+controls unchanged. Require a separately reviewed macOS equivalent and
+complete coverage of privileged/operator/external paths before any release.
+
+Reproduce the six kernel cases only in a disposable Linux guest with
+`MLADIS_ISOLATED_UID_FIXTURE=1 python3 -B -m unittest -v test_code_only_release.OSStorageSeparation`
+from `airbnb_agent/scripts` as guest root with UID/GID-drop capability.
+No named host accounts, devices, provider credentials, live assets,
+host bind mounts or network are needed. On ordinary macOS runs those
+six cases skip by design, not as a substitute for kernel execution.
+
+Observed: six passes, zero skips in the disposable ARM64 Linux guest;
+44 focused release regressions passed on macOS, including exact reviewed
+app preflight, forward/rollback, failed health, sealed backup receipt,
+journal checks and interrupted recovery. The six Linux-only cases are
+separate from those 44. The protected QA archive
+`ops.release.code_only-storage-separation-qa-2026-12-12.zip` records the
+exact final runs, limitations and fixture setup.

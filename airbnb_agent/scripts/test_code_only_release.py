@@ -12,6 +12,7 @@ from select import select
 import signal
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tarfile
@@ -22,7 +23,7 @@ from unittest.mock import patch
 
 import code_only_release as controller
 from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
-from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes
+from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes, remove, replace
 
 BASE = "1" * 40
 TARGET = "2" * 40
@@ -564,6 +565,387 @@ with (root / "writer-admission.lock").open("rb") as slot:
         self.assertEqual(self.actor("implicit-health-write", direct=True), 12)
         self.window.check()
         self.assertEqual(self.rows(), [])
+
+
+@unittest.skipUnless(
+    sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_ISOLATED_UID_FIXTURE") == "1",
+    "requires explicit opt-in inside a disposable Linux guest with setuid/setgid capability",
+)
+class OSStorageSeparation(unittest.TestCase):
+    """Use kernel DAC under synthetic UIDs, with root only as the fixture supervisor."""
+
+    OPERATOR, WRITER, COORDINATOR, PROBE = range(61001, 61005)
+    OPEN = b"mladis-writers-open-v1\n"
+    CLOSED = b"fixture-closed:" + TARGET.encode() + b"\n"
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix="mladis-os-storage-")
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name).resolve()
+        self.root.chmod(0o755)
+        self.store = self.root / "storage"
+        self.store.mkdir()
+        self.control = self.root / "control"
+        self.control.mkdir(mode=0o755)
+        os.chown(self.control, self.COORDINATOR, self.COORDINATOR)
+        self.grant = self.control / "admission"
+        self.slot = self.root / "writer.lock"
+        self.slot.touch(mode=0o644)
+        self.db = self.store / "fixture.sqlite3"
+        self.wal, self.shm = (Path(str(self.db) + suffix) for suffix in ("-wal", "-shm"))
+        self.app = self.root / "app"
+        self.app.mkdir(mode=0o755)
+        self.source, self.asset = self.app / "source.py", self.app / "app.css"
+        self.source.write_text("READY = True\n")
+        self.asset.write_text("main { display: block; }\n")
+        self.approved = (digest(self.source.read_bytes()), digest(self.asset.read_bytes()))
+        self.journal = self.root / "pending"
+        self.proof = self.root / "verified"
+        self.supervised = self.root / "supervisor-open"
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("CREATE TABLE completed (name TEXT)")
+        self.original = self.identity()
+        self.permissions(frozen=False)
+        self.publish(self.OPEN)
+        replace(self.supervised, self.OPEN, 0o600)
+
+    def identity(self):
+        info = self.db.stat()
+        return info.st_dev, info.st_ino, info.st_nlink
+
+    def permissions(self, *, frozen):
+        group = self.PROBE if frozen else self.WRITER
+        # Never grant directory ownership: ancestor rename is checked by the kernel.
+        os.chown(self.store, 0, group)
+        os.chown(self.db, 0, group)
+        self.store.chmod(0o750 if frozen else 0o2770)
+        self.db.chmod(0o440 if frozen else 0o660)
+
+    def actor(self, uid, code, *args, stream=False, pass_fds=()):
+        options = dict(user=uid, group=uid, extra_groups=(), cwd="/", umask=0o077,
+                       env={"PATH": "/usr/local/bin:/usr/bin:/bin"})
+        identity_check = ("import os, sys\n"
+                          "assert os.getuid() == os.geteuid() == os.getgid() == int(sys.argv.pop(1))\n"
+                          "assert not os.getgroups()\n")
+        cmd = [sys.executable, "-IB", "-c", identity_check + code, str(uid), *map(str, args)]
+        if not stream:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=8, **options)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+        process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True, pass_fds=pass_fds, **options)
+        self.addCleanup(process.__exit__, None, None, None)
+        self.addCleanup(SQLiteWriterExclusionFeasibility.stop, process)
+        return process
+
+    def publish(self, value, *, stall=False):
+        code = """
+from pathlib import Path
+import tempfile
+dest = Path(sys.argv[1])
+fd, name = tempfile.mkstemp(dir=dest.parent)
+with os.fdopen(fd, 'wb') as f:
+    os.fchmod(f.fileno(), 0o644)
+    f.write(bytes.fromhex(sys.argv[2]))
+    f.flush()
+    os.fsync(f.fileno())
+os.replace(name, dest)
+fd = os.open(dest.parent, os.O_RDONLY | os.O_DIRECTORY)
+try:
+    os.fsync(fd)
+finally:
+    os.close(fd)
+if sys.argv[3] == 'True':
+    print('published', flush=True)
+    sys.stdin.readline()
+"""
+        return self.actor(self.COORDINATOR, code, self.grant, value.hex(), stall, stream=stall)
+
+    def grant_is(self, value):
+        try:
+            with os.fdopen(os.open(self.grant, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+                info = os.fstat(f.fileno())
+                return (stat.S_ISREG(info.st_mode) and info.st_uid == self.COORDINATOR
+                        and stat.S_IMODE(info.st_mode) == 0o644 and info.st_nlink == 1
+                        and f.read(len(value) + 1) == value)
+        except OSError:
+            return False
+
+    def locked(self):
+        handle = self.slot.open("rb")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return handle
+        except BlockingIOError as error:
+            handle.close()
+            raise ReleaseError("admitted writer still active") from error
+
+    def start_writer(self, *, stall=False):
+        with self.locked() as handle:
+            if (not self.grant_is(self.OPEN) or self.journal.exists()
+                    or file_state(self.supervised) != [digest(self.OPEN), 0o600]
+                    or self.supervised.stat().st_uid != 0):
+                raise ReleaseError("admission closed")
+            code = """
+from contextlib import closing
+import fcntl, sqlite3
+path, stall, inherited = sys.argv[1:]
+fcntl.flock(int(inherited), fcntl.LOCK_EX | fcntl.LOCK_NB)
+with closing(sqlite3.connect(path, timeout=0)) as db:
+    assert db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+    with db:
+        db.execute("INSERT INTO completed VALUES ('reviewed fixture job')")
+        if stall == 'True':
+            print('transaction open', flush=True)
+            assert sys.stdin.readline() == '\\n'
+    assert db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0)
+    # Keep this disposable readiness input self-contained without immutable=1.
+    assert db.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+"""
+            return self.actor(self.WRITER, code, self.db, stall, handle.fileno(), stream=True,
+                              pass_fds=(handle.fileno(),))
+
+    def denied(self, uid, *, include_control=True):
+        code = """
+from contextlib import closing
+from pathlib import Path
+import sqlite3, tempfile
+db, wal, shm, store, grant, alias = map(Path, sys.argv[1:7])
+def deny(operation, *, absent=False):
+    try:
+        operation()
+    except PermissionError:
+        return
+    except FileNotFoundError:
+        if absent:
+            return
+        raise
+    raise AssertionError("OS unexpectedly authorized storage mutation")
+def edit(path):
+    os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+for path in (db, wal, shm, alias):
+    deny(lambda: edit(path))
+    absent = str(path) in sys.argv[8:]
+    deny(path.unlink, absent=absent)
+    deny(lambda: path.rename(store / "replacement"), absent=absent)
+with tempfile.TemporaryDirectory() as scratch:
+    replacement = Path(scratch) / "replacement"
+    replacement.write_text("must not replace")
+    for target in (db, wal, shm):
+        deny(lambda: replacement.replace(target))
+deny(lambda: (store / "new").mkdir())
+deny(lambda: store.rename(store.with_name("moved")))
+if sys.argv[7] == "True":
+    deny(lambda: edit(grant))
+    deny(grant.unlink)
+def sql():
+    with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0)) as conn, conn:
+        conn.execute("INSERT INTO completed VALUES ('must not persist')")
+try:
+    sql()
+except sqlite3.OperationalError as error:
+    assert error.sqlite_errorcode & 255 in (sqlite3.SQLITE_READONLY, sqlite3.SQLITE_CANTOPEN), error
+else:
+    raise AssertionError("SQLite accepted denied write")
+"""
+        alias = self.root / "db-alias"
+        if not alias.is_symlink():
+            alias.symlink_to(self.db)
+        absent = [path for path in (self.wal, self.shm) if not path.exists()]
+        self.actor(uid, code, self.db, self.wal, self.shm, self.store, self.grant, alias, include_control, *absent)
+
+    def frozen(self):
+        return (self.grant_is(self.CLOSED) and not self.supervised.exists() and self.identity() == self.original
+                and self.original[2] == 1 and self.store.stat().st_uid == self.db.stat().st_uid == 0
+                and self.store.stat().st_gid == self.db.stat().st_gid == self.PROBE
+                and stat.S_IMODE(self.store.stat().st_mode) == 0o750
+                and stat.S_IMODE(self.db.stat().st_mode) == 0o440
+                and not any(p.exists() or p.is_symlink() for p in (self.wal, self.shm, Path(str(self.db) + "-journal"))))
+
+    def seal(self, *, known=True):
+        with self.locked():
+            if (not known or not self.grant_is(self.CLOSED) or self.identity() != self.original
+                    or any(p.exists() or p.is_symlink() for p in (self.wal, self.shm, Path(str(self.db) + "-journal")))):
+                raise ReleaseError("closed writer inventory or storage identity not established")
+            if self.supervised.exists():
+                remove(self.supervised)
+            self.permissions(frozen=True)
+            replace(self.journal, self.CLOSED, 0o600)
+            self.assertTrue(self.frozen())
+
+    def fresh_coordinator(self):
+        code = """
+from pathlib import Path
+grant = Path(sys.argv[1])
+assert grant.stat().st_uid == os.getuid()
+assert grant.read_bytes() == bytes.fromhex(sys.argv[2])
+print('closed')
+"""
+        self.assertEqual(self.actor(self.COORDINATOR, code, self.grant, self.CLOSED.hex()), "closed")
+
+    def private_readiness(self):
+        self.assertTrue(self.frozen())
+        code = """
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
+import sqlite3
+db, source, asset = map(Path, sys.argv[1:4])
+with closing(sqlite3.connect(db.as_uri() + '?mode=ro', uri=True)) as reader:
+    assert reader.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+    assert all(row == ('reviewed fixture job',) for row in reader.execute("SELECT name FROM completed"))
+print(*(sha256(path.read_bytes()).hexdigest() for path in (source, asset)))
+"""
+        response = self.actor(self.PROBE, code, self.db, self.source, self.asset)
+        if tuple(response.split()) != self.approved:
+            raise ReleaseError("private readiness asset/source mismatch")
+        return [list(self.identity()), digest(self.db.read_bytes()), *self.approved]
+
+    def reopen(self, *, authorized=True, known=True):
+        with self.locked():
+            if not (authorized and known and self.frozen() and not self.journal.exists()
+                    and self.proof.is_file() and json.loads(self.proof.read_bytes()) == self.private_readiness()):
+                raise ReleaseError("unverified reopen")
+            # Restore only the supervised writer group, never the operator or coordinator.
+            self.permissions(frozen=False)
+            self.publish(self.OPEN)
+            replace(self.supervised, self.OPEN, 0o600)
+
+    def ready_child(self, child, line):
+        self.assertTrue(select([child.stdout], [], [], 8)[0], "child did not signal readiness")
+        self.assertEqual(child.stdout.readline(), line + "\n")
+
+    def finish_child(self, child):
+        _, error = child.communicate("\n", timeout=8)
+        self.assertEqual(child.returncode, 0, error)
+
+    def test_kernel_denies_operator_and_coordinator_on_live_fixture_sidecars(self):
+        writer = self.start_writer(stall=True)
+        self.ready_child(writer, "transaction open")
+        self.assertTrue(self.wal.is_file() and self.shm.is_file())
+        self.denied(self.OPERATOR)
+        self.denied(self.COORDINATOR, include_control=False)
+        self.denied(self.PROBE)
+        self.finish_child(writer)
+        self.assertEqual(self.identity(), self.original)
+
+    def test_close_drains_and_survives_coordinator_kill_with_late_writer(self):
+        writer = self.start_writer(stall=True)
+        self.ready_child(writer, "transaction open")
+        close = self.publish(self.CLOSED, stall=True)
+        self.ready_child(close, "published")
+        SQLiteWriterExclusionFeasibility.stop(close)
+        self.assertEqual(close.returncode, -signal.SIGKILL)
+        with self.assertRaisesRegex(ReleaseError, "writer still active"):
+            self.seal()
+        with self.assertRaisesRegex(ReleaseError, "writer still active"):
+            self.start_writer()
+        self.finish_child(writer)
+        self.fresh_coordinator()
+        with self.assertRaisesRegex(ReleaseError, "admission closed"):
+            self.start_writer()
+        self.seal()
+        self.denied(self.WRITER)
+        self.denied(self.OPERATOR)
+        self.assertTrue(self.private_readiness())
+        with self.assertRaisesRegex(ReleaseError, "unverified reopen"):
+            self.reopen()
+
+    def test_private_probe_fails_closed_and_reopen_is_supervised(self):
+        self.finish_child(self.start_writer())
+        self.publish(self.CLOSED)
+        self.seal()
+        self.denied(self.PROBE)
+        self.denied(self.COORDINATOR, include_control=False)
+        replace(self.proof, json_bytes(self.private_readiness()), 0o600)
+        with self.assertRaisesRegex(ReleaseError, "unverified reopen"):
+            self.reopen()
+        self.journal.unlink()
+        self.publish(self.OPEN)
+        with self.assertRaisesRegex(ReleaseError, "admission closed"):
+            self.start_writer()
+        self.publish(self.CLOSED)
+        for option in ("authorized", "known"):
+            with self.assertRaisesRegex(ReleaseError, "unverified reopen"):
+                self.reopen(**{option: False})
+        self.asset.write_text("changed\n")
+        with self.assertRaisesRegex(ReleaseError, "mismatch"):
+            self.reopen()
+        self.asset.write_text("main { display: block; }\n")
+        with self.locked():
+            with self.assertRaisesRegex(ReleaseError, "writer still active"):
+                self.start_writer()
+        self.fresh_coordinator()
+        self.reopen()
+        self.denied(self.OPERATOR)
+        self.finish_child(self.start_writer())
+        with closing(sqlite3.connect(self.db)) as db:
+            self.assertEqual(db.execute("SELECT name FROM completed").fetchall(), [("reviewed fixture job",)] * 2)
+
+    def test_ambiguous_inventory_alias_and_privileged_drift_hold(self):
+        self.publish(self.CLOSED)
+        with self.assertRaisesRegex(ReleaseError, "storage identity not established"):
+            self.seal(known=False)
+        alias = self.root / "hardlink"
+        os.link(self.db, alias)
+        with self.assertRaisesRegex(ReleaseError, "storage identity not established"):
+            self.seal()
+        alias.unlink()
+        self.seal()
+        replace(self.proof, json_bytes(self.private_readiness()), 0o600)
+        self.journal.unlink()
+        # Guest root bypasses DAC; independent proof must not attest over that trust gap.
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("DELETE FROM completed")
+            db.execute("PRAGMA user_version=42")
+        with self.assertRaisesRegex(ReleaseError, "unverified reopen"):
+            self.reopen()
+        self.assertTrue(self.grant_is(self.CLOSED))
+        self.denied(self.WRITER)
+
+    def test_leaked_writer_descriptor_prevents_claim_of_unconditional_exclusion(self):
+        # Changing pathname permissions does not revoke an existing write descriptor.
+        code = """
+from pathlib import Path
+db, = map(Path, sys.argv[1:])
+with db.open('r+b') as handle:
+    print('descriptor open', flush=True)
+    assert sys.stdin.readline() == '\\n'
+    handle.seek(60)
+    handle.write(bytes.fromhex('00000025'))
+    handle.flush()
+    os.fsync(handle.fileno())
+"""
+        writer = self.actor(self.WRITER, code, self.db, stream=True)
+        self.ready_child(writer, "descriptor open")
+        self.publish(self.CLOSED)
+        with self.assertRaises(ReleaseError):
+            self.seal(known=False)
+        # Negative control: an incomplete inventory incorrectly declared complete.
+        self.seal()
+        before = self.private_readiness()
+        self.finish_child(writer)
+        self.assertNotEqual(self.private_readiness(), before)
+        self.assertTrue(self.grant_is(self.CLOSED))
+
+    def test_reopen_interruption_before_positive_grant_fails_closed(self):
+        self.publish(self.CLOSED)
+        self.seal()
+        replace(self.proof, json_bytes(self.private_readiness()), 0o600)
+        self.journal.unlink()
+        with patch.object(self, "publish", side_effect=ReleaseError("interrupted before grant")):
+            with self.assertRaisesRegex(ReleaseError, "interrupted before grant"):
+                self.reopen()
+        self.fresh_coordinator()
+        with self.assertRaisesRegex(ReleaseError, "admission closed"):
+            self.start_writer()
+        self.denied(self.OPERATOR)
+        self.denied(self.COORDINATOR, include_control=False)
+        with self.assertRaisesRegex(ReleaseError, "unverified reopen"):
+            self.reopen()
+        # This recovery is safe only after supervised descendants/access are rechecked.
+        self.seal()
+        self.assertTrue(self.frozen())
 
 
 class MockService:
