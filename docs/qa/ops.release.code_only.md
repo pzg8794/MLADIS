@@ -1526,3 +1526,102 @@ at 834 and 390 px remains tracked under `account.authentication.login_layout`.
 Synthetic canaries were removed; the required private backup remains on the VM.
 Protected QA evidence: `account.authentication.login_feedback-release-2026.12.11-3-live-qa.zip`, 3575915 bytes,
 SHA-256 `9b9e937b4656f9854208be179a363497c2ae5de121243837ae532eeccc655da3`.
+
+## SQLite Writer-Exclusion Feasibility
+
+[Viber LOCAL GO 7664011512](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664011512).
+Existing feature `ops.release.code_only`; diagnostic base `2e37553`,
+runner `0052f73`, unchanged app `3853304`. Last recorded serving baseline
+`release/2026.12.12-3`. Do not reuse or alter attempt tag `2026.12.12-4`.
+
+### Writer inventory and evidence gaps
+
+| Writer or entry point | Gate and verification needed |
+| --- | --- |
+| Web: local launcher/Gunicorn or runserver, local tunnel, VM Caddy/Gunicorn | Fence all routes that reach Django, not only POSTs. Scope includes sessions, landing analytics, lazy site settings, admin/account, inquiries, provider callbacks and agent persistence. Include direct loopback and alternate listeners, and prove that admitted requests and their transactions end. The local launcher also runs migrations and syncs provider rows before server startup; it is not a read-only health command. |
+| Payment: existing systemd timer/oneshot and on-demand starts | Keep a common admission gate at execution, including manually triggered starts and queued/racing invocations; wait for the existing cgroup invocation to complete, including descendants. A stopped or idle timer alone says nothing about in-flight or manually invoked work. |
+| Host users, operator commands and launchers | SSH, Django shell/admin commands, sqlite3/ORM, migrations, provider sync, imports/history promotion, and backup/restore or file synchronization. The normal backup reads the source with SQLite; restore moves/replaces the DB and media and must not run during the window. Gate reviewed direct work and remove ambient write/replace permissions; check unrestricted shell, sudo and service-start paths separately. |
+| Other schedulers, sidecars and external automation | Inventory local launchd/cron and user jobs, VM root and user cron/systemd, deployment or cloud jobs, external runners and responders. A browser sidecar that only captures files is not itself a SQLite writer unless importing, calling a writing endpoint or starting a writer command. Trace each job's effective target, account, launch rights and persistent children; deny and prove coverage or HOLD. |
+| Filesystem and SQLite sidecars | Protect the real DB, rollback journal, WAL/SHM, parent directories and aliases (links, mounts, container mappings, inherited descriptors). Plain SQLite locks do not protect against path replacement or direct file I/O. Treat privileged capabilities and a writable service identity as independent paths. |
+
+This is a source inventory, not observations of current processes. The prior
+[migration writer-binding record](https://github.com/pzg8794/MLADIS/blob/42be1b140b2dff8ea6fbc08b2d45877712fd22f4/docs/qa/ops.release.migration_capable.md#remaining-writer-attribution-read-only)
+recorded a shared operator/service identity and unresolved privileged and
+external scheduling coverage. The [existing operator separation design](https://github.com/pzg8794/MLADIS/blob/42be1b140b2dff8ea6fbc08b2d45877712fd22f4/docs/qa/ops.release.migration_capable.operator_drain.md)
+and web/payment bindings were not installed, tested against serving hosts,
+or wired into this runner by this task.
+
+### Candidate pause, verify, resume protocol (not authorized to execute)
+
+1. Separately authorize read-only preflight on both hosts. Verify exact DB
+   identity/engine/filesystem and sidecars, effective account and directory
+   rights, systemd or launcher ownership/stop budgets, ingress and health
+   bypasses, complete schedules and manual/external capabilities, and exact
+   rollback and journal bindings. Process listings are corroboration only.
+   An unknown or privileged write route that cannot be controlled is HOLD.
+2. Reuse the proposed durable, positive admission grants and existing
+   drain architecture. Separate the runtime/storage identity from the
+   operator/coordinator; allow only supervised, enumerated jobs. Close
+   admission before checking for idleness, then prove all previously admitted
+   work exited cleanly. Keep the no-write policy effective for new workers
+   and for direct storage access from before the pre-release private backup
+   and consistent snapshot through final source, identity, integrity and
+   private health verification, including every recovery path. Keep the
+   existing release lock, journal and private backup checks. Any optional
+   SQLite writer reservation is only defense in depth, not the proof.
+3. Retain closed admission across process loss. A crash releases an SQLite
+   transaction lock. Reacquiring it does not establish continuous exclusion.
+   On interruption, gate drift, inode/sidecar change, metadata mismatch,
+   stalled transaction, unavailable snapshot or unclear authority, refuse
+   source activation or re-opening. Recover only the exact retained
+   transaction under a separately verified safe fence; do not declare
+   the original interval clean from a later process or equal endpoints.
+4. Under the retained fence, verify exact source/identity, consistent
+   snapshots and private readiness. Ensure newly started workers have no
+   write capability during this phase. Reopen only after the journal is
+   clear, the destination is verified, and authorized reopening rechecks
+   the original lease under lock. Hold the admission slot through the
+   reopening transition, while OS protections still prevent unmanaged
+   writes. Never reopen on lost proof; restore only supervised access.
+   Broader public smoke comes after covered exclusions are released and
+   is not evidence of their continuity.
+
+### Health and downtime
+
+Today the exact runner validates an active service and directly reloads or
+restarts normal write-capable Gunicorn workers. Its health check fetches
+`/healthz`, and its served-bundle check also fetches the homepage. A healthy
+`/healthz` or a DNT cookie does not make the whole request pipeline provably
+write-free. Fully stopping the normal workers breaks the current readiness
+contract. A private write-denied readiness path that actually passes all
+required source, route, health and asset checks, and a reviewed transition
+back to ordinary service, are prerequisites; do not silently remove checks.
+Expect a maintenance window in which public app requests and payment
+processing cannot run. Duration is not verified; it depends on in-flight
+drain, backup/snapshot, activation or recovery, and verified reopening.
+Queued jobs or callbacks require a separately reviewed resume/reconciliation
+plan. There is no zero-downtime claim.
+
+### Fixture result and review disposition
+
+Independent process connections demonstrated durable cooperative gate
+closure, a late scheduler denied, both a stalled admitted transaction and
+unmanaged in-flight SQLite transaction blocking activation, and bounded
+verification/reopen. While held, the single-file `BEGIN IMMEDIATE`
+reservation rejected another SQLite writer and a TRUNCATE checkpoint could
+not complete; read-only probes worked, would-be writes did not. The
+protected logical snapshot remained stable through the fixture checkpoint.
+The fixture rejected grant/inode drift before the activation marker and
+reopening. After a coordinator SIGKILL and during a normal reopen boundary,
+the cooperative gate stayed effective but unmanaged direct writes were
+possible. These are negative controls, not permission to proceed. No OS
+permission change, runtime wiring or comprehensive writer proof was made.
+
+**RELEASE HOLD.** Recommend a separate GO only for controlled, read-only
+host preflight and coverage verification. If a durable control for every
+writer or compatible write-denied readiness cannot be demonstrated, retain
+HOLD. No deploy, tag, provider, learning or Stripe activity.
+
+SQLite references: [transaction modes](https://sqlite.org/lang_transaction.html),
+[checkpoint return values](https://sqlite.org/pragma.html#pragma_wal_checkpoint),
+and [file replacement and alias hazards](https://sqlite.org/howtocorrupt.html).

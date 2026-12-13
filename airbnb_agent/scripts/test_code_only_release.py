@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+from select import select
 import signal
 import shutil
 import sqlite3
@@ -295,6 +296,274 @@ def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
     }))
     receipt.chmod(0o600)
     return receipt
+
+
+class FixtureWriterWindow:
+    """Model a single-inode writer reservation plus durable cooperative admission."""
+
+    def __init__(self, root):
+        self.root = root
+        self.db = root / "db.sqlite3"
+        self.admission = root / "admission"
+        self.slot = root / "writer-admission.lock"
+        self.slot.touch(mode=0o600)
+        self.publish(b"open")
+        self.drained = None
+        self.writer = None
+        self.verified = False
+
+    def publish(self, state):
+        pending = self.admission.with_suffix(".tmp")
+        with pending.open("xb") as gate:
+            os.fchmod(gate.fileno(), 0o600)
+            gate.write(state)
+            gate.flush()
+            os.fsync(gate.fileno())
+        pending.replace(self.admission)
+        fd = os.open(self.root, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def identity(self):
+        info = self.db.lstat()
+        return info.st_dev, info.st_ino
+
+    def pause(self, *, inventory_complete):
+        self.publish(b"closed")
+        if not inventory_complete:
+            raise ReleaseError("unmanaged writer coverage is incomplete")
+        try:
+            self.drained = self.slot.open("rb")
+            fcntl.flock(self.drained, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.starting_identity = self.identity()
+            self.writer = sqlite3.connect(self.db, timeout=0)
+            self.writer.execute("BEGIN IMMEDIATE")
+            self.check()
+        except (OSError, sqlite3.Error, ReleaseError) as error:
+            self.disconnect()
+            raise ReleaseError("could not establish writer exclusion; admission stays closed") from error
+
+    def check(self):
+        if (self.writer is None or not self.writer.in_transaction
+                or self.admission.read_bytes() != b"closed" or self.identity() != self.starting_identity):
+            raise ReleaseError("writer exclusion proof was lost")
+
+    def activate(self):
+        self.check()
+        (self.root / "fixture-activated").touch(exist_ok=False)
+
+    def disconnect(self):
+        if self.writer is not None:
+            self.writer.close()
+            self.writer = None
+        if self.drained is not None:
+            self.drained.close()
+            self.drained = None
+        self.verified = False
+
+    def resume(self):
+        if not self.verified:
+            raise ReleaseError("verification is incomplete; admission stays closed")
+        self.check()
+        # Publish the grant while the cooperative writer slot is still exclusive.
+        self.writer.rollback()
+        self.publish(b"open")
+        self.disconnect()
+
+
+class SQLiteWriterExclusionFeasibility(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix="sqlite-writer-exclusion-")
+        self.addCleanup(scratch.cleanup)
+        self.window = FixtureWriterWindow(Path(scratch.name).resolve())
+        self.addCleanup(self.window.disconnect)
+        with closing(sqlite3.connect(self.window.db)) as db, db:
+            self.assertEqual(db.execute("PRAGMA journal_mode=WAL").fetchone(), ("wal",))
+            db.execute("CREATE TABLE writes (name TEXT PRIMARY KEY)")
+
+    def actor(self, name, *, direct=False, stall=False):
+        # Each process opens a separate SQLite connection to the same file.
+        entry = """
+import fcntl, sqlite3, sys
+from pathlib import Path
+root, name, direct, stall = sys.argv[1:]
+root = Path(root)
+with (root / "writer-admission.lock").open("rb") as slot:
+    if direct == "False":
+        if (root / "admission").read_bytes() != b"open":
+            sys.exit(11)
+        try:
+            fcntl.flock(slot, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(11)
+        if (root / "admission").read_bytes() != b"open":
+            sys.exit(11)
+    db = sqlite3.connect(root / "db.sqlite3", timeout=0)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("INSERT INTO writes VALUES (?)", (name,))
+        if stall == "True":
+            print("transaction open", flush=True)
+            sys.stdin.readline()
+        db.commit()
+    except sqlite3.OperationalError as error:
+        if getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY:
+            raise
+        sys.exit(12)
+    finally:
+        db.close()
+"""
+        args = [sys.executable, "-B", "-c", entry, str(self.window.root), name, str(direct), str(stall)]
+        if stall:
+            return subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        return subprocess.run(args, capture_output=True, timeout=5).returncode
+
+    def hold_actor(self, name, *, direct=False):
+        actor = self.actor(name, direct=direct, stall=True)
+        self.addCleanup(actor.__exit__, None, None, None)
+        self.addCleanup(self.stop, actor)
+        self.assertTrue(select([actor.stdout], [], [], 5)[0], "fixture actor did not open a transaction")
+        self.assertEqual(actor.stdout.readline(), "transaction open\n")
+        return actor
+
+    @staticmethod
+    def stop(actor):
+        if actor.poll() is None:
+            actor.kill()
+            actor.wait(timeout=5)
+
+    def rows(self):
+        with closing(sqlite3.connect(self.window.db)) as db:
+            return db.execute("SELECT name FROM writes ORDER BY name").fetchall()
+
+    def test_two_writers_and_late_scheduler_are_denied_until_verified_resume(self):
+        self.assertEqual(self.actor("web"), 0)
+        self.assertEqual(self.actor("scheduler"), 0)
+        self.window.pause(inventory_complete=True)
+        original = _fixture_logical_snapshot(self.window.db)
+        for name in ("web", "scheduler", "late-after-preflight"):
+            self.assertEqual(self.actor(name), 11)
+        self.assertEqual(self.actor("direct-same-inode", direct=True), 12)
+        self.window.activate()
+        self.assertEqual(_fixture_logical_snapshot(self.window.db), original)
+        with self.assertRaisesRegex(ReleaseError, "verification is incomplete"):
+            self.window.resume()
+        self.window.verified = True
+        self.window.resume()
+        self.assertEqual(self.actor("resumed-scheduler"), 0)
+        self.assertEqual(self.rows(), [("resumed-scheduler",), ("scheduler",), ("web",)])
+
+    def test_stalled_admitted_transaction_keeps_gate_closed_until_drained(self):
+        actor = self.hold_actor("admitted")
+        with self.assertRaisesRegex(ReleaseError, "could not establish"):
+            self.window.pause(inventory_complete=True)
+        with self.assertRaisesRegex(ReleaseError, "proof was lost"):
+            self.window.activate()
+        self.assertFalse((self.window.root / "fixture-activated").exists())
+        self.assertEqual(self.actor("scheduler-race"), 11)
+        self.assertEqual(self.actor("independent-contender", direct=True), 12)
+        self.assertEqual(self.rows(), [])
+        actor.communicate("\n", timeout=5)
+        self.assertEqual(actor.returncode, 0)
+        self.window.pause(inventory_complete=True)
+        self.window.check()
+        self.assertEqual(self.rows(), [("admitted",)])
+
+    def test_unmanaged_inflight_writer_or_incomplete_inventory_fail_closed(self):
+        with self.assertRaisesRegex(ReleaseError, "unmanaged writer coverage"):
+            self.window.pause(inventory_complete=False)
+        self.assertEqual(self.actor("new-scheduled"), 11)
+        actor = self.hold_actor("unmanaged", direct=True)
+        with self.assertRaisesRegex(ReleaseError, "could not establish"):
+            self.window.pause(inventory_complete=True)
+        self.stop(actor)
+        self.assertEqual(self.rows(), [])
+
+    def test_checkpoint_cannot_complete_while_reservation_is_held(self):
+        with closing(sqlite3.connect(self.window.db, timeout=0)) as db:
+            db.execute("PRAGMA wal_autocheckpoint=0")
+            with db:
+                db.execute("INSERT INTO writes VALUES ('committed before pause')")
+            wal = self.window.db.with_suffix(".sqlite3-wal")
+            self.assertGreater(wal.stat().st_size, 0)
+            self.window.pause(inventory_complete=True)
+            original = _fixture_logical_snapshot(self.window.db)
+            self.assertEqual(db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0], 1)
+            self.assertGreater(wal.stat().st_size, 0)
+            self.assertEqual(_fixture_logical_snapshot(self.window.db), original)
+            self.window.verified = True
+            self.window.resume()
+            self.assertEqual(db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone(), (0, 0, 0))
+            self.assertEqual(wal.stat().st_size, 0)
+        self.assertEqual(_fixture_logical_snapshot(self.window.db), original)
+
+    def test_release_recheck_rejects_inode_replacement_and_grant_drift(self):
+        self.window.pause(inventory_complete=True)
+        self.window.verified = True
+        self.window.publish(b"open")
+        with self.assertRaisesRegex(ReleaseError, "proof was lost"):
+            self.window.resume()
+        self.window.publish(b"closed")
+        self.window.db.rename(self.window.db.with_name("old.sqlite3"))
+        self.window.db.touch()
+        with self.assertRaisesRegex(ReleaseError, "proof was lost"):
+            self.window.activate()
+        self.assertFalse((self.window.root / "fixture-activated").exists())
+        with self.assertRaisesRegex(ReleaseError, "proof was lost"):
+            self.window.resume()
+        self.assertEqual(self.window.admission.read_bytes(), b"closed")
+
+    def test_coordinator_kill_keeps_admission_closed_but_loses_engine_lock(self):
+        self.window.publish(b"closed")
+        script = (
+            "import fcntl, sqlite3, sys; from pathlib import Path; r=Path(sys.argv[1]); "
+            "slot=(r/'writer-admission.lock').open('rb'); fcntl.flock(slot,fcntl.LOCK_EX); "
+            "db=sqlite3.connect(r/'db.sqlite3'); db.execute('BEGIN IMMEDIATE'); "
+            "print('reserved',flush=True); sys.stdin.readline()"
+        )
+        actor = subprocess.Popen([sys.executable, "-B", "-c", script, str(self.window.root)],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(actor.__exit__, None, None, None)
+        self.addCleanup(self.stop, actor)
+        self.assertTrue(select([actor.stdout], [], [], 5)[0], "coordinator did not hold the reservation")
+        self.assertEqual(actor.stdout.readline(), "reserved\n")
+        self.assertEqual(self.actor("direct-before-crash", direct=True), 12)
+        self.stop(actor)
+        self.assertEqual(self.actor("scheduler-after-crash"), 11)
+        self.assertEqual(self.actor("unmanaged-after-crash", direct=True), 0)
+        with self.assertRaisesRegex(ReleaseError, "verification is incomplete"):
+            self.window.resume()
+        self.assertEqual(self.rows(), [("unmanaged-after-crash",)])
+
+    def test_resume_slot_blocks_cooperating_jobs_but_cannot_block_direct_access(self):
+        self.window.pause(inventory_complete=True)
+        self.window.verified = True
+        publish = self.window.publish
+
+        def between_release_and_open(grant):
+            self.assertEqual(self.window.admission.read_bytes(), b"closed")
+            self.assertEqual(self.actor("scheduled-before-open"), 11)
+            self.assertEqual(self.actor("direct-between", direct=True), 0)
+            publish(grant)
+            self.assertEqual(self.actor("scheduled-after-open-before-unlock"), 11)
+
+        # A cooperative fence cannot substitute for OS access controls.
+        with patch.object(self.window, "publish", side_effect=between_release_and_open):
+            self.window.resume()
+        self.assertEqual(self.actor("scheduled-after-unlock"), 0)
+        self.assertEqual(self.rows(), [("direct-between",), ("scheduled-after-unlock",)])
+
+    def test_private_reads_work_but_hidden_health_writes_fail(self):
+        self.window.pause(inventory_complete=True)
+        with closing(sqlite3.connect(self.window.db.as_uri() + "?mode=ro", uri=True)) as reader:
+            self.assertEqual(reader.execute("SELECT count(*) FROM writes").fetchone(), (0,))
+            with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+                reader.execute("INSERT INTO writes VALUES ('hidden lazy initialization')")
+        self.assertEqual(self.actor("implicit-health-write", direct=True), 12)
+        self.window.check()
+        self.assertEqual(self.rows(), [])
 
 
 class MockService:
