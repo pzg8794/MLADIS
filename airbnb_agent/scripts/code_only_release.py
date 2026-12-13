@@ -14,7 +14,8 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
-    AGENT_GUIDANCE_PATHS, AGENT_GUIDANCE_PROFILES,
+    AGENT_GUIDANCE_PATHS, AGENT_GUIDANCE_PROFILES, RATINGS_INPUTS, RATINGS_PROFILE, RATINGS_REVIEWED,
+    RATINGS_RUNTIME_PATHS, validate_ratings_profile,
     FRONTEND_PROFILES, LOGIN_PROFILES,
     ReleaseError, changeable, digest, encoded, validate_agent_guidance_profile, validate_login_profile,
 )
@@ -98,8 +99,17 @@ def build_plan(root, base_tag, target_tag):
     frontend = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     login = next((name for name, spec in LOGIN_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     agent = next((name for name, spec in AGENT_GUIDANCE_PROFILES.items() if spec[1] == reviewed), None)
-    profile = agent or login or frontend
-    if agent:
+    ratings = reviewed == RATINGS_REVIEWED
+    profile = RATINGS_PROFILE if ratings else agent or login or frontend
+    if ratings:
+        manifest_delta = git(root, "diff", "--name-status", "--no-renames", "-z", reviewed, target).decode().split("\0")
+        if (git(root, "rev-list", "--parents", "-n", "1", target).decode().split() != [target, reviewed]
+                or len(manifest_delta) != 3 or manifest_delta[0] != "A"
+                or not re.fullmatch(r"docs/releases/[A-Za-z0-9._-]+\.md", manifest_delta[1])
+                or f"Release tag: `{target_tag}`" not in git(root, "show", f"{target}:{manifest_delta[1]}").decode().splitlines()
+                or set(changes) != RATINGS_INPUTS):
+            raise ReleaseError("guest ratings requires the exact reviewed change and a manifest-only child")
+    elif agent:
         expected_base, _, expected_tag, _ = AGENT_GUIDANCE_PROFILES[agent]
         agent_paths = sorted("airbnb_agent/" + name for name in AGENT_GUIDANCE_PATHS)
         if (base, base_tag) != (expected_base, expected_tag) or changes != agent_paths:
@@ -120,7 +130,10 @@ def build_plan(root, base_tag, target_tag):
     if read_app(root, reviewed) != last:
         raise ReleaseError("packaged application differs from the reviewed commit")
     changed = sorted(name for name in first.keys() | last.keys() if first.get(name) != last.get(name))
-    if agent:
+    if ratings:
+        if set(changed) != {"airbnb_agent/" + name for name in RATINGS_RUNTIME_PATHS}:
+            raise ReleaseError("guest ratings release must replace exactly two Python files and both bundles")
+    elif agent:
         if changed != agent_paths:
             raise ReleaseError("agent guidance release must replace only the two reviewed Python files")
     elif login:
@@ -143,7 +156,9 @@ def build_plan(root, base_tag, target_tag):
         "delta": {n[len("airbnb_agent/"):]: [encoded(first[n][0]) if n in first else None, encoded(last[n][0])]
                   for n in changed},
     }
-    if agent:
+    if ratings:
+        validate_ratings_profile(plan)
+    elif agent:
         validate_agent_guidance_profile(plan)
     elif login:
         validate_login_profile(plan)

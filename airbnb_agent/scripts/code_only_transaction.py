@@ -109,7 +109,20 @@ AGENT_GUIDANCE_PROFILES = {
     ),
 }
 AGENT_GUIDANCE_REVIEWED_COMMITS = frozenset(spec[1] for spec in AGENT_GUIDANCE_PROFILES.values())
-MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, *AGENT_GUIDANCE_PROFILES})
+RATINGS_PROFILE = "guest-ratings-860585d"
+RATINGS_REVIEWED = "860585d5b3adcc5281f309d4fe42d6b0082a6f8b"
+RATINGS_RUNTIME_PATHS = frozenset({"bookings/views.py", "bookings/tests.py", FRONTEND_JS, FRONTEND_CSS})
+RATINGS_AUTHORING_PATHS = frozenset({
+    FRONTEND_SOURCE, CSS_SOURCE, "frontend/src/domain/models.ts", "frontend/src/infrastructure/PublicSiteRepository.ts",
+})
+RATINGS_INPUTS = frozenset({
+    *("airbnb_agent/" + name for name in RATINGS_RUNTIME_PATHS), *RATINGS_AUTHORING_PATHS,
+})
+RATINGS_SNAPSHOTS = {
+    "base": AGENT_PROMPT_SNAPSHOTS["base"],
+    "target": "26b07c97eab93e3305f7f07d2fb870f921f3ab915739ab597aa144262094cc0b",
+}
+MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, *AGENT_GUIDANCE_PROFILES, RATINGS_PROFILE})
 
 
 class ReleaseError(RuntimeError):
@@ -221,6 +234,14 @@ def validate_agent_guidance_profile(plan):
         raise ReleaseError("agent guidance release requires the exact reviewed Python files and rollback")
 
 
+def validate_ratings_profile(plan):
+    if ((plan.get("profile"), plan["base_sha"], plan.get("reviewed_sha"), plan["base_tag"])
+            != (RATINGS_PROFILE, AGENT_PROMPT_BASE, RATINGS_REVIEWED, AGENT_PROMPT_BASE_TAG)
+            or set(plan["delta"]) != RATINGS_RUNTIME_PATHS
+            or any(digest(json_bytes(plan[side])) != expected for side, expected in RATINGS_SNAPSHOTS.items())):
+        raise ReleaseError("guest ratings release requires its exact reviewed source, paired bundles and rollback")
+
+
 class Transaction:
     IDENTITY = ".mladis-release-identity.json"
 
@@ -237,8 +258,10 @@ class Transaction:
         if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
             raise ReleaseError("invalid release delta")
         profile = plan.get("profile")
-        self.frontend = profile in FRONTEND_PROFILES
-        if profile in AGENT_GUIDANCE_PROFILES or plan.get("reviewed_sha") in AGENT_GUIDANCE_REVIEWED_COMMITS:
+        self.frontend = profile in FRONTEND_PROFILES or profile == RATINGS_PROFILE
+        if profile == RATINGS_PROFILE or plan.get("reviewed_sha") == RATINGS_REVIEWED:
+            validate_ratings_profile(plan)
+        elif profile in AGENT_GUIDANCE_PROFILES or plan.get("reviewed_sha") in AGENT_GUIDANCE_REVIEWED_COMMITS:
             validate_agent_guidance_profile(plan)
         elif self.frontend:
             base, reviewed, _, bundle, digests = FRONTEND_PROFILES[profile]

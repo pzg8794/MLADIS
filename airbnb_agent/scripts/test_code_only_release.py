@@ -2,6 +2,7 @@
 
 import fcntl
 from contextlib import closing
+from copy import deepcopy
 from datetime import datetime, timezone
 import io
 import json
@@ -14,12 +15,19 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
-from code_only_transaction import ReleaseError, Transaction, digest, encoded, file_state, json_bytes
+from code_only_runtime import (
+    LocalCheckout, LocalGunicorn, Runtime, Systemd, STATIC_MANIFEST, RATINGS_KEYS, collected_bundle,
+    inspect_backup_archive, verify_backup_receipt,
+)
+from code_only_transaction import (
+    AGENT_PROMPT_BASE, AGENT_PROMPT_BASE_TAG, RATINGS_AUTHORING_PATHS, RATINGS_INPUTS, RATINGS_PROFILE,
+    RATINGS_REVIEWED, RATINGS_RUNTIME_PATHS, ReleaseError, Transaction, digest, encoded, file_state, json_bytes,
+)
 
 BASE = "1" * 40
 TARGET = "2" * 40
@@ -51,6 +59,371 @@ def backup_fixture(app, sha, tag, *, stamp=None, manifest_sha=None):
     }))
     receipt.chmod(0o600)
     return receipt
+
+
+class RatingsFixtureActivation:
+    """Prove worker rollover against the actual isolated HTTP application."""
+
+    def validate(self, recovery):
+        os.kill(self.fixture_pid, 0)
+
+    def activate(self):
+        if self.fault == "stale":
+            self.fault = ""
+            if isinstance(self, LocalGunicorn):
+                raise ReleaseError("fixture Gunicorn did not replace the previous worker generation")
+            return
+        previous = self.fixture_workers()
+        os.kill(self.fixture_pid, signal.SIGHUP)
+        for _ in range(120):
+            workers = self.fixture_workers()
+            if workers and not (workers & previous):
+                return
+            time.sleep(0.05)
+        raise ReleaseError("isolated Gunicorn failed to reload")
+
+    def fixture_workers(self):
+        return set(subprocess.run(["pgrep", "-P", str(self.fixture_pid)],
+                                  capture_output=True, text=True, timeout=2).stdout.split())
+
+    def after_file(self):
+        self.writes += 1
+        if self.fault == f"kill-{self.writes}":
+            os.kill(os.getpid(), signal.SIGKILL)
+
+    def preflight_failure(self, probe):
+        raise AssertionError(probe.stderr.decode())
+
+
+def ratings_worker(app, port, pid, layout, action, receipt, fault):
+    import code_only_transaction as engine
+
+    class LocalFixture(RatingsFixtureActivation, LocalGunicorn):
+        pass
+
+    class CollectedFixture(RatingsFixtureActivation, Systemd):
+        pass
+
+    plan = json.load(sys.stdin)
+    health = f"http://127.0.0.1:{port}/healthz"
+    if layout == "local":
+        adapter = LocalFixture(app, health, int(pid), receipt, ratings_plan=plan)
+    else:
+        adapter = CollectedFixture(app, "fixture", health, receipt)
+    adapter.fixture_pid, adapter.fault, adapter.writes = int(pid), fault, 0
+    adapter.python = Path(sys.executable)
+    if fault == "kill-identity":
+        original = engine.remove
+
+        def interrupt(path):
+            if path.name == "pending.json":
+                os.kill(os.getpid(), signal.SIGKILL)
+            original(path)
+
+        engine.remove = interrupt
+    try:
+        Transaction(app, plan, adapter).run(action)
+    except ReleaseError as error:
+        sys.exit(str(error))
+
+
+@unittest.skipUnless(os.environ.get("MLADIS_TEST_EXACT_PAYLOAD") == "1", "requires existing Django dependencies")
+class GuestRatingsReleaseTests(unittest.TestCase):
+    target_tag = "release/isolated-ratings-fixture"
+
+    def setUp(self):
+        storage = tempfile.TemporaryDirectory(prefix="ratings-release-")
+        self.addCleanup(storage.cleanup)
+        self.root = Path(storage.name).resolve()
+        self.repo = self.root / "source"
+        self.git_at(self.root, "clone", "-q", "--shared", "--no-checkout", str(controller.ROOT), str(self.repo))
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "user.name", "Fixture")
+        self.git_at(self.root, "init", "-q", "--bare", str(self.root / "remote"))
+        self.git("remote", "set-url", "origin", str(self.root / "remote"))
+        self.git("tag", "-f", AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_BASE)
+        self.git("checkout", "-q", "--detach", RATINGS_REVIEWED)
+        self.manifest = self.repo / "docs/releases/isolated-ratings-fixture.md"
+        self.manifest.write_text(
+            f"Release tag: `{self.target_tag}`\nRollback tag: `{AGENT_PROMPT_BASE_TAG}`\n"
+            f"Deployment commit: `{self.target_tag}^{{commit}}`\n"
+            f"Release mode: `code-only`\nReviewed app commit: `{RATINGS_REVIEWED}`\n"
+        )
+        self.git("add", str(self.manifest))
+        self.git("commit", "-qm", "Isolated manifest")
+        self.tag_fixture()
+        self.plan = controller.build_plan(self.repo, AGENT_PROMPT_BASE_TAG, self.target_tag)
+        self.app = self.repo / "airbnb_agent"
+
+    @staticmethod
+    def git_at(root, *args):
+        return controller.git(root, *args)
+
+    def git(self, *args):
+        return self.git_at(self.repo, *args)
+
+    def tag_fixture(self):
+        # The only ref destination is the local disposable bare repository.
+        self.git("tag", "-f", self.target_tag)
+        self.git("push", "-q", "origin", f"+refs/tags/{self.target_tag}",
+                 f"+refs/tags/{AGENT_PROMPT_BASE_TAG}")
+
+    def test_exact_plan_and_tampered_inputs(self):
+        self.assertEqual(self.plan["profile"], RATINGS_PROFILE)
+        self.assertEqual(set(self.plan["delta"]), RATINGS_RUNTIME_PATHS)
+        self.assertEqual([len(self.plan[k]) for k in ("base", "target")], [210, 210])
+        for key, wrong in (("profile", None), ("base_tag", "release/wrong"), ("reviewed_sha", "0" * 40)):
+            with self.subTest(key=key), self.assertRaises(ReleaseError):
+                Transaction(self.app, {**self.plan, key: wrong}, None)
+        corrupt = deepcopy(self.plan)
+        corrupt["target"]["config/settings.py"][0] = "0" * 64
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed source"):
+            Transaction(self.app, corrupt, None)
+        for name in RATINGS_RUNTIME_PATHS:
+            forged = deepcopy(self.plan)
+            forged["delta"][name][1] = encoded(b"not reviewed")
+            with self.subTest(name=name), self.assertRaisesRegex(ReleaseError, "invalid target content"):
+                Transaction(self.app, forged, None)
+        self.git("commit", "--allow-empty", "-qm", "Not a direct reviewed child")
+        self.tag_fixture()
+        with self.assertRaisesRegex(ReleaseError, "manifest-only child"):
+            controller.build_plan(self.repo, AGENT_PROMPT_BASE_TAG, self.target_tag)
+        self.git("checkout", "-q", "--detach", self.plan["target_sha"])
+        self.git("tag", "-f", AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_BASE + "^")
+        self.tag_fixture()
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed change|rollback"):
+            controller.build_plan(self.repo, AGENT_PROMPT_BASE_TAG, self.target_tag)
+
+    def isolated_env(self, debug, port):
+        return {**ENV, "TMPDIR": str(self.root), "DEBUG": str(debug), "ALLOWED_HOSTS": "127.0.0.1",
+                "SECRET_KEY": "disposable-ratings-release-test", "SITE_DOMAIN": f"127.0.0.1:{port}",
+                "ACCOUNT_DEFAULT_HTTP_PROTOCOL": "http"}
+
+    def manage(self, app, env, *args):
+        subprocess.run([sys.executable, "-B", "manage.py", *args, "--verbosity=0"],
+                       cwd=app, env=env, check=True, timeout=75, capture_output=True)
+
+    def fixture(self, layout):
+        import socket
+
+        local = layout == "local"
+        if local:
+            self.git("checkout", "-q", "-b", "owner", AGENT_PROMPT_BASE)
+        else:
+            self.git("checkout", "-q", "--detach", AGENT_PROMPT_BASE)
+        with closing(socket.socket()) as listener:
+            listener.bind(("127.0.0.1", 0))
+            self.port = listener.getsockname()[1]
+        env = self.isolated_env(local, self.port)
+        cfg = self.app / ".env"
+        cfg.write_text(f"DEBUG={local}\nALLOWED_HOSTS=127.0.0.1\nSECRET_KEY=disposable-ratings-release-test\n")
+        cfg.chmod(0o600)
+        self.manage(self.app, env, "migrate", "--noinput")
+        if not local:
+            self.manage(self.app, env, "collectstatic", "--noinput")
+            oracle = self.root / "oracle"
+            oracle.mkdir()
+            with tarfile.open(fileobj=io.BytesIO(self.git("archive", RATINGS_REVIEWED, "airbnb_agent"))) as archive:
+                archive.extractall(oracle, filter="data")
+            self.manage(oracle / "airbnb_agent", env, "collectstatic", "--noinput")
+            for side, app in (("base", self.app), ("target", oracle / "airbnb_agent")):
+                manifest = json.loads((app / STATIC_MANIFEST).read_bytes())["paths"]
+                for key in RATINGS_KEYS:
+                    fingerprint, expected = collected_bundle(self.plan, side, key)
+                    self.assertEqual(manifest[key], fingerprint)
+                    self.assertEqual((app / "staticfiles" / fingerprint).read_bytes(), expected)
+        (self.app / "media").mkdir()
+        (self.app / "media" / "fixture.txt").write_bytes(b"preserve ratings fixture media\n")
+        with closing(sqlite3.connect(self.app / "db.sqlite3")) as db, db:
+            db.execute("CREATE TABLE fixture_guard (value TEXT)")
+            db.execute("INSERT INTO fixture_guard VALUES ('preserved')")
+        self.manage(self.app, env, "shell", "-c", "from bookings.models import SiteSettings; SiteSettings.current()")
+        self.identity = self.app / Transaction.IDENTITY
+        self.identity.write_bytes(json_bytes({"release": AGENT_PROMPT_BASE_TAG, "commit_sha": AGENT_PROMPT_BASE}))
+        self.identity.chmod(0o600 if local else 0o644)
+        if local:
+            for name, (_, mode) in self.plan["base"].items():
+                (self.app / name).chmod({0o644: 0o600, 0o755: 0o700}[mode])
+            for name in RATINGS_AUTHORING_PATHS:
+                (self.repo / name).chmod(0o600)
+            self.owner_paths = self.git("ls-files", "docs").decode().splitlines()[:6]
+            for name in self.owner_paths:
+                with (self.repo / name).open("ab") as output:
+                    output.write(b"unrelated fixture owner edit\n")
+            self.original_changes = self.git("diff", "--binary", "HEAD", "--", *self.owner_paths)
+            self.original_refs = self.git("for-each-ref", "refs/heads/")
+        self.layout = layout
+        self.url = f"http://127.0.0.1:{self.port}"
+        settings_dir = self.root / "fixture-settings"
+        settings_dir.mkdir()
+        (settings_dir / "ratings_fixture_settings.py").write_text(
+            "from config.settings import *\n"
+            "SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'\n"
+            "DATABASES['default'].update(NAME=(BASE_DIR / 'db.sqlite3').as_uri() + '?mode=ro', OPTIONS={'uri': True})\n"
+        )
+        serve_env = {**env, "PYTHONPATH": str(settings_dir), "DJANGO_SETTINGS_MODULE": "ratings_fixture_settings"}
+        self.runner = subprocess.Popen(
+            [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", self.url.removeprefix("http://")],
+            cwd=self.app, env=serve_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(self.stop_fixture)
+        from urllib.request import Request, ProxyHandler, build_opener
+        opener = build_opener(ProxyHandler({}))
+        for _ in range(100):
+            try:
+                with opener.open(Request(self.url + "/healthz"), timeout=1) as response:
+                    if response.read() == b"ok":
+                        break
+            except OSError:
+                time.sleep(0.05)
+        else:
+            self.fail("isolated Gunicorn not ready")
+        return env
+
+    def stop_fixture(self):
+        self.runner.terminate()
+        try:
+            self.runner.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.runner.kill()
+            self.runner.wait(timeout=5)
+
+    def run_worker(self, action, receipt="", *, fault="", code=0, message=""):
+        result = subprocess.run(
+            [sys.executable, "-B", __file__, "ratings-worker", str(self.app), str(self.port), str(self.runner.pid),
+             self.layout, action, str(receipt), fault], input=json.dumps(self.plan), text=True, env=ENV,
+            capture_output=True, timeout=85,
+        )
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        self.assertIn(message, result.stderr)
+
+    def verify_side(self, side):
+        from urllib.request import ProxyHandler, Request, build_opener
+
+        adapter = Runtime(self.app, self.url + "/healthz")
+        adapter.expect_bundle(Transaction(self.app, self.plan, adapter), side)
+        adapter.health()
+        sha = self.plan[f"{side}_sha"]
+        self.assertEqual(json.loads(self.identity.read_bytes())["commit_sha"], sha)
+        self.assertEqual(self.identity.stat().st_mode & 0o777, 0o600 if self.layout == "local" else 0o644)
+        with build_opener(ProxyHandler({})).open(Request(self.url + "/api/site/summary/", headers={
+            "DNT": "1", "Cookie": "mladis_analytics_consent=denied",
+        }), timeout=5) as response:
+            self.assertEqual(sorted(stay["rating"] for stay in json.load(response)["stays"]),
+                             ["4.69", "4.88", "4.93"] if side == "target" else ["", "", ""])
+        for name in self.plan[side]:
+            sha256, mode = self.plan[side][name]
+            if self.layout == "local":
+                mode = {0o644: 0o600, 0o755: 0o700}[mode]
+            self.assertEqual(file_state(self.app / name), [sha256, mode], name)
+        if self.layout == "local":
+            self.assertEqual(self.git("rev-parse", "HEAD").decode().strip(), sha)
+            self.assertEqual(self.git("diff", "--binary", "HEAD", "--", *self.owner_paths), self.original_changes)
+            self.assertEqual(self.git("for-each-ref", "refs/heads/"), self.original_refs)
+            self.assertEqual(self.git("diff", "--name-only", "HEAD", "--", *RATINGS_INPUTS), b"")
+            for name in RATINGS_AUTHORING_PATHS:
+                self.assertEqual((self.repo / name).stat().st_mode & 0o777, 0o600)
+        self.assertFalse((self.app / ".mladis-code-only/pending.json").exists())
+
+    def exercise(self, layout, faults):
+        self.fixture(layout)
+        protected = (self.app / "db.sqlite3", self.app / ".env", self.app / "media/fixture.txt")
+        initial = {path: file_state(path) for path in protected}
+        manifest = self.app / STATIC_MANIFEST
+        baseline_static = {str(path.relative_to(self.app)): file_state(path)
+                           for path in manifest.parent.rglob("*") if path.is_file()}
+        self.verify_side("base")
+        base_receipt = backup_fixture(self.app, AGENT_PROMPT_BASE, AGENT_PROMPT_BASE_TAG)
+        if layout == "collected":
+            _, css = RATINGS_KEYS
+            candidate_asset = self.app / "staticfiles" / collected_bundle(self.plan, "target", css)[0]
+            candidate_asset.write_bytes(b"unreviewed collision")
+            try:
+                self.run_worker("forward", base_receipt, code=1, message="unexpected bytes, mode or presence")
+                self.assertEqual(candidate_asset.read_bytes(), b"unreviewed collision")
+            finally:
+                candidate_asset.unlink()
+            bundle = self.app / "staticfiles" / collected_bundle(self.plan, "base", css)[0]
+            before = bundle.read_bytes()
+            try:
+                bundle.chmod(0o600)
+                self.run_worker("forward", base_receipt, code=1, message="unexpected bytes, mode or presence")
+                bundle.chmod(0o644)
+                bundle.write_bytes(before + b"\n")
+                self.run_worker("forward", base_receipt, code=1, message="unexpected bytes, mode or presence")
+            finally:
+                bundle.write_bytes(before)
+                bundle.chmod(0o644)
+        else:
+            authoring = self.repo / sorted(RATINGS_AUTHORING_PATHS)[0]
+            before = authoring.read_bytes()
+            try:
+                authoring.write_bytes(before + b"\n")
+                self.run_worker("forward", base_receipt, code=1, message="unexpected local authoring bytes")
+            finally:
+                authoring.write_bytes(before)
+            shadow = self.app / "staticfiles" / RATINGS_KEYS[0]
+            shadow.parent.mkdir(parents=True)
+            shadow.write_bytes(b"unreviewed shadow")
+            try:
+                self.run_worker("forward", base_receipt, code=1, message="collected shadow")
+            finally:
+                shadow.unlink()
+                shutil.rmtree(manifest.parent)
+        self.verify_side("base")
+        base_receipt.chmod(0o644)
+        self.run_worker("forward", base_receipt, code=1, message="independent private")
+        base_receipt.chmod(0o600)
+        self.run_worker("forward", base_receipt)
+        self.verify_side("target")
+        if script := os.environ.get("MLADIS_RATINGS_BROWSER_SCRIPT"):
+            subprocess.run(["node", script, self.url, layout], env=ENV, check=True, timeout=80)
+        target_receipt = backup_fixture(self.app, self.plan["target_sha"], self.target_tag)
+        self.run_worker("rollback", target_receipt, fault=faults[0], code=-signal.SIGKILL)
+        self.run_worker("recover")
+        self.verify_side("target")
+        self.run_worker("rollback", target_receipt)
+        self.verify_side("base")
+        base_receipt = backup_fixture(self.app, AGENT_PROMPT_BASE, AGENT_PROMPT_BASE_TAG)
+        self.run_worker("forward", base_receipt, fault="stale", code=1,
+                        message="previous worker generation" if layout == "local" else "served")
+        self.verify_side("base")
+        for fault in faults:
+            with self.subTest(layout=layout, boundary=fault):
+                before = self.identity.read_bytes()
+                self.run_worker("forward", base_receipt, fault=fault, code=-signal.SIGKILL)
+                self.run_worker("forward", base_receipt, code=1, message="unfinished release")
+                if fault == faults[0]:
+                    journal = self.app / ".mladis-code-only/pending.json"
+                    original = journal.read_bytes()
+                    data = json.loads(original)
+                    if layout == "local":
+                        data["checkout"]["authoring_modes"][sorted(RATINGS_AUTHORING_PATHS)[0]] = 0o644
+                        message = "checkout journal differs"
+                    else:
+                        data["static"]["target"] = data["static"]["base"]
+                        message = "unexpected guest ratings manifest delta"
+                    try:
+                        journal.write_bytes(json_bytes(data))
+                        self.run_worker("recover", code=1, message=message)
+                        self.assertTrue(journal.is_file())
+                    finally:
+                        journal.write_bytes(original)
+                self.run_worker("recover")
+                self.assertEqual(self.identity.read_bytes(), before)
+                self.verify_side("base")
+        for path in protected:
+            self.assertEqual(file_state(path), initial[path], f"changed protected fixture file: {path.name}")
+        self.assertEqual({str(path.relative_to(self.app)): file_state(path)
+                          for path in manifest.parent.rglob("*") if path.is_file()}, baseline_static)
+        with closing(sqlite3.connect((self.app / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
+            self.assertEqual(db.execute("SELECT value FROM fixture_guard").fetchall(), [("preserved",)])
+
+    def test_collected_pair_forward_rollback_and_recovery(self):
+        self.exercise("collected", ("kill-5", "kill-6", "kill-7", "kill-identity"))
+
+    def test_local_source_forward_rollback_and_recovery(self):
+        self.exercise("local", ("kill-2", "kill-identity"))
 
 
 class MockService:
@@ -627,4 +1000,7 @@ class IntegrationTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    if len(sys.argv) > 1 and sys.argv[1] == "ratings-worker":
+        ratings_worker(*sys.argv[2:])
+    else:
+        unittest.main(verbosity=2)

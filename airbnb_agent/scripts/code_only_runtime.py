@@ -4,6 +4,7 @@ import hashlib
 import json
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+import gzip
 import os
 from pathlib import Path
 import re
@@ -22,8 +23,10 @@ from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Requ
 
 from code_only_transaction import (
     CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILES,
-    FRONTEND_ASSET, FRONTEND_DIGESTS, FRONTEND_PROFILES, ReleaseError, Transaction,
-    decoded, digest, encoded, file_state, remove, replace, safe_path,
+    FRONTEND_ASSET, FRONTEND_CSS, FRONTEND_DIGESTS, FRONTEND_JS, FRONTEND_PROFILES, RATINGS_AUTHORING_PATHS,
+    RATINGS_INPUTS, RATINGS_PROFILE,
+    ReleaseError, Transaction,
+    decoded, digest, encoded, file_state, json_bytes, remove, replace, safe_path,
 )
 
 STATIC_DIR = "frontend/modern-dashboard/assets"
@@ -31,30 +34,44 @@ STAY_IMAGE = re.compile(rb'url\("?(/static/frontend/modern-dashboard/stays/stay-
 SMOKE_HEADERS = {"DNT": "1", "Sec-GPC": "1", "Cookie": "mladis_analytics_consent=denied"}
 SHA256 = re.compile(r"[a-f0-9]{64}")
 STATIC_MANIFEST = "staticfiles/staticfiles.json"
+RATINGS_KEYS = (FRONTEND_ASSET, CSS_ASSET)
+RATINGS_DEPENDENCIES = (
+    CSS_IMAGE, "frontend/modern-dashboard/stays/stay-2br.jpg", "frontend/modern-dashboard/stays/stay-3br.jpg",
+    "frontend/modern-dashboard/admin-command-hero.png",
+    "frontend/modern-dashboard/assets/mladis-connected-intelligence.png",
+)
 
 
 def frontend_key(plan):
     return CSS_ASSET if plan["profile"] in CSS_PROFILES else FRONTEND_ASSET
 
 
-def collected_bundle(plan, side):
-    key = frontend_key(plan)
-    path = FRONTEND_PROFILES[plan["profile"]][3]
+def collected_bundle(plan, side, key=None):
+    ratings = plan["profile"] == RATINGS_PROFILE
+    if ratings:
+        path = {FRONTEND_ASSET: FRONTEND_JS, CSS_ASSET: FRONTEND_CSS}[key]
+    else:
+        key = frontend_key(plan)
+        path = FRONTEND_PROFILES[plan["profile"]][3]
     content = decoded(plan["delta"][path][0 if side == "base" else 1])
-    if plan["profile"] in CSS_PROFILES:
+    if plan["profile"] in CSS_PROFILES or (ratings and key == CSS_ASSET):
         # Match the Django URL rewrite for the one local URL in both pinned CSS assets.
         source = f"url(/static/{CSS_IMAGE})".encode()
         if content.count(source) != 1:
             raise ReleaseError("reviewed CSS dependency did not match the expected input")
         content = content.replace(source, f'url("/static/{CSS_IMAGE_COLLECTED}")'.encode())
+    return static_fingerprint(key, content), content
+
+
+def static_fingerprint(key, content):
     path, extension = key.rsplit(".", 1)
     fingerprint = hashlib.md5(content, usedforsecurity=False).hexdigest()[:12]
-    return f"{path}.{fingerprint}.{extension}", content
+    return f"{path}.{fingerprint}.{extension}"
 
 
-def frontend_names(plan):
+def frontend_names(plan, key=None):
     return {
-        side: collected_bundle(plan, side)[0] for side in ("base", "target")
+        side: collected_bundle(plan, side, key)[0] for side in ("base", "target")
     }
 
 
@@ -77,11 +94,31 @@ def frontend_manifest(content, source, destination, key=FRONTEND_ASSET):
     return json.dumps(manifest).encode()
 
 
+def ratings_manifest(plan, content, side):
+    other = "target" if side == "base" else "base"
+    for key in RATINGS_KEYS:
+        names = frontend_names(plan, key)
+        content = frontend_manifest(content, names[side], names[other], key)
+    return content
+
+
+def optional_collected_path(app, name):
+    root = app / "staticfiles"
+    path = root / name
+    for directory in reversed(path.parents):
+        if directory != root and not directory.is_relative_to(root):
+            continue
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise ReleaseError("unsafe guest ratings static directory")
+    return path
+
+
 class LocalCheckout:
     """Update only the reviewed paths in the index, and never move owner refs."""
 
-    def __init__(self, app):
+    def __init__(self, app, ratings_plan=None):
         self.root = app.parent
+        self.ratings_plan = ratings_plan
 
     def git(self, *args, input=None, optional=False):
         environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -107,13 +144,41 @@ class LocalCheckout:
             if (not re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", base_ref)
                     or self.git("rev-parse", "--verify", base_ref).decode().strip() != plan["base_sha"]):
                 raise ReleaseError("original local branch is not at the rollback commit")
-        paths = sorted("airbnb_agent/" + path for path in plan["delta"])
+        paths = sorted(RATINGS_INPUTS if self.ratings_plan else ("airbnb_agent/" + path for path in plan["delta"]))
         shas = {side: plan[f"{side}_sha"] for side in ("base", "target")}
         entries = {side: self.tree(sha, paths) for side, sha in shas.items()}
         if entries[original] != self.index(paths):
             raise ReleaseError("reviewed local paths contain staged owner changes")
-        return {"original": original, "original_ref": ref, "base_ref": base_ref,
-                "shas": shas, "entries": entries, "paths": paths}
+        state = {"original": original, "original_ref": ref, "base_ref": base_ref,
+                 "shas": shas, "entries": entries, "paths": paths}
+        if self.ratings_plan:
+            modes = {}
+            for name in RATINGS_AUTHORING_PATHS:
+                observed = file_state(safe_path(self.root, name), owner=os.getuid())
+                if observed is None or observed[1] not in {0o600, 0o644}:
+                    raise ReleaseError(f"unexpected local authoring source mode: {name}")
+                modes[name] = observed[1]
+            state["authoring_modes"] = modes
+            state["authoring_modes_sha256"] = digest(json_bytes([plan["base_sha"], plan["target_sha"], modes]))
+            self.verify_authoring(state, (original,))
+        return state
+
+    def verify_authoring(self, state, sides):
+        plan = self.ratings_plan
+        shas = {side: plan[f"{side}_sha"] for side in ("base", "target")}
+        if (state.get("paths") != sorted(RATINGS_INPUTS) or state.get("shas") != shas
+                or any(state["entries"][side] != self.tree(sha, state["paths"]) for side, sha in shas.items())
+                or not isinstance(state.get("authoring_modes"), dict)
+                or set(state["authoring_modes"]) != RATINGS_AUTHORING_PATHS
+                or state.get("authoring_modes_sha256") != digest(json_bytes([
+                    shas["base"], shas["target"], state["authoring_modes"],
+                ]))):
+            raise ReleaseError("local guest ratings checkout journal differs from the exact inputs")
+        for name, mode in sorted(state["authoring_modes"].items()):
+            expected = [[digest(self.git("show", f"{shas[side]}:{name}")), mode] for side in sides]
+            if (type(mode) is not int or mode not in {0o600, 0o644}
+                    or file_state(safe_path(self.root, name), owner=os.getuid()) not in expected):
+                raise ReleaseError(f"unexpected local authoring bytes or mode: {name}")
 
     def tree(self, sha, paths):
         entries = {}
@@ -144,6 +209,8 @@ class LocalCheckout:
         original = state["original"]
         refs = {"base": state["base_ref"], "target": None}
         sides = ("base", "target") if partial else (side,)
+        if self.ratings_plan:
+            self.verify_authoring(state, sides)
         # Detachment and index replacement are separate Git operations. Recovery
         # may see either verified side, including a detached baseline.
         allowed = [[state["shas"][s], refs[s]] for s in sides]
@@ -163,6 +230,13 @@ class LocalCheckout:
     def set(self, state, side, restoring=False):
         self.verify(state, side, partial=True)
         sha = state["shas"][side]
+        if self.ratings_plan:
+            for name, mode in sorted(state["authoring_modes"].items()):
+                self.verify_authoring(state, ("base", "target"))
+                path = safe_path(self.root, name)
+                content = self.git("show", f"{sha}:{name}")
+                if file_state(path, owner=os.getuid()) != [digest(content), mode]:
+                    replace(path, content, mode)
         head, ref = self.head()
         if head != sha:
             self.git("update-ref", "--no-deref", "HEAD", sha, head)
@@ -335,6 +409,8 @@ class Runtime:
         self.url = health
         self.bundle = None
         self.frontend_bundle = None
+        self.ratings_plan = None
+        self.ratings_side = None
         self.backup_receipt = backup_receipt
         parsed = urlsplit(health)
         if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1"}
@@ -362,6 +438,10 @@ class Runtime:
         self.bundle = {kind: tx.plan[side][f"bookings/static/{STATIC_DIR}/app.{kind}"][0]
                        for kind in ("js", "css")}
         self.frontend_bundle = None
+        self.ratings_plan = self.ratings_side = None
+        if tx.plan.get("profile") == RATINGS_PROFILE:
+            self.ratings_plan, self.ratings_side = tx.plan, side
+            return
         if getattr(tx, "frontend", False):
             name, content = collected_bundle(tx.plan, side)
             if tx.plan["profile"] in CSS_PROFILES:
@@ -382,6 +462,20 @@ class Runtime:
                 raise ReleaseError("collected CSS dependency or unchanged logout bundle differs from the reviewed runtime")
 
     def prepare_static(self, tx, side):
+        if tx.plan.get("profile") == RATINGS_PROFILE:
+            manifest = optional_collected_path(self.app, "staticfiles.json")
+            state = file_state(manifest)
+            if state is None:
+                record = {"layout": "source"}
+            else:
+                if manifest.stat().st_size > 2_000_000:
+                    raise ReleaseError("invalid guest ratings static manifest size")
+                other = "target" if side == "base" else "base"
+                content = manifest.read_bytes()
+                record = {"layout": "collected", "mode": state[1], side: encoded(content),
+                          other: encoded(ratings_manifest(tx.plan, content, side))}
+            self.verify_static(tx, record, side)
+            return record
         names = frontend_names(tx.plan)
         other = "target" if side == "base" else "base"
         manifest = safe_path(self.app, STATIC_MANIFEST)
@@ -395,6 +489,8 @@ class Runtime:
         return record
 
     def verify_static(self, tx, record, side, partial=False):
+        if tx.plan.get("profile") == RATINGS_PROFILE:
+            return self.verify_ratings_static(tx, record, side, partial)
         names = frontend_names(tx.plan)
         base = decoded(record["base"])
         target = decoded(record["target"])
@@ -418,6 +514,20 @@ class Runtime:
                 raise ReleaseError("unexpected encoded copy of the target bundle")
 
     def set_static(self, tx, record, side):
+        if tx.plan.get("profile") == RATINGS_PROFILE:
+            if record["layout"] == "collected":
+                for key in RATINGS_KEYS:
+                    name, content = collected_bundle(tx.plan, "target", key)
+                    path = safe_path(self.app, "staticfiles/" + name)
+                    if side == "target" and file_state(path) is None:
+                        replace(path, content, 0o644, scratch=tx.state)
+                        self.after_file()
+                manifest = safe_path(self.app, STATIC_MANIFEST)
+                content = decoded(record[side])
+                if file_state(manifest) != [digest(content), record["mode"]]:
+                    replace(manifest, content, record["mode"], scratch=tx.state)
+                    self.after_file()
+            return
         names = frontend_names(tx.plan)
         path = safe_path(self.app, "staticfiles/" + names["target"])
         manifest = safe_path(self.app, STATIC_MANIFEST)
@@ -430,6 +540,17 @@ class Runtime:
             self.after_file()
 
     def finish_static(self, tx, side):
+        if tx.plan.get("profile") == RATINGS_PROFILE:
+            if side == "base" and file_state(optional_collected_path(self.app, "staticfiles.json")) is not None:
+                for key in RATINGS_KEYS:
+                    name, content = collected_bundle(tx.plan, "target", key)
+                    path = safe_path(self.app, "staticfiles/" + name)
+                    if (observed := file_state(path)) is not None:
+                        if observed != [digest(content), 0o644]:
+                            raise ReleaseError("refusing to remove an unexpected collected ratings asset")
+                        remove(path)
+                        self.after_file()
+            return
         # Old workers may still serve the target URL until baseline activation finishes.
         if side == "base":
             path = safe_path(self.app, "staticfiles/" + frontend_names(tx.plan)["target"])
@@ -438,6 +559,66 @@ class Runtime:
                     raise ReleaseError("refusing to remove an unexpected collected asset")
                 remove(path)
                 self.after_file()
+
+    def verify_ratings_static(self, tx, record, side, partial):
+        plan = tx.plan
+        manifest = optional_collected_path(self.app, "staticfiles.json")
+        observed = file_state(manifest)
+        if record == {"layout": "source"}:
+            if not tx.preserve_modes or observed is not None:
+                raise ReleaseError("source-served guest ratings static requires the canonical local adapter")
+            names = {*RATINGS_KEYS, *RATINGS_DEPENDENCIES,
+                     *(name for key in RATINGS_KEYS for name in frontend_names(plan, key).values())}
+            if any(os.path.lexists(optional_collected_path(self.app, name + suffix))
+                   for name in names for suffix in ("", ".gz", ".br")):
+                raise ReleaseError("collected shadow conflicts with source-served guest ratings static")
+            return
+        if (set(record) != {"layout", "base", "target", "mode"} or record["layout"] != "collected"
+                or type(record["mode"]) is not int or record["mode"] not in ({0o600, 0o644} if tx.preserve_modes else {0o644})):
+            raise ReleaseError("invalid guest ratings static journal or manifest mode")
+        base, target = (decoded(record[s]) for s in ("base", "target"))
+        if ratings_manifest(plan, base, "base") != target:
+            raise ReleaseError("journal contains an unexpected guest ratings manifest delta")
+        allowed = (base, target) if partial else ((base if side == "base" else target),)
+        if observed not in ([digest(content), record["mode"]] for content in allowed):
+            raise ReleaseError("collected guest ratings manifest changed outside the transaction")
+        paths = json.loads(base)["paths"]
+        for key in RATINGS_DEPENDENCIES:
+            raw = safe_path(self.app, "bookings/static/" + key).read_bytes()
+            name = static_fingerprint(key, raw)
+            path = safe_path(self.app, "staticfiles/" + name)
+            if paths.get(key) != name or file_state(path) != [digest(raw), 0o644]:
+                raise ReleaseError("unexpected collected guest ratings asset dependency")
+            self.verify_ratings_encodings(path, raw)
+            # The reviewed JS also refers to these by unversioned URL.
+            original = safe_path(self.app, "staticfiles/" + key)
+            if file_state(original) != [digest(raw), 0o644]:
+                raise ReleaseError("unexpected unversioned guest ratings asset dependency")
+            self.verify_ratings_encodings(original, raw)
+        for key in RATINGS_KEYS:
+            for version in ("base", "target"):
+                name, content = collected_bundle(plan, version, key)
+                path = safe_path(self.app, "staticfiles/" + name)
+                expected = [digest(content), 0o644]
+                current = file_state(path)
+                allowed = [expected] if version == "base" or side == "target" else [None]
+                if version == "target" and partial:
+                    allowed = [None, expected]
+                if current not in allowed:
+                    raise ReleaseError("collected guest ratings bundle has unexpected bytes, mode or presence")
+                self.verify_ratings_encodings(path, content, forbid=version == "target")
+
+    @staticmethod
+    def verify_ratings_encodings(path, expected, *, forbid=False):
+        compressed = path.with_name(path.name + ".gz")
+        if os.path.lexists(path.with_name(path.name + ".br")):
+            raise ReleaseError("unqualified Brotli variant for guest ratings static")
+        if os.path.lexists(compressed):
+            if forbid or file_state(compressed)[1] != 0o644:
+                raise ReleaseError("unexpected encoded copy of guest ratings static")
+            with gzip.open(compressed, "rb") as stream:
+                if stream.read(len(expected) + 1) != expected:
+                    raise ReleaseError("guest ratings gzip variant differs from its fingerprint")
 
     def verify_backup(self, tx, side):
         return verify_backup_receipt(
@@ -500,6 +681,8 @@ class Runtime:
         origin = self.url.rsplit("/", 1)[0]
         with opener.open(Request(origin + "/", headers=SMOKE_HEADERS), timeout=5) as response:
             shell = response.read(2_000_000).decode()
+        if self.ratings_plan:
+            return self.verify_ratings_bundle(opener, origin, shell)
         for kind, expected in self.bundle.items():
             match = re.search(r'(?:src|href)="(/static/' + STATIC_DIR +
                               r'/app(?:\.[0-9a-f]+)?\.' + kind + r')((?:\?[^"]*)?)"', shell)
@@ -515,6 +698,26 @@ class Runtime:
                 content = STAY_IMAGE.sub(rb"url(\1.jpg)", content)
             if digest(content) != expected:
                 raise ReleaseError(f"served {kind} bundle differs from the reviewed app")
+
+    def verify_ratings_bundle(self, opener, origin, shell):
+        plan, side = self.ratings_plan, self.ratings_side
+        collected = file_state(optional_collected_path(self.app, "staticfiles.json")) is not None
+        for key in RATINGS_KEYS:
+            if collected:
+                name, expected = collected_bundle(plan, side, key)
+            else:
+                name = key
+                source = FRONTEND_JS if key == FRONTEND_ASSET else FRONTEND_CSS
+                expected = decoded(plan["delta"][source][0 if side == "base" else 1])
+            basename = re.escape(key.rsplit(".", 1)[0])
+            extension = re.escape(key.rsplit(".", 1)[1])
+            refs = re.findall(r'(?:src|href)="(/static/' + basename + r'(?:\.[a-f0-9]+)?\.' +
+                              extension + r')((?:\?[^"]*)?)"', shell)
+            if len(refs) != 1 or refs[0][0] != "/static/" + name:
+                raise ReleaseError(f"served HTML does not reference the exact guest ratings {extension} bundle")
+            with opener.open(Request(origin + "".join(refs[0]), headers=SMOKE_HEADERS), timeout=5) as response:
+                if digest(response.read(len(expected) + 1)) != digest(expected):
+                    raise ReleaseError(f"served guest ratings {extension} differs from the reviewed app")
 
 
 class Systemd(Runtime):
@@ -554,11 +757,11 @@ class Systemd(Runtime):
 
 
 class LocalGunicorn(Runtime):
-    def __init__(self, app, health, master_pid, backup_receipt=""):
+    def __init__(self, app, health, master_pid, backup_receipt="", *, ratings_plan=None):
         super().__init__(app, health, backup_receipt)
         self.master_pid = master_pid
         self.initial_process = None
-        self.checkout = LocalCheckout(self.app)
+        self.checkout = LocalCheckout(self.app, ratings_plan)
 
     def preserve_recovery_modes(self, app):
         # Only the local launcher adapter can preserve narrower on-disk modes.
@@ -651,4 +854,5 @@ def local_request(action, plan):
     if pid <= 1 or not app:
         raise ReleaseError("canonical app directory and existing Gunicorn master PID are required")
     receipt = os.environ.get("MLADIS_CODE_ONLY_BACKUP_RECEIPT", "")
-    Transaction(app, plan, LocalGunicorn(app, health, pid, receipt)).run(action)
+    ratings_plan = plan if plan.get("profile") == RATINGS_PROFILE else None
+    Transaction(app, plan, LocalGunicorn(app, health, pid, receipt, ratings_plan=ratings_plan)).run(action)

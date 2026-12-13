@@ -1526,3 +1526,100 @@ at 834 and 390 px remains tracked under `account.authentication.login_layout`.
 Synthetic canaries were removed; the required private backup remains on the VM.
 Protected QA evidence: `account.authentication.login_feedback-release-2026.12.11-3-live-qa.zip`, 3575915 bytes,
 SHA-256 `9b9e937b4656f9854208be179a363497c2ae5de121243837ae532eeccc655da3`.
+
+## Exact Guest Ratings Release Preparation
+
+**LOCAL PREPARATION ONLY. RELEASE HOLD / STRIPE HOLD.**
+[Viber 7669929202](https://github.com/pzg8794/Viber/issues/3#issuecomment-7669929202)
+accepted application `860585d5b3adcc5281f309d4fe42d6b0082a6f8b` unchanged.
+This tooling is a separate child of `0052f73dadf872855fac8794df1850747a89a8e0`.
+Profile `guest-ratings-860585d` requires rollback
+`release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d` and
+only a direct, manifest-only child of the accepted application.
+
+- Pins both complete 210-path application snapshots and exactly eight
+  changed Git inputs. Replaces only `bookings/views.py`, `bookings/tests.py`
+  and tracked JS/CSS in the runtime app. The canonical-local Git checkout
+  also synchronizes the four reviewed frontend authoring files; their
+  staged and unstaged contents must match the expected starting bytes.
+- Reuses local worker provenance and reload checks. Preserves all
+  approved narrower source modes, local identity and unrelated edits.
+  When no collected static exists, verifies both source-served assets and
+  rejects any collected shadow. The collected lane retains strict VM
+  mode checks, verifies dependencies and both Django fingerprints,
+  then switches the JS/CSS manifest mappings in one atomic write.
+  JS: `app.54e70f04e2f3.js` to `app.9163abda9f2c.js`;
+  CSS: `app.170bb6d94fc2.css` to `app.3d77fbd2d23c.css`. Independently
+  generated Django fixture outputs matched both names and bytes.
+- Keeps the normal private backup/receipt, lock, source/migration
+  preflight, health, rollback and unfinished journal gates. Recovery
+  restores the exact source, manifest, assets and starting identity.
+  No migration, dependency installation or serving collectstatic.
+
+### Isolated Verification
+
+Exact plan and rejected drift, source-served and collected forward/reverse
+activation, health failure, actual SIGKILL after individual static writes,
+manifest/identity and during rollback, retained-journal tamper rejection,
+fresh-process recovery and coherent bundle restoration. Chromium checked
+the activated Django app in both fixture layouts at 1440/834/390 (home and
+three stays, 24 checks). Fixture offline settings used signed-cookie
+sessions and SQLite read-only mode; the normal runtime does not inherit
+these fixture settings. Six unrelated edits, restrictive local modes,
+strict collected modes, exact DB bytes/sentinel, media and config survived
+the round trips. Existing guards did not change for other release profiles.
+
+### Current Canonical-Local Readback
+
+December 13: Read-only Git and process metadata, archived hash/mode
+comparison and two static HTTP GETs confirmed the actual local checkout
+and launcher-owned Gunicorn on release `2026.12.12-3`; 210/210 archived
+application paths match the approved bytes and allowed modes. The live
+JS and CSS are the unfingerprinted baseline bytes. The eight reviewed
+paths are 0600 and clean; six unrelated tracked owner edits are present.
+No collected static directory, pending release journal or SQLite
+sidecar was observed. This does not establish exclusion of active or
+future writers. No actual-site API, homepage or database access, worker
+signal, protected backup, production host access or activation was made
+under this preflight. Ratings still await deployment.
+
+### Owner Decision Before Activation
+
+**Keep HOLD.** The earlier
+[host inventory](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664397806)
+found shared writer/operator storage rights and unknown privileged,
+external and alternate write paths. The Linux recovery/admission work
+qualified a disposable guest, not canonical macOS or the VM. Public
+ingress closure alone also leaves loopback and manual writers able to
+enter. The regular summary endpoint can create an anonymous database
+session even with tracking disabled; do not use it during a sealed
+interval. Existing health/homepage checks are not proof of write denial.
+
+Request one named, owner-approved maintenance and rollback decision for
+this exact application/tooling pair. First authorize metadata-only
+verification of the current local tunnel, direct loopback, writer and
+DB/media identity and aliases; prove which launchd, operator and
+privileged/external entrypoints can be denied. Separately confirm the
+VM's Caddy/direct-origin, Gunicorn, payment timer/queued oneshot, manual
+and privileged/external writer bindings, and the protected collected
+manifest and assets (including any encoded variants). An unavailable
+inspection or an uncontrolled writer is a stop condition. Do not base
+approval on quiet endpoint hashes or an idle timer.
+
+Before either activation, prove continuing ingress and writer closure,
+drain admitted work and descriptors, show supported write-denied
+readiness/recovery that does not restart normal writers in the sealed
+interval, and verify fresh private, integrity-checked SQLite+media
+backups and receipts for both starting hosts. Agree on callback
+retry/reconciliation, quiescing and resuming the timer, acceptable
+downtime, and exactly who can perform rollback or reopen. If current
+controls cannot do this, approve or decline a separately scoped native
+macOS/VM control installation decision; do not use this profile to
+bypass the preservation gate. No installation is part of this task.
+
+Only after separate release GO: create an unoccupied annotated release
+ref for the manifest-only child; reverify the exact rollback; activate
+canonical local first, verify identity/modes/data and paired assets,
+and reopen only with clear journal and authorization. Check the actual
+local ratings at 1440/834/390 and show the owner that site before any
+production activation. Production requires its own cleared conditions.
