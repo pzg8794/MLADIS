@@ -1825,3 +1825,55 @@ control, not a suite failure. The release-transaction interruption
 uses a fixture-injected interruption; the durable gate publisher is
 an actual SIGKILL case. Earlier guest setup failures and negative
 attempts are preserved with the final execution log.
+
+## Fenced Systemd Adapter (Disposable Only)
+
+**RELEASE HOLD.** [Viber LOCAL TOOLING GO 7665623398](https://github.com/pzg8794/Viber/issues/3#issuecomment-7665623398);
+exact tooling base `f6424f3f839751d3d1b0237536d39f5c235773a9`.
+Only the exact agent-prompt rehearsal profile is supported. The ordinary
+Systemd and LocalGunicorn dispatch, accepted application, release runner
+entrypoints, existing release references and serving services do not change.
+
+- `FencedSystemd` is constructed explicitly with a trusted Linux
+  `WriterSupervisor`, never selected from the plan, environment or CLI.
+  Its lease is published by the supervisor in a root-owned private path.
+  The adapter pins device/inode/change-time/content, boot, host, app,
+  frozen DB identity and byte hash, exact plan digest and action. The
+  protected key authenticates the entire journal payload, including backup
+  and prior identity. A new lease containing identical bytes is not the
+  original lease. A fenced journal is not recoverable via ordinary dispatch.
+- The supervisor owns durable admission and holds the grant-change lock
+  for the entire transaction. Each proof check is observational. In the
+  guest it checks the retained grant, completion and unit observations,
+  mount/network isolation, writer cgroups and OS descriptors/shared
+  maps. The adapter also verifies the frozen SQLite path and modes,
+  absence of sidecars, original backup window and archive integrity.
+  The same journal and current identity are checked before mutation,
+  private activation, identity write and journal removal, including
+  recover/restore. Lost or ambiguous proof leaves release state staged,
+  preserves the journal, and never reopens admission.
+- Only the separately pinned loopback private unit can be restarted.
+  The guest requires the effective private systemd unit, unprivileged
+  UID, command, cgroup, process and exclusive socket. Django compatibility
+  and dependency probes run with the private UID and no supplementary
+  groups, against a root-owned staged source tree. The real health,
+  homepage and static bundle checks run over loopback. The adapter has
+  no admission-reopen operation and cannot restart the writer units.
+- The disposable suite exercises the actual release controller with
+  real SIGKILL after a durable source write and after a durable identity
+  advance; a separate process constructs a fresh adapter for recovery.
+  It also evaluates graceful synthetic drain, forward, explicit rollback,
+  private health rejection, denial of malformed proof, and guarded
+  reopening performed separately by the fixture supervisor.
+
+**Trust boundary and next prerequisite:** The guest supervisor proves
+the composed protocol only on the networkless, single-kernel fixture.
+It does not control arbitrary privileged users or external automation,
+enumerate another mount namespace, qualify native macOS, or establish
+production ingress/callback handling. Before considering live wiring,
+independently qualify a trusted host supervisor and private unit that
+hold enforceable storage and admission exclusion across controller death
+and every normal, manual, privileged and external write path. A prior
+probe result, a lease file alone, or reacquisition cannot replace that
+proof. No serving-host access, deployment, provider, payment, learning,
+Stripe or release-tag activity was used for this adapter.

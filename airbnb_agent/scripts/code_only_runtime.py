@@ -1,8 +1,9 @@
 """Adapters for the existing Gunicorn runtimes; no bootstrap commands."""
 
 import hashlib
+import hmac
 import json
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import signal
 import sqlite3
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -21,9 +23,10 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 
 from code_only_transaction import (
+    AGENT_PROMPT_PROFILE, AGENT_PROMPT_REVIEWED, FenceLost,
     CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILES,
     FRONTEND_ASSET, FRONTEND_DIGESTS, FRONTEND_PROFILES, ReleaseError, Transaction,
-    decoded, digest, encoded, file_state, remove, replace, safe_path,
+    decoded, digest, encoded, file_state, json_bytes, remove, replace, safe_path,
 )
 
 STATIC_DIR = "frontend/modern-dashboard/assets"
@@ -467,11 +470,10 @@ class Runtime:
         self.expect_bundle(tx, ("base" if side == "target" else "target") if tx.frontend else side)
         env = {"PATH": "/usr/bin:/bin", "DJANGO_SETTINGS_MODULE": "config.settings",
                "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
-        if subprocess.run([str(self.python), "-IBm", "pip", "--isolated", "check"],
-                          env=env, capture_output=True, timeout=30).returncode:
+        if self.compatibility_command([str(self.python), "-IBm", "pip", "--isolated", "check"],
+                                      env=env, timeout=30).returncode:
             raise ReleaseError("existing dependencies failed pip check")
-        with tempfile.TemporaryDirectory(prefix="preflight-", dir=tx.state) as path:
-            stage = Path(path)
+        with self.compatibility_stage(tx) as stage:
             for rel, (_, mode) in tx.plan[side].items():
                 target = stage / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -481,15 +483,23 @@ class Runtime:
                 else:
                     shutil.copyfile(safe_path(self.app, rel), target)
             preflight_env = {**env, "HOME": str(stage), "TMPDIR": str(stage)}
-            probe = subprocess.run(
+            probe = self.compatibility_command(
                 [str(self.python), "-Bs", "-c", PROBE, str(db)], cwd=stage,
-                env=preflight_env, capture_output=True, timeout=60,
+                env=preflight_env, timeout=60,
             )
             if probe.returncode:
                 self.preflight_failure(probe)
         if file_state(dotenv) != config_state:
             raise ReleaseError("runtime dotenv changed during preflight")
         self.health()
+
+    @contextmanager
+    def compatibility_stage(self, tx):
+        with tempfile.TemporaryDirectory(prefix="preflight-", dir=tx.state) as path:
+            yield Path(path)
+
+    def compatibility_command(self, args, **kwargs):
+        return subprocess.run(args, capture_output=True, **kwargs)
 
     def preflight_failure(self, _probe):
         # Child diagnostics may contain private configuration values.
@@ -551,6 +561,238 @@ class Systemd(Runtime):
         unit = self.inspect()
         if unit.get("ActiveState") != "active" or unit.get("MainPID") in (None, "0", previous_pid):
             raise ReleaseError("systemd did not report a new active service master")
+
+
+def protected_directory(path, mode):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise FenceLost("noncanonical supervisor path")
+    for item in (path, *path.parents):
+        info = item.lstat()
+        # A root-owned sticky temporary mount can hold root-owned fixture trees.
+        sticky_tmp = item != path and stat.S_IMODE(info.st_mode) == 0o1777
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != 0
+                or (info.st_mode & 0o022 and not sticky_tmp)):
+            raise FenceLost("unprotected supervisor ancestry")
+    if stat.S_IMODE(path.stat().st_mode) != mode:
+        raise FenceLost("unexpected supervisor directory mode")
+
+
+class WriterSupervisor:
+    """Trusted local supervisor, not request data or an environment-selected plugin.
+
+    hold() excludes grant changes across checkpoints. verify_closed() must only
+    observe the retained grant, writer invocations/completion, cgroups, mounts,
+    aliases, privileges, writable descriptors/maps and OS write denial. It must
+    raise on missing evidence, not repair it. private_identity() verifies the
+    effective unit/config, sandbox, UID, process, and exclusive loopback socket.
+    """
+
+    def hold(self):
+        raise NotImplementedError
+
+    def verify_closed(self):
+        raise NotImplementedError
+
+    def private_identity(self, *, active=True, wait=False):
+        raise NotImplementedError
+
+
+class FencedSystemd(Runtime):
+    """Exact agent-prompt profile, explicit supervisor, private readiness only."""
+
+    def __init__(self, app, health, backup_receipt, supervisor):
+        super().__init__(app, health, backup_receipt)
+        if sys.platform != "linux" or os.geteuid() != 0 or not isinstance(supervisor, WriterSupervisor):
+            raise ReleaseError("fenced release requires an explicit trusted Linux supervisor")
+        if (not re.fullmatch(r"[A-Za-z0-9_-]+-private\.service", supervisor.private_unit)
+                or supervisor.private_unit in supervisor.writer_units
+                or type(supervisor.probe_uid) is not int or supervisor.probe_uid <= 0
+                or health != supervisor.health):
+            raise ReleaseError("invalid private readiness binding")
+        self.supervisor = supervisor
+        self.unit = supervisor.private_unit
+        self._lease = None
+        self._transaction = None
+
+    def read_lease(self):
+        path = self.supervisor.lease_file
+        protected_directory(path.parent, 0o700)
+        if path.name != "fenced-release.json":
+            raise FenceLost("unexpected supervisor lease path")
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                    or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= 8192):
+                raise FenceLost("unprotected writer lease")
+            content = stream.read(8193)
+            after = path.lstat()
+            if ((after.st_dev, after.st_ino, after.st_ctime_ns) != (info.st_dev, info.st_ino, info.st_ctime_ns)
+                    or len(content) != info.st_size):
+                raise FenceLost("writer lease changed while reading")
+        return (info.st_dev, info.st_ino, info.st_ctime_ns, digest(content)), json.loads(content)
+
+    @contextmanager
+    def hold_fence(self, tx, action):
+        if (tx.plan.get("profile") != AGENT_PROMPT_PROFILE or tx.plan["target_sha"] != AGENT_PROMPT_REVIEWED
+                or tx.app != self.app or self._lease is not None):
+            raise FenceLost("fenced adapter requires the exact isolated application pair")
+        with self.supervisor.hold():
+            try:
+                self._lease, self._document = self.read_lease()
+                document = self._document
+                fields = {"boot", "host", "app", "database", "sealed", "key", "action", "plan_sha256"}
+                if (not isinstance(document, dict) or set(document) != fields or document["plan_sha256"] != tx.plan_sha
+                        or document["action"] not in {"forward", "rollback"}
+                        or action not in {document["action"], "recover"}
+                        or not SHA256.fullmatch(document["key"])):
+                    raise FenceLost("writer lease is not for this plan and action")
+                self._recovering = action == "recover"
+                self._record_hash = None
+                self._identities = None
+                self._private = None
+                self._transaction = tx
+                self._sealed = datetime.strptime(document["sealed"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+                if self._sealed > datetime.now(timezone.utc):
+                    raise FenceLost("invalid writer lease seal time")
+                self.checkpoint(tx)
+                yield self
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                raise FenceLost("invalid or unavailable retained writer lease") from error
+            finally:
+                self._lease = None
+                self._transaction = None
+
+    def runtime_fact(self):
+        db = self.app / "db.sqlite3"
+        protected_directory(self.app, 0o750)
+        parent = db.parent.lstat()
+        info = db.lstat()
+        if (self.app.resolve(strict=True) != self.app or not stat.S_ISDIR(parent.st_mode)
+                or parent.st_uid != 0 or stat.S_IMODE(parent.st_mode) != 0o750
+                or not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o440
+                or info.st_gid != self.supervisor.probe_uid or parent.st_gid != info.st_gid
+                or any(os.path.lexists(str(db) + ext) for ext in ("-wal", "-shm", "-journal"))):
+            raise FenceLost("SQLite identity, modes, aliases or sidecars differ")
+        with db.open("rb") as stream:
+            content = hashlib.file_digest(stream, "sha256").hexdigest()
+        return [parent.st_dev, parent.st_ino, info.st_dev, info.st_ino, info.st_ctime_ns, content]
+
+    def record_mac(self, record):
+        return hmac.digest(bytes.fromhex(self._document["key"]), json_bytes(record), "sha256").hex()
+
+    def seal_record(self, tx, record):
+        self.checkpoint(tx)
+        record["fence"] = {"lease": list(self._lease), "action": self._document["action"],
+                           "mac": self.record_mac(record)}
+
+    def checkpoint(self, tx, record=None):
+        try:
+            if (self._lease is None or self.read_lease()[0] != self._lease
+                    or self._document["app"] != str(tx.app)
+                    or self._document["host"] != os.uname().nodename
+                    or self._document["boot"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+                    or self._document["database"] != self.runtime_fact()
+                    or self._document["plan_sha256"] != tx.plan_sha):
+                raise FenceLost("retained writer lease or protected runtime changed")
+            self.supervisor.verify_closed()
+            if self._private is not None and self.supervisor.private_identity() != self._private:
+                raise FenceLost("private readiness identity changed outside activation")
+            if self._record_hash is not None or record is not None:
+                observed = tx.journal.lstat()
+                actual = tx.journal.read_bytes()
+                expected = self._record_hash if record is None else digest(json_bytes(record))
+                if (observed.st_uid != 0 or file_state(tx.journal) != [expected, 0o600]
+                        or digest(actual) != expected):
+                    raise FenceLost("fenced transaction journal changed")
+                if record is not None:
+                    self.verify_record(tx, record)
+                    self._record_hash = expected
+                if tx.identity_state() not in self._identities:
+                    raise FenceLost("current release identity is not a known journal state")
+        except FenceLost:
+            raise
+        except Exception as error:
+            raise FenceLost("writer exclusion or fenced journal could not be verified") from error
+
+    def verify_record(self, tx, record):
+        fields = {"fence", "plan_sha256", "identity", "destination", "checkout", "backup"}
+        action = self._document["action"]
+        original, destination = ("base", "target") if action == "forward" else ("target", "base")
+        if set(record) != fields or record["checkout"] is not None or record["plan_sha256"] != tx.plan_sha:
+            raise FenceLost("unexpected fenced journal record")
+        expected_mac = self.record_mac({k: v for k, v in record.items() if k != "fence"})
+        binding = record["fence"]
+        if (set(binding) != {"action", "lease", "mac"} or binding["lease"] != list(self._lease)
+                or binding["action"] != action or not hmac.compare_digest(binding["mac"], expected_mac)
+                or record["destination"] != destination or tuple(record["identity"][1:]) != (0o644, original)):
+            raise FenceLost("journal is not authenticated by the exact original lease")
+        before = json.loads(decoded(record["identity"][0]))
+        if (before.get("commit_sha"), before.get("release")) != (
+                tx.plan[f"{original}_sha"], tx.plan[f"{original}_tag"]):
+            raise FenceLost("journal starting identity differs")
+        advanced = json_bytes({
+            "release": tx.plan[f"{destination}_tag"], "commit_sha": tx.plan[f"{destination}_sha"],
+            "rollback_target": tx.plan[f"{original}_tag"], "artifact_sha256": tx.plan_sha,
+        })
+        self._identities = ([digest(decoded(record["identity"][0])), 0o644], [digest(advanced), 0o644])
+        if self._recovering and self.verify_backup(tx, original) != record["backup"]:
+            raise FenceLost("original sealed-window backup no longer verifies")
+        self._recovering = False
+
+    def verify_backup(self, tx, side):
+        result = super().verify_backup(tx, side)
+        captured = datetime.strptime(result["created_at_utc"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        # The manifest has second precision; the protected archive must also have
+        # been written after lease issuance, not merely rediscovered in that second.
+        if (captured < self._sealed or (Path(self.backup_receipt).parent / result["archive"]).stat().st_mtime_ns
+                < self.supervisor.lease_file.stat().st_ctime_ns):
+            raise ReleaseError("backup is not from the original sealed writer window")
+        return result
+
+    def validate(self, recovery):
+        del recovery
+        self._private = self.private_identity(active=False)
+
+    def private_identity(self, **kwargs):
+        try:
+            return self.supervisor.private_identity(**kwargs)
+        except FenceLost:
+            raise
+        except Exception as error:
+            raise FenceLost("unable to prove private readiness identity") from error
+
+    @contextmanager
+    def compatibility_stage(self, tx):
+        protected_directory(self.supervisor.probe_parent, 0o755)
+        with tempfile.TemporaryDirectory(prefix="preflight-", dir=self.supervisor.probe_parent) as path:
+            stage = Path(path)
+            stage.chmod(0o755)
+            yield stage
+
+    def compatibility_command(self, args, **kwargs):
+        uid = self.supervisor.probe_uid
+        return subprocess.run(args, user=uid, group=uid, extra_groups=[], umask=0o077,
+                              capture_output=True, **kwargs)
+
+    def activate(self):
+        if self._transaction is None or self._record_hash is None:
+            raise FenceLost("private activation requires an authenticated fenced journal")
+        self.checkpoint(self._transaction)
+        previous = self.private_identity(active=False)
+        self._private = None
+        subprocess.run(["/usr/bin/systemctl", "restart", self.unit], check=True, timeout=45)
+        observed = self.private_identity(wait=True)
+        if observed == previous:
+            raise ReleaseError("no new verified private readiness process")
+        self._private = observed
+
+    def health(self):
+        before = self.private_identity()
+        super().health()
+        if self.private_identity() != before:
+            raise FenceLost("private readiness process changed during verification")
+        self._private = before
 
 
 class LocalGunicorn(Runtime):

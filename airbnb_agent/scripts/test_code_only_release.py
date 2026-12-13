@@ -1,7 +1,7 @@
 """Offline tests for the release controller, durable transaction and service adapters."""
 
 import fcntl
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import hashlib
 from http.client import HTTPConnection
@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import secrets
 from select import select
 import signal
 import shutil
@@ -24,9 +25,13 @@ import unittest
 from unittest.mock import patch
 
 import code_only_release as controller
-from code_only_runtime import PROBE, LocalCheckout, LocalGunicorn, Runtime, Systemd, inspect_backup_archive, verify_backup_receipt
+import code_only_transaction as transaction_module
+from code_only_runtime import (
+    PROBE, FencedSystemd, LocalCheckout, LocalGunicorn, Runtime, Systemd, WriterSupervisor,
+    inspect_backup_archive, verify_backup_receipt,
+)
 from code_only_transaction import (
-    AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_PROFILE, ReleaseError, Transaction, digest, encoded, file_state, json_bytes,
+    AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_PROFILE, FenceLost, ReleaseError, Transaction, digest, encoded, file_state, json_bytes,
     remove, replace,
 )
 
@@ -1437,6 +1442,146 @@ sys.stdin.readline()
                 service.wait(timeout=8)
 
 
+class GuestWriterSupervisor(WriterSupervisor):
+    """Trusted, networkless rehearsal binding. No serving-host implementation."""
+
+    def __init__(self, case, grant, groups, stable):
+        self.case, self.grant, self.groups, self.stable = case, grant, groups, stable
+        self.private_unit = case.private
+        self.writer_units = (case.web, case.pay, case.timer)
+        self.probe_uid = case.fence.PROBE_UID
+        self.health = "http://127.0.0.1:18118/healthz"
+        self.probe_parent = case.root
+        self.spool = case.root / "release-lease"
+        self.spool.mkdir(mode=0o700)
+        self.lease_file = self.spool / "fenced-release.json"
+        self.storage_grant = self.protected_fact(case.fence.grant)
+        self.storage_journal = self.protected_fact(case.fence.journal)
+        self.names = (*self.writer_units, self.private_unit)
+        self.unit_files = tuple(file_state(p, owner=0) for p in case.unit_files)
+        self.writers = self.writer_state()
+        self.cwd = case.app
+        self.boot_mounts = self.mounts()
+        self.dotenv = self.protected_fact(case.app / ".env")
+
+    @staticmethod
+    def mounts():
+        return Path("/proc/self/mountinfo").read_bytes()
+
+    def writer_state(self):
+        return {name: self.case.unit(name) for name in self.writer_units}
+
+    @staticmethod
+    def protected_fact(path):
+        item = path.lstat()
+        return (item.st_dev, item.st_ino, item.st_ctime_ns, file_state(path, owner=0))
+
+    @contextmanager
+    def hold(self):
+        with self.case.fence.lock():
+            with (self.case.root / "admission.lock").open("rb") as slot:
+                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                yield
+
+    def verify_closed(self):
+        case = self.case
+        if (self.mounts() != self.boot_mounts or set(os.listdir("/sys/class/net")) != {"lo"}
+                or self.protected_fact(case.fence.grant) != self.storage_grant
+                or not case.fence.grant_is(case.fence.CLOSED)
+                or self.protected_fact(case.fence.journal) != self.storage_journal
+                or json.loads(case.fence.journal.read_bytes()) != self.grant
+                or not case.completions):
+            raise FenceLost("supervisor context, grant or admitted completion changed")
+        if (self.writer_state() != self.writers or any(
+                unit["ActiveState"] not in {"inactive", "failed"}
+                or (name != case.timer and unit["MainPID"] != "0")
+                for name, unit in self.writers.items())):
+            raise FenceLost("unexpected writer unit or invocation")
+        for path in self.groups:
+            events = Path("/sys/fs/cgroup" + path) / "cgroup.events"
+            if events.exists() and "populated 0" not in events.read_text().splitlines():
+                raise FenceLost("writer cgroup remains populated")
+        if case.fence.writers.populated() or case.fence.holders():
+            raise FenceLost("writer process, descriptor or mapping remains")
+        if file_state(case.db, owner=0) != self.stable:
+            raise FenceLost("sealed database changed")
+        if self.protected_fact(case.app / ".env") != self.dotenv:
+            raise FenceLost("runtime configuration changed")
+        if tuple(file_state(p, owner=0) for p in case.unit_files) != self.unit_files:
+            raise FenceLost("unexpected systemd unit configuration")
+
+    def private_identity(self, *, active=True, wait=False):
+        case = self.case
+        keys = ("Id", "FragmentPath", "DropInPaths", "NeedDaemonReload", "User", "Group",
+                "NoNewPrivileges", "CapabilityBoundingSet", "Delegate", "WorkingDirectory",
+                "ExecStart", "ExecCondition", "ExecStartPre", "ExecStartPost", "ExecStop", "ExecStopPost",
+                "EnvironmentFiles", "Environment", "ActiveState", "MainPID", "ControlGroup", "InvocationID")
+        unit = dict(line.split("=", 1) for line in case.systemctl(
+            "show", "--all", self.private_unit, "-p", ",".join(keys),
+        ).splitlines())
+        argv = f"{self.cwd}/.venv/bin/gunicorn --no-control-socket --workers 1 --bind 127.0.0.1:18118 config.wsgi:application"
+        if (unit["Id"] != self.private_unit or unit["FragmentPath"] != str(case.unit_files[-1])
+                or unit["DropInPaths"] or unit["NeedDaemonReload"] != "no"
+                or unit["User"] != str(self.probe_uid) or unit["Group"] != str(self.probe_uid)
+                or unit["NoNewPrivileges"] != "yes" or unit["CapabilityBoundingSet"]
+                or unit["Delegate"] != "no" or unit["WorkingDirectory"] != str(self.cwd)
+                or f"argv[]={argv} ;" not in unit["ExecStart"]
+                or unit["EnvironmentFiles"] != f"{self.cwd}/.env (ignore_errors=no)"
+                or any(unit.get(k) for k in ("ExecCondition", "ExecStartPre", "ExecStartPost", "ExecStop",
+                                         "ExecStopPost", "Environment"))):
+            raise FenceLost("private unit binding or unprivileged configuration differs")
+        if unit["ActiveState"] != "active" and not active:
+            return None
+        pid = unit["MainPID"]
+        cgroup = Path("/sys/fs/cgroup" + unit["ControlGroup"])
+        if (unit["ActiveState"] != "active" or pid == "0"
+                or cgroup.name != self.private_unit or not cgroup.is_dir()
+                or len(unit["InvocationID"]) != 32):
+            raise FenceLost("private readiness process not active")
+        pids = set((cgroup / "cgroup.procs").read_text().split())
+        if pid not in pids:
+            raise FenceLost("private readiness master not in pinned cgroup")
+        if wait:
+            self.case.eventually(lambda: self.listeners(), seconds=5)
+        return unit["InvocationID"], pid, self.private_socket(pids, pid)
+
+    @staticmethod
+    def listeners():
+        listeners = []
+        for table in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+            if not table.exists() and table.name == "tcp6":
+                continue
+            for line in table.read_text().splitlines()[1:]:
+                fields = line.split()
+                if fields[1].endswith(f":{18118:04X}") and fields[3] == "0A":
+                    listeners.append((fields[1], fields[9]))
+        return listeners
+
+    def private_socket(self, pids, master):
+        listeners = self.listeners()
+        if len(listeners) != 1 or listeners[0][0] != f"0100007F:{18118:04X}":
+            raise FenceLost("not the exclusive private loopback listener")
+        socket = f"socket:[{listeners[0][1]}]"
+        for pid in pids:
+            process = Path("/proc") / pid
+            status = dict(line.split(":", 1) for line in (process / "status").read_text().splitlines())
+            if (any({int(v) for v in status[k].split()} != {self.probe_uid} for k in ("Uid", "Gid"))
+                    or int(status["CapEff"], 16) or int(status["NoNewPrivs"]) != 1
+                    or (process / "cwd").resolve() != self.cwd):
+                raise FenceLost("private readiness process identity differs")
+            if pid == master and not any(path.readlink().as_posix() == socket for path in (process / "fd").iterdir()):
+                raise FenceLost("private listener not owned by the readiness master")
+        return listeners[0][1]
+
+    def seal(self, tx, action):
+        replace(self.lease_file, json_bytes({
+            "boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+            "host": os.uname().nodename, "app": str(tx.app), "database": tx.adapter.runtime_fact(),
+            "sealed": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"), "key": secrets.token_hex(32),
+            "action": action, "plan_sha256": tx.plan_sha,
+        }), 0o600)
+
+
 @unittest.skipUnless(
     sys.platform == "linux" and os.geteuid() == 0 and os.getenv("MLADIS_DISPOSABLE_SYSTEMD_FIXTURE") == "1",
     "requires an opted-in disposable Linux systemd guest",
@@ -1633,7 +1778,8 @@ ExecStart={gunicorn} --no-control-socket --workers 1 --bind 127.0.0.1:18118 conf
 
     def unit(self, unit):
         keys = ("ActiveState", "SubState", "MainPID", "ControlGroup", "InvocationID",
-                "Type", "Result", "ExecMainStatus", "Slice", "KillMode", "TimeoutStopUSec", "Restart")
+                "Type", "Result", "ExecMainStatus", "Slice", "KillMode", "TimeoutStopUSec", "Restart",
+                "InactiveEnterTimestampMonotonic", "InactiveExitTimestampMonotonic")
         return dict(line.split("=", 1) for line in self.systemctl("show", unit, "-p", ",".join(keys)).splitlines())
 
     def eventually(self, predicate, seconds=12):
@@ -1771,62 +1917,43 @@ sys.stdin.readline()
         self.rehearse_transaction(lease, paths, stable)
 
     def rehearse_transaction(self, lease, groups, stable):
-        case = self
+        self.systemctl("stop", self.timer)
         self.systemctl("start", self.private)
+        self.eventually(lambda: GuestWriterSupervisor.listeners())
         strict = Systemd(self.app, self.web, "http://127.0.0.1:18118/healthz")
         with self.assertRaisesRegex(ReleaseError, "not a verified direct Gunicorn service"):
             strict.validate(recovery=False)
 
-        class PrivateSystemdRuntime(Runtime):
-            def validate(self, recovery):
-                case.assert_drained(lease, groups)
-                case.assertEqual(file_state(case.db), stable)
-
-            def activate(self):
-                before = case.unit(case.private)["MainPID"]
-                case.systemctl("restart", case.private)
-                fresh = case.unit(case.private)
-                case.assertNotIn(fresh["MainPID"], (before, "0"))
-
-            def health(self):
-                begun = monotonic()
-                super().health()
-                private = case.unit(case.private)
-                pid = private["MainPID"]
-                uid = next(line for line in Path(f"/proc/{pid}/status").read_text().splitlines() if line.startswith("Uid:"))
-                case.assertEqual({int(v) for v in uid.split()[1:]}, {case.fence.PROBE_UID})
-                case.assertEqual(Path(f"/proc/{pid}/cwd").resolve(), case.app)
-                case.assertEqual(case.fence.holders(), set())
-                print(f"\nPrivate exact release readiness={round((monotonic()-begun)*1000)}ms", flush=True)
-
-        runtime = PrivateSystemdRuntime(self.app, "http://127.0.0.1:18118/healthz")
-        runtime.backup_receipt = str(self.app / "outside-backup-receipt.json")
+        supervisor = GuestWriterSupervisor(self, lease, groups, stable)
+        runtime = FencedSystemd(self.app, supervisor.health, "", supervisor)
+        runtime.backup_receipt = str(self.app / "missing-backup-receipt.json")
         transaction = Transaction(self.app, self.plan, runtime)
+        with self.assertRaisesRegex(FenceLost, "authenticated fenced journal"):
+            runtime.activate()
+        supervisor.seal(transaction, "forward")
         with self.assertRaisesRegex(ReleaseError, "backup"):
             transaction.run("forward")
         self.assertFalse(transaction.journal.exists())
         for action, before, after in (("forward", "base", "target"), ("rollback", "target", "base")):
-            self.assert_drained(lease, groups)
+            supervisor.seal(transaction, action)
             runtime.backup_receipt = str(backup_fixture(self.app, self.revisions[before], self.plan[before + "_tag"]))
+            started = monotonic()
             transaction.run(action)
+            print(f"\nFenced {action} including private readiness={round((monotonic()-started)*1000)}ms", flush=True)
             transaction.verify(after)
             self.assertEqual(transaction.read_identity()[2], after)
             self.assertFalse(transaction.journal.exists())
             self.assertEqual(file_state(self.db), stable)
+        supervisor.seal(transaction, "forward")
         runtime.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"]))
-        # Simulate process interruption without bypassing the existing journal.
-        with patch.object(runtime, "after_file", side_effect=KeyboardInterrupt):
-            with self.assertRaises(KeyboardInterrupt):
-                transaction.run("forward")
-        self.assertTrue(transaction.journal.exists())
-        self.assertTrue(self.fence.grant_is(self.fence.CLOSED))
-        with self.assertRaisesRegex(ReleaseError, "unfinished release"):
-            transaction.run("forward")
-        Transaction(self.app, self.plan, runtime).run("recover")
+        self.fenced_failure_cases(transaction, supervisor)
+        for boundary in ("file", "identity"):
+            self.controller_kill_and_recover(transaction, supervisor, boundary)
         self.assertFalse(transaction.journal.exists())
         transaction.verify("base")
         self.assertEqual(transaction.read_identity()[2], "base")
         self.assertEqual(file_state(self.db), stable)
+        self.assertEqual(supervisor.writer_state(), supervisor.writers)
         self.systemctl("stop", self.private, self.timer)
         proof = [lease, digest(self.db.read_bytes())]
         replace(self.fence.verified, json_bytes(proof), 0o600)
@@ -1851,6 +1978,208 @@ sys.stdin.readline()
         self.assertTrue(self.fence.grant_is(self.fence.CLOSED))
         self.assertEqual(digest(self.db.read_bytes()), stable[0])
         self.assertEqual(stat.S_IMODE(self.db.stat().st_mode), 0o660)  # guarded reopen restored writer mode
+
+    def controller_kill_and_recover(self, tx, supervisor, boundary):
+        read_fd, write_fd = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(read_fd)
+            original = transaction_module.replace
+
+            def interrupt(path, *args, **kwargs):
+                original(path, *args, **kwargs)
+                if path == (tx.identity if boundary == "identity" else self.app / "bookings/services.py"):
+                    os.write(write_fd, b"!")
+                    signal.pause()
+
+            try:
+                with patch.object(transaction_module, "replace", side_effect=interrupt):
+                    tx.run("forward")
+            except BaseException:
+                import traceback
+                traceback.print_exc()
+            os._exit(1)
+        os.close(write_fd)
+        try:
+            self.assertTrue(select([read_fd], [], [], 30)[0], "controller did not reach the durable boundary")
+            self.assertEqual(os.read(read_fd, 1), b"!")
+        finally:
+            os.close(read_fd)
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            _, status = os.waitpid(pid, 0)
+        self.assertEqual(os.waitstatus_to_exitcode(status), -signal.SIGKILL)
+        self.assertTrue(tx.journal.exists())
+        self.assertEqual(tx.read_identity()[2], "target" if boundary == "identity" else "base")
+        self.assertTrue(self.fence.grant_is(self.fence.CLOSED))
+        with self.assertRaisesRegex(ReleaseError, "fenced journal"):
+            Transaction(self.app, self.plan, Systemd(self.app, self.web, supervisor.health)).run("recover")
+        receipt = tx.adapter.backup_receipt
+        pid = os.fork()
+        if pid == 0:
+            try:
+                fresh = FencedSystemd(self.app, supervisor.health, str(receipt), supervisor)
+                Transaction(self.app, self.plan, fresh).run("recover")
+            except BaseException:
+                import traceback
+                traceback.print_exc()
+                os._exit(1)
+            os._exit(0)
+        _, status = os.waitpid(pid, 0)
+        self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+        tx.verify("base")
+        self.assertFalse(tx.journal.exists())
+        print(f"\nActual controller SIGKILL at {boundary}; fresh process recovered to base", flush=True)
+
+    def fenced_failure_cases(self, tx, supervisor):
+        appeared = supervisor.lease_file
+        moved = appeared.with_suffix(".saved")
+        appeared.rename(moved)
+        try:
+            with self.assertRaises(FenceLost):
+                tx.run("forward")
+        finally:
+            moved.rename(appeared)
+        appeared.chmod(0o644)
+        try:
+            with self.assertRaisesRegex(FenceLost, "unprotected writer lease"):
+                tx.run("forward")
+        finally:
+            appeared.chmod(0o600)
+        self.assertFalse(tx.journal.exists())
+        before = file_state(appeared)
+        tx.adapter.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"],
+                                                       stamp="20000101T000000Z"))
+        with self.assertRaisesRegex(ReleaseError, "preceding hour"):
+            tx.run("forward")
+        self.assertEqual(file_state(appeared), before)
+        tx.adapter.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"]))
+        with self.db.open("r+b") as leaked:
+            with self.assertRaisesRegex(FenceLost, "descriptor"):
+                tx.run("forward")
+            self.assertFalse(leaked.closed)
+        self.db.chmod(0o640)
+        try:
+            with self.assertRaisesRegex(FenceLost, "modes"):
+                tx.run("forward")
+        finally:
+            self.db.chmod(0o440)
+        with self.assertRaisesRegex(FenceLost, "protected runtime changed"):
+            tx.run("forward")
+        supervisor.seal(tx, "forward")
+        tx.adapter.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"]))
+        with self.assertRaisesRegex(FenceLost, "plan and action"):
+            tx.run("rollback")
+        self.assertFalse(tx.journal.exists())
+
+        with patch.object(supervisor, "boot_mounts", b"unknown fixture inventory"):
+            with self.assertRaisesRegex(FenceLost, "supervisor context"):
+                tx.run("forward")
+        with patch.object(supervisor, "probe_uid", self.fence.OPERATOR):
+            with self.assertRaisesRegex(FenceLost, "modes"):
+                tx.run("forward")
+        with patch.object(supervisor, "listeners", return_value=[("00000000:46C6", "1")]):
+            with self.assertRaisesRegex(FenceLost, "private loopback listener"):
+                tx.run("forward")
+        self.assertFalse(tx.journal.exists())
+
+        # Simulate an independent observer losing proof immediately after a
+        # durable source write. A new transaction must authenticate the journal.
+        def lose_after_file():
+            raise FenceLost("fixture lost proof after source write")
+
+        with patch.object(tx.adapter, "after_file", side_effect=lose_after_file):
+            with self.assertRaisesRegex(FenceLost, "lost proof"):
+                tx.run("forward")
+        self.assertTrue(tx.journal.is_file())
+        self.assertNotEqual(file_state(self.app / "bookings/services.py"), tx.plan["base"]["bookings/services.py"])
+        record = tx.journal.read_bytes()
+        replacement_dir = supervisor.spool / "substitute"
+        replacement_dir.mkdir(mode=0o700)
+        replacement = replacement_dir / appeared.name
+        replace(replacement, appeared.read_bytes(), 0o600)
+        with patch.object(supervisor, "lease_file", replacement):
+            with self.assertRaisesRegex(FenceLost, "not authenticated"):
+                tx.run("recover")
+        replacement.unlink()
+        replacement_dir.rmdir()
+        corrupted = json.loads(record)
+        corrupted["backup"]["bytes"] += 1
+        tx.journal.write_bytes(json_bytes(corrupted))
+        with self.assertRaisesRegex(FenceLost, "not authenticated"):
+            tx.run("recover")
+        tx.journal.write_bytes(record)
+        with patch.object(supervisor, "verify_closed", side_effect=FenceLost("unknown writer during recovery")):
+            with self.assertRaisesRegex(FenceLost, "unknown writer"):
+                tx.run("recover")
+        self.assertTrue(tx.journal.exists())
+        tx.run("recover")
+        tx.verify("base")
+        self.assertFalse(tx.journal.exists())
+
+        def lose_during_preflight(*_):
+            self.db.chmod(0o640)
+
+        try:
+            with patch.object(tx.adapter, "preflight", side_effect=lose_during_preflight):
+                with self.assertRaisesRegex(FenceLost, "modes"):
+                    tx.run("forward")
+        finally:
+            self.db.chmod(0o440)
+        self.assertFalse(tx.journal.exists())
+        with self.assertRaisesRegex(FenceLost, "protected runtime changed"):
+            tx.run("forward")
+        supervisor.seal(tx, "forward")
+        tx.adapter.backup_receipt = str(backup_fixture(self.app, self.revisions["base"], self.plan["base_tag"]))
+        print("\nRejected missing/weak lease, wrong action, old backup, leaked FD, mode drift, "
+              "unknown inventory, wrong private binding and altered recovery journal", flush=True)
+
+        # Force a bad expectation for an actual served asset only after the
+        # candidate is installed; restoration prepares the original expectation.
+        old_health = tx.adapter.health
+        original_source = tx.plan["base"]["bookings/services.py"]
+
+        def fail_candidate_health():
+            if file_state(self.app / "bookings/services.py") != original_source:
+                tx.adapter.bundle = {**tx.adapter.bundle, "js": "0" * 64}
+            old_health()
+
+        with patch.object(tx.adapter, "health", side_effect=fail_candidate_health):
+            with self.assertRaisesRegex(ReleaseError, "served js bundle differs"):
+                tx.run("forward")
+        tx.verify("base")
+        self.assertFalse(tx.journal.exists())
+        print("\nFailed private health verification restored base without starting writers", flush=True)
+
+        real_replace = transaction_module.replace
+        verify_closed = supervisor.verify_closed
+        proof_unavailable = False
+
+        def drift_at_commit(path, *args, **kwargs):
+            nonlocal proof_unavailable
+            real_replace(path, *args, **kwargs)
+            if path == tx.identity:
+                proof_unavailable = True
+
+        def read_proof_at_commit():
+            if proof_unavailable:
+                raise FenceLost("fixture lost observation at commit")
+            verify_closed()
+
+        with patch.object(supervisor, "verify_closed", side_effect=read_proof_at_commit):
+            with patch.object(transaction_module, "replace", side_effect=drift_at_commit):
+                with self.assertRaisesRegex(FenceLost, "lost observation at commit"):
+                    tx.run("forward")
+            with self.assertRaisesRegex(FenceLost, "lost observation at commit"):
+                tx.run("recover")
+        self.assertTrue(tx.journal.exists())
+        self.assertEqual(tx.read_identity()[2], "target")
+        tx.run("recover")
+        self.assertEqual(tx.read_identity()[2], "base")
+        self.assertFalse(tx.journal.exists())
+        print("\nLost commit observation retained journal; unchanged lease and storage required for recovery", flush=True)
 
 
 class MockService:
