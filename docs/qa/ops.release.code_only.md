@@ -1592,3 +1592,31 @@ The 24/24 Chromium checks at 1440/834/390 were read-only; reply behavior
 remains fixture-proven and the broader P1 is not closed.
 
 Protected evidence: `public.agent.payment_guidance-release-2026.12.12-3-live-qa.zip` (2,431,028 bytes; SHA-256 `d5aaf2c8de30149ff5e04188fe4b2ea55c3b3a7d489e31129691ae221f6f2abc`). Drive confirmed the existing QA parent and five matching named-user grants.
+
+### SQLite Preservation Gate: Test-Only Diagnosis
+
+[LOCAL GO 7663732277](https://github.com/pzg8794/Viber/issues/3#issuecomment-7663732277),
+existing feature `ops.release.code_only`. Test-only candidate `2e37553ad3780eea8c4e8f10bdfde5b5a56ee11a`
+is based on `0052f73`. No changes to application `3853304`, runtime or
+transaction code, backup or journal validation, or the serving release.
+The `2026.12.12-4` attempt tag remains immutable.
+
+WAL commit before checkpoint changed rows without changing the main hash;
+checkpoint and a page-size/VACUUM fixture showed byte changes without a
+logical delta. A pinned read transaction plus online backup observed a
+consistent view during another connection's commit. Persistent row, schema
+and integrity changes were detected. Unavailable snapshots and malformed
+journals failed closed without changing runtime sources in fixtures.
+The same SQL from different actors yielded identical evidence, and a
+committed write that was later undone disappeared from the endpoint
+comparison. Restricting SQLite writers prevented concurrent commits in
+the fixture, but is not authorized on a running environment.
+
+49 passed, no skips: 12 new cases, 24 existing backend and 13 existing exact
+profile cases covering disposable local/strict-VM-style forward,
+rollback, failed health and recovery. No finding identifies the live writer.
+Keep HOLD until independently reviewed writer exclusion or complete
+provenance covers the release window. Do not replace the byte-preservation
+gate with logical hashes alone.
+
+Protected QA: `ops.release.code_only-2e37553-sqlite-preservation-qa.zip` (6027 bytes; SHA-256 `14f2be3d518b379013bc4e7cc3130f91fd27d4a192d6a9c97d66db7de1cee58f`); existing tooling folder, five named users.
