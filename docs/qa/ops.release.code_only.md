@@ -1929,3 +1929,220 @@ partially reopened epoch is not automatically reinitialized.
   and lack of systemd/cgroups prevent direct reuse. A separate reviewed
   trust boundary, launchd lifecycle and process/descriptor proof are
   prerequisites. No live access or changes were made for this task.
+
+## VM Installation And Rollback Plan
+
+**PLANNING ONLY. RELEASE HOLD. STRIPE HOLD.** [Viber LOCAL PLANNING GO
+7666747602](https://github.com/pzg8794/Viber/issues/3#issuecomment-7666747602).
+Exact base `820a0a72e73e85b08d1af66e3efb07fd7f9f60d2`. This is one
+proposed topology and an owner decision record, not runnable instructions.
+Do not install the guest executable on a serving host. Keep the last
+recorded serving baseline `release/2026.12.12-3` /
+`cb1b89edb48a25a9213c45cd818cd1e5ad619a4d` on both environments, the
+actual runner `0052f73dadf872855fac8794df1850747a89a8e0` and the held
+application `38533041309454dc71e744d3682032f4727e8140` unchanged.
+Historical attempt tag `release/2026.12.12-4` is immutable. Any future
+infrastructure cutover serves the existing application, not the held change.
+
+### Evidence And Current Layout
+
+- **Verified then, not rechecked now:** the accepted [December 12 metadata
+  inventory](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664397806)
+  found the VM app at `/home/pitergarcia/airbnb_agent`. The same SSH
+  operator UID ran `mladis.service` Gunicorn at `127.0.0.1:8000` and
+  owned the SQLite file (0644), app directory and parent (0755). UID
+  ownership granted content **and directory-entry replacement** rights.
+  Caddy, a separate UID, served 80/443. The payment timer was enabled;
+  its same-UID oneshot was idle. Sidecars were absent in one sample;
+  journal mode and transaction state were not determined. Most process
+  descriptors were not observable. Prior [effective binding
+  evidence](https://github.com/pzg8794/MLADIS/blob/42be1b140b2dff8ea6fbc08b2d45877712fd22f4/docs/qa/ops.release.migration_capable.md)
+  recorded no loaded maintenance route, a 90-second stop budget,
+  control-group termination and no explicit Gunicorn graceful timeout.
+  The loaded config and any equivalent ingress path may have changed.
+- **Pinned source, not a runtime claim:** `docs/live-vm-deployment.md`
+  and `deploy_mladis_vm.command` at `0052f73` reference the home
+  checkout, its venv/dotenv and systemd. The normal deploy also installs
+  dependencies, migrates, syncs login configuration, provisions and
+  collects static; it is not this cutover or its inverse. Pinned
+  `mladis-payment-lifecycle.timer` uses `OnBootSec=2min`, a five-minute
+  completion-relative interval, a 30-second random delay and
+  `Persistent=true`; the oneshot runs `process_payment_lifecycle`.
+  These declarations are not a callback replay or catch-up guarantee.
+  Pinned Django defaults SQLite, media and collected-static paths under
+  the app; the backup script has environment overrides and the verifier
+  checks archive contents against canonical runtime paths. The restore
+  script moves/replaces SQLite and media; it is not the default rollback.
+- **Unknown:** effective root/sudo/polkit and all login/impersonation
+  rights, other-user and root schedules, mounts/aliases/namespaces, complete
+  descriptor coverage, cloud/CI/external automation targets, responder
+  imports, effective ingress suffixes and bypasses, media write paths and
+  callback survival. No claim of no other writers. The independently
+  [accepted guest evidence](https://github.com/pzg8794/Viber/issues/3#issuecomment-7666747602)
+  establishes process-restart recovery on one boot under constrained guest
+  identities. It did not install a host supervisor, qualify production
+  private ingress, exercise real payment processing, or prove reboot recovery.
+
+### Proposed VM Boundary
+
+Names and paths below are proposed, not installed. Root and cloud
+break-glass are trusted authorities within an explicit owner-approved
+window, not identities that filesystem permissions can constrain.
+
+| Existing path or authority | One proposed replacement and verification |
+| --- | --- |
+| Operator-owned app, interpreter, dependencies and deploy hooks | Put the unchanged application and exact collected static under `/opt/mladis/airbnb_agent`; protect all ancestors and parents. Put the pinned standalone supervisor in `/usr/local/libexec/mladis`, with an independently pinned trusted interpreter and dependencies under `/opt/mladis/tooling`; put the app interpreter/environment under `/opt/mladis/runtime`. Root owns deployment inputs; no operator or service identity can rename a parent or alter executable, Python import path, libraries, unit/install scripts or artifacts. No root execution of Django, operator-provided modules, hooks or arbitrary environment. Verify permissions, code hash, interpreter resolution and dependency manifest before invoking a tool; the ordinary home checkout stays inactive and must not supply executable inputs. |
+| App-local SQLite, sidecars and media | Put the single authoritative `db.sqlite3` and its rollback journal/WAL/SHM under `/var/lib/mladis/data/sqlite`, and media under `/var/lib/mladis/data/media`. Root owns the ancestors; only the supervised writer group can modify the two leaf trees during open service. Proposed SQLite leaf: root:writer 2770, DB 0660 when open; root:probe 0750 and DB 0440 while frozen, no writer group or additive ACL, and no unresolved sidecars. The probe gets only the reviewed read access needed to validate existing media; never its write right. A writer may have directory-entry rights at the SQLite leaf while open, so writer identity is strictly confined to admitted jobs; stop on unexpected inode/path changes and recheck single authority at every transition. No app-directory write grant, symlink compatibility shim, second writable database, writable bind alias, or concurrent mounts of the old and new stores. |
+| Existing Gunicorn, payment service, operator SSH and credentials | Keep known service identities/names as a reversible migration plan, but use separate non-login `mladis-web`, `mladis-payment` and `mladis-probe` principals and a reviewed common writer group only for normal web and payment. A named non-root coordinator can observe state and request fixed actions, but has no writer shell, DB/parent, key/env or unit writes. Put root-owned secret configuration in protected `/etc/mladis`; deliver only the required values per service, no world-readable dotenv, no provider credentials for the probe. Prove the probe still exercises the pinned app and settings. Retire old worker and operator write/replace access, including inherited sessions, host aliases and indirect automation before a new positive grant. |
+| Caddy, direct origin, and readiness | Keep public TLS and apex/alias behavior. In the proposed topology Caddy gates every route to Django, including GET, admin, API, auth and callbacks. Use a permission-bound Unix socket for normal origin, limited to the reviewed Caddy/unit identities, with application admission checked at the actual writer boundary; prove no alternate TCP listener, proxy, tunnel, host-route or service-start path reaches a writer. The private Django unit is separate, binds only a dedicated loopback port under a protected source/UID, is not routable by Caddy, and permits only the trusted probe path; loopback by itself is not access control. Pin unit identity, executable, environment, process/cgroup/socket and negative reachability tests. No provider egress from readiness. |
+| Timer, direct jobs, file copy/import/restore and external automation | Gate the payment **service and direct/manual launch**, not just its timer. Gate approved management/import/LEARN-labelled work, sync/rsync, backup/restore and external jobs by fixed job identity and audited admission; no new learning jobs here. Map callers to host/account, exact target, permissions, cadence, in-flight work and closure evidence. Retire unapproved routes, workloads and service launch/impersonation rights; a disabled timer is not proof. Backup reads only via a pinned approved verifier; restore is separate break-glass recovery with no concurrent writers. |
+| Authority, lease and recovery evidence | Persist on the VM disk in `/var/lib/mladis/release-control`, root-owned 0700; 0600 independent intent, lease, authenticated drain, plan, journal and completion records or equivalently protected contract-validated locations. Separate low-information public admission status from private evidence. Use atomic publication, fsync of file and parent, original boot/host/mount/identity binding, and one fixed coordination lock per transition. Protected backups in `/var/backups/mladis` with private archive and receipt and a verified off-VM copy before proceeding. Coordinator uses enumerated operation IDs and reviewed manifests; no caller binaries, paths, units, env, secrets or generic sudo. Bind owner approval and exact evidence for reopening. Audit named break-glass access out of band; remove conflicting rights, invalidate the seal on any break-glass change, and keep the grant closed if exclusive authority cannot be established. |
+
+**Integration is not drop-in.** At the exact base, the standalone supervisor
+rejects non-loopback networking, binds fixture paths and UIDs, and assumes
+both writers are active at closure. The existing adapter requires canonical
+`APP/db.sqlite3` with frozen APP/DB owner, group and modes; the probe checks
+canonical Django, dotenv and static bindings; the backup verifier expects
+the APP-relative DB/media identity; the transaction stores its journal
+under `APP/.mladis-code-only`. Separating mutable storage therefore needs
+its own reviewed runtime descriptor, root-trusted host profile and narrow
+binding changes **later**: explicit canonical non-symlink DB/media/config/
+interpreter and backup paths, staged unprivileged settings and matching
+backup manifest/receipt, and a protected same-filesystem journal/scratch
+contract. Prefer keeping the transaction journal at the protected app
+path unless a reviewed change preserves atomic same-filesystem replaces;
+record its identity in the separate durable control store. Preserve exact
+app snapshots, ownership, identity and held app pair, journal MAC, lease
+continuity, freshness, hashes, static served checks and strict normal
+dispatch. Don't weaken or route around a refusal. Rehearse rejecting old
+and alternate aliases, untrusted code/imports, mis-bound services, stale
+backups, reboot, missing evidence and a crash at each state boundary.
+
+### Drain, Recovery And Payment Safety
+
+1. Close positive grants before inspecting for idleness. Sequence Caddy
+   maintenance, origin/application admission, timer/service and manual
+   gate closure under fixed coordination; emit the maintenance response
+   (503, no-store, reviewed Retry-After) without sending the request to
+   Django. A request or job that already acquired admission is **admitted**,
+   even if its transaction starts after closure. Record each original
+   web/payment invocation epoch, supervisor slot, cgroup and accepted
+   work. Cover **idle**, concurrently **starting/queued**, **active**,
+   **stopping**, failed and later-gated starts. Idle requires verified
+   closed admission and no admitted slot/queued execution, not a successful
+   service result. Active/starting work requires positive outcome evidence
+   keyed to the same invocation and admitted jobs, including genuine
+   completion and descendant exit. A later skipped start or current status
+   cannot prove the original invocation succeeded.
+2. Use reviewed graceful Gunicorn retirement and let admitted payment work
+   finish within the owner-approved window. The last observed service stop
+   timeout and guest timings do not set that window. Reconcile database
+   process and descriptor/mapping inventory across all writer descendants,
+   namespaces and aliases; enforce frozen storage and repeat the scan.
+   Any unexplained writer, incomplete scan, unresolved journal state or
+   forced retirement is HOLD, not graceful completion. Do not discard
+   sidecars or force a checkpoint to manufacture quiescence. The sealed
+   DB/media baseline is taken after legitimate admitted work has retired.
+3. Recovery by a new process on the same boot requires the original
+   authenticated grant, admission/drain proof, lease, exact plan and
+   journal, unchanged storage identity, original protected backup, and
+   write-denied readiness. Reboot, epoch or mount change, missing journal
+   provenance, unexpected source/DB state or a new lease in place of a
+   lost one means **stay closed**. Preserve original evidence durably and
+   require a separately authorized dataset/identity reconciliation. On
+   boot, default closed for writer services, direct commands and ingress
+   unless the next open has actually been approved and verified. No
+   automatic recovery by minting a lease from current observations.
+4. Handle the gap after the release journal is removed but before the
+   supervisor's completion record is durable as **committed status
+   ambiguous**. Do not rerun forward or assume the orphan is an
+   interrupted journal. Prove exact immutable plan, authenticated prior
+   state, installed side, lease, identity, backup and private readiness
+   under independent review before any corrective completion record.
+   Partial restoration of permissions before the positive grant also
+   stays closed. Recheck and reconstruct the freeze under the original
+   proof only if continuity can be established; if access/identity drift
+   makes continuity unknowable, retain evidence and stop. A separately
+   authorized reopen publishes a positive grant only after permission,
+   source/data, unit, identity, journal and health checks. Then supervise
+   web, timer and manual reopening in separate, observed stages.
+5. A maintenance response is **not** acknowledgement of a payment
+   callback and does not prove delivery or eventual retry. No callback
+   sandbox, webhook query, replay, real reconciliation or provider action
+   is approved here. Before any window, the owner must approve a
+   provider-specific evidence plan for retry horizon, duplicates, delayed
+   events and held authorizations; otherwise HOLD. During a future
+   cleared window, record outage boundaries, expected timer ticks and
+   classified ingress outcomes without storing payloads or secrets. After
+   reopening, reconcile redacted delivery/job evidence and authoritative
+   MLADIS booking/deposit/payment status separately; queue blind spots,
+   duplicates and discrepancies for owner review. Only separately
+   authorized idempotent remediation, never auto-replay or charge because
+   a timer tick was missed. Keep payment/manual admission closed until the
+   applicable return gates are cleared.
+
+### Installation And Rollback Decision Matrix
+
+No stage below is authorized now. Record previous unit files/drop-ins,
+enablement, listeners/route bindings, ownership/ACLs/mounts, runtime
+identity, source/static and secret-file metadata in protected evidence;
+retain old targets and their reversible bindings, not private bytes in Git.
+
+| Stage | Proof before change and verification after | Abort or inverse |
+| --- | --- | --- |
+| 0. Offline staging and rollback access | Owner approves scope, tested out-of-band access, designated installer/reviewer, no unrelated app delta, exact reviewed version and rollback bindings. On disposable fixtures verify checksums, ownership, privileges, source/probe compatibility, namespaces and all inverse paths. No serving staging until separately cleared. | Unknown invocation rights, ingress or aliases, unreviewed artifact, unavailable rollback access or elapsed stop budget: no live change. Quarantine staged components only. |
+| 1. Close traffic and scheduled/manual admission | Record all effective entrypoints, released identity and service/timer enablement; open window with audited break-glass controls. Apply reversible maintenance and positive-grant shutdown. Deny direct origin starts, blocked HTTP routes, new jobs and timer/manual races without touching admitted work. Measure closure. | If any request reaches Django or writer is not attributable, keep maintenance/denial active. Revert only exact fence configuration in a separately authorized return to the unchanged legacy runtime, after admitted work reconciles. Do not resume on uncertainty. |
+| 2. Drain, seal and capture private backup | Observe original invocations, drained work, cgroups, descriptors/maps, modes, single inode/aliases, DB/sidecar state and exact identity. Record sealed window, capture a fresh consistent SQLite + media backup and private receipt using reviewed tooling. Independently verify protected copy, hash/size, manifest/runtime match and detached SQLite integrity. Preserve dotenv/config/modes/source/identity separately; don't ship private keys/data in evidence. | No identity/storage move or activation on stale backup, partial archive, unavailable off-VM readback, integrity/sidecar uncertainty or forced stop. Keep closed; return to unchanged legacy bindings only after exact protected recovery readiness. Never use the old generic restore to clear uncertainty. |
+| 3. Stage protected layout and cut over at baseline | With legacy writers stopped and trusted rollback point verified, stage the new known identities/paths, move or copy only from the sealed dataset, and give write access to at most one dataset (none during switch). Compare contents/media, ownership, aliases and exact existing app/config/static/identity; preserve old originals inactive. Install pinned unit/admission and credential bindings without invoking migrations, provisioning or normal deploy. | Before any possible new write, and only with proven continuity, revert paths, service definitions and modes to the exact previous bindings under maintenance; verify intact original data and exact baseline. If a write may have occurred, use stage 6 fail-closed handling instead. |
+| 4. Private readiness and completion | No normal writer running. Verify observed private unit process and exclusive socket, platform/plan/receipt/journal and no-write authority. Exercise exact Django compatibility, health, homepage, essential static hashes, repeated DB/media checks and negative writer attempts, without provider egress. Retain completion and separate reopen authorization. | Private readiness or proof failure: stop isolated service, preserve journal/evidence. Roll back bindings/source only under original proof and repeat readiness, or stay closed. Boot loss or ambiguous completion: use reviewed recovery described above, not automatic retry. |
+| 5. Guarded reopen and controlled service return | Only after stage 4 and explicit OK: verify no pending journal, durable completion, audited exception state, exact baseline and expected permissions. Restore least necessary writer rights; keep grants closed through partial steps. Supervise staged web/ingress return with observe-only checks, hold payment/manual writers until their coverage and approved reconciliation plan are intact. Track route health, endpoints, DB authority and backlog. | Missing check or unknown writer: deny new work, preserve logs and drain newly admitted work. Do not revert rights or config over a live writer. Unclear post-reopen write history takes stage 6, even if stale copy still exists. |
+| 6. Installation rollback after possible writes | Establish a **new** authorized closure and drained snapshot of the current authoritative DB/media; prove preserved data and reconcile control/financial outcomes before exact legacy app/service bindings can be reintroduced with the current dataset. Record owner approval for any rollback compatibility gap. Application code rollback is a distinct release transaction under its own authorization and original journal/lease where applicable. | Never overwrite current data with the pre-window backup after legitimate writes may have occurred. If binding reversal cannot retain the newer authoritative state or writer exclusion is uncertain, keep closed and escalate. A destructive data restore is last-resort recovery for separately proven loss/corruption, not installation rollback. |
+
+### Approval Checklist And Next Gate
+
+- [ ] **Owner authority:** designate installer, independent verifier,
+  break-glass holder and callback/reconciliation owner. Approve exactly
+  which sudo/polkit/cloud/SSH rights, sessions, keys and jobs must be
+  bounded, how they are audited/revoked during the window, and how the
+  old access is recovered without restoring uncontrolled write rights.
+- [ ] **Separate metadata-only authorization:** obtain redacted VM
+  path/stat/ACL, mount and symlink/inode provenance; unit effective
+  properties/drop-ins/enabled state/sockets/cgroups and runtime version;
+  loaded ingress route/alias/firewall and control-plane target inventory;
+  root/other-user schedules and execution rights via owner-approved
+  reports or attestation, plus current external/responder job owners and
+  targets. Do not inspect secret-bearing env, connect to SQLite, hit app
+  endpoints or elevate implicitly. Record incomplete scope as UNKNOWN.
+- [ ] **Maintenance and payments:** rehearse timings for closure, web and
+  job drain, data verification, private readiness, inverse and reopening
+  using representative synthetic database/media sizes and multiple
+  timings (including stalled/late job and reboot). Record duration
+  distribution, owner-approved maximum downtime and mandatory abort
+  deadline reserving the measured reversal budget; do not extrapolate
+  fixture milliseconds. Approve traffic notice, independent recovery
+  access and provider-by-provider callback evidence/coverage before a
+  future maintenance window. No invented ETA or promise of retry.
+- [ ] **Canonical local first for application deployments:** December 12
+  observed the macOS operator, loopback workers and tunnel under the
+  same identity with a writable storage parent. At `0052f73`,
+  `run_mladis_live.command` can migrate and run `sync_socialapps`
+  before starting Gunicorn/runserver. Require a separately reviewed
+  launchd trust boundary, non-login service and read-only probe,
+  independently protected data/control/credentials, true full writer and
+  descriptor accounting, backup and rollback, tunnel **and direct** origin
+  closure. Linux proof does not qualify this lane. Do not use the VM plan
+  for a VM-first app retry. When both are independently qualified and a
+  future exact app release is separately cleared, verify fresh protected
+  backups on both; launch canonical local first, verify exact identity,
+  modes, health and remaining scope, then and only then consider VM under
+  the same reviewed application identity and verify parity.
+
+**Recommendation:** independently review this design and authorize one
+**offline installation/rollback rehearsal** of the split executable and
+storage layout with the same app baseline. Prove adapter compatibility,
+idle/starting/active invocation attribution, reboot/commit-gap recovery
+and pre-/post-reopen reversal without stale-data restore. Do not install
+or retry either serving release. Separately authorize the metadata-only
+checks above before considering an owner-approved maintenance window.
+Unknown live privileges/external writers, real ingress/callback coverage
+and native macOS remain release blockers.
