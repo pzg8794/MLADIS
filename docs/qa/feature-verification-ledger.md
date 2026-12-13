@@ -274,6 +274,13 @@ are indexed in the protected Drive master (archive SHA-256
 Canonical local candidate activation and production verification
 remain NOT_TESTED. No release GO.
 
+[Exact code-only tooling `12e7e97`](https://github.com/pzg8794/MLADIS/commit/12e7e97d2a36254ced1210d8a0f87a6b655aaff7) passed isolated
+source-served and collected paired JS/CSS activation, rollback and
+interruption recovery. Actual canonical local remains on the rollback
+release, with baseline JS/CSS and 210/210 tracked app paths verified.
+Writer-exclusion and both-host backup gates remain; see the existing
+[release QA ledger](https://github.com/pzg8794/MLADIS/blob/12e7e97d2a36254ced1210d8a0f87a6b655aaff7/docs/qa/ops.release.code_only.md#exact-guest-ratings-release-preparation).
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
