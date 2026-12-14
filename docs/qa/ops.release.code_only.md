@@ -1828,3 +1828,114 @@ writers and freeze privileged overrides; any unmanaged path aborts.
    Confirm actual ratings and rotation at 1440/834/390 using no synthetic
    live ratings. No production activation before local acceptance and a
    separate production decision. Stripe remains HOLD.
+
+### Ratings Local Release Decision for Independent Review
+
+[Viber accepted the native fixture evidence, not activation](https://github.com/pzg8794/Viber/issues/3#issuecomment-7684628105).
+This decision consumes the existing [runtime contract](../local-runtime-contract.md),
+[writer inventory](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664397806),
+and [exact prior preflight](https://github.com/pzg8794/Viber/issues/3#issuecomment-7683963811).
+It does not repeat inspection or authorize commands on either serving host.
+
+**Exact gap in the current entrypoint.** The canonical checkout is
+`/Users/pitergarcia/Desktop/MLADIS-deploy-rebrand`; the normal launcher is
+`run_mladis_live.command` and the documented origin is `127.0.0.1:8000`
+behind the `mladis-local` tunnel. The launcher runs `migrate` and
+`sync_socialapps` even on ordinary startup. The approved tooling's
+`local_request` constructs `LocalGunicorn`, which requires a launcher-owned
+normal master and sends it `SIGHUP`. Neither command may run while fenced.
+`Runtime.preflight` and the receipt checks assume the in-tree SQLite,
+media, settings and backup paths. The earlier fixture substitute for those
+bindings is not a serving adapter. Do not use a symlink, copy a new DB over
+the live DB, run an ad hoc HUP, or restart the normal writer for readiness.
+
+**Proposed binding, staged only after review.** Keep the serving source
+and owner edits in the canonical checkout. Do not change access rights in
+the owner Desktop tree to try to make it a trusted ancestor. Reserve
+`/Library/Application Support/MLADIS/Maintenance` as the proposed
+administrator-controlled root (not an observed existing directory).
+Have the named trusted maintenance administrator verify it and every
+ancestor and configure separate `state`, `private-runtime`, `storage` and
+`backups` directories. No ordinary ACL may permit mount/rename/replace,
+grant itself access or replace an executable or dependency there. The
+administrator alone owns the gate, key and archived journal evidence; the
+unprivileged coordinator may request a fixed operation and patch reviewed
+source via the transaction, but cannot change admission or the mount.
+Normal writer and private probe must have independently verified effective
+identities; the probe has read/traverse access only to data. They must have
+no delegated privilege over the fence or control plane. Prefer an ordinary
+local filesystem with protected ancestry and a deny-write admission window;
+the HFS+ rehearsal does not require a new volume. In-tree ACLs alone are
+not the preferred binding because the recorded operator can replace the
+path from its user-controlled ancestry. If no existing protected storage
+path qualifies, the smallest proposed move is SQLite and media only, to
+`storage/db.sqlite3` and `storage/media`, using a separately authorized
+one-time, quiesced copy/verify/cutover that retains the original, never a
+live move or a continuously synced database. Stop if an alias, service
+restart right, delegated elevation or external writer cannot be closed.
+
+**One bounded tooling increment for review, not implemented here.** Use
+the pinned `6ea725e` plan, snapshot, local checkout, transaction lock,
+exact paired-asset and backup-validation paths. Wire a native private
+adapter in a new reviewed tooling revision, reusing the existing fenced
+lease and split-path contracts. Only the classified active native gate can
+supply an authenticated exact plan/journal, epoch, allowed actions and
+authoritative path identities. Require validation before mutation,
+activation, recovery and identity/journal completion. Preserve `0600/0700`;
+reject missing, stale, writable or substituted bindings. Start only an
+administrator-staged Django/Gunicorn probe through an inherited private
+socket (or independently bound loopback with the tunnel down), direct
+SQLite `mode=ro` and OS denial, verified split media path, protected runtime
+and exact serving asset bytes. Use DNT/GPC, denied analytics and non-writing
+sessions; no provider callbacks or egress. Use an exact verified source
+snapshot for the private runtime, not untrusted imports from the editable
+checkout. Verify DB-backed readiness, not just `/healthz`. The receipt must
+bind the actual source DB/media, not a verifier mirror: the backup script
+already accepts `MLADIS_DB_PATH`, `MLADIS_MEDIA_DIR`, and
+`MLADIS_BACKUP_DIR`, but the approved native-local verifier must learn to
+verify the authenticated split binding without relaxing its archive or
+starting-release checks. Do not start live rollout without that revision.
+
+**Owner decision after technical review.** Approve one scoped local window
+with 60 minutes reserved and up to 60 more for rollback (planning only),
+appoint the trusted administrator and approve the exact identities, managed
+paths, ACL/service changes and selected storage binding. Obtain explicit
+approval for the one-time cutover only if the minimal in-place binding
+does not qualify. The prior inventory does not establish a managed local
+service label, protected interpreter/config identity, mount admin delegation,
+or every restart path. Resolve only those via one separately authorized
+metadata read of launcher PID/parent and tunnel ownership, launchd job
+domains/bindings, effective ACL/owners and protected-path identity without
+reading env values or querying SQLite. No escalation is implied.
+
+After review and authorization, the operational order is:
+
+1. Record exact base `cb1b89e`, paired assets, known owner edits, native fence
+   epoch, account/ACL and service configuration, and rollback release. Seal
+   ingress and service/manual/external start paths first, drain by stopping
+   approved writers gracefully, then verify no writable descriptors and no
+   unresolved sidecar. Do not force-eject or delete live WAL/SHM. Reject any
+   automatic restart or unexpected writer; keep the window closed on abort.
+2. Obtain fresh private receipts from **both** hosts before either
+   activation. Use SQLite Backup API under the approved controls; verify
+   SHA-256, length, DB integrity, media completeness, authoritative binding,
+   starting revision and freshness. Only if the selected storage binding
+   requires the separately approved cutover, compare logical DB and media
+   at the new paths before admitting anything. Preserve source runtime data;
+   rollback must not restore a stale snapshot over newer writes. Keep VM
+   rollout separately held. Schedule its callback/retry reconciliation in
+   the existing provider workflow without calling providers during local QA.
+3. Activate only `d851cfb` via the reviewed exact code-only profile,
+   manifest-only release and private probe. Compare source/modes, paired
+   assets, authoritative data and exact identity, then finish the journal
+   while still closed. Recover interrupted work with the original exact
+   plan and retained journal under the independent gate; if activation
+   committed, use explicit code-only rollback against the still-current data.
+   Do not reopen on ambiguous journal, identity, mount or health evidence.
+4. Guard reopen with the independent administrator's exact authorization,
+   verified data/ACLs, clean journal and correct private readiness. Use the
+   reviewed restart route without implicit migrations or provider sync;
+   confirm the normal origin before reopening the named tunnel and jobs.
+   Verify both rotating ratings placements and actual listing scores at
+   1440/834/390 on `local.mladis.com`. Only after Piter's local acceptance
+   consider a separately authorized VM activation. Stripe remains held.
