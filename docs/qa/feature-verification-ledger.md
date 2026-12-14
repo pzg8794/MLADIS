@@ -284,6 +284,144 @@ Writer-exclusion and both-host backup gates remain; see the existing
 
 **Status checkpoint `S-20261213-RATINGS-GATE`: APP ACCEPTED; RELEASE HOLD; Stripe HOLD.** Viber disposition [7682671503](https://github.com/pzg8794/Viber/issues/3#issuecomment-7682671503) accepts exact `12e7e97` bounded packaging at source level and `4faaec12` bounded isolated admission design/source evidence. Reported isolated tests were not independently rerun; archive evidence was not independently verified; neither decision establishes native readiness. Actual host metadata inspection is HOLD pending separate explicit Piter authorization. No app/tooling change. SolEH read back Viber's decision; no owner approval, release, or Stripe GO. Read the disposition for the bounded metadata-only scope after authorization and the subsequent maintenance/backup/reopen gates.
 
+### Rotating guest ratings: recovery and design
+
+**Disposition:** Historical rotation reproduced in isolated Chromium. The accepted
+aggregate candidate displays genuine listing-specific aggregates when available,
+but **rating rotation is not implemented**. Canonical local and production
+were not contacted or verified. This is a CHECK/TEST/DESIGN handoff, not a release.
+
+#### What the previous site did
+
+- Earliest matching source in the recovered ancestry: [`aaf5630`, June 14, 2026](https://github.com/pzg8794/MLADIS/commit/aaf56309e1528c0d7358d8d981a754527f91357f).
+  Reproduced from [`3f15dc4`](https://github.com/pzg8794/MLADIS/tree/3f15dc44c1379b40d3c0e807006d8fecf246f1ad), using its tracked Django-served assets.
+- The [homepage card and booking-form spotlight](https://github.com/pzg8794/MLADIS/blob/3f15dc44c1379b40d3c0e807006d8fecf246f1ad/frontend/src/ui/pages/PublicSitePage.tsx#L1737-L1768)
+  were separate compact cards. The homepage card sat in the strip directly under the
+  hero; the spotlight sat above the inquiry form on the homepage and stay pages.
+  Both used a compact white card with an avatar, a star score and a short text item.
+- The [five-second hook and its inputs](https://github.com/pzg8794/MLADIS/blob/3f15dc44c1379b40d3c0e807006d8fecf246f1ad/frontend/src/ui/pages/PublicSitePage.tsx#L397-L448)
+  presented two consecutive hard-coded voice snippets per listing. Scores came from
+  each listing when available, but the component could supply fallback scores and the
+  snippets and stock avatars were not authenticated reviews. This was neither a
+  category carousel nor rotation of approved guest reviews. No pause/previous/next
+  controls were present on the two ratings cards. The separate
+  [trust strip](https://github.com/pzg8794/MLADIS/blob/3f15dc44c1379b40d3c0e807006d8fecf246f1ad/frontend/src/ui/pages/PublicSitePage.tsx#L1704-L1734)
+  changed the order of one rating signal and two non-rating signals; the 15-second
+  trust-promise pager and property photo rotation were also distinct UI.
+- [`5bb9860`, September 26 ET](https://github.com/pzg8794/MLADIS/commit/5bb986045e3a83f06ebb19a1630510a40ac2b012)
+  removed placeholder social proof in the organic-funnel change, cutting the widgets
+  and clearing the public rating/highlight payload. The stale compiled bundle still
+  contained the widget until [`75b1984`, September 27 ET](https://github.com/pzg8794/MLADIS/commit/75b19841f54010ffa1daa1dca8397afd4a72eacc)
+  synchronized the Django bundle. [Release `2026.09.27-1` / `005c330`](https://github.com/pzg8794/MLADIS/tree/005c330df3a442735ae3acb1bf060776b31d8fe8)
+  is the tagged funnel release with the rebuilt bundle. This is a source/artifact
+  timeline, not proof of the historical switchover minute at either host.
+
+#### Actual isolated browser evidence
+
+Baseline [`cb1b89e`](https://github.com/pzg8794/MLADIS/tree/cb1b89edb48a25a9213c45cd818cd1e5ad619a4d)
+(`release/2026.12.12-3`) versus accepted app [`860585d`](https://github.com/pzg8794/MLADIS/tree/860585d5b3adcc5281f309d4fe42d6b0082a6f8b).
+Three disposable loopback Django/Gunicorn fixtures served the tracked JS/CSS on
+fresh synthetic SQLite databases, with SQLite read-only while serving and signed
+cookie sessions. Captures were made December 13, 2026 (America/New_York);
+exact timestamps and route/viewport pairs are in the observation log.
+Chromium 153.0.8010.12 used clean contexts, blocked non-loopback URLs and
+non-read methods, and matched served JS/CSS content hashes to each Git snapshot.
+The fixture ran Django 5.2.20 and Gunicorn 27.0.1; those are not serving-host version
+claims. No production/customer
+data entered the fixtures. All numbers and gallery assignments in the captures are
+synthetic, not claims about current listings. Legacy placeholder prose and avatars
+are masked for publication; numeric scores and original card geometry are browser
+captures, not mockups. External photos/maps were blocked. PNG contact sheets resize
+and arrange screenshots without changing their data.
+
+| Viewport | Homepage before and after | Accepted listing cards | Stay detail comparison |
+| --- | --- | --- | --- |
+| 1440 px | [Desktop home](evidence/guest-ratings-rotation/home-desktop.png) | [Desktop cards](evidence/guest-ratings-rotation/cards-desktop.png) | [Desktop details](evidence/guest-ratings-rotation/detail-desktop.png) |
+| 834 px | [Tablet home](evidence/guest-ratings-rotation/home-tablet.png) | [Tablet cards](evidence/guest-ratings-rotation/cards-tablet.png) | [Tablet details](evidence/guest-ratings-rotation/detail-tablet.png) |
+| 390 px | [Mobile home](evidence/guest-ratings-rotation/home-mobile.png) | [Mobile cards](evidence/guest-ratings-rotation/cards-mobile.png) | [Mobile details](evidence/guest-ratings-rotation/detail-mobile.png) |
+
+**Desktop before and after:** same route, viewport, language and synthetic fixture
+inputs; the accepted candidate adds the attributed score and review count.
+
+![Desktop isolated homepage before and after, with rating added to the featured stay](evidence/guest-ratings-rotation/home-desktop.png)
+
+**Tablet detail and mobile cards:**
+
+![Tablet before and after rating evidence, showing category sections for all three products](evidence/guest-ratings-rotation/detail-tablet.png)
+
+![Mobile cards with independently attributed scores for all three products](evidence/guest-ratings-rotation/cards-mobile.png)
+
+**Spanish:** rating labels, review-count attribution and category labels were
+checked on the same 12 route/width combinations as English. The historical
+widget's copy was hard-coded English; localization is a restoration requirement.
+
+![Mobile Spanish rating attribution and category presentation](evidence/guest-ratings-rotation/spanish-mobile.png)
+
+**Then:** the historical homepage card produced six distinct score/copy pairs
+and returned to the first by the ~30-second sample at all three widths. The
+G-101 booking-form spotlight did the same on mobile. Time labels are nominal
+sampling points; the observation log records actual offsets and UTC timestamps.
+The GIF is a time-compressed stitch of real browser frames, not a screen
+recording at original speed.
+
+![Actual historical mobile homepage frames at 0, 5, 10, 15, 20, 25 and 30 seconds showing rating changes and wraparound](evidence/guest-ratings-rotation/historical-sequence.png)
+
+![Actual historical mobile booking-form spotlight frames showing the scores and wraparound](evidence/guest-ratings-rotation/historical-spotlight.png)
+
+![Time-compressed GIF stitched from historical Chromium samples](evidence/guest-ratings-rotation/historical-loop.gif)
+
+**Now:** all score, count, category and listing identities held constant over
+seven mobile samples (~0 to ~30 seconds) on the homepage and G-101 detail while
+staying on the same URL. A property photo actually changed on the homepage,
+which confirms photo movement is not evidence of rating rotation. The historical
+widget selectors were absent; the accepted candidate exposes no rating-rotation
+controls.
+
+![Actual accepted-candidate mobile samples: unchanged card score and unchanged detail categories at 0, 10, 20 and 30 seconds](evidence/guest-ratings-rotation/accepted-sequence.png)
+
+Targeted verification: **24/24** candidate route/language/width checks
+(home and all three detail routes, EN/ES, 1440/834/390), **6/6** baseline
+before checks, **4/4** historical route/width timed cycles, and **2/2** accepted
+candidate static time-series assertions included in the 24 checks. No broad
+Django regression suite was rerun. The prior 46/46 and 341/341 application
+results above remain prior evidence. Harness setup and label/locale selector
+corrections were rerun, not counted as additional passes. The six homepage
+panels were recaptured after image decode and necessary-only consent so the
+fixture banner and image timing do not obscure the comparison.
+
+[Capture times, actual route checks, served bundle digests and observations](evidence/guest-ratings-rotation/browser-observations.json) |
+[Evidence file sizes and SHA-256 checksums](evidence/guest-ratings-rotation/SHA256SUMS.txt).
+
+#### Restoration mock (design only; approval pending)
+
+Restore one reusable Booking public-view widget in the recovered homepage
+metrics slot and reuse it above the inquiry form on **home only**. On a
+property-specific inquiry form, render the same presentation with only that
+listing's score/count (no cross-property rotation). Keep the existing featured
+badge, stay-card badge and property-detail category data fixed. Do not alter
+property ordering, the quote flow, rules, or the agent.
+
+![Restoration mock: one card, three synthetic listing-specific states, and proposed pause and step controls](evidence/guest-ratings-rotation/mock-1120.png)
+
+[Mobile design mock](evidence/guest-ratings-rotation/mock-390.png).
+The panels illustrate successive states of **one** card. A five-second
+interval advances G-101 to G-102 to combined to G-101; previous/next and
+pause/resume are separate keyboard controls. Start paused for reduced-motion
+users; stop on focus/hover and do not shift focus or announce auto-advances to a
+screen reader. Announce user-triggered changes politely. One valid listing
+renders static without controls; zero renders no rating widget. Localize titles
+and controls in English and Spanish. Never rotate a quote, avatar, fabricated
+value, pooled score or category detached from its own listing.
+
+After Piter/Viber design acceptance, reuse `PublicStay` (listing identity, score,
+count and existing route), the existing public projection, `StayGuestRating` and
+the adjacent timer lifecycle; add only view-owned position and pause state.
+No new data model, endpoint, migration or guest-review publication. Focused DEV/TEST
+should cover three/two/one/zero valid listings, actual wraparound, keyboard and
+reduced-motion behavior, bilingual attribution, stable layout at three widths and
+unchanged inquiry behavior. The owner decision is whether this is the recovered
+experience to restore; no DEV approval is assumed. Release and Stripe remain HOLD.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in

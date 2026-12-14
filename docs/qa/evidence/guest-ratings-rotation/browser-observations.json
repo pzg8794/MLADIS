@@ -1,0 +1,1841 @@
+{
+  "chromium": "153.0.8010.12",
+  "evidence": [
+    {
+      "mode": "baseline",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:00:23.731Z",
+      "capturedUtc": "2026-12-14T00:00:30.859Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.859Z",
+          "ms": 0,
+          "path": "/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:00:23.732Z",
+      "capturedUtc": "2026-12-14T00:00:30.595Z",
+      "payload": "",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.595Z",
+          "ms": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:00:23.728Z",
+      "capturedUtc": "2026-12-14T00:00:30.938Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.938Z",
+          "ms": 0,
+          "path": "/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:00:23.729Z",
+      "capturedUtc": "2026-12-14T00:00:30.419Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.419Z",
+          "ms": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:00:23.725Z",
+      "capturedUtc": "2026-12-14T00:00:30.832Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.832Z",
+          "ms": 0,
+          "path": "/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:00:23.726Z",
+      "capturedUtc": "2026-12-14T00:00:30.319Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:30.319Z",
+          "ms": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/",
+          "ratings": [],
+          "categories": [],
+          "markers": 0
+        }
+      ]
+    },
+    {
+      "mode": "historical",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-13T23:59:51.875Z",
+      "capturedUtc": "2026-12-14T00:00:23.345Z",
+      "payload": "",
+      "served": {
+        "css": "b409db22948068fadbd22db6ce4dce7e8182e96239c03784a796df6cf5461ec3",
+        "js": "8c744eeb9df9ddfd409c0211b4b9a823078740e579a0497e1d3b9803a8fa99c3"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-13T23:59:53.376Z",
+          "ms": 466,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-13T23:59:58.238Z",
+          "ms": 5315,
+          "rating": "4.91",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:03.245Z",
+          "ms": 10322,
+          "rating": "4.73",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:08.273Z",
+          "ms": 15354,
+          "rating": "4.73",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:13.234Z",
+          "ms": 20311,
+          "rating": "4.82",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:18.312Z",
+          "ms": 25398,
+          "rating": "4.82",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:23.237Z",
+          "ms": 30314,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "historical",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-13T23:59:51.870Z",
+      "capturedUtc": "2026-12-14T00:00:23.305Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "b409db22948068fadbd22db6ce4dce7e8182e96239c03784a796df6cf5461ec3",
+        "js": "8c744eeb9df9ddfd409c0211b4b9a823078740e579a0497e1d3b9803a8fa99c3"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-13T23:59:53.372Z",
+          "ms": 474,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-13T23:59:58.219Z",
+          "ms": 5317,
+          "rating": "4.91",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:03.252Z",
+          "ms": 10353,
+          "rating": "4.73",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:08.248Z",
+          "ms": 15349,
+          "rating": "4.73",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:13.219Z",
+          "ms": 20316,
+          "rating": "4.82",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:18.312Z",
+          "ms": 25409,
+          "rating": "4.82",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:23.218Z",
+          "ms": 30316,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "historical",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-13T23:59:51.867Z",
+      "capturedUtc": "2026-12-14T00:00:23.692Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "b409db22948068fadbd22db6ce4dce7e8182e96239c03784a796df6cf5461ec3",
+        "js": "8c744eeb9df9ddfd409c0211b4b9a823078740e579a0497e1d3b9803a8fa99c3"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-13T23:59:53.423Z",
+          "ms": 134,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-13T23:59:58.710Z",
+          "ms": 5426,
+          "rating": "4.91",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:03.666Z",
+          "ms": 10378,
+          "rating": "4.73",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:09.422Z",
+          "ms": 16134,
+          "rating": "4.73",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:13.597Z",
+          "ms": 20308,
+          "rating": "4.82",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:18.615Z",
+          "ms": 25327,
+          "rating": "4.82",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:00:23.604Z",
+          "ms": 30315,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:02.760Z",
+      "capturedUtc": "2026-12-14T00:02:38.555Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:08.168Z",
+          "ms": 5,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:13.468Z",
+          "ms": 5305,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-6br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:18.664Z",
+          "ms": 10501,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:23.468Z",
+          "ms": 15305,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-6br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:28.501Z",
+          "ms": 20338,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:33.530Z",
+          "ms": 25367,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-6br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        },
+        {
+          "time": "2026-12-14T00:02:38.466Z",
+          "ms": 30303,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "control": "Photo carousel",
+      "result": "Image source changed; no pause button in these cards; scores unaffected"
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "es",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:46.808Z",
+      "capturedUtc": "2026-12-14T00:02:50.519Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.519Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.73/518 rese\u00f1as en Airbnb",
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:02.776Z",
+      "capturedUtc": "2026-12-14T00:02:38.284Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:07.884Z",
+          "ms": 13,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:13.208Z",
+          "ms": 5337,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:18.327Z",
+          "ms": 10458,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:23.203Z",
+          "ms": 15332,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:28.204Z",
+          "ms": 20333,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:33.189Z",
+          "ms": 25318,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:02:38.180Z",
+          "ms": 30310,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:46.809Z",
+      "capturedUtc": "2026-12-14T00:02:50.438Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.437Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:46.808Z",
+      "capturedUtc": "2026-12-14T00:02:50.214Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.213Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:46.810Z",
+      "capturedUtc": "2026-12-14T00:02:50.308Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.308Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:46.808Z",
+      "capturedUtc": "2026-12-14T00:02:50.262Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.262Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:46.809Z",
+      "capturedUtc": "2026-12-14T00:02:50.274Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:50.274Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 390,
+          "docWidth": 390,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:38.592Z",
+      "capturedUtc": "2026-12-14T00:02:42.649Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:42.649Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "es",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:42.675Z",
+      "capturedUtc": "2026-12-14T00:02:46.183Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.183Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.73/518 rese\u00f1as en Airbnb",
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:38.593Z",
+      "capturedUtc": "2026-12-14T00:02:42.300Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:42.300Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:42.676Z",
+      "capturedUtc": "2026-12-14T00:02:46.470Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.470Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:42.675Z",
+      "capturedUtc": "2026-12-14T00:02:46.639Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.639Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:42.676Z",
+      "capturedUtc": "2026-12-14T00:02:46.567Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.567Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:42.674Z",
+      "capturedUtc": "2026-12-14T00:02:46.783Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.783Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:42.676Z",
+      "capturedUtc": "2026-12-14T00:02:46.131Z",
+      "payload": "",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:46.131Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 834,
+          "docWidth": 834,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:02.779Z",
+      "capturedUtc": "2026-12-14T00:02:08.103Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:08.103Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 Airbnb reviews",
+            "4.91/531 Airbnb reviews",
+            "4.73/518 Airbnb reviews",
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 Airbnb reviews",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 Airbnb reviews",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "es",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:02:38.585Z",
+      "capturedUtc": "2026-12-14T00:02:41.491Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:41.491Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.91/531 rese\u00f1as en Airbnb",
+            "4.73/518 rese\u00f1as en Airbnb",
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [
+            {
+              "name": "Santo Domingo Guest Home G-101",
+              "rating": "4.91/531 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-guest-home/"
+            },
+            {
+              "name": "Santo Domingo Vacation Home",
+              "rating": "4.73/518 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-santo-domingo-vacation-home/"
+            },
+            {
+              "name": "Three-Bedroom Vacation Home G-102",
+              "rating": "4.82/524 rese\u00f1as en Airbnb",
+              "route": "/stays/mladis-three-bedroom-vacation-home/"
+            }
+          ],
+          "categories": [],
+          "markers": 0,
+          "img": "/static/frontend/modern-dashboard/stays/stay-3br.jpg",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:02.782Z",
+      "capturedUtc": "2026-12-14T00:02:07.819Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:07.819Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:02:38.586Z",
+      "capturedUtc": "2026-12-14T00:02:41.450Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:41.450Z",
+          "ms": 0,
+          "ratings": [
+            "4.91/531 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:02.787Z",
+      "capturedUtc": "2026-12-14T00:02:07.913Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:07.913Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:38.591Z",
+      "capturedUtc": "2026-12-14T00:02:41.390Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:41.389Z",
+          "ms": 0,
+          "ratings": [
+            "4.73/518 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-santo-domingo-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:02.786Z",
+      "capturedUtc": "2026-12-14T00:02:07.877Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:07.877Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 Airbnb reviews"
+          ],
+          "cards": [],
+          "categories": [
+            "Accuracy4.79/5",
+            "Check-in4.88/5",
+            "Cleanliness4.96/5",
+            "Communication4.84/5",
+            "Location4.75/5",
+            "Value4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "startedUtc": "2026-12-14T00:02:38.588Z",
+      "capturedUtc": "2026-12-14T00:02:40.825Z",
+      "payload": "/api/site/summary/",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:02:40.825Z",
+          "ms": 0,
+          "ratings": [
+            "4.82/524 rese\u00f1as en Airbnb"
+          ],
+          "cards": [],
+          "categories": [
+            "Exactitud4.79/5",
+            "Llegada4.88/5",
+            "Limpieza4.96/5",
+            "Comunicaci\u00f3n4.84/5",
+            "Ubicaci\u00f3n4.75/5",
+            "Relaci\u00f3n calidad-precio4.62/5"
+          ],
+          "markers": 0,
+          "img": "",
+          "width": 1440,
+          "docWidth": 1440,
+          "path": "/stays/mladis-three-bedroom-vacation-home/"
+        }
+      ]
+    },
+    {
+      "mode": "historical",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "startedUtc": "2026-12-14T00:00:42.468Z",
+      "capturedUtc": "2026-12-14T00:01:13.434Z",
+      "payload": "",
+      "served": {
+        "css": "b409db22948068fadbd22db6ce4dce7e8182e96239c03784a796df6cf5461ec3",
+        "js": "8c744eeb9df9ddfd409c0211b4b9a823078740e579a0497e1d3b9803a8fa99c3"
+      },
+      "blockedLocalNonReadRequests": 0,
+      "pageErrors": 0,
+      "sequence": [
+        {
+          "time": "2026-12-14T00:00:43.241Z",
+          "ms": 214,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:00:48.345Z",
+          "ms": 5318,
+          "rating": "4.91",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:00:53.359Z",
+          "ms": 10333,
+          "rating": "4.73",
+          "voice": "copy-2",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:00:58.639Z",
+          "ms": 15619,
+          "rating": "4.73",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:01:03.379Z",
+          "ms": 20352,
+          "rating": "4.82",
+          "voice": "copy-3",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:01:09.255Z",
+          "ms": 26231,
+          "rating": "4.82",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        },
+        {
+          "time": "2026-12-14T00:01:13.350Z",
+          "ms": 30324,
+          "rating": "4.91",
+          "voice": "copy-1",
+          "controls": 0,
+          "path": "/stays/mladis-santo-domingo-guest-home/"
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:53.319Z",
+      "capturedUtc": "2026-12-14T00:05:59.751Z",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    },
+    {
+      "mode": "baseline",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:53.319Z",
+      "capturedUtc": "2026-12-14T00:05:59.755Z",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    },
+    {
+      "mode": "baseline",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:53.315Z",
+      "capturedUtc": "2026-12-14T00:05:59.755Z",
+      "served": {
+        "css": "8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8",
+        "js": "0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    },
+    {
+      "mode": "current",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:59.803Z",
+      "capturedUtc": "2026-12-14T00:06:01.798Z",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    },
+    {
+      "mode": "current",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:59.802Z",
+      "capturedUtc": "2026-12-14T00:06:01.478Z",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    },
+    {
+      "mode": "current",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "startedUtc": "2026-12-14T00:05:59.802Z",
+      "capturedUtc": "2026-12-14T00:06:01.803Z",
+      "served": {
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89"
+      },
+      "type": "home screenshot after hero image decode and necessary-only consent"
+    }
+  ]
+}
