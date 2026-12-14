@@ -1623,3 +1623,108 @@ canonical local first, verify identity/modes/data and paired assets,
 and reopen only with clear journal and authorization. Check the actual
 local ratings at 1440/834/390 and show the owner that site before any
 production activation. Production requires its own cleared conditions.
+
+## Cumulative Guest Ratings Restoration Preparation
+
+**Packaging only. RELEASE HOLD / STRIPE HOLD.** Scope
+`public.stays.guest_ratings`. [Viber's exact application acceptance and
+bounded tooling GO](https://github.com/pzg8794/Viber/issues/3#issuecomment-7683783306)
+pins `d851cfb308b2ddcd492fcdd74147c21e11276236` atop accepted aggregate app
+`860585d`. The `guest-ratings-d851cfb` profile is a sibling of the existing
+`guest-ratings-860585d` profile; both pin rollback
+`release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`.
+One eventual activation would take aggregate ratings and their restoration
+together. No intermediate aggregate-only release is needed.
+
+- Both exact 210-path runtime snapshots are pinned. The cumulative change
+  has nine allowlisted Git paths: two Python files and paired JS/CSS at
+  runtime; four existing frontend source files plus one new test locally.
+  VM does not receive the new test. Local requires the test path absent on
+  the base, preserves the prior paths' modes, installs the test as 0600,
+  and removes it on rollback only when its candidate bytes and mode match.
+  An unexpected owner file, staged path or journal edit is rejected.
+- A deployment revision must still be a direct manifest-only child of
+  the exact accepted app. No release manifest or tag was created outside
+  the disposable fixtures. The former profile and source branch are
+  unchanged as release baselines.
+- The collected-static lane changes the two entries atomically; the
+  uncollected local lane verifies compiled source bytes and refuses shadows.
+  New collected names: `app.61b5b199affe.js` and `app.5602c0d7aa8f.css`.
+  Expected collected SHA-256 values respectively:
+  `502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251`
+  and `7b26b568819a4f5db54d00bb8fb0562f0020d6718285639beb39408866923b22`.
+
+Focused isolated verification: 4/4 tests (three new-profile tests and the
+prior profile's exact-plan check). The new profile exercised source-served
+local and VM-style collected layouts, Django's independent fingerprint
+oracle, exact-plan rejection, owner-file collision, stale-service failure,
+forward, rollback, injected controller termination and fresh-process
+recovery, mode and evidence tamper rejection, and unchanged SQLite/media
+and owner edits. The disposable VM-style HTTP rehearsal substituted a
+fixture Gunicorn lifecycle for the live systemd start/restart. The broader
+accepted app/browser suites were not rerun. No host health was probed.
+
+### Both-host metadata preflight and decision
+
+Owner-authorized file/process/unit metadata only; no application requests,
+database connections or data read, backups, service/file changes or
+privileged actions. Both release identities, all 210 tracked runtime
+paths and the checked starting bundle bytes matched `cb1b89e`; this does not
+attest the running workers' HTTP responses. No pending release journal was
+observed. Canonical local also matched the eight existing changed-path
+modes/bytes, the new test path was absent, and the six pre-existing tracked
+edits remained untouched. The local static layout is source-served; VM
+manifest mappings and the two collected baseline hashes match the profile.
+
+**HOLD: this is a packaging adapter, not a maintenance fence.** Both actual
+write domains are shared by the application writer and operator, who can
+directly write the SQLite file and replace it in its parent directory.
+Local loopback/tunnel and alternate process paths exist; VM ingress and
+the enabled scheduled writer were observed, with no private readiness
+unit identified. Closed ingress alone does not fence direct/operator
+writes. Native private write-denied Django readiness and recovery were not
+demonstrated on either host. Privileged/external paths are not completely
+observable from the authorized scope. Ordinary reload/restart and a read-only
+compatibility probe are not proof of continuous exclusion.
+
+The next owner decision is authority for a bounded staging/qualification
+of the missing runtime binding, not an approval to run this release
+profile as-is. Separate the coordinator/operator from DB/media replacement
+rights, deny writer admission across interruptions, and bind journaled
+activation/recovery to private write-denied readiness. Reuse the previously
+qualified Linux mechanism where applicable, and prove the equivalent
+native Mac control. Document unobservable privileged/external writers as
+closed by a verified maintenance arrangement or stop. Preserve owner
+edits, modes, database and media; do not generalize the release engine.
+
+After independent acceptance and explicit maintenance/release approvals:
+
+1. Reverify exact base, source, paired layouts, no dirty release paths
+   and no unfinished journal; use a new annotated manifest-only child of
+   `d851cfb` and the exact rollback ref. Agree who can close/reopen ingress
+   and stop and resume background/scheduled writers, rollback authority,
+   downtime, and VM callback retry/reconciliation without triggering
+   transactions. Do not open a window with an unmanaged write/replace path.
+2. Seal admission and privileged/manual/external write paths, drain normal
+   web and payment writers plus writable descriptors, and prove the seal
+   persists through activation and recovery. Verify DB/media paths,
+   aliases and storage authority. The local default media directory was
+   absent; confirm this represents an empty dataset before accepting an
+   empty media archive. Verify both fresh private SQLite+media backup
+   receipts before either activation, use the existing validated backup
+   tooling, require per-host path/identity, byte length, SHA-256, SQLite
+   integrity and freshness within one hour. Refresh before an expired
+   receipt's next authorized use.
+3. With the approved fenced activation binding and private read-only
+   readiness, activate canonical local first. Verify exact identity,
+   unchanged data and owner modes/edits, served paired payload and durable
+   journal completion before authorized reopen. If interrupted recover
+   from the retained original journal/plan while closed; after a committed
+   release use the verified rollback under the same controls. Restore
+   application/static/identity only, not a stale database/media backup.
+   Keep admission closed on ambiguity or readiness failure.
+4. On guarded local reopen verify actual stored rating eligibility and
+   both widgets, controls and timing at 1440/834/390. No synthetic data on
+   actual local. Production requires separate clearance; prove the VM
+   controls, verify freshness again, repeat evidence and reconcile
+   missed callbacks through the approved process. No provider action here.

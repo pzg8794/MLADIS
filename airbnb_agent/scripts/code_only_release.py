@@ -14,8 +14,8 @@ import tarfile
 import tempfile
 
 from code_only_transaction import (
-    AGENT_GUIDANCE_PATHS, AGENT_GUIDANCE_PROFILES, RATINGS_INPUTS, RATINGS_PROFILE, RATINGS_REVIEWED,
-    RATINGS_RUNTIME_PATHS, validate_ratings_profile,
+    AGENT_GUIDANCE_PATHS, AGENT_GUIDANCE_PROFILES, RATINGS_PROFILES, RATINGS_RUNTIME_PATHS,
+    ratings_inputs, validate_ratings_profile,
     FRONTEND_PROFILES, LOGIN_PROFILES,
     ReleaseError, changeable, digest, encoded, validate_agent_guidance_profile, validate_login_profile,
 )
@@ -99,15 +99,15 @@ def build_plan(root, base_tag, target_tag):
     frontend = next((name for name, spec in FRONTEND_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     login = next((name for name, spec in LOGIN_PROFILES.items() if spec[:2] == (base, reviewed)), None)
     agent = next((name for name, spec in AGENT_GUIDANCE_PROFILES.items() if spec[1] == reviewed), None)
-    ratings = reviewed == RATINGS_REVIEWED
-    profile = RATINGS_PROFILE if ratings else agent or login or frontend
+    ratings = next((name for name, spec in RATINGS_PROFILES.items() if spec[0] == reviewed), None)
+    profile = ratings or agent or login or frontend
     if ratings:
         manifest_delta = git(root, "diff", "--name-status", "--no-renames", "-z", reviewed, target).decode().split("\0")
         if (git(root, "rev-list", "--parents", "-n", "1", target).decode().split() != [target, reviewed]
                 or len(manifest_delta) != 3 or manifest_delta[0] != "A"
                 or not re.fullmatch(r"docs/releases/[A-Za-z0-9._-]+\.md", manifest_delta[1])
                 or f"Release tag: `{target_tag}`" not in git(root, "show", f"{target}:{manifest_delta[1]}").decode().splitlines()
-                or set(changes) != RATINGS_INPUTS):
+                or set(changes) != ratings_inputs(ratings)):
             raise ReleaseError("guest ratings requires the exact reviewed change and a manifest-only child")
     elif agent:
         expected_base, _, expected_tag, _ = AGENT_GUIDANCE_PROFILES[agent]

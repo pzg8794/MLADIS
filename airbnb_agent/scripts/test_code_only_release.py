@@ -26,7 +26,9 @@ from code_only_runtime import (
 )
 from code_only_transaction import (
     AGENT_PROMPT_BASE, AGENT_PROMPT_BASE_TAG, RATINGS_AUTHORING_PATHS, RATINGS_INPUTS, RATINGS_PROFILE,
-    RATINGS_REVIEWED, RATINGS_RUNTIME_PATHS, ReleaseError, Transaction, digest, encoded, file_state, json_bytes,
+    RATINGS_PROFILES, RATINGS_REVIEWED, RATINGS_RESTORATION_PROFILE, RATINGS_RESTORATION_REVIEWED,
+    RATINGS_ROTATION_TEST, RATINGS_RUNTIME_PATHS, ReleaseError, Transaction, digest, encoded, file_state,
+    json_bytes, ratings_inputs,
 )
 
 BASE = "1" * 40
@@ -130,6 +132,8 @@ def ratings_worker(app, port, pid, layout, action, receipt, fault):
 @unittest.skipUnless(os.environ.get("MLADIS_TEST_EXACT_PAYLOAD") == "1", "requires existing Django dependencies")
 class GuestRatingsReleaseTests(unittest.TestCase):
     target_tag = "release/isolated-ratings-fixture"
+    profile = RATINGS_PROFILE
+    reviewed = RATINGS_REVIEWED
 
     def setUp(self):
         storage = tempfile.TemporaryDirectory(prefix="ratings-release-")
@@ -142,12 +146,12 @@ class GuestRatingsReleaseTests(unittest.TestCase):
         self.git_at(self.root, "init", "-q", "--bare", str(self.root / "remote"))
         self.git("remote", "set-url", "origin", str(self.root / "remote"))
         self.git("tag", "-f", AGENT_PROMPT_BASE_TAG, AGENT_PROMPT_BASE)
-        self.git("checkout", "-q", "--detach", RATINGS_REVIEWED)
+        self.git("checkout", "-q", "--detach", self.reviewed)
         self.manifest = self.repo / "docs/releases/isolated-ratings-fixture.md"
         self.manifest.write_text(
             f"Release tag: `{self.target_tag}`\nRollback tag: `{AGENT_PROMPT_BASE_TAG}`\n"
             f"Deployment commit: `{self.target_tag}^{{commit}}`\n"
-            f"Release mode: `code-only`\nReviewed app commit: `{RATINGS_REVIEWED}`\n"
+            f"Release mode: `code-only`\nReviewed app commit: `{self.reviewed}`\n"
         )
         self.git("add", str(self.manifest))
         self.git("commit", "-qm", "Isolated manifest")
@@ -169,7 +173,7 @@ class GuestRatingsReleaseTests(unittest.TestCase):
                  f"+refs/tags/{AGENT_PROMPT_BASE_TAG}")
 
     def test_exact_plan_and_tampered_inputs(self):
-        self.assertEqual(self.plan["profile"], RATINGS_PROFILE)
+        self.assertEqual(self.plan["profile"], self.profile)
         self.assertEqual(set(self.plan["delta"]), RATINGS_RUNTIME_PATHS)
         self.assertEqual([len(self.plan[k]) for k in ("base", "target")], [210, 210])
         for key, wrong in (("profile", None), ("base_tag", "release/wrong"), ("reviewed_sha", "0" * 40)):
@@ -223,7 +227,7 @@ class GuestRatingsReleaseTests(unittest.TestCase):
             self.manage(self.app, env, "collectstatic", "--noinput")
             oracle = self.root / "oracle"
             oracle.mkdir()
-            with tarfile.open(fileobj=io.BytesIO(self.git("archive", RATINGS_REVIEWED, "airbnb_agent"))) as archive:
+            with tarfile.open(fileobj=io.BytesIO(self.git("archive", self.reviewed, "airbnb_agent"))) as archive:
                 archive.extractall(oracle, filter="data")
             self.manage(oracle / "airbnb_agent", env, "collectstatic", "--noinput")
             for side, app in (("base", self.app), ("target", oracle / "airbnb_agent")):
@@ -320,9 +324,13 @@ class GuestRatingsReleaseTests(unittest.TestCase):
             self.assertEqual(self.git("rev-parse", "HEAD").decode().strip(), sha)
             self.assertEqual(self.git("diff", "--binary", "HEAD", "--", *self.owner_paths), self.original_changes)
             self.assertEqual(self.git("for-each-ref", "refs/heads/"), self.original_refs)
-            self.assertEqual(self.git("diff", "--name-only", "HEAD", "--", *RATINGS_INPUTS), b"")
-            for name in RATINGS_AUTHORING_PATHS:
-                self.assertEqual((self.repo / name).stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.git("diff", "--name-only", "HEAD", "--", *ratings_inputs(self.profile)), b"")
+            for name in RATINGS_PROFILES[self.profile][2]:
+                path = self.repo / name
+                if name == RATINGS_ROTATION_TEST and side == "base":
+                    self.assertFalse(os.path.lexists(path))
+                else:
+                    self.assertEqual(file_state(path), [digest(self.git("show", f"{sha}:{name}")), 0o600])
         self.assertFalse((self.app / ".mladis-code-only/pending.json").exists())
 
     def exercise(self, layout, faults):
@@ -362,6 +370,15 @@ class GuestRatingsReleaseTests(unittest.TestCase):
                 self.run_worker("forward", base_receipt, code=1, message="unexpected local authoring bytes")
             finally:
                 authoring.write_bytes(before)
+            if self.profile == RATINGS_RESTORATION_PROFILE:
+                added = self.repo / RATINGS_ROTATION_TEST
+                added.write_bytes(b"owner-authored untracked test")
+                added.chmod(0o600)
+                try:
+                    self.run_worker("forward", base_receipt, code=1, message="unexpected local authoring bytes")
+                    self.assertEqual(added.read_bytes(), b"owner-authored untracked test")
+                finally:
+                    added.unlink()
             shadow = self.app / "staticfiles" / RATINGS_KEYS[0]
             shadow.parent.mkdir(parents=True)
             shadow.write_bytes(b"unreviewed shadow")
@@ -424,6 +441,20 @@ class GuestRatingsReleaseTests(unittest.TestCase):
 
     def test_local_source_forward_rollback_and_recovery(self):
         self.exercise("local", ("kill-2", "kill-identity"))
+
+
+class GuestRatingsRestorationReleaseTests(GuestRatingsReleaseTests):
+    profile = RATINGS_RESTORATION_PROFILE
+    reviewed = RATINGS_RESTORATION_REVIEWED
+
+    def test_exact_plan_and_tampered_inputs(self):
+        prior = RATINGS_PROFILES[RATINGS_PROFILE]
+        self.assertEqual(prior[0], RATINGS_REVIEWED)
+        self.assertEqual(ratings_inputs(RATINGS_PROFILE), RATINGS_INPUTS)
+        self.assertEqual(ratings_inputs(self.profile), RATINGS_INPUTS | {RATINGS_ROTATION_TEST})
+        with self.assertRaisesRegex(ReleaseError, "exact reviewed source"):
+            Transaction(self.app, {**self.plan, "profile": RATINGS_PROFILE}, None)
+        super().test_exact_plan_and_tampered_inputs()
 
 
 class MockService:

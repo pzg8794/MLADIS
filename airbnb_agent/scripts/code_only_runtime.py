@@ -23,10 +23,9 @@ from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Requ
 
 from code_only_transaction import (
     CSS_ASSET, CSS_IMAGE, CSS_IMAGE_COLLECTED, CSS_IMAGE_FACT, CSS_PROFILES,
-    FRONTEND_ASSET, FRONTEND_CSS, FRONTEND_DIGESTS, FRONTEND_JS, FRONTEND_PROFILES, RATINGS_AUTHORING_PATHS,
-    RATINGS_INPUTS, RATINGS_PROFILE,
+    FRONTEND_ASSET, FRONTEND_CSS, FRONTEND_DIGESTS, FRONTEND_JS, FRONTEND_PROFILES, RATINGS_PROFILES,
     ReleaseError, Transaction,
-    decoded, digest, encoded, file_state, json_bytes, remove, replace, safe_path,
+    decoded, digest, encoded, file_state, json_bytes, ratings_inputs, remove, replace, safe_path,
 )
 
 STATIC_DIR = "frontend/modern-dashboard/assets"
@@ -47,7 +46,7 @@ def frontend_key(plan):
 
 
 def collected_bundle(plan, side, key=None):
-    ratings = plan["profile"] == RATINGS_PROFILE
+    ratings = plan["profile"] in RATINGS_PROFILES
     if ratings:
         path = {FRONTEND_ASSET: FRONTEND_JS, CSS_ASSET: FRONTEND_CSS}[key]
     else:
@@ -144,7 +143,8 @@ class LocalCheckout:
             if (not re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", base_ref)
                     or self.git("rev-parse", "--verify", base_ref).decode().strip() != plan["base_sha"]):
                 raise ReleaseError("original local branch is not at the rollback commit")
-        paths = sorted(RATINGS_INPUTS if self.ratings_plan else ("airbnb_agent/" + path for path in plan["delta"]))
+        paths = sorted(ratings_inputs(plan["profile"]) if self.ratings_plan
+                       else ("airbnb_agent/" + path for path in plan["delta"]))
         shas = {side: plan[f"{side}_sha"] for side in ("base", "target")}
         entries = {side: self.tree(sha, paths) for side, sha in shas.items()}
         if entries[original] != self.index(paths):
@@ -153,11 +153,15 @@ class LocalCheckout:
                  "shas": shas, "entries": entries, "paths": paths}
         if self.ratings_plan:
             modes = {}
-            for name in RATINGS_AUTHORING_PATHS:
+            for name in RATINGS_PROFILES[plan["profile"]][2]:
                 observed = file_state(safe_path(self.root, name), owner=os.getuid())
-                if observed is None or observed[1] not in {0o600, 0o644}:
+                if name not in entries["base"]:
+                    # The restoration adds a local regression file, not a VM runtime file.
+                    modes[name] = 0o600
+                elif observed is None or observed[1] not in {0o600, 0o644}:
                     raise ReleaseError(f"unexpected local authoring source mode: {name}")
-                modes[name] = observed[1]
+                else:
+                    modes[name] = observed[1]
             state["authoring_modes"] = modes
             state["authoring_modes_sha256"] = digest(json_bytes([plan["base_sha"], plan["target_sha"], modes]))
             self.verify_authoring(state, (original,))
@@ -166,19 +170,25 @@ class LocalCheckout:
     def verify_authoring(self, state, sides):
         plan = self.ratings_plan
         shas = {side: plan[f"{side}_sha"] for side in ("base", "target")}
-        if (state.get("paths") != sorted(RATINGS_INPUTS) or state.get("shas") != shas
+        if (state.get("paths") != sorted(ratings_inputs(plan["profile"])) or state.get("shas") != shas
                 or any(state["entries"][side] != self.tree(sha, state["paths"]) for side, sha in shas.items())
                 or not isinstance(state.get("authoring_modes"), dict)
-                or set(state["authoring_modes"]) != RATINGS_AUTHORING_PATHS
+                or set(state["authoring_modes"]) != RATINGS_PROFILES[plan["profile"]][2]
                 or state.get("authoring_modes_sha256") != digest(json_bytes([
                     shas["base"], shas["target"], state["authoring_modes"],
                 ]))):
             raise ReleaseError("local guest ratings checkout journal differs from the exact inputs")
         for name, mode in sorted(state["authoring_modes"].items()):
-            expected = [[digest(self.git("show", f"{shas[side]}:{name}")), mode] for side in sides]
-            if (type(mode) is not int or mode not in {0o600, 0o644}
+            expected = [self.authoring_state(state, side, name, mode) for side in sides]
+            allowed_modes = {0o600, 0o644} if name in state["entries"]["base"] else {0o600}
+            if (type(mode) is not int or mode not in allowed_modes
                     or file_state(safe_path(self.root, name), owner=os.getuid()) not in expected):
                 raise ReleaseError(f"unexpected local authoring bytes or mode: {name}")
+
+    def authoring_state(self, state, side, name, mode):
+        if name in state["entries"][side]:
+            return [digest(self.git("show", f"{state['shas'][side]}:{name}")), mode]
+        return None
 
     def tree(self, sha, paths):
         entries = {}
@@ -234,9 +244,12 @@ class LocalCheckout:
             for name, mode in sorted(state["authoring_modes"].items()):
                 self.verify_authoring(state, ("base", "target"))
                 path = safe_path(self.root, name)
-                content = self.git("show", f"{sha}:{name}")
-                if file_state(path, owner=os.getuid()) != [digest(content), mode]:
-                    replace(path, content, mode)
+                expected = self.authoring_state(state, side, name, mode)
+                if file_state(path, owner=os.getuid()) != expected:
+                    if expected is None:
+                        remove(path)
+                    else:
+                        replace(path, self.git("show", f"{sha}:{name}"), mode)
         head, ref = self.head()
         if head != sha:
             self.git("update-ref", "--no-deref", "HEAD", sha, head)
@@ -439,7 +452,7 @@ class Runtime:
                        for kind in ("js", "css")}
         self.frontend_bundle = None
         self.ratings_plan = self.ratings_side = None
-        if tx.plan.get("profile") == RATINGS_PROFILE:
+        if tx.plan.get("profile") in RATINGS_PROFILES:
             self.ratings_plan, self.ratings_side = tx.plan, side
             return
         if getattr(tx, "frontend", False):
@@ -462,7 +475,7 @@ class Runtime:
                 raise ReleaseError("collected CSS dependency or unchanged logout bundle differs from the reviewed runtime")
 
     def prepare_static(self, tx, side):
-        if tx.plan.get("profile") == RATINGS_PROFILE:
+        if tx.plan.get("profile") in RATINGS_PROFILES:
             manifest = optional_collected_path(self.app, "staticfiles.json")
             state = file_state(manifest)
             if state is None:
@@ -489,7 +502,7 @@ class Runtime:
         return record
 
     def verify_static(self, tx, record, side, partial=False):
-        if tx.plan.get("profile") == RATINGS_PROFILE:
+        if tx.plan.get("profile") in RATINGS_PROFILES:
             return self.verify_ratings_static(tx, record, side, partial)
         names = frontend_names(tx.plan)
         base = decoded(record["base"])
@@ -514,7 +527,7 @@ class Runtime:
                 raise ReleaseError("unexpected encoded copy of the target bundle")
 
     def set_static(self, tx, record, side):
-        if tx.plan.get("profile") == RATINGS_PROFILE:
+        if tx.plan.get("profile") in RATINGS_PROFILES:
             if record["layout"] == "collected":
                 for key in RATINGS_KEYS:
                     name, content = collected_bundle(tx.plan, "target", key)
@@ -540,7 +553,7 @@ class Runtime:
             self.after_file()
 
     def finish_static(self, tx, side):
-        if tx.plan.get("profile") == RATINGS_PROFILE:
+        if tx.plan.get("profile") in RATINGS_PROFILES:
             if side == "base" and file_state(optional_collected_path(self.app, "staticfiles.json")) is not None:
                 for key in RATINGS_KEYS:
                     name, content = collected_bundle(tx.plan, "target", key)
@@ -854,5 +867,5 @@ def local_request(action, plan):
     if pid <= 1 or not app:
         raise ReleaseError("canonical app directory and existing Gunicorn master PID are required")
     receipt = os.environ.get("MLADIS_CODE_ONLY_BACKUP_RECEIPT", "")
-    ratings_plan = plan if plan.get("profile") == RATINGS_PROFILE else None
+    ratings_plan = plan if plan.get("profile") in RATINGS_PROFILES else None
     Transaction(app, plan, LocalGunicorn(app, health, pid, receipt, ratings_plan=ratings_plan)).run(action)

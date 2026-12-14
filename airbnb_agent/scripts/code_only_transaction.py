@@ -111,6 +111,9 @@ AGENT_GUIDANCE_PROFILES = {
 AGENT_GUIDANCE_REVIEWED_COMMITS = frozenset(spec[1] for spec in AGENT_GUIDANCE_PROFILES.values())
 RATINGS_PROFILE = "guest-ratings-860585d"
 RATINGS_REVIEWED = "860585d5b3adcc5281f309d4fe42d6b0082a6f8b"
+RATINGS_RESTORATION_PROFILE = "guest-ratings-d851cfb"
+RATINGS_RESTORATION_REVIEWED = "d851cfb308b2ddcd492fcdd74147c21e11276236"
+RATINGS_ROTATION_TEST = "frontend/tests/public-guest-ratings-rotation.test.cjs"
 RATINGS_RUNTIME_PATHS = frozenset({"bookings/views.py", "bookings/tests.py", FRONTEND_JS, FRONTEND_CSS})
 RATINGS_AUTHORING_PATHS = frozenset({
     FRONTEND_SOURCE, CSS_SOURCE, "frontend/src/domain/models.ts", "frontend/src/infrastructure/PublicSiteRepository.ts",
@@ -122,7 +125,21 @@ RATINGS_SNAPSHOTS = {
     "base": AGENT_PROMPT_SNAPSHOTS["base"],
     "target": "26b07c97eab93e3305f7f07d2fb870f921f3ab915739ab597aa144262094cc0b",
 }
-MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, *AGENT_GUIDANCE_PROFILES, RATINGS_PROFILE})
+RATINGS_PROFILES = {
+    RATINGS_PROFILE: (RATINGS_REVIEWED, RATINGS_SNAPSHOTS, RATINGS_AUTHORING_PATHS),
+    RATINGS_RESTORATION_PROFILE: (
+        RATINGS_RESTORATION_REVIEWED,
+        {"base": RATINGS_SNAPSHOTS["base"],
+         "target": "b2f78d9638565658c1e199460f756303223dc3601943f82e6c796fafccc609c0"},
+        RATINGS_AUTHORING_PATHS | {RATINGS_ROTATION_TEST},
+    ),
+}
+RATINGS_REVIEWED_COMMITS = frozenset(spec[0] for spec in RATINGS_PROFILES.values())
+MODE_PRESERVING_PROFILES = frozenset({RECOVERY_PROFILE, *AGENT_GUIDANCE_PROFILES, *RATINGS_PROFILES})
+
+
+def ratings_inputs(profile):
+    return frozenset("airbnb_agent/" + path for path in RATINGS_RUNTIME_PATHS) | RATINGS_PROFILES[profile][2]
 
 
 class ReleaseError(RuntimeError):
@@ -235,10 +252,11 @@ def validate_agent_guidance_profile(plan):
 
 
 def validate_ratings_profile(plan):
-    if ((plan.get("profile"), plan["base_sha"], plan.get("reviewed_sha"), plan["base_tag"])
-            != (RATINGS_PROFILE, AGENT_PROMPT_BASE, RATINGS_REVIEWED, AGENT_PROMPT_BASE_TAG)
+    spec = RATINGS_PROFILES.get(plan.get("profile"))
+    if (spec is None or (plan["base_sha"], plan.get("reviewed_sha"), plan["base_tag"])
+            != (AGENT_PROMPT_BASE, spec[0], AGENT_PROMPT_BASE_TAG)
             or set(plan["delta"]) != RATINGS_RUNTIME_PATHS
-            or any(digest(json_bytes(plan[side])) != expected for side, expected in RATINGS_SNAPSHOTS.items())):
+            or any(digest(json_bytes(plan[side])) != expected for side, expected in spec[1].items())):
         raise ReleaseError("guest ratings release requires its exact reviewed source, paired bundles and rollback")
 
 
@@ -258,8 +276,8 @@ class Transaction:
         if not plan["delta"] or not plan["base"] or set(plan["delta"]) - set(plan["target"]):
             raise ReleaseError("invalid release delta")
         profile = plan.get("profile")
-        self.frontend = profile in FRONTEND_PROFILES or profile == RATINGS_PROFILE
-        if profile == RATINGS_PROFILE or plan.get("reviewed_sha") == RATINGS_REVIEWED:
+        self.frontend = profile in FRONTEND_PROFILES or profile in RATINGS_PROFILES
+        if profile in RATINGS_PROFILES or plan.get("reviewed_sha") in RATINGS_REVIEWED_COMMITS:
             validate_ratings_profile(plan)
         elif profile in AGENT_GUIDANCE_PROFILES or plan.get("reviewed_sha") in AGENT_GUIDANCE_REVIEWED_COMMITS:
             validate_agent_guidance_profile(plan)
