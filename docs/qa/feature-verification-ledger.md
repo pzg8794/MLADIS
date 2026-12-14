@@ -517,6 +517,12 @@ an observation of the owner-local or production site.
 After acceptance, review exact release-tooling compatibility separately.
 No serving-host contact, provisioning, tags, deploy or Stripe authorization.
 
+#### Cumulative release preparation and metadata disposition
+
+Viber accepted exact restoration app d851cfb. New exact cumulative profile 6ea725e from 12e7e97: 4/4 isolated targeted checks; independent review pending. Both authorized metadata readbacks reported release/2026.12.12-3 and 210/210 tracked runtime paths matching. HOLD for native writer exclusion and private write-denied readiness/rollback binding; shared writer/operator storage is directly writable. Local and production feature activation NOT_TESTED. No backup, tag, release or Stripe GO.
+
+[Exact release profile, verification and maintenance decision](https://github.com/pzg8794/MLADIS/blob/6ea725ecca298908a4b287265de2a640872ca7d9/docs/qa/ops.release.code_only.md#cumulative-guest-ratings-restoration-preparation).
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
