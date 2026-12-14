@@ -521,6 +521,10 @@ No serving-host contact, provisioning, tags, deploy or Stripe authorization.
 
 Viber accepted exact restoration app d851cfb. New exact cumulative profile 6ea725e from 12e7e97: 4/4 isolated targeted checks; independent review pending. Both authorized metadata readbacks reported release/2026.12.12-3 and 210/210 tracked runtime paths matching. HOLD for native writer exclusion and private write-denied readiness/rollback binding; shared writer/operator storage is directly writable. Local and production feature activation NOT_TESTED. No backup, tag, release or Stripe GO.
 
+#### Native macOS maintenance qualification
+
+Viber accepted frozen app `d851cfb` and packaging `6ea725e`. Exact [qualification `7b4c634`](https://github.com/pzg8794/MLADIS/blob/7b4c6344a4076b8c009d2a0b98c40774490c8341/docs/qa/ops.release.code_only.md#native-macos-ratings-maintenance-qualification): 7/7 passed in disposable native macOS resources. The mount blocked DB/media mutation and replacement; real private Django and paired static checks passed through forward, rollback and fresh-process recovery. The fixture owner could still write the detached backing image. Serving-host authority separation and native use of the protected backup/private readiness binding remain the next review gate. No additional application work, actual-local verification or deployment; production and Stripe remain HOLD.
+
 [Exact release profile, verification and maintenance decision](https://github.com/pzg8794/MLADIS/blob/6ea725ecca298908a4b287265de2a640872ca7d9/docs/qa/ops.release.code_only.md#cumulative-guest-ratings-restoration-preparation).
 
 ## Full-Site Claim
