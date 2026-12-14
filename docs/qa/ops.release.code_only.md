@@ -1728,3 +1728,103 @@ After independent acceptance and explicit maintenance/release approvals:
    actual local. Production requires separate clearance; prove the VM
    controls, verify freshness again, repeat evidence and reconcile
    missed callbacks through the approved process. No provider action here.
+
+## Native macOS Ratings Maintenance Qualification
+
+Feature `ops.release.code_only` gates `public.stays.guest_ratings`. Scope:
+[independent disposition](https://github.com/pzg8794/Viber/issues/3#issuecomment-7684153522)
+and owner-authorized disposable native tests. Application
+`d851cfb308b2ddcd492fcdd74147c21e11276236` and packaging
+`6ea725ecca298908a4b287265de2a640872ca7d9` were frozen. The previous
+metadata-only identification of `release/2026.12.12-3` / `cb1b89e`
+was reused, not rechecked. The file beside this record on the same
+qualification revision is an opt-in test harness, not a release adapter.
+
+### What Ran
+
+The native end-to-end test used macOS arm64, a disposable locally mounted
+HFS+ disk image, Django 5.2.15, Gunicorn 26.0.0, a synthetic SQLite database
+and media, and the exact 210-file snapshots and four-file runtime delta.
+The approved release transaction, static-pair verification and backup
+receipt verifier ran unchanged. No release tag or real backup was created.
+
+| Control | Observation |
+| --- | --- |
+| Existing writable handle | A separate child held the database open for write; unforced eject failed. Eject and read-only attachment succeeded after normal child exit. |
+| Incoming direct writer | Same-user, independent attempts to truncate, unlink, rename and replace the DB and mutate media or create DB sidecars were denied. Same-volume replacement and mounted-root rename failed with `EROFS`; cross-volume replacement failed with `EXDEV`; a SQLite insert failed with `SQLITE_READONLY`. Repeated after controller death. |
+| Private readiness | Actual loopback Gunicorn/Django returned `/healthz`, the homepage, both exact compiled assets and a SQLite-backed site summary. The probe used read-only SQLite, signed-cookie sessions and DNT/GPC with consent denied. It ran before and after activation and recovery. |
+| Backup and bytes | SQLite Backup API from the sealed source, logical equality and exact media bytes verified in the synthetic mirror; existing receipt verifier checked archive length, SHA-256, integrity, freshness and starting identity. The mirror demonstrates verifier behavior, not a native serving split-path backup binding. |
+| Crash and recovery | Child controller killed with `SIGKILL` after the first changed file. Original read-only attachment and data remained. Another forward and a tampered journal were rejected. An independent process recovered exact baseline bytes, owner-only modes and identity before removing the journal. |
+| Failed readiness and rollback | Injected health failure restored baseline under the seal. Actual forward and explicit rollback each served the expected pair. The backup was never restored over data. |
+| Controlled reopening and limit | Tampered fixture permit rejected. After verified recovery, clear journal and explicit permit consumption, the fixture reopened; new synthetic DB/media changes persisted. The fixture owner still had raw write access to the detached backing image, and the seal verifier rejected an absent or writable mount. |
+
+Final result: **7/7 passed in 51.748 seconds**, one opt-in native scenario
+and six narrow existing release regressions. Eight real private readiness
+probes completed in 1.37 to 7.14 seconds each. The first rehearsal stopped
+at a test expectation: Darwin
+reported `EXDEV` for the cross-volume atomic rename. The corrected test
+accepts `EXDEV` only for that case and tests same-volume replacement
+separately. Passing HTTP evidence is fixture-only, not browser or serving
+evidence. There was no reboot, active WAL transition or serving ingress,
+timer, external-writer or launchd test. The single-user fixture MAC links
+the exact plan, mount and journal across processes; it is not authority
+separation from the fixture owner and does not attest an unobservable
+between-check unmount or raw-image write.
+
+### Canonical-Local Maintenance Decision
+
+**HOLD.** A native kernel write barrier and private readiness work in the
+tested fixture. Canonical local was previously observed to share direct
+write and replacement rights between the writer and operator. Merely
+launching with `mode=ro`, stopping Gunicorn, or mounting data read-only
+under that same authority cannot close that path. Neither a live native
+adapter nor a protected split-path backup receipt is qualified by this run.
+
+Proposed owner-visible window: reserve 60 minutes, with up to another
+60 minutes for rollback; this is a planning estimate, not measured outage.
+Obtain separate owner authorization for the exact account/ACL and storage
+binding, launchd/service and ingress controls, trusted administrator
+responsibility, outage and rollback. The minimum target is a protected
+DB/media volume or equivalent backing storage and mount ancestry managed by
+a distinct trusted maintenance identity. Normal writer, release coordinator,
+and private readiness identities must not control raw backing storage,
+parent replacement or mounts during the closed window. Private readiness
+must only read it. Protect the interpreter, settings and gate with no
+ordinary writable ancestors. List actual launchd/ingress/manual/external
+writers and freeze privileged overrides; any unmanaged path aborts.
+
+1. **Install or bind only after separate authorization and review.** Prove
+   the exact filesystem, identities, executable and protected path binding,
+   including existing owner edits/modes. Rehearse the specific live command
+   and its permission reversal before starting an outage. Keep the current
+   deployment entrypoint unused until it can call private readiness without
+   restarting the normal writer. Agree the VM callback/reconciliation plan
+   separately; do not run payment reconciliation as part of local QA.
+2. **Close and drain.** Close tunnel/public and ordinary loopback admission,
+   disable starts from the approved timers and manual/external entrypoints,
+   drain in-flight writers, stop normal Gunicorn, and verify descendants and
+   writable handles are gone. A busy mount aborts; never force eject or
+   delete sidecars. Verify the independent gate remains durably closed and
+   the authoritative mount and backup paths cannot be substituted.
+3. **Back up and stage.** Under the reviewed fences, obtain and verify fresh
+   protected backups for both environments before either activation, using
+   the existing consistent SQLite/media archive and receipt checks. Check
+   authoritative path identity, manifest, SHA-256, length, integrity, and
+   the one-hour freshness bound. No backup is a substitute for writer
+   exclusion. Confirm any empty media dataset explicitly. Abort on a bad
+   backup, expired receipt, unresolved sidecar or changed identity.
+4. **Canonical local first.** Use the exact accepted cumulative profile and
+   separately authorized manifest-only child. Keep normal writers closed
+   during file, static, identity and journal updates. Validate data and
+   source/mode preservation plus private write-denied readiness. If killed,
+   recover from the original pinned plan/journal and independent retained
+   maintenance authority. If already committed, use explicit code-only
+   rollback under the fence. Restore only source/static/identity, never
+   overwrite SQLite or media with their backups. Stay closed on ambiguity.
+5. **Guard reopening.** Require verified mount/DB/media, closed journal,
+   correct private health and identity, and separately authorized one-time
+   reopening. Restore only verified writer permissions; bring back the
+   expected normal process before reopening ingress and scheduled work.
+   Confirm actual ratings and rotation at 1440/834/390 using no synthetic
+   live ratings. No production activation before local acceptance and a
+   separate production decision. Stripe remains HOLD.
