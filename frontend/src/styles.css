@@ -16172,7 +16172,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .public-home-metrics--strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(320px, 2fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(320px, 3fr);
   width: 100%;
 }
 
@@ -16222,7 +16222,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 
 .public-home-loved-card {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-columns: 46px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   min-height: 96px;
@@ -17186,6 +17186,66 @@ svg.modern-admin-rail-icon:not([stroke]) {
   padding: 6px 10px;
   background: #f8fafc;
   font-weight: 850;
+}
+
+.public-home-loved-card__avatar,
+.public-guest-spotlight__avatar {
+  color: #fff;
+}
+
+.public-rotating-rating__content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.public-rotating-rating__stay,
+.public-guest-spotlight .public-rotating-rating__stay {
+  display: block;
+  color: #334155;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.public-home-loved-card .public-guest-rating,
+.public-guest-spotlight .public-guest-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.public-home-loved-card .public-guest-rating strong,
+.public-guest-spotlight .public-guest-rating strong {
+  font-size: inherit;
+}
+
+.public-guest-spotlight span:not(.public-guest-spotlight__avatar) {
+  /* The rating, attribution and listing inherit the accepted rating palette. */
+  color: inherit;
+}
+
+.public-home-loved-card > .public-rotating-rating__controls,
+.public-guest-spotlight > .public-rotating-rating__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.public-rotating-rating__controls button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #fff;
+  color: #164e63;
+  cursor: pointer;
+}
+
+.public-rotating-rating__controls button:focus-visible {
+  outline: 2px solid #036982;
+  outline-offset: 2px;
 }
 
 .public-home-v5-trust-strip article:nth-child(3) svg {
@@ -18856,6 +18916,10 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .public-site--v4-preview .public-home-loved-card {
     grid-template-columns: 40px minmax(0, 1fr);
     padding: 11px 12px;
+  }
+
+  .public-home-loved-card > .public-rotating-rating__controls {
+    grid-column: 2;
   }
 
   .public-site--v4-preview .public-home-loved-card__avatar {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowUpRight,
   Bot,
@@ -18,7 +18,9 @@ import {
   MapPin,
   Menu,
   MessageSquareText,
+  Pause,
   PencilLine,
+  Play,
   ReceiptText,
   ShieldCheck,
   ShoppingBag,
@@ -435,25 +437,29 @@ function stayGalleryImages(stay: PublicStay) {
   });
 }
 
-function useRotatingList<T>(items: T[], intervalMs = 5000) {
+function useRotatingList<T>(items: T[], intervalMs = 5000, playing = true) {
   const [offset, setOffset] = useState(0);
+  const step = useCallback((direction: number) => {
+    if (items.length > 1) {
+      setOffset((current) => (current + direction + items.length) % items.length);
+    }
+  }, [items.length]);
 
   useEffect(() => {
-    if (items.length <= 1) return undefined;
-    const intervalId = window.setInterval(() => {
-      setOffset((current) => (current + 1) % items.length);
-    }, intervalMs);
+    if (!playing || items.length <= 1) return undefined;
+    const intervalId = window.setInterval(() => step(1), intervalMs);
     return () => window.clearInterval(intervalId);
-  }, [intervalMs, items.length]);
+  }, [intervalMs, items.length, playing, step]);
 
   useEffect(() => {
     setOffset(0);
   }, [items]);
 
-  return useMemo(() => {
+  const ordered = useMemo(() => {
     if (items.length <= 1) return items;
     return items.map((_, index) => items[(index + offset) % items.length]);
   }, [items, offset]);
+  return { ordered, step };
 }
 
 function StayImageRotator({
@@ -606,9 +612,15 @@ const reviewCategories: ReadonlyArray<readonly [PublicRatingCategory, string, st
   ['value', 'Value', 'Relaci\u00f3n calidad-precio'],
 ];
 
+function hasGuestRating(stay: PublicStay) {
+  const score = Number(stay.rating);
+  const count = stay.reviewCount ?? 0;
+  return score >= 1 && score <= 5 && Number.isInteger(count) && count > 0;
+}
+
 function StayGuestRating({ stay, language }: { stay: PublicStay; language: Language }) {
   const count = stay.reviewCount;
-  if (!stay.rating || !count) return null;
+  if (!count || !hasGuestRating(stay)) return null;
   const locale = language === 'es' ? 'es-DO' : 'en-US';
   const score = Number(stay.rating).toLocaleString(locale, { minimumFractionDigits: 2 });
   const reviews = language === 'es'
@@ -621,6 +633,78 @@ function StayGuestRating({ stay, language }: { stay: PublicStay; language: Langu
       <span>{count.toLocaleString(locale)} {reviews}</span>
     </span>
   );
+}
+
+function GuestRatingSpotlight({ stays, language, homeCard = false }: {
+  stays: readonly PublicStay[];
+  language: Language;
+  homeCard?: boolean;
+}) {
+  const items = useMemo(() => stays.filter(hasGuestRating), [stays]);
+  const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setPlaying(false);
+    };
+    preference.addEventListener('change', onChange);
+    return () => preference.removeEventListener('change', onChange);
+  }, []);
+  const { ordered: [current], step } = useRotatingList(items, 5000, playing && !hovered);
+  if (!current) return null;
+
+  const es = language === 'es';
+  const title = es
+    ? (homeCard ? 'Favorito de los hu\u00e9spedes' : 'Valoraci\u00f3n de hu\u00e9spedes')
+    : (homeCard ? 'Loved by guests' : 'Guest rating');
+  const previous = es ? 'Valoraci\u00f3n anterior' : 'Previous rating';
+  const next = es ? 'Siguiente valoraci\u00f3n' : 'Next rating';
+  const toggle = playing
+    ? (es ? 'Pausar valoraciones' : 'Pause ratings')
+    : (es ? 'Reanudar valoraciones' : 'Resume ratings');
+  const Card = homeCard ? 'article' : 'section';
+  return (
+    <Card
+      className={homeCard ? 'public-home-loved-card' : 'public-guest-spotlight'}
+      aria-label={title}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible') && !event.currentTarget.contains(event.relatedTarget)) setPlaying(false);
+      }}
+    >
+      <span className={homeCard ? 'public-home-loved-card__avatar' : 'public-guest-spotlight__avatar'} aria-hidden="true">
+        <Star size={21} />
+      </span>
+      <div className="public-rotating-rating__content">
+        <strong>{title}</strong>
+        <div aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
+          <span className="public-rotating-rating__stay">
+            {formatStayName(current.name)}
+          </span>
+          <StayGuestRating stay={current} language={language} />
+        </div>
+      </div>
+      {items.length > 1 && (
+        <div className="public-rotating-rating__controls">
+          <button type="button" aria-label={previous} title={previous} onClick={() => { setPlaying(false); step(-1); }}>
+            <ChevronLeft aria-hidden="true" size={16} />
+          </button>
+          <button type="button" aria-label={toggle} title={toggle} onClick={() => setPlaying((value) => !value)}>
+            {playing ? <Pause aria-hidden="true" size={15} /> : <Play aria-hidden="true" size={15} />}
+          </button>
+          <button type="button" aria-label={next} title={next} onClick={() => { setPlaying(false); step(1); }}>
+            <ChevronRight aria-hidden="true" size={16} />
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function HomeLovedGuestsCard({ stays, language }: { stays: readonly PublicStay[]; language: Language }) {
+  return <GuestRatingSpotlight stays={stays} language={language} homeCard />;
 }
 
 function StayRatingBreakdown({ stay, language }: { stay: PublicStay; language: Language }) {
@@ -802,13 +886,19 @@ function AgentBookingSection({
   userContext,
   stay,
   language,
+  guestRatings,
 }: {
   snapshot: PublicSiteSnapshot;
   userContext: PublicUserContext;
   stay?: PublicStay | null;
   language: Language;
+  guestRatings?: 'home' | 'stay';
 }) {
   const t = copy[language];
+  const spotlightStays = useMemo(
+    () => guestRatings === 'home' ? snapshot.stays : guestRatings === 'stay' && stay ? [stay] : [],
+    [guestRatings, snapshot.stays, stay],
+  );
   const token = csrfToken();
   const submitted = new URLSearchParams(window.location.search).get('submitted') === '1';
   const [draft, setDraft] = useState(() => ReservationRequestDraft.forStay(stay?.id));
@@ -956,6 +1046,7 @@ function AgentBookingSection({
         </article>
 
         <div className="public-booking__form-stack">
+        {spotlightStays.length > 0 && <GuestRatingSpotlight stays={spotlightStays} language={language} />}
         <div id="booking-request-form" />
         {requestReference ? (
           <div className="public-booking-form">
@@ -1465,7 +1556,7 @@ function StayRulesList({ stay, language }: { stay: PublicStay; language: Languag
 function HomeAreaExperience({ snapshot, language }: { snapshot: PublicSiteSnapshot; language: Language }) {
   const t = copy[language];
   const tiles = useMemo(() => snapshot.areaTiles.slice(0, 4), [snapshot.areaTiles]);
-  const rotatedTiles = useRotatingList(tiles, 5000);
+  const { ordered: rotatedTiles } = useRotatingList(tiles, 5000);
   return (
     <section id="area" className="public-section public-home-v5-area">
       <div className="public-home-v5-area__copy">
@@ -1605,6 +1696,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
             <small>{stat.label}</small>
           </article>
         ))}
+        <HomeLovedGuestsCard stays={snapshot.stays} language={language} />
       </section>
 
       <section id="stays" className="public-section public-home-v5-stays">
@@ -1622,7 +1714,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
 
       {heroStay && <HomeRulesSection stay={heroStay} stays={snapshot.stays} language={language} />}
 
-      <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} />
+      <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} guestRatings="home" />
 
       <HomeAreaExperience snapshot={snapshot} language={language} />
 
@@ -1729,7 +1821,7 @@ function StayDetailExperience({ snapshot, userContext, stay, language }: { snaps
         <StayRulesList stay={stay} language={language} />
       </section>
 
-      <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={stay} language={language} />
+      <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={stay} language={language} guestRatings="stay" />
     </>
   );
 }
