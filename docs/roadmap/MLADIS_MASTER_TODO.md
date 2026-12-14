@@ -37,6 +37,8 @@ copy of this master for evidence-folder links; keep private evidence out of Git.
 
 **Guest ratings rotation (public.stays.guest_ratings): RESTORATION / DEFECT CORRECTION.** Candidate d851cfb restores both original slots; [full-page visual QA and timed proof](https://github.com/pzg8794/MLADIS/blob/0421a1b267a8c6e60494a44c4d4e62533a839da3/docs/qa/feature-verification-ledger.md#rotation-restoration-candidate). 33/33 browser scenarios and 38/38 focused Django tests in fixtures. Existing accepted 860585d and 12e7e97 are unchanged. Earliest gate: Viber independent acceptance of the exact restoration candidate. Canonical local/production NOT_TESTED; host preflight, release and Stripe HOLD.
 
+**Guest ratings cumulative release:** Viber accepted exact restoration app d851cfb. New exact cumulative profile 6ea725e from 12e7e97: 4/4 isolated targeted checks; independent review pending. Both authorized metadata readbacks reported release/2026.12.12-3 and 210/210 tracked runtime paths matching. HOLD for native writer exclusion and private write-denied readiness/rollback binding; shared writer/operator storage is directly writable. Local and production feature activation NOT_TESTED. No backup, tag, release or Stripe GO. [Maintenance decision](https://github.com/pzg8794/MLADIS/blob/6ea725ecca298908a4b287265de2a640872ca7d9/docs/qa/ops.release.code_only.md#cumulative-guest-ratings-restoration-preparation).
+
 **Record every cycle before starting another.** Select one row and its existing
 feature ID. Record the scope, exact candidate, dependencies, local evidence,
 Viber review decision, release/rollback identity and post-release checks in its
