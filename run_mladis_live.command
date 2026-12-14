@@ -16,6 +16,7 @@ MLADIS_PUBLIC_TUNNEL="${MLADIS_PUBLIC_TUNNEL:-1}"
 MLADIS_OPEN_BROWSER="${MLADIS_OPEN_BROWSER:-1}"
 MLADIS_SERVER="${MLADIS_SERVER:-runserver}"
 MLADIS_CHECK_ONLY="${MLADIS_CHECK_ONLY:-0}"
+MLADIS_RUNTIME_ONLY="${MLADIS_RUNTIME_ONLY:-0}"
 MLADIS_STARTUP_TIMEOUT="${MLADIS_STARTUP_TIMEOUT:-60}"
 MLADIS_FORCE_INSTALL="${MLADIS_FORCE_INSTALL:-0}"
 MLADIS_COLLECTSTATIC="${MLADIS_COLLECTSTATIC:-0}"
@@ -132,6 +133,14 @@ if [[ ! -f manage.py ]]; then
   exit 1
 fi
 
+if truthy "$MLADIS_RUNTIME_ONLY"; then
+  if [[ "$MLADIS_SERVER" != gunicorn || "$MLADIS_TUNNEL_MODE" != named || ! -s .env || ! -x "$VENV_DIR/bin/gunicorn" ]] || \
+    ! truthy "$MLADIS_PUBLIC_TUNNEL" || truthy "$MLADIS_CHECK_ONLY" || truthy "$MLADIS_RESTART_EXISTING"; then
+    echo "Runtime-only startup requires configured Gunicorn, the existing named tunnel, and MLADIS_RESTART_EXISTING=0."
+    exit 1
+  fi
+fi
+
 if [[ ! -f .env ]]; then
   if [[ -f .env.example ]]; then
     cp .env.example .env
@@ -171,34 +180,38 @@ fi
 
 source "$VENV_DIR/bin/activate"
 
-echo
-echo "Preparing $APP_NAME..."
-install_requirements_if_needed
-build_frontend_if_needed
-
-echo
-echo "Applying database migrations..."
-python manage.py migrate --noinput
-
-echo
-echo "Syncing social login apps from .env..."
-python manage.py sync_socialapps
-
-echo
-echo "Ensuring dedicated agent admin credentials and access..."
-bash scripts/ensure_agent_admin_credentials.sh
-
-echo
-echo "Checking Django configuration..."
-python manage.py check
-
-if truthy "$MLADIS_COLLECTSTATIC"; then
-  echo
-  echo "Collecting static files..."
-  python manage.py collectstatic --noinput --verbosity 0
+if truthy "$MLADIS_RUNTIME_ONLY"; then
+  echo "Runtime-only startup: skipping setup, migrations, provider sync and provisioning."
 else
   echo
-  echo "Skipping collectstatic for local startup. Set MLADIS_COLLECTSTATIC=1 to collect static files."
+  echo "Preparing $APP_NAME..."
+  install_requirements_if_needed
+  build_frontend_if_needed
+
+  echo
+  echo "Applying database migrations..."
+  python manage.py migrate --noinput
+
+  echo
+  echo "Syncing social login apps from .env..."
+  python manage.py sync_socialapps
+
+  echo
+  echo "Ensuring dedicated agent admin credentials and access..."
+  bash scripts/ensure_agent_admin_credentials.sh
+
+  echo
+  echo "Checking Django configuration..."
+  python manage.py check
+
+  if truthy "$MLADIS_COLLECTSTATIC"; then
+    echo
+    echo "Collecting static files..."
+    python manage.py collectstatic --noinput --verbosity 0
+  else
+    echo
+    echo "Skipping collectstatic for local startup. Set MLADIS_COLLECTSTATIC=1 to collect static files."
+  fi
 fi
 
 if truthy "$MLADIS_CHECK_ONLY"; then
@@ -451,6 +464,10 @@ wait_for_server() {
 start_server() {
   case "$MLADIS_SERVER" in
     gunicorn)
+      if [[ "$(uname -s)" == Darwin && -z "${no_proxy:-}${NO_PROXY:-}${http_proxy:-}${HTTP_PROXY:-}${https_proxy:-}${HTTPS_PROXY:-}${all_proxy:-}${ALL_PROXY:-}" ]]; then
+        # Avoid macOS SystemConfiguration calls in forked Python workers.
+        export no_proxy='*'
+      fi
       gunicorn config.wsgi:application --bind "$MLADIS_HOST:$MLADIS_PORT"
       ;;
     runserver)
@@ -471,8 +488,20 @@ open_local_browser() {
 
 echo
 echo "Starting $APP_NAME at $LOCAL_URL..."
-stop_existing_processes
-start_public_tunnel_if_needed
+if truthy "$MLADIS_RUNTIME_ONLY"; then
+  if ! pgrep -f "cloudflared.*tunnel.*run.*$MLADIS_TUNNEL_NAME" >/dev/null; then
+    echo "Runtime-only startup requires the existing named tunnel process."
+    exit 1
+  fi
+  if lsof -nP -iTCP:"$MLADIS_PORT" -sTCP:LISTEN -Fp 2>/dev/null | grep -q '^p'; then
+    echo "Runtime-only startup will not replace an existing origin listener."
+    exit 1
+  fi
+  PUBLIC_URL="$MLADIS_LOCAL_PUBLIC_ORIGIN"
+else
+  stop_existing_processes
+  start_public_tunnel_if_needed
+fi
 
 if truthy "$MLADIS_PUBLIC_TUNNEL"; then
   start_server &

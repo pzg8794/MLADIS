@@ -23,6 +23,21 @@ The launcher creates one Django app instance with two testing URLs:
 
 These are not two different apps and not two different startup methods. They must point to the same running Django process.
 
+On macOS, the local Gunicorn launch defaults to direct connections when no
+explicit HTTP, HTTPS, all-protocol, or no-proxy environment setting is present.
+This prevents Python from calling the macOS system proxy API in a forked
+worker during OAuth token exchange. Explicit proxy environment settings are
+preserved. This does not affect the Cloudflare tunnel or change callback URLs.
+
+For a local Gunicorn process restart that must not run setup or modify
+accounts, use `MLADIS_RUNTIME_ONLY=1 MLADIS_SERVER=gunicorn
+MLADIS_RESTART_EXISTING=0 MLADIS_OPEN_BROWSER=0 ./run_mladis_live.command`
+after gracefully stopping the verified old Gunicorn, with the existing
+named tunnel left running. This path requires the existing `.env` and
+virtualenv, skips all setup and provisioning, and refuses to take over
+an occupied port or create a replacement tunnel. Verify both `/healthz`
+URLs after startup. Do not use this mode to initialize an environment.
+
 ## Single Local Origin Rule
 
 Local domain and port are defined once by the launcher:

@@ -35,6 +35,25 @@ export SITE_NAME="${SITE_NAME:-MLADIS Local}"
 "${PYTHON_BIN}" manage.py test bookings.test_signin_contracts.SignInContractTests
 
 bash -n ../run_mladis_live.command
+
+check_worker_proxy_environment() (
+  unset no_proxy NO_PROXY http_proxy HTTP_PROXY https_proxy HTTPS_PROXY all_proxy ALL_PROXY
+  local platform="$1" expected="$2"
+  shift 2
+  if (( $# )); then export "$1"; fi
+  uname() { printf '%s\n' "$platform"; }
+  gunicorn() { [[ "${no_proxy:-}" == "$expected" ]]; }
+  MLADIS_SERVER=gunicorn MLADIS_HOST=127.0.0.1 MLADIS_PORT=8000
+  eval "$(sed -n '/^start_server() {$/,/^}$/p' ../run_mladis_live.command)"
+  start_server
+)
+
+check_worker_proxy_environment Darwin '*'
+check_worker_proxy_environment Linux ''
+check_worker_proxy_environment Darwin '' 'HTTPS_PROXY=http://proxy.example.test:8080'
+check_worker_proxy_environment Darwin '' 'NO_PROXY=localhost'
+check_worker_proxy_environment Darwin 'localhost' 'no_proxy=localhost'
+
 test ! -e ../preview_mladis_ui.command
 grep -q 'MLADIS_PUBLIC_TUNNEL="${MLADIS_PUBLIC_TUNNEL:-1}"' ../run_mladis_live.command
 grep -q 'MLADIS_LOCAL_DOMAIN="${MLADIS_LOCAL_DOMAIN:-127.0.0.1}"' ../run_mladis_live.command
