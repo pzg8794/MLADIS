@@ -81,6 +81,12 @@ or OAuth launch routes must keep these guarantees true.
 
 ## Callback URLs
 
+An authenticated guest who follows a staff-only Booking Operations link
+gets a `403` with a link back to their account, not a new sign-in prompt.
+Booking Operations APIs return a JSON `403` for that session. Signed-out
+visitors still go to login with their destination preserved, and active
+staff do not need to be superusers to use the normal operations pages.
+
 Register these exact callbacks for local testing:
 
 ```txt

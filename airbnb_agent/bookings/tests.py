@@ -461,6 +461,35 @@ class OpsRoutePermissionRegressionTests(TestCase):
         self.assertIn("lists", payload)
         self.assertIn("summary_cards", payload)
 
+    def test_staff_denial_does_not_ask_signed_in_guest_to_log_in_again(self):
+        self.client.force_login(self.regular_user)
+        for path in ("/ops/admin/", "/ops/reports/", "/ops/calendar/", "/ops/maintenance/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, "Staff access required", status_code=403)
+                self.assertContains(response, 'href="/accounts/"', status_code=403)
+                self.assertNotIn("Location", response.headers)
+        for path in ("/api/ops/admin/", "/api/ops/reports/", "/api/ops/calendar/", "/api/ops/maintenance/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json(), {"error": "Staff access required."})
+        self.assertTrue(self.client.get("/api/account/summary/").json()["authenticated"])
+
+    def test_regular_manager_gets_ops_after_signing_in_without_superuser_rights(self):
+        self.assertFalse(self.staff_user.is_superuser)
+        response = self.client.post(reverse("bookings:login"), {"username": self.staff_user.username, "password": "pass"})
+        self.assertRedirects(response, "/accounts/", fetch_redirect_response=False)
+        summary = self.client.get("/api/account/summary/").json()
+        self.assertTrue(summary["is_staff"])
+        self.assertFalse(summary["is_superuser"])
+        for path in ("/ops/admin/", "/ops/reports/", "/ops/calendar/", "/ops/maintenance/",
+                     "/api/ops/admin/", "/api/ops/reports/", "/api/ops/calendar/", "/api/ops/maintenance/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 200)
+        self.assertEqual(self.client.get(reverse("admin:auth_user_changelist")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("admin:bookings_adminaccess_changelist")).status_code, 403)
+
 
 class BookingInquiryFormTests(TestCase):
     def test_rejects_checkout_before_checkin(self):

@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
-from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.sites.models import Site
@@ -64,6 +63,7 @@ from .models import (
     SiteSettings,
 )
 from .ops_finance import DepositHoldOperationsService, PaymentsTransactionsService
+from .permissions import ops_staff_required
 from .guest_services import GuestService
 from .services import (
     AgentAccessContext,
@@ -82,12 +82,6 @@ from .services import (
 )
 from .social_auth import SOCIAL_LOGIN_PROVIDER_SPECS, get_social_login_providers
 from .social_auth import get_provider_spec, provider_auth_origin, request_origin
-
-
-ops_staff_required = user_passes_test(
-    lambda user: user.is_active and user.is_staff,
-    login_url=reverse_lazy("bookings:login"),
-)
 
 
 def _build_openai_client(api_key):

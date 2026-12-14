@@ -1,10 +1,9 @@
 from datetime import timedelta
 
-from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 from django.http import JsonResponse
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -28,12 +27,7 @@ from .models import (
     PageVisit,
     Promotion,
 )
-
-
-ops_staff_required = user_passes_test(
-    lambda user: user.is_active and user.is_staff,
-    login_url=reverse_lazy("bookings:login"),
-)
+from .permissions import ops_staff_required
 
 
 @method_decorator(ops_staff_required, name="dispatch")

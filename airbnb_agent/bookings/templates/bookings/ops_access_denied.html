@@ -1,0 +1,19 @@
+{% load i18n static %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/app.css' %}">
+    <title>{% trans "Staff access required" %} | MLADIS</title>
+  </head>
+  <body>
+    <main class="modern-auth-page">
+      <section class="modern-auth-panel">
+        <h1>{% trans "Staff access required" %}</h1>
+        <p>{% trans "Your account is signed in, but it does not have access to staff tools." %}</p>
+        <a class="modern-auth-link" href="{% url 'bookings:dashboard' %}">{% trans "Back to my account" %}</a>
+      </section>
+    </main>
+  </body>
+</html>
