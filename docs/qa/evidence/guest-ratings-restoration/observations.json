@@ -1,0 +1,1181 @@
+{
+  "browser": "153.0.8010.12",
+  "evidence": [
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "before",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:15.507Z",
+      "served": {
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89",
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": null,
+        "strip": {
+          "x": 18,
+          "y": 663.609375,
+          "right": 1422,
+          "bottom": 799.765625
+        },
+        "third": {
+          "x": 494,
+          "y": 663.609375,
+          "right": 720,
+          "bottom": 799.765625
+        },
+        "afterThree": false,
+        "spotlight": null,
+        "agent": {
+          "x": 18,
+          "y": 1965.84375,
+          "right": 518.390625,
+          "bottom": 2609.828125
+        },
+        "form": {
+          "x": 532.390625,
+          "y": 1973.84375,
+          "right": 1422,
+          "bottom": 2609.828125
+        },
+        "spotlightFirst": false,
+        "anchor": true,
+        "pageWidth": 1440
+      }
+    },
+    {
+      "phase": "after",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:15.621Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 738,
+          "y": 663.609375,
+          "right": 1422,
+          "bottom": 799.765625
+        },
+        "strip": {
+          "x": 18,
+          "y": 663.609375,
+          "right": 1422,
+          "bottom": 799.765625
+        },
+        "third": {
+          "x": 498,
+          "y": 663.609375,
+          "right": 726,
+          "bottom": 799.765625
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 532.390625,
+          "y": 1965.84375,
+          "right": 1422,
+          "bottom": 2035.125
+        },
+        "agent": {
+          "x": 18,
+          "y": 1965.84375,
+          "right": 518.390625,
+          "bottom": 2687.109375
+        },
+        "form": {
+          "x": 532.390625,
+          "y": 2051.125,
+          "right": 1422,
+          "bottom": 2687.109375
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 1440
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "after",
+      "width": 1440,
+      "language": "es",
+      "route": "/",
+      "utc": "2026-12-14T00:27:17.159Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 738,
+          "y": 663.609375,
+          "right": 1422,
+          "bottom": 799.765625
+        },
+        "strip": {
+          "x": 18,
+          "y": 663.609375,
+          "right": 1422,
+          "bottom": 799.765625
+        },
+        "third": {
+          "x": 498,
+          "y": 663.609375,
+          "right": 726,
+          "bottom": 799.765625
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 532.390625,
+          "y": 1983.84375,
+          "right": 1422,
+          "bottom": 2053.125
+        },
+        "agent": {
+          "x": 18,
+          "y": 1983.84375,
+          "right": 518.390625,
+          "bottom": 2705.109375
+        },
+        "form": {
+          "x": 532.390625,
+          "y": 2069.125,
+          "right": 1422,
+          "bottom": 2705.109375
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 1440
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 1440,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "after",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:20.586Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 14,
+          "y": 1379.9375,
+          "right": 820,
+          "bottom": 1475.9375
+        },
+        "strip": {
+          "x": 14,
+          "y": 1127.78125,
+          "right": 820,
+          "bottom": 1475.9375
+        },
+        "third": {
+          "x": 14,
+          "y": 1253.859375,
+          "right": 411,
+          "bottom": 1367.9375
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 14,
+          "y": 4029.328125,
+          "right": 820,
+          "bottom": 4098.609375
+        },
+        "agent": {
+          "x": 14,
+          "y": 3410.5625,
+          "right": 820,
+          "bottom": 4015.328125
+        },
+        "form": {
+          "x": 14,
+          "y": 4114.609375,
+          "right": 820,
+          "bottom": 4766.59375
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 834
+      }
+    },
+    {
+      "phase": "before",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:20.673Z",
+      "served": {
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89",
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": null,
+        "strip": {
+          "x": 14,
+          "y": 1127.78125,
+          "right": 820,
+          "bottom": 1367.9375
+        },
+        "third": {
+          "x": 14,
+          "y": 1253.859375,
+          "right": 411,
+          "bottom": 1367.9375
+        },
+        "afterThree": false,
+        "spotlight": null,
+        "agent": {
+          "x": 14,
+          "y": 3302.5625,
+          "right": 820,
+          "bottom": 3907.328125
+        },
+        "form": {
+          "x": 14,
+          "y": 3929.328125,
+          "right": 820,
+          "bottom": 4581.3125
+        },
+        "spotlightFirst": false,
+        "anchor": true,
+        "pageWidth": 834
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "after",
+      "width": 834,
+      "language": "es",
+      "route": "/",
+      "utc": "2026-12-14T00:27:22.353Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 14,
+          "y": 1334.5625,
+          "right": 820,
+          "bottom": 1430.5625
+        },
+        "strip": {
+          "x": 14,
+          "y": 1082.40625,
+          "right": 820,
+          "bottom": 1430.5625
+        },
+        "third": {
+          "x": 14,
+          "y": 1208.484375,
+          "right": 411,
+          "bottom": 1322.5625
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 14,
+          "y": 4001.953125,
+          "right": 820,
+          "bottom": 4071.234375
+        },
+        "agent": {
+          "x": 14,
+          "y": 3383.1875,
+          "right": 820,
+          "bottom": 3987.953125
+        },
+        "form": {
+          "x": 14,
+          "y": 4087.234375,
+          "right": 820,
+          "bottom": 4752.421875
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 834
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 834,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "before",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:24.581Z",
+      "served": {
+        "js": "a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89",
+        "css": "17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": null,
+        "strip": {
+          "x": 12,
+          "y": 791.859375,
+          "right": 378,
+          "bottom": 1027.625
+        },
+        "third": {
+          "x": 12,
+          "y": 924.703125,
+          "right": 189,
+          "bottom": 1027.625
+        },
+        "afterThree": false,
+        "spotlight": null,
+        "agent": {
+          "x": 30,
+          "y": 3748.4375,
+          "right": 360,
+          "bottom": 4674.84375
+        },
+        "form": {
+          "x": 30,
+          "y": 4696.84375,
+          "right": 360,
+          "bottom": 5574.015625
+        },
+        "spotlightFirst": false,
+        "anchor": true,
+        "pageWidth": 390
+      }
+    },
+    {
+      "phase": "after",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "utc": "2026-12-14T00:27:25.089Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 12,
+          "y": 1039.625,
+          "right": 378,
+          "bottom": 1186.40625
+        },
+        "strip": {
+          "x": 12,
+          "y": 791.859375,
+          "right": 378,
+          "bottom": 1186.40625
+        },
+        "third": {
+          "x": 12,
+          "y": 924.703125,
+          "right": 189,
+          "bottom": 1027.625
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 30,
+          "y": 4847.625,
+          "right": 360,
+          "bottom": 5030.90625
+        },
+        "agent": {
+          "x": 30,
+          "y": 3907.21875,
+          "right": 360,
+          "bottom": 4833.625
+        },
+        "form": {
+          "x": 30,
+          "y": 5046.90625,
+          "right": 360,
+          "bottom": 5924.078125
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 390
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "phase": "after",
+      "width": 390,
+      "language": "es",
+      "route": "/",
+      "utc": "2026-12-14T00:27:29.629Z",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "bounds": {
+        "metrics": {
+          "x": 12,
+          "y": 1039.625,
+          "right": 378,
+          "bottom": 1186.40625
+        },
+        "strip": {
+          "x": 12,
+          "y": 791.859375,
+          "right": 378,
+          "bottom": 1186.40625
+        },
+        "third": {
+          "x": 12,
+          "y": 924.703125,
+          "right": 189,
+          "bottom": 1027.625
+        },
+        "afterThree": true,
+        "spotlight": {
+          "x": 30,
+          "y": 4881.65625,
+          "right": 360,
+          "bottom": 5064.9375
+        },
+        "agent": {
+          "x": 30,
+          "y": 3941.25,
+          "right": 360,
+          "bottom": 4867.65625
+        },
+        "form": {
+          "x": 30,
+          "y": 5080.9375,
+          "right": 360,
+          "bottom": 5958.109375
+        },
+        "spotlightFirst": true,
+        "anchor": true,
+        "pageWidth": 390
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "en",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": true,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-guest-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-santo-domingo-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "listing detail and inquiry readiness",
+      "width": 390,
+      "language": "es",
+      "route": "/stays/mladis-three-bedroom-vacation-home/",
+      "submit": false,
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      }
+    },
+    {
+      "case": "timed exact Chromium clock",
+      "width": 1440,
+      "language": "en",
+      "route": "/",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "frames": [
+        {
+          "ms": 0,
+          "utc": "2026-12-14T00:27:31.903Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 4999,
+          "utc": "2026-12-14T00:27:31.931Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 5000,
+          "utc": "2026-12-14T00:27:31.957Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            },
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            }
+          ]
+        },
+        {
+          "ms": 10000,
+          "utc": "2026-12-14T00:27:32.020Z",
+          "values": [
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            },
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            }
+          ]
+        },
+        {
+          "ms": 15000,
+          "utc": "2026-12-14T00:27:32.134Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "missing ratings and reduced motion/keyboard",
+      "valid": 0
+    },
+    {
+      "case": "timed exact Chromium clock",
+      "width": 390,
+      "language": "es",
+      "route": "/",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "frames": [
+        {
+          "ms": 0,
+          "utc": "2026-12-14T00:27:34.076Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 4999,
+          "utc": "2026-12-14T00:27:34.105Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 5000,
+          "utc": "2026-12-14T00:27:34.168Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            },
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            }
+          ]
+        },
+        {
+          "ms": 10000,
+          "utc": "2026-12-14T00:27:34.276Z",
+          "values": [
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            },
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            }
+          ]
+        },
+        {
+          "ms": 15000,
+          "utc": "2026-12-14T00:27:34.305Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "timed exact Chromium clock",
+      "width": 834,
+      "language": "en",
+      "route": "/",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "frames": [
+        {
+          "ms": 0,
+          "utc": "2026-12-14T00:27:34.087Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 4999,
+          "utc": "2026-12-14T00:27:34.124Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 5000,
+          "utc": "2026-12-14T00:27:34.196Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            },
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            }
+          ]
+        },
+        {
+          "ms": 10000,
+          "utc": "2026-12-14T00:27:34.291Z",
+          "values": [
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            },
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            }
+          ]
+        },
+        {
+          "ms": 15000,
+          "utc": "2026-12-14T00:27:34.327Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "missing ratings and reduced motion/keyboard",
+      "valid": 1
+    },
+    {
+      "case": "timed exact Chromium clock",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "served": {
+        "js": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251",
+        "css": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7",
+        "status": 200
+      },
+      "frames": [
+        {
+          "ms": 0,
+          "utc": "2026-12-14T00:27:34.089Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 4999,
+          "utc": "2026-12-14T00:27:34.423Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        },
+        {
+          "ms": 5000,
+          "utc": "2026-12-14T00:27:34.525Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            },
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            }
+          ]
+        },
+        {
+          "ms": 10000,
+          "utc": "2026-12-14T00:27:34.793Z",
+          "values": [
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            },
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            }
+          ]
+        },
+        {
+          "ms": 15000,
+          "utc": "2026-12-14T00:27:35.021Z",
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case": "missing ratings and reduced motion/keyboard",
+      "valid": 2
+    },
+    {
+      "case": "real-time mobile wraparound",
+      "width": 390,
+      "language": "en",
+      "route": "/",
+      "sequence": [
+        {
+          "elapsed": 75,
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ],
+          "utc": "2026-12-14T00:27:36.554Z"
+        },
+        {
+          "elapsed": 5424,
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            },
+            {
+              "name": "MLADIS Santo Domingo Vacation Home",
+              "score": "4.73",
+              "count": 18,
+              "index": 2
+            }
+          ],
+          "utc": "2026-12-14T00:27:41.903Z"
+        },
+        {
+          "elapsed": 10549,
+          "values": [
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            },
+            {
+              "name": "MLADIS Three-Beds Vacation Home G-102",
+              "score": "4.82",
+              "count": 24,
+              "index": 1
+            }
+          ],
+          "utc": "2026-12-14T00:27:47.028Z"
+        },
+        {
+          "elapsed": 15424,
+          "values": [
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            },
+            {
+              "name": "MLADIS Santo Domingo Guest Home G-101",
+              "score": "4.91",
+              "count": 31,
+              "index": 0
+            }
+          ],
+          "utc": "2026-12-14T00:27:51.903Z"
+        }
+      ]
+    }
+  ]
+}

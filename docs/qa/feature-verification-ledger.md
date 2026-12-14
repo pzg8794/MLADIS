@@ -422,6 +422,101 @@ reduced-motion behavior, bilingual attribution, stable layout at three widths an
 unchanged inquiry behavior. The owner decision is whether this is the recovered
 experience to restore; no DEV approval is assumed. Release and Stripe remain HOLD.
 
+### Rotation restoration candidate
+
+**RESTORATION / DEFECT CORRECTION; isolated DEV/TEST PASS; independent
+acceptance pending.** This supersedes the mock-only next step above under
+[Viber's corrected instruction](https://github.com/pzg8794/Viber/issues/3#issuecomment-7683397507).
+Candidate [`d851cfb308b2ddcd492fcdd74147c21e11276236`](https://github.com/pzg8794/MLADIS/commit/d851cfb308b2ddcd492fcdd74147c21e11276236)
+is a direct child of accepted aggregate app `860585d`. The earlier
+accepted app and `12e7e97` tooling remain unchanged. This is not net-new
+capability or release approval.
+
+**Restored:** `HomeLovedGuestsCard` occupies the last slot of the original
+three-card homepage strip. `GuestRatingSpotlight` is the first element in the
+original booking form stack above the request anchor and form. Both homepage
+widgets advance through valid public listings on the existing five-second
+timer and wrap. Detail spotlight shows only its own listing and does not
+rotate. Both use the existing rating/count renderer, visible listing identity
+and Airbnb attribution. No stock avatars, guest quotes, fallback scores,
+pooled values, model/API changes or migrations. Pause/resume and previous/next
+are native buttons; keyboard entry pauses playback, reduced-motion starts
+paused, and automatic changes are not announced. Missing scores do not create
+placeholder cards. The other agent/inquiry code paths are unchanged.
+
+#### Isolated full-page before and after
+
+Capture date: December 13, 2026, New York time. Exact ISO UTC timestamps,
+browser version, route and viewport are in the observation log. Two
+disposable Django routes served the original/candidate tracked JS and CSS
+directly from Git snapshots on loopback with separate synthetic SQLite
+datasets. Chromium used synthetic public listing fixtures only; third-party
+requests and non-read browser calls other than the single fixture inquiry
+were blocked. No serving environment, customer data, external mail or
+payment provider was involved. The gallery photos are repository fixture
+images, not evidence about actual units or site inventory. Full-page files
+are original captures encoded as WebP; the side-by-side plates are cropped
+or resized for review.
+
+| Width | Full homepage before | Full homepage after | Header and metrics | Complete booking section |
+| --- | --- | --- | --- | --- |
+| 1440 | [Before](evidence/guest-ratings-restoration/before-full-1440.webp) | [After](evidence/guest-ratings-restoration/after-full-1440.webp) | [Compare](evidence/guest-ratings-restoration/header-1440.webp) | [Compare](evidence/guest-ratings-restoration/booking-1440.webp) |
+| 834 | [Before](evidence/guest-ratings-restoration/before-full-834.webp) | [After](evidence/guest-ratings-restoration/after-full-834.webp) | [Compare](evidence/guest-ratings-restoration/header-834.webp) | [Compare](evidence/guest-ratings-restoration/booking-834.webp) |
+| 390 | [Before](evidence/guest-ratings-restoration/before-full-390.webp) | [After](evidence/guest-ratings-restoration/after-full-390.webp) | [Compare](evidence/guest-ratings-restoration/header-390.webp) | [Compare](evidence/guest-ratings-restoration/booking-390.webp) |
+
+![Desktop homepage header and metrics before and after, with the rating filling the space to the right of the three information cards](evidence/guest-ratings-restoration/header-1440.webp)
+
+![Desktop complete booking section before and after, with the restored spotlight above the right-column request form](evidence/guest-ratings-restoration/booking-1440.webp)
+
+![Tablet homepage header and metrics before and after](evidence/guest-ratings-restoration/header-834.webp)
+
+![Tablet complete booking section before and after](evidence/guest-ratings-restoration/booking-834.webp)
+
+![Mobile homepage header and metrics before and after](evidence/guest-ratings-restoration/header-390.webp)
+
+![Mobile complete booking section before and after](evidence/guest-ratings-restoration/booking-390.webp)
+
+![Browser frames of both restored widgets at 0, 5, 10 and 15 seconds, wrapping back to the original listing](evidence/guest-ratings-restoration/timed-rotation.webp)
+
+![Time-compressed GIF assembled from actual browser frames of both restored cards](evidence/guest-ratings-restoration/rotation.gif)
+
+#### Verification and exact served bytes
+
+**33/33 browser scenarios:** baseline and candidate placement at 1440/834/390;
+candidate EN/ES home and all three details; all three ratings, just two,
+just one, and none; unchanged booking-agent sign-in return route, quote and
+availability UI, and no horizontal page overflow. Paused Chromium clock proved
+no change at 4,999 ms and advances at 5,000/10,000/15,000 ms in both cards.
+The real mobile clock independently confirmed three states and wrap at
+approximately 5.4/10.5/15.4 seconds. Keyboard activation and focus retention,
+pause/resume and reduced motion passed. A real synthetic fixture inquiry
+returned HTTP 201 and focused its receipt; the disposable database contained
+two NEW inquiries across the successful run and its prior partial attempt,
+both on G-101, with zero payment holds and zero deposits. No live agent POST
+or provider transaction was made.
+
+**38/38 focused Django tests** (MarketingPageTests, BookingInquiryViewTests,
+AgentAPITests); Django check passed and no migration drift. `npm run
+build:django` passed; it emitted the existing combined-image runtime path
+and bundle-size warnings. The route and tested fixture images decoded
+successfully; no change to the image path or build configuration.
+
+| Django-served asset | Baseline SHA-256 | Candidate SHA-256 |
+| --- | --- | --- |
+| app.js | `a4ae7b41faa433906d93bef9acbf0247b51fb7d6aa36b8ab68bc59c452b0ed89` | `502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251` |
+| app.css | `17b04e0d1c30980814aa7fb249b17bf75acd5bad48bc8c56889273d007468aba` | `aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7` |
+
+[Browser results/timestamps](evidence/guest-ratings-restoration/observations.json)
+and [evidence byte lengths and SHA-256](evidence/guest-ratings-restoration/SHA256SUMS.txt).
+[Focused browser regression definition](https://github.com/pzg8794/MLADIS/blob/d851cfb308b2ddcd492fcdd74147c21e11276236/frontend/tests/public-guest-ratings-rotation.test.cjs)
+takes the before/after loopback Django origins and an output directory;
+it refuses non-loopback origins. Browser audit PASS remains isolated, not
+an observation of the owner-local or production site.
+
+**Next:** Viber independent acceptance of this exact candidate and evidence.
+After acceptance, review exact release-tooling compatibility separately.
+No serving-host contact, provisioning, tags, deploy or Stripe authorization.
+
 ## Full-Site Claim
 
 MLADIS may be described as fully functional only when every enabled function in
