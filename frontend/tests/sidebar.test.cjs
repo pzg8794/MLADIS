@@ -13,10 +13,17 @@ const output = process.argv[2];
   const browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROME });
   const results = [];
   try {
-    for (const width of [1440, 834, 390]) {
+    for (const { width, height } of [
+      { width: 1440, height: 900 },
+      { width: 1100, height: 700 },
+      { width: 1001, height: 700 },
+      { width: 834, height: 700 },
+      { width: 390, height: 640 },
+      { width: 834, height: 480 },
+    ]) {
       for (const route of ['/ops/admin/', '/ops/reservations/', '/ops/reservations/new/', '/ops/properties/']) {
         const captureName = route.includes('/new/') ? 'react' : route.includes('/admin/') ? 'admin' : route.includes('/reservations/') ? 'reservations' : 'template';
-        const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+        const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
         await context.route('**/*', (request) => new URL(request.request().url()).origin === origin ? request.continue() : request.abort());
         const page = await context.newPage();
         page.setDefaultTimeout(8000);
@@ -60,14 +67,47 @@ const output = process.argv[2];
         await open();
         const after = await page.locator('.dashboard-main').boundingBox();
         assert.deepEqual(after, before, 'Overlay must not move the booking page');
-        await page.screenshot({ path: path.join(output, `${captureName}-open-${width}.jpg`) });
+        await page.screenshot({ path: path.join(output, `${captureName}-open-${width}x${height}.jpg`) });
+        const nav = sidebar.locator('nav');
+        const rows = await nav.locator('a').evaluateAll(elements => elements.map(element => {
+          const rect = element.getBoundingClientRect();
+          const label = element.querySelector('.modern-admin-nav-label');
+          return { left: rect.left, width: rect.width, height: rect.height, labelClipped: label.scrollWidth > label.clientWidth + 1 };
+        }));
+        for (const row of rows) {
+          assert(row.width >= 180, 'Every menu item must occupy one readable full-width row at normal zoom');
+          assert(row.height >= 40 && row.height <= 54, 'Menu rows must neither collapse nor stretch with viewport height');
+          assert.equal(row.labelClipped, false, 'Menu labels must not be clipped');
+        }
+        const space = await sidebar.evaluate(element => {
+          const nav = element.querySelector('nav');
+          const user = element.querySelector('.v4-sidebar-user');
+          const expectedBottom = getComputedStyle(user).display === 'none' ? element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).paddingBottom) : user.getBoundingClientRect().top;
+          return expectedBottom - nav.getBoundingClientRect().bottom;
+        });
+        assert(space <= 24, 'Menu must use available height rather than a hidden 58vh box');
+        const last = nav.locator('a').last();
+        await nav.hover();
+        await page.mouse.wheel(0, 2000);
+        await page.waitForFunction(() => {
+          const nav = document.querySelector('.v4-command-sidebar nav');
+          const links = nav.querySelectorAll('a');
+          const rect = links[links.length - 1].getBoundingClientRect();
+          return rect.bottom <= nav.getBoundingClientRect().bottom + 1;
+        });
+        assert.equal(await last.evaluate(element => {
+          const rect = element.getBoundingClientRect();
+          const navRect = element.closest('nav').getBoundingClientRect();
+          return rect.top >= navRect.top - 1 && rect.bottom <= navRect.bottom + 1 && element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        }), true, 'Last navigation item must be scrollable into view and clickable');
+        await page.screenshot({ path: path.join(output, `${captureName}-scrolled-${width}x${height}.jpg`) });
         await page.keyboard.press('Escape');
         await closed();
         await page.mouse.move(width - 5, 500);
         await closed();
         // Exercise leaving the edge before entering the animated panel.
-        await page.mouse.move(1, 600);
-        await page.mouse.move(width - 5, 600);
+        await page.mouse.move(1, height - 50);
+        await page.mouse.move(width - 5, height - 50);
         await closed();
         // A pointer click/focus in the menu must not latch it open.
         await page.mouse.move(28, 250);
@@ -103,9 +143,9 @@ const output = process.argv[2];
             return element.contains(document.elementFromPoint(rect.left + 2, rect.top + rect.height / 2));
           }), true, 'Hover target must not cover reservation fields');
         }
-        await page.screenshot({ path: path.join(output, `${captureName}-closed-${width}.jpg`) });
+        await page.screenshot({ path: path.join(output, `${captureName}-closed-${width}x${height}.jpg`) });
         assert.deepEqual(errors, []);
-        results.push({ width, route, insetHoverAt28px: 'PASS', headerAndFormTargetsUncovered: 'PASS', hoverOpen: 'PASS', pointerLeave: 'PASS', fastEdgeLeave: 'PASS', pointerFocusDoesNotPin: 'PASS', keyboardAndEscape: 'PASS', fixedOverlayNoLayoutShift: 'PASS', fields, consoleErrors: errors });
+        results.push({ width, height, route, normalZoom: '100%', readableSingleColumn: 'PASS', lastItemReachable: 'PASS', availableHeightUsed: 'PASS', insetHoverAt28px: 'PASS', headerAndFormTargetsUncovered: 'PASS', hoverOpen: 'PASS', pointerLeave: 'PASS', fastEdgeLeave: 'PASS', pointerFocusDoesNotPin: 'PASS', keyboardAndEscape: 'PASS', fixedOverlayNoLayoutShift: 'PASS', fields, consoleErrors: errors });
         await context.close();
       }
     }

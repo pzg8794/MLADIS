@@ -14849,6 +14849,8 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .dashboard-shell[data-theme-reference="gentelella-v4"] > .modern-admin-sidebar.v4-command-sidebar {
+  display: flex;
+  flex-direction: column;
   position: fixed;
   left: 0;
   top: 0;
@@ -14913,6 +14915,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-brand {
+  flex-shrink: 0;
   gap: 12px;
   min-height: 54px;
   padding: 0 10px 22px;
@@ -14974,15 +14977,25 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-sidebar nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
   flex: 1;
   gap: 0;
   min-height: 0;
   position: relative;
   z-index: 1;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-bottom: 8px;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-sidebar nav::-webkit-scrollbar {
+  display: block;
+  width: 6px;
 }
 
 .v4-nav-cluster {
@@ -15049,6 +15062,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .v4-sidebar-user {
+  flex-shrink: 0;
   position: relative;
   z-index: 1;
   display: grid;
@@ -15920,10 +15934,10 @@ svg.modern-admin-rail-icon:not([stroke]) {
     justify-items: stretch;
     gap: 4px;
     width: 100%;
-    max-height: min(58vh, 560px);
+    max-height: none;
     overflow-y: auto;
     padding: 4px 0 10px;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
 
   .dashboard-shell[data-theme-reference="gentelella-v4"] > .modern-admin-sidebar.v4-command-sidebar.is-expanded nav {
@@ -15948,10 +15962,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
     max-width: 190px;
     opacity: 1;
     transform: none;
-  }
-
-  .dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-sidebar nav::-webkit-scrollbar {
-    display: none;
   }
 
   .dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-sidebar nav a {
