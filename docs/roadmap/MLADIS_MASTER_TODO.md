@@ -8,6 +8,17 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - customer release scope; email ownership corrected locally
+
+Owner now authorizes the complete customer account/sign-in/booking/guest-and-business-receipt journey, followed by a verified backed-up full application release. This supersedes the prior sidebar-only payload restriction, not production data preservation or Stripe HOLD.
+
+First bounded feature `account.authentication.email_ownership`: application `df10f09cfde26e081f7cce156f10b4b275bd594b`; [exact QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Reproduced typed-email privilege escalation and historical guest-record theft; centralized verified ownership, allauth confirmation, duplicate-email rejection and guarded inquiry/payment access now close those paths. Independent source review identified and corrected future-profile and conflicting-profile variants. No schema/provider/origin change.
+
+**Verification:** 13 identity regressions PASS; final bookings 396 discovered, 392 executed PASS, 4 opt-in browser skips; separately enabled actual Django browser signup/confirmation/logout/sign-in PASS at1440/834/390, no page JS errors; sign-in contract15PASS, checkPASS, migration driftNONE. Browser email is a file transport, not proof of inbox delivery or Google/Meta token exchange. Production and canonical-local activation NOT PERFORMED. Existing owner changes/modes preserved.
+
+**Active next stage:** recover the minimum previously accepted reviewed-quote, payment-authorization and honest-receipt dependency set from `e071147` without rolling back restored design, current staff-entry, inventory or this auth correction. Current checkout lacks those accepted workflows. Actual agent mailbox access verified; local mail is console-only, production has existing SMTP, so both-inbox delivery remains NOT TESTED. No real charge, reservation, customer mail, production mutation, backup or deployment. Qualified full-release migration/live binding and clean release source remain outstanding. [Viber progress handoff](https://github.com/pzg8794/Viber/issues/3#issuecomment-7746468551). This is partial local verification, NOT whole-site acceptance.
+
+
 ## December 15 - sidebar accepted; sidebar-only deployment preflight BLOCKED
 
 Feature `ops.navigation.sidebar`. Owner accepted the actual local result and authorized ONLY its deployment; permission is already given. Local sidebar app `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`; [exact preflight receipt](https://github.com/pzg8794/MLADIS/blob/9671e12fe8c7f8440cf8fb18c70268a9da3cf38e/docs/qa/ops.navigation.sidebar.md#sidebar-only-release-preflight). Read-only strict existing SSH established production `release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`, service active/public health OK. Cloud API permission failure was worked around through existing trusted transport without new credentials or configuration.
