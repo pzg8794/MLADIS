@@ -1,8 +1,19 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - reviewed quote/payment/receipt recovery verified; delivery blocked
+
+Existing features `account.authentication.trust`, `checkout.quote.handoff`, `checkout.receipt.cancellation_state`, `checkout.reservation.confirmation_consistency` and `ops.payments.workspace.receipt_navigation`. The draft email-ownership child label is consolidated into the existing authentication trust row.
+
+Source `32673b077a4477a1fc88e60935cdd3237831a718`; [pinned QA](https://github.com/pzg8794/MLADIS/blob/fcf254ea5e5ed1084aa71437b2893315b834e94f/docs/qa/checkout.quote.handoff.customer_release.md), [actual isolated visuals](https://github.com/pzg8794/MLADIS/blob/fcf254ea5e5ed1084aa71437b2893315b834e94f/docs/qa/evidence/customer-booking-release-2026-12-15/README.md). Final458/458 testsPASS, zero skips, all five browser suites;106 focused financial testsPASS;10 frontend domain testsPASS/checkPASS/no drift/buildPASS. Customer signup/confirmation/sign-in, payment-free inquiry, regular-manager quote issuance, guest review/acceptance and controlled unavailable-provider recovery passed at1440/834/390. Frozen terms, current quote/owner validation, terminal/replay guards, honest receipt totals and canonical object-state exports retained. This is local isolated verification, not canonical-local or production activation.
+
+**Current notifications FAIL/BLOCKED:** existing production SMTP reached TLS but disconnected during authentication. Correct agent mailbox search found no QA messages. File/capture messages do not prove delivery. Both notification CSV rows now distinguish this current failure from historical Aug12 PASS. No real financial provider action; Stripe HOLD, actual checkout NOT TESTED.
+
+Production online archival snapshot `20261215T193628Z`:10,667,974bytes,SQLite integrityOK,SHA256 `68ed5aa3be2b405ef3f67282c3df55231797c1e21b207af911e8e07a419c58b5`, private0700/0600. It is not a fenced release backup; raw runtime/configuration retained privately on VM, not in public QA or five-user evidence storage. Qualified migration/live binding, clean release source, actual SMTP/provider verification and fresh maintenance backups remain incomplete. Production source/services/data untouched; no deployment/tag/provisioning. Local health remainsPASS. Owner work/staging preserved.
+
+
 ## December 15 - customer email ownership corrected in isolation
 
-Feature `account.authentication.email_ownership`, app `df10f09cfde26e081f7cce156f10b4b275bd594b`; [pinned QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Owner's active goal is complete signup/sign-in/booking and guest/business receipts before a backed-up production release. Verified email now gates email-based linking/privileges, and existing record ownership is preserved across account/inquiry/payment access.
+Correction under existing feature `account.authentication.trust`, app `df10f09cfde26e081f7cce156f10b4b275bd594b`; [pinned QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Owner's active goal is complete signup/sign-in/booking and guest/business receipts before a backed-up production release. Verified email now gates email-based linking/privileges, and existing record ownership is preserved across account/inquiry/payment access.
 
 13 identity regressions PASS; final396 bookings tests OK (392 executed passes/4 browser opt-in skips), separately enabled actual Django signup/confirmation/logout/sign-in PASS at1440/834/390 with no page JS errors; signin15PASS/checkPASS/driftNONE. Independent source review identified two additional variants, corrected and re-reviewed. File email capture is not SMTP delivery; Google/Meta provider exchange, actual canonical-local activation and production are NOT TESTED. Stripe HOLD; no real financial action.
 
