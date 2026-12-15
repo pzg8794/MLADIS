@@ -1,5 +1,14 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - customer email ownership corrected in isolation
+
+Feature `account.authentication.email_ownership`, app `df10f09cfde26e081f7cce156f10b4b275bd594b`; [pinned QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Owner's active goal is complete signup/sign-in/booking and guest/business receipts before a backed-up production release. Verified email now gates email-based linking/privileges, and existing record ownership is preserved across account/inquiry/payment access.
+
+13 identity regressions PASS; final396 bookings tests OK (392 executed passes/4 browser opt-in skips), separately enabled actual Django signup/confirmation/logout/sign-in PASS at1440/834/390 with no page JS errors; signin15PASS/checkPASS/driftNONE. Independent source review identified two additional variants, corrected and re-reviewed. File email capture is not SMTP delivery; Google/Meta provider exchange, actual canonical-local activation and production are NOT TESTED. Stripe HOLD; no real financial action.
+
+Private evidence [archive](https://drive.google.com/file/d/1wgVDFl2Hrq7TM7SDQ1F6lTRrnz3P2Znd/view),1188296bytes,SHA256 `f3c7c1b41ceb33ff726da4e42335a1cc9ef0337366575be8a44ce99709521c70`, five named grants/no broad access verified. Matching CSV row, existing master and protected Drive binding retain the same feature identity. Continuing minimum previously accepted quote/payment/receipt recovery; this is not full-site or deployed acceptance.
+
+
 ## December 15 - sidebar accepted; sidebar-only deployment preflight BLOCKED
 
 Feature `ops.navigation.sidebar`. Owner accepted the actual local result and authorized ONLY its deployment; permission is already given. Local sidebar app `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`; [exact preflight receipt](https://github.com/pzg8794/MLADIS/blob/9671e12fe8c7f8440cf8fb18c70268a9da3cf38e/docs/qa/ops.navigation.sidebar.md#sidebar-only-release-preflight). Read-only strict existing SSH established production `release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`, service active/public health OK. Cloud API permission failure was worked around through existing trusted transport without new credentials or configuration.
