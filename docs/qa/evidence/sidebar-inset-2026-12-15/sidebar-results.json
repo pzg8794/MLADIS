@@ -1,0 +1,298 @@
+[
+  {
+    "width": 1440,
+    "route": "/ops/admin/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 1440,
+    "route": "/ops/reservations/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 1440,
+    "route": "/ops/reservations/new/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [
+      {
+        "id": "id_guest_name",
+        "left": 57,
+        "right": 1029
+      },
+      {
+        "id": "id_email",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "id": "id_phone",
+        "left": 552,
+        "right": 1029
+      },
+      {
+        "id": "id_item",
+        "left": 57,
+        "right": 1029
+      },
+      {
+        "id": "id_check_in",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "id": "id_check_out",
+        "left": 552,
+        "right": 1029
+      },
+      {
+        "id": "id_guests",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "id": "id_coupon_code",
+        "left": 552,
+        "right": 1029
+      }
+    ],
+    "consoleErrors": []
+  },
+  {
+    "width": 1440,
+    "route": "/ops/properties/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 834,
+    "route": "/ops/admin/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 834,
+    "route": "/ops/reservations/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 834,
+    "route": "/ops/reservations/new/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [
+      {
+        "id": "id_guest_name",
+        "left": 42,
+        "right": 511
+      },
+      {
+        "id": "id_email",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "id": "id_phone",
+        "left": 283,
+        "right": 511
+      },
+      {
+        "id": "id_item",
+        "left": 42,
+        "right": 511
+      },
+      {
+        "id": "id_check_in",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "id": "id_check_out",
+        "left": 283,
+        "right": 511
+      },
+      {
+        "id": "id_guests",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "id": "id_coupon_code",
+        "left": 283,
+        "right": 511
+      }
+    ],
+    "consoleErrors": []
+  },
+  {
+    "width": 834,
+    "route": "/ops/properties/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 390,
+    "route": "/ops/admin/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 390,
+    "route": "/ops/reservations/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 390,
+    "route": "/ops/reservations/new/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [
+      {
+        "id": "id_guest_name",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_email",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_phone",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_item",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_check_in",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_check_out",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_guests",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "id": "id_coupon_code",
+        "left": 31,
+        "right": 359
+      }
+    ],
+    "consoleErrors": []
+  },
+  {
+    "width": 390,
+    "route": "/ops/properties/",
+    "insetHoverAt28px": "PASS",
+    "headerAndFormTargetsUncovered": "PASS",
+    "hoverOpen": "PASS",
+    "pointerLeave": "PASS",
+    "fastEdgeLeave": "PASS",
+    "pointerFocusDoesNotPin": "PASS",
+    "keyboardAndEscape": "PASS",
+    "fixedOverlayNoLayoutShift": "PASS",
+    "fields": [],
+    "consoleErrors": []
+  },
+  {
+    "width": 390,
+    "input": "touch",
+    "tapOpenAndOutsideDismiss": "PASS"
+  }
+]

@@ -2,10 +2,75 @@
 
 Feature: `ops.navigation.sidebar`.
 Classification: restoration / interaction defect correction, not a redesign.
-Application: `fe05bd2441ed48519698151a451126e19726e417`.
+Current application: `10a86cc45ccdb56944d1923bc842be424282f3c6`.
+Original hover restoration: `fe05bd2441ed48519698151a451126e19726e417`.
 Baseline: `8c5fd4f8f04454667cdaaf71664a22788526d1ab`.
 Date: December 15, 2026, America/New_York.
 State: LOCAL VERIFIED; production NOT DEPLOYED / NOT TESTED.
+
+## Codex-pane inset target correction
+
+The owner's subsequent report established a second issue beyond the historical
+tab confusion below. Actual inspection of the CURRENT `/ops/admin/` inside the
+Codex pane found a 14px-wide hover target: x=8 hit it, x=24 hit page content,
+and hovering at x=28 did NOT open navigation. The previous successful extreme
+edge checks did not establish that the target was comfortably reachable.
+
+The bounded repair changes only the shared stylesheet and its generated CSS:
+width 14px -> 32px, z-index 89 -> 59. The target now reaches farther into the
+pane but stays beneath the existing command bar (z-index60), so it cannot
+intercept its buttons. Normal writer, booking, auth, navigation data and
+JavaScript behavior remain unchanged. The existing menu button retains click
+behavior; no hover handler was added that could cover it with the opening menu.
+Both console renderers inherit this same CSS. Coarse-touch suppression remains.
+
+### Executed regression evidence
+
+- RED: the new browser assertion failed on the previous 14px compiled target
+  (`Embedded-pane hover target must reach 28px inside the page`). Two tests ran:
+  contract passed; browser failed. This is reproduction evidence, not a pass.
+- GREEN: **35 targeted tests PASS, zero skips, 28.530 seconds**, covering sidebar,
+  reservation entry and Reservations workspace with all three browser opt-ins.
+- Sidebar browser: Admin, Reservations, New reservation and server-rendered
+  Properties at **1440/834/390** (12 route/width combinations), plus coarse-touch
+  open/outside-dismiss at390. Open at x=28, leave, fast exit, pointer-focus,
+  keyboard/Tab/Escape, click toggle, no layout shift/overflow/JS errors all PASS.
+- Hit tests prove the widened target does not cover the leading edges of header
+  controls or reservation fields. Existing booking flows pass at all three widths.
+- Django check PASS. `npm run build:django` PASS; existing asset/chunk warnings
+  unchanged. No schema change, providers, communications or real reservations.
+- Generated JavaScript is byte-identical; only generated CSS changed. Existing
+  source/static 0600 modes and owner-delta fingerprint preserved.
+
+### Actual current Codex pane
+
+Verified canonical Gunicorn master7733/cwd, graceful local worker reload only,
+both health URLs and the existing runtime contract. Actual served CSS equals:
+
+```text
+JS unchanged c9df6eba5248947756435006577813596586ad9e2aaf506b4c8c630ca001cdd7
+CSS          8b35403ae4425816eb55e0d4b6445461a20ae7f46d737e63a5f50464a1d95d0d
+```
+
+In the actual Codex Admin tab, the measured target is31.992px; x=28 now hits
+the target and opens navigation. Pointer exit closes it. Actual embedded Admin
+checks pass at measured1440/835/390 under retained zoom, no overflow or console
+errors; temporary viewport override reset. Current New reservation in the same
+pane also passes x=28 open/leave-close. Existing sessions retained; no new tab
+or account. This is actual LOCAL development verification, not deployment or
+owner acceptance. Formal release identity and production remain unchanged.
+
+### Public-safe isolated visual evidence
+
+These are synthetic fixture captures of the actual Django application, not
+screenshots of private canonical records. [Structured results](evidence/sidebar-inset-2026-12-15/sidebar-results.json).
+
+![Admin desktop open](evidence/sidebar-inset-2026-12-15/admin-open-1440.jpg)
+![Admin desktop closed](evidence/sidebar-inset-2026-12-15/admin-closed-1440.jpg)
+![Properties tablet open](evidence/sidebar-inset-2026-12-15/template-open-834.jpg)
+![Properties tablet closed](evidence/sidebar-inset-2026-12-15/template-closed-834.jpg)
+![New reservation mobile open](evidence/sidebar-inset-2026-12-15/react-open-390.jpg)
+![New reservation mobile closed](evidence/sidebar-inset-2026-12-15/react-closed-390.jpg)
 
 ## Defect and bounded repair
 
