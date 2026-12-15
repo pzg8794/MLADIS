@@ -1,6 +1,152 @@
 # Reservations Workspace Verification
 
-## Booking-entry design follow-up - December 15
+## Modern booking entry - locally implemented December 15
+
+Feature: `ops.reservations.workspace`, booking-entry increment.
+Owner accepted the design and explicitly authorized local implementation only.
+Application: `35d7dabe2a01d7a8bf1cc1c754ce6e4cf8cf08b0`.
+Starting HEAD: `0ddf2f1d8d9e1ec737f197a3957970bb239561dd`.
+No production deployment or release tag.
+
+### Architecture and relationships
+
+- `OpsReservationCreateForm` inherits `BookingInquiryForm`; it adds no persistence
+  model and retains inherited date/capacity/coupon/availability validation.
+- `StaffReservationRequestService` specializes `ReservationRequestService` via
+  request-context and submission-event hooks. Shared creation, guest preparation,
+  pricing and inventory recheck are reused, not copied. The public inquiry flow
+  retains its original identity/attribution behavior.
+- `BookingInquiry` remains the aggregate. Existing `CustomerProfile`/guest User
+  and `BookableItem` relationships are reused. The staff actor is not linked as
+  the guest; an existing known guest profile/user is preserved.
+- The existing private object-lake writer emits
+  `ops.reservation_request.created`, with the staff actor and object identity.
+  Staff creation is not recorded as a marketing conversion or learning event.
+- The Django FormView owns CSRF-protected POST, server errors and redirect.
+  React renders the server form projection through the scoped domain,
+  repository/service/factory layers, using the existing `ReservationDates` value
+  object. Properties, capacities and labels come from operational sources.
+- The existing availability controller supplies truthful calendar-confirmation
+  status. No new database/schema, duplicated booking/payment state or separate
+  storage pipeline was introduced. The class/relationship mapping is recorded in
+  [the accepted design record](../design/reservation-create/README.md#implementation-mapping-to-the-existing-class-schema-and-relationship-model).
+
+### Working behavior
+
+New reservation now goes to `/ops/reservations/new/` inside the shared console,
+not Django admin. It requires active staff and the model add permission on both
+page access and service execution. Guest/anonymous access is denied or redirected;
+CSRF remains enforced. The legacy admin remains available to authorized operators
+for existing administrative uses; this increment does not redesign Edit.
+
+Server errors retain all entered values and focus an accessible error summary.
+Guest, dates, coupon, property and capacity validation remain server-side. The
+availability result resets when stay inputs change and stale check responses are
+ignored. Availability is rechecked during creation. SQLite busy errors return a
+controlled retained form, not an unhandled error.
+
+Creation persists a NEW inquiry and guest link, then redirects to Reservations
+with its canonical request reference, selected record and genuine success notice.
+The browser prevents repeated in-flight submits; successful-page reload follows
+POST/redirect/GET and does not create another request. No claim is made of a new
+persistent exactly-once command mechanism.
+
+No confirmation, payment/deposit object, charge, hold, invoice, email or provider
+call is initiated. Financial totals, account links, attribution, accepted terms,
+delivery flags and status cannot be changed through overposted form fields.
+The existing test-reservation flag retains its existing zero-value/non-inventory
+semantics. Unknown prices/fees are not represented as an issued quote.
+
+### Exact verification
+
+| Check | Actual result |
+| --- | --- |
+| New booking-entry backend tests | 15 passed |
+| Initial combined focused slice | 53 passed before adding the busy-error case; final entry slice 15 passed |
+| Full bookings suite at final application | 380 discovered: 378 passed, 2 opt-in browser tests skipped in default run |
+| New entry browser suite | 1 passed; real Django/React at 1440, 834, 390 px |
+| Existing workspace browser suite | 1 passed separately; real workflows at all three widths |
+| Existing frontend reservation-domain tests | 5 passed |
+| Django system check | No issues |
+| Migration drift | None |
+| `npm run build:django` | Passed, committed generated JS/CSS |
+| Browser JS errors / broken images | None |
+
+The isolated browser uses regular staff, not a superuser. No UI response fixtures
+were substituted. It verifies blank operator-independent guest defaults, inherited
+capacity error/retention/focus, blocked dates at check and submit, combined stay
+capacity, date/product context, summary, creation, redirect/selection and reload.
+Django asserts exactly the expected created rows, correct status/property/guest
+link, no new payment/deposit holds and no sent email. Existing workspace flows
+still pass: edit, review/confirm/cancel, collision protection, filters, export,
+selection, pagination and failed-load retry. Fixtures use synthetic records,
+in-memory mail and deny external sockets/DNS; databases are destroyed afterward.
+
+Non-breaking existing build warnings remain: runtime-resolved `stay-6br.jpg` and
+chunk size. Neither was broadened into this task.
+
+### Actual canonical local
+
+Verified existing Gunicorn master PID 7733, canonical working directory and
+loopback binding before a graceful worker reload. No launcher/setup/account,
+database, secret, permission or scheduler changes. The existing Piter Codex-pane
+session was reused, not Chrome or another profile.
+
+- New reservation link observed as `/ops/reservations/new/` and clicked to form.
+- Actual form rendered at 1440, 834 and approximately 390 CSS px (389 measured
+  under retained browser zoom); no horizontal overflow or off-screen fields.
+- Genuine property options loaded; guest name/email remained blank. No real
+  reservation was submitted during serving-site checks.
+- Temporary viewport override reset; actual form remains open for Piter.
+- Both canonical `/healthz` URLs passed. Served JS/CSS exactly match the committed
+  artifacts below. Formal release marker remains unchanged; this is local DEV,
+  not a production release or local/production parity claim.
+
+Served SHA-256:
+
+```text
+JS   8cc16c2111824c16eda48900a85a587e08cce63c17502116526b93136fa05337
+CSS  ea8c7743cd50d357e4c535c3000e975919e3091d248b1695e2f096d15c57394e
+```
+
+### Visual evidence - isolated actual application
+
+These screenshots show the built Django-served application and synthetic
+test-only records, not the standalone design mock or production. Captured
+December 15, 2026, approximately 11:43 EST; candidate bytes were subsequently
+committed unchanged as `35d7dab`. Assertions are retained in
+[entry-browser-results.json](evidence/reservation-entry-2026-12-15/entry-browser-results.json).
+
+#### Desktop - 1440 px
+
+![Actual synthetic entry desktop](evidence/reservation-entry-2026-12-15/entry-1440.jpg)
+
+#### Tablet - 834 px
+
+![Actual synthetic entry tablet](evidence/reservation-entry-2026-12-15/entry-834.jpg)
+
+#### Mobile - 390 px
+
+![Actual synthetic entry mobile](evidence/reservation-entry-2026-12-15/entry-390.jpg)
+
+#### Server error retention - 390 px
+
+![Actual capacity error and retained entries](evidence/reservation-entry-2026-12-15/entry-invalid-390.jpg)
+
+### State and cleanup
+
+LOCAL IMPLEMENTED / VERIFIED; Piter's actual form review remains the next step.
+Production NOT DEPLOYED / NOT TESTED. Stripe HOLD. Viber informed, no additional
+approval gate introduced. Same feature is maintained in the existing Git master,
+feature ledger, QA record and protected Drive binding; no competing tracker.
+Private fixture settings/evidence are retained in the matching restricted archive,
+not the public repository. Owner changes/staging and original 0600 file modes are
+preserved. The obsolete static design listener and disposable test resources are
+removed after evidence retention; canonical runtime and final review tab remain.
+
+---
+
+## Booking-entry design follow-up - December 15 (historical, superseded locally)
 
 Owner identified that New reservation still opens the legacy operational Django
 admin form. The workspace verification below does not establish acceptance of

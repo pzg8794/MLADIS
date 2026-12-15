@@ -1,0 +1,236 @@
+[
+  {
+    "width": 1440,
+    "inheritedErrorsAndRetention": "PASS",
+    "realAvailabilityAndCollision": "PASS",
+    "createAndSelect": "PASS",
+    "postRedirectReload": "PASS",
+    "contextAndSummary": "PASS",
+    "responsive": "PASS",
+    "noBrokenImages": "PASS",
+    "consoleErrors": [],
+    "geometry": [
+      {
+        "tag": "HEADER",
+        "left": 30,
+        "right": 1410
+      },
+      {
+        "tag": "FORM",
+        "left": 30,
+        "right": 1056
+      },
+      {
+        "tag": "INPUT",
+        "left": 57,
+        "right": 1029
+      },
+      {
+        "tag": "INPUT",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "tag": "INPUT",
+        "left": 552,
+        "right": 1029
+      },
+      {
+        "tag": "SELECT",
+        "left": 57,
+        "right": 1029
+      },
+      {
+        "tag": "INPUT",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "tag": "INPUT",
+        "left": 552,
+        "right": 1029
+      },
+      {
+        "tag": "INPUT",
+        "left": 57,
+        "right": 534
+      },
+      {
+        "tag": "INPUT",
+        "left": 552,
+        "right": 1029
+      },
+      {
+        "tag": "TEXTAREA",
+        "left": 57,
+        "right": 1029
+      },
+      {
+        "tag": "INPUT",
+        "left": 57,
+        "right": 72
+      },
+      {
+        "tag": "SECTION",
+        "left": 1080,
+        "right": 1410
+      }
+    ]
+  },
+  {
+    "width": 834,
+    "inheritedErrorsAndRetention": "PASS",
+    "realAvailabilityAndCollision": "PASS",
+    "createAndSelect": "PASS",
+    "postRedirectReload": "PASS",
+    "contextAndSummary": "PASS",
+    "responsive": "PASS",
+    "noBrokenImages": "PASS",
+    "consoleErrors": [],
+    "geometry": [
+      {
+        "tag": "HEADER",
+        "left": 22,
+        "right": 812
+      },
+      {
+        "tag": "FORM",
+        "left": 22,
+        "right": 531
+      },
+      {
+        "tag": "INPUT",
+        "left": 42,
+        "right": 511
+      },
+      {
+        "tag": "INPUT",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "tag": "INPUT",
+        "left": 283,
+        "right": 511
+      },
+      {
+        "tag": "SELECT",
+        "left": 42,
+        "right": 511
+      },
+      {
+        "tag": "INPUT",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "tag": "INPUT",
+        "left": 283,
+        "right": 511
+      },
+      {
+        "tag": "INPUT",
+        "left": 42,
+        "right": 270
+      },
+      {
+        "tag": "INPUT",
+        "left": 283,
+        "right": 511
+      },
+      {
+        "tag": "TEXTAREA",
+        "left": 42,
+        "right": 511
+      },
+      {
+        "tag": "INPUT",
+        "left": 42,
+        "right": 57
+      },
+      {
+        "tag": "SECTION",
+        "left": 547,
+        "right": 812
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "inheritedErrorsAndRetention": "PASS",
+    "realAvailabilityAndCollision": "PASS",
+    "createAndSelect": "PASS",
+    "postRedirectReload": "PASS",
+    "contextAndSummary": "PASS",
+    "responsive": "PASS",
+    "noBrokenImages": "PASS",
+    "consoleErrors": [],
+    "geometry": [
+      {
+        "tag": "HEADER",
+        "left": 14,
+        "right": 376
+      },
+      {
+        "tag": "FORM",
+        "left": 14,
+        "right": 376
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "SELECT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "TEXTAREA",
+        "left": 31,
+        "right": 359
+      },
+      {
+        "tag": "INPUT",
+        "left": 31,
+        "right": 46
+      },
+      {
+        "tag": "SECTION",
+        "left": 14,
+        "right": 376
+      }
+    ]
+  }
+]
