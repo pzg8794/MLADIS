@@ -1,5 +1,9 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - current reservation review tabs reconciled
+
+Same feature `ops.navigation.sidebar`, application unchanged at `fe05bd2441ed48519698151a451126e19726e417`. Owner follow-up found the selected Reservations tab still on the historical port8001 comparison. Reused it for current port8000 Reservations and directly verified hover-open/pointer-leave-close there and on the current New reservation form. Current link targets the new form. Runtime cwd and JS/CSS hashes match; no extra application change, restart, new login, record write or deployment. [Pinned follow-up QA](https://github.com/pzg8794/MLADIS/blob/f27f7e0a2321639a81911c525034fc146cd13178/docs/qa/ops.navigation.sidebar.md#owner-tab-follow-up-december-15-at-1235-est). Both current pages left open; historical source and owner work preserved. Existing verification disposition unchanged: local directly verified, owner acceptance pending, production NOT DEPLOYED/NOT TESTED, Stripe HOLD.
+
 ## December 15 - shared sidebar hover restored locally
 
 Feature `ops.navigation.sidebar`, restoration / interaction correction. Application `fe05bd2441ed48519698151a451126e19726e417`; [pinned QA and open/closed visuals](https://github.com/pzg8794/MLADIS/blob/ae24a221de84295dfb8d43ba47f51f0617c96102/docs/qa/ops.navigation.sidebar.md). Owner requested hover-open/pointer-leave-close, not a pinned menu or an always-visible mobile header.
