@@ -8,6 +8,17 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - Drive-only backup clarification
+
+Owner clarified that backups and non-current resources belong in Drive, not in permanent local copies. The existing owner-only recovery archive `MLADIS-RETENTION-20261215-1` was reverified unchanged: 313,040,694 bytes, SHA-256 `673db953456fba138614713f2b4af67600c5bb137179207d5e3636764ab759ac`. Its private manifest was fetched on demand, checked against its recorded SHA and used to verify the remaining exact local sources before removal; the previous full remote readback/member verification remains valid for the unchanged archive. No redundant large archive was uploaded.
+
+Additional offload: **55 files / 62,304,487 logical bytes** (53 remaining design-reference/local Google shortcut files and two archived runtime snapshots). Cumulative offload: **9,967 files/links / 397,447,542 logical bytes**. All 227 original Downloads inputs are now offloaded. Actual native Google documents remain in Drive; only their local shortcut copies were removed. The two local archive files have exact recoverable members/hashes in the protected archive; no active release journal or open backup/reference handle was observed.
+
+**Current local policy:** Downloads contains only its private README/index. The runtime-backup directory contains only a small recovery pointer, not archives. Fetch specific canonical references only when the current task needs them and remove the task copy after use. Materialize local backups only for an active authorized transaction, then verify Drive retention and remove them when that transaction is closed. A future release must obtain its own fresh valid backup; this cleanup does not waive that requirement or restore stale DB data.
+
+Protected Git sources, owner edits, configured credentials/live DB and both running current/historical environments remain local. App remains `7073290`; production/deployment and Stripe are unchanged. The existing private receipt was updated in place. [Current retention process](../dev/local-resource-retention.md). This checkpoint supersedes the earlier temporary decision to retain reference collections and two archive files locally; earlier evidence remains historical.
+
+
 ## December 15 - verified local resource retention
 
 Operational support only; no application feature or production release is counted by this cleanup. Owner requested Git/Drive backup and minimal local retention. Backup ID `MLADIS-RETENTION-20261215-1`: **313,040,694 bytes**, SHA-256 `673db953456fba138614713f2b4af67600c5bb137179207d5e3636764ab759ac`. Existing owner-only vault and uploaded file permissions verified; full remote readback and **10,564 archive entries** verified before deletion. Self-contained Git bundle: **198 refs**, including active HEAD/worktree heads; bundle and strict dry-run pack validation passed. Uncommitted staged/unstaged patches and untracked source are private recovery data, not public Git content. Fresh local SQLite Backup API snapshot passed integrity; no production DB backup is claimed.
