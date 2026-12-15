@@ -1,6 +1,8 @@
 # Customer email ownership
 
-Feature: `account.authentication.email_ownership`.
+Canonical feature: `account.authentication.trust`; scoped correction: email ownership.
+The earlier draft label `account.authentication.email_ownership` is an alias of
+this existing feature, not another completion track.
 Classification: security defect correction; customer booking release prerequisite.
 Starting revision: `9671e12fe8c7f8440cf8fb18c70268a9da3cf38e`.
 Date: December 15, 2026. Production and canonical-local activation pending.
