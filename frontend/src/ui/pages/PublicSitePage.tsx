@@ -56,10 +56,14 @@ import { formatStayName } from '../helpers/stayNames';
 type Language = 'en' | 'es';
 type LegalKind = 'business' | 'privacy' | 'terms' | 'data-deletion';
 
-const SANTO_DOMINGO_NORTE_MAP_URL = 'https://www.google.com/maps?q=Santo+Domingo+Norte%2C+Dominican+Republic&output=embed';
-const SANTO_DOMINGO_NORTE_SEARCH_URL = 'https://www.google.com/maps/search/?api=1&query=Santo+Domingo+Norte%2C+Dominican+Republic';
+const SOL_ORIENS_MAP_EMBED_URL = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3782.782382437169!2d-69.9484538248079!3d18.538733682558327!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8eaf897e8fbf9ce9%3A0x2e510419521c5941!2sResidential%20Sol%20Oriens%20V!5e0!3m2!1sen!2sus!4v1781349935983!5m2!1sen!2sus';
+const SOL_ORIENS_DIRECTIONS_URL = 'https://maps.app.goo.gl/EhA3JTQ685awyX9T9';
 const AGENT_MESSAGE_LIMIT = 500;
 const AGENT_MESSAGE_PLACEHOLDER = 'Type your message here...';
+
+function mapEmbedWithDistance(distance: number) {
+  return SOL_ORIENS_MAP_EMBED_URL.replace('!1d3782.782382437169!', `!1d${distance}!`);
+}
 
 type AdminReservation = {
   id: number;
@@ -664,6 +668,15 @@ function GuestRatingSpotlight({ stays, language, homeCard = false }: {
     ? (es ? 'Pausar valoraciones' : 'Pause ratings')
     : (es ? 'Reanudar valoraciones' : 'Resume ratings');
   const Card = homeCard ? 'article' : 'section';
+  const score = Number(current.rating).toLocaleString(es ? 'es-DO' : 'en-US', { minimumFractionDigits: 2 });
+  const summary = reviewCategories
+    .filter(([key]) => key === 'cleanliness' || key === 'communication')
+    .filter(([key]) => current.ratingBreakdown[key])
+    .map(([key, en, spanish]) => `${es ? spanish : en}: ${Number(current.ratingBreakdown[key]).toLocaleString(es ? 'es-DO' : 'en-US', { minimumFractionDigits: 2 })}/5`)
+    .join(' · ');
+  const reviewLabel = `${current.reviewCount} ${es
+    ? (current.reviewCount === 1 ? 'rese\u00f1a en Airbnb' : 'rese\u00f1as en Airbnb')
+    : (current.reviewCount === 1 ? 'Airbnb review' : 'Airbnb reviews')}`;
   return (
     <Card
       className={homeCard ? 'public-home-loved-card' : 'public-guest-spotlight'}
@@ -675,19 +688,22 @@ function GuestRatingSpotlight({ stays, language, homeCard = false }: {
       }}
     >
       <span className={homeCard ? 'public-home-loved-card__avatar' : 'public-guest-spotlight__avatar'} aria-hidden="true">
-        <Star size={21} />
+        <img src={current.imageUrl} alt="" loading="lazy" />
       </span>
       <div className="public-rotating-rating__content">
-        <strong>{title}</strong>
         <div aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-          <span className="public-rotating-rating__stay">
-            {formatStayName(current.name)}
+          {homeCard && <strong>{title}</strong>}
+          <span className="public-home-loved-card__rating">
+            <HomeStars />
+            <b className="public-rating-highlight__score">{score}</b>
           </span>
-          <StayGuestRating stay={current} language={language} />
+          <strong className="public-rotating-rating__stay">{formatStayName(current.name)}</strong>
+          <p className="public-rating-highlight__summary">{summary || reviewLabel}</p>
         </div>
       </div>
-      {items.length > 1 && (
-        <div className="public-rotating-rating__controls">
+      <div className="public-rating-highlight__source">
+        <a href={current.airbnbUrl} target="_blank" rel="noreferrer" className="public-rating-highlight__attribution">{reviewLabel}</a>
+        {items.length > 1 && <div className="public-rotating-rating__controls">
           <button type="button" aria-label={previous} title={previous} onClick={() => { setPlaying(false); step(-1); }}>
             <ChevronLeft aria-hidden="true" size={16} />
           </button>
@@ -697,9 +713,17 @@ function GuestRatingSpotlight({ stays, language, homeCard = false }: {
           <button type="button" aria-label={next} title={next} onClick={() => { setPlaying(false); step(1); }}>
             <ChevronRight aria-hidden="true" size={16} />
           </button>
-        </div>
-      )}
+        </div>}
+      </div>
     </Card>
+  );
+}
+
+function HomeStars() {
+  return (
+    <span className="public-home-v5-stars" aria-hidden="true">
+      {Array.from({ length: 5 }, (_, index) => <Star key={index} size={15} fill="currentColor" />)}
+    </span>
   );
 }
 
@@ -752,7 +776,7 @@ function StayCard({ stay, language }: { stay: PublicStay; language: Language }) 
 
 function HomeStayGrid({ stays, language }: { stays: PublicStay[]; language: Language }) {
   return (
-    <div className="public-stay-grid">
+    <div className="public-stay-grid public-stay-grid--rotating">
       {stays.map((stay) => <StayCard stay={stay} language={language} key={stay.id} />)}
     </div>
   );
@@ -1557,6 +1581,8 @@ function HomeAreaExperience({ snapshot, language }: { snapshot: PublicSiteSnapsh
   const t = copy[language];
   const tiles = useMemo(() => snapshot.areaTiles.slice(0, 4), [snapshot.areaTiles]);
   const { ordered: rotatedTiles } = useRotatingList(tiles, 5000);
+  const zoomDistances = [22000, 30000, 40000, 52000, 66000, 82000];
+  const [areaZoom, setAreaZoom] = useState(3);
   return (
     <section id="area" className="public-section public-home-v5-area">
       <div className="public-home-v5-area__copy">
@@ -1579,55 +1605,67 @@ function HomeAreaExperience({ snapshot, language }: { snapshot: PublicSiteSnapsh
         <div className="public-home-v5-map-card__header">
           <span><MapPin size={15} /> Santo Domingo Norte</span>
           <strong>Residential Sol Oriens V</strong>
-          <a href={SANTO_DOMINGO_NORTE_SEARCH_URL} target="_blank" rel="noreferrer">Directions <ArrowUpRight size={14} /></a>
+          <a href={SOL_ORIENS_DIRECTIONS_URL} target="_blank" rel="noreferrer">Directions <ArrowUpRight size={14} /></a>
         </div>
         <iframe
           title="Residential Sol Oriens V area map"
           loading="lazy"
           allowFullScreen
           referrerPolicy="no-referrer-when-downgrade"
-          src={SANTO_DOMINGO_NORTE_MAP_URL}
+          src={mapEmbedWithDistance(zoomDistances[areaZoom])}
         />
+        <div className="public-home-v5-map-zoom" aria-label="Map zoom controls">
+          <button type="button" onClick={() => setAreaZoom(value => Math.max(0, value - 1))} aria-label="Zoom in">+</button>
+          <button type="button" onClick={() => setAreaZoom(value => Math.min(zoomDistances.length - 1, value + 1))} aria-label="Zoom out">-</button>
+        </div>
         <div className="public-home-v5-map-card__legend">
           <strong>Explore nearby</strong>
           <span><i className="public-home-v5-pin public-home-v5-pin--purple"><ShoppingBag size={13} /></i> Mall / Shopping</span>
           <span><i className="public-home-v5-pin public-home-v5-pin--orange"><Utensils size={13} /></i> Restaurant / Food</span>
           <span><i className="public-home-v5-pin public-home-v5-pin--blue"><Waves size={13} /></i> Beach</span>
           <span><i className="public-home-v5-pin public-home-v5-pin--green"><Music2 size={13} /></i> Entertainment</span>
-          <a href="#area">View all places <ArrowUpRight size={14} /></a>
+          <a href={SOL_ORIENS_DIRECTIONS_URL} target="_blank" rel="noreferrer">View all places <ArrowUpRight size={14} /></a>
         </div>
       </article>
     </section>
   );
 }
 
-function HomeStayMap() {
-  return (
-    <article className="public-home-v5-map-card public-home-v5-map-card--comparison">
-      <div className="public-home-v5-map-card__header">
-        <span><MapPin size={15} /> Santo Domingo Norte</span>
-        <strong>Dominican Republic</strong>
-        <a className="public-home-v5-map-card__button" href={SANTO_DOMINGO_NORTE_SEARCH_URL} target="_blank" rel="noreferrer">View area map <ArrowUpRight size={14} /></a>
-      </div>
-      <iframe
-        title="Santo Domingo Norte area map"
-        loading="lazy"
-        allowFullScreen
-        referrerPolicy="no-referrer-when-downgrade"
-        src={SANTO_DOMINGO_NORTE_MAP_URL}
-      />
-    </article>
-  );
-}
-
 function HomeRulesSection({ stay, stays, language }: { stay: PublicStay; stays: PublicStay[]; language: Language }) {
   const t = copy[language];
   const spanish = language === 'es';
-  const steps = spanish
-    ? ['Revisamos la disponibilidad antes de confirmar.', 'Recibes una cotización completa antes de reservar.', 'Enviar una solicitud no genera ningún cobro.']
-    : ['Availability is reviewed before confirmation.', 'You receive a complete quote before booking.', 'No payment is collected when you send an inquiry.'];
+  const [page, setPage] = useState(1);
+  const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [hovered, setHovered] = useState(false);
+  const ruleItems = stay.rules.map(rule => ({ title: rule.title, body: rule.description, icon: <FileText size={21} /> }));
+  const careItems = [
+    { title: spanish ? 'Limpieza' : 'Cleanliness', body: stay.ratingBreakdown.cleanliness ? `${stay.ratingBreakdown.cleanliness}/5 · Airbnb` : (spanish ? 'Consulta los detalles del alojamiento.' : 'Read the listing details.'), icon: <Sparkles size={21} /> },
+    { title: spanish ? 'Comunicaci\u00f3n' : 'Communication', body: stay.ratingBreakdown.communication ? `${stay.ratingBreakdown.communication}/5 · Airbnb` : (spanish ? 'Pregunta al anfitri\u00f3n antes de reservar.' : 'Ask the host before booking.'), icon: <MessageSquareText size={21} /> },
+    { title: spanish ? 'Valoraciones de hu\u00e9spedes' : 'Guest ratings', body: hasGuestRating(stay) ? `${stay.rating}/5 · ${stay.reviewCount} Airbnb reviews` : (spanish ? 'No hay valoraciones publicadas.' : 'No published rating available.'), icon: <Users size={21} /> },
+  ];
+  const bookingItems = [
+    { title: spanish ? 'Solicitud sin pago' : 'Payment-free inquiry', body: spanish ? 'Enviar una solicitud no genera ning\u00fan cobro.' : 'No payment is collected when you send an inquiry.', icon: <ShieldCheck size={21} /> },
+    { title: spanish ? 'Cotizaci\u00f3n revisada' : 'Reviewed quote', body: spanish ? 'Recibes los importes y las condiciones antes de pagar.' : 'Amounts and terms are confirmed before payment.', icon: <CreditCard size={21} /> },
+    { title: spanish ? 'Registros de tu cuenta' : 'Account records', body: spanish ? 'Consulta tus solicitudes y actualizaciones desde tu cuenta.' : 'Review your requests and updates in your account.', icon: <ReceiptText size={21} /> },
+  ];
+  const arrivalItems = [
+    { title: spanish ? 'Pregunta primero' : 'Ask before booking', body: spanish ? 'Consulta las reglas, fechas y necesidades de tu grupo.' : 'Ask about rules, dates and the needs of your group.', icon: <Bot size={21} /> },
+    { title: spanish ? 'Cantidad de hu\u00e9spedes' : 'Correct guest count', body: spanish ? 'Indica la cantidad de personas en tu solicitud.' : 'Include the correct number of guests in your inquiry.', icon: <Users size={21} /> },
+    { title: spanish ? 'Confirmaci\u00f3n del anfitri\u00f3n' : 'Host confirmation', body: spanish ? 'MLADIS revisa la disponibilidad antes de confirmar.' : 'MLADIS reviews availability before confirming.', icon: <CalendarDays size={21} /> },
+  ];
+  const pages = [
+    [{ label: t.rules, tone: 'blue', items: ruleItems.slice(0, 3) }, { label: spanish ? 'Durante tu estad\u00eda' : 'During your stay', tone: 'teal', items: ruleItems.slice(3, 6) }],
+    [{ label: spanish ? 'Cuidado del hu\u00e9sped' : 'Guest care', tone: 'blue', items: careItems }, { label: spanish ? 'Reserva segura' : 'Secure booking', tone: 'teal', items: bookingItems }],
+    [{ label: spanish ? 'Antes de llegar' : 'Arrival prep', tone: 'blue', items: arrivalItems }, { label: spanish ? 'Antes de reservar' : 'Before booking', tone: 'teal', items: bookingItems }],
+  ];
+  useEffect(() => {
+    if (!playing || hovered) return;
+    const timer = window.setInterval(() => setPage(value => (value + 1) % 3), 15000);
+    return () => window.clearInterval(timer);
+  }, [playing, hovered]);
+  const groups = pages[page];
   return (
-    <section id="rules" className="public-section public-home-v5-rules" aria-labelledby="public-rules-title">
+    <section id="rules" className="public-section public-home-v5-rules-map" aria-labelledby="public-rules-title">
       <div className="public-home-v5-rules-copy">
         <p className="public-home-v5-rules-alert"><ShieldCheck size={18} aria-hidden="true" /> {spanish ? 'Promesa de confianza de MLADIS' : 'MLADIS trust promise'}</p>
         <h2 id="public-rules-title">{spanish ? 'Conoce dónde te hospedarás' : 'Know where you’re staying'}</h2>
@@ -1637,17 +1675,48 @@ function HomeRulesSection({ stay, stays, language }: { stay: PublicStay; stays: 
           <span><FileText size={17} aria-hidden="true" /> {spanish ? 'Cotización completa' : 'Complete quote'}</span>
           <span><Bot size={17} aria-hidden="true" /> {spanish ? 'Confirmación del anfitrión' : 'Host confirmation'}</span>
         </div>
-        <ul className="public-trust-steps">
-          {steps.map((step) => <li key={step}>{step}</li>)}
-        </ul>
+        <article className="public-home-v5-trust-card" aria-label="MLADIS trust details" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={event => { if (event.target.matches(':focus-visible')) setPlaying(false); }}>
+          <div className="public-home-v5-trust-card__tabs">
+            {groups.map((group, index) => <span className={`public-home-v5-trust-card__tab public-home-v5-trust-card__tab--${group.tone}${index === 0 ? ' is-active' : ''}`} key={group.label}>{index === 0 ? <Users size={19} /> : <ShieldCheck size={19} />}{group.label}</span>)}
+          </div>
+          <div className="public-home-v5-trust-card__grid" aria-live={playing ? 'off' : 'polite'}>
+            {groups.map(group => <div className="public-home-v5-trust-card__column" key={group.label}>
+              {group.items.length === 0 && <p>{spanish ? 'No hay reglas adicionales publicadas.' : 'No additional rules published.'}</p>}
+              {group.items.map(item => <article className={`public-home-v5-trust-card__item public-home-v5-trust-card__item--${group.tone}`} key={item.title}><span>{item.icon}</span><div><strong>{item.title}</strong><p>{item.body}</p></div></article>)}
+            </div>)}
+          </div>
+          <footer className="public-home-v5-trust-card__pager" aria-label="Trust promise rotation">
+            <button type="button" onClick={() => { setPlaying(false); setPage(value => (value + 2) % 3); }} aria-label="Previous trust page"><ChevronLeft size={16} /></button>
+            {pages.map((_, index) => <button type="button" className={page === index ? 'is-active' : ''} aria-label={`Trust page ${index + 1}`} aria-current={page === index ? 'true' : undefined} onClick={() => { setPlaying(false); setPage(index); }} key={index}>{index + 1}</button>)}
+            <button type="button" onClick={() => { setPlaying(false); setPage(value => (value + 1) % 3); }} aria-label="Next trust page"><ChevronRight size={16} /></button>
+            <button type="button" className="public-trust-toggle" aria-label={playing ? 'Pause trust rotation' : 'Resume trust rotation'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}<small>15s</small></button>
+          </footer>
+        </article>
+        <details className="public-restored-rules-details">
+          <summary>{t.rules}: {formatStayName(stay.name)}</summary>
+          <StayRulesList stay={stay} language={language} />
+          <ul className="public-stay-rules-links">{stays.map(item => <li key={item.id}><a href={`${item.detailUrl}#rules`}>{t.rules}: {formatStayName(item.name)}</a></li>)}</ul>
+        </details>
       </div>
-      <h3 className="public-stay-rules-heading">{t.rules}: {formatStayName(stay.name)}</h3>
-      <StayRulesList stay={stay} language={language} />
-      <ul className="public-stay-rules-links">
-        {stays.map((item) => (
-          <li key={item.id}><a href={`${item.detailUrl}#rules`}>{t.rules}: {formatStayName(item.name)}</a></li>
-        ))}
-      </ul>
+      <article className="public-home-v5-map-card public-home-v5-map-card--large">
+        <div className="public-home-v5-map-card__header"><span><MapPin size={15} /> Sol Oriens V stay area</span><strong>Residential Sol Oriens V, Santo Domingo Norte, Dominican Republic</strong><a className="public-home-v5-map-card__button" href={SOL_ORIENS_DIRECTIONS_URL} target="_blank" rel="noreferrer">View full map <ArrowUpRight size={14} /></a></div>
+        <iframe title="Sol Oriens V apartment location map" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" src={mapEmbedWithDistance(7600)} />
+        <div className="public-home-v5-stay-markers" aria-label="Explore the stays in this residential area">
+          {stays.slice(0, 3).map((item, index) => <a className={`public-home-v5-stay-marker public-home-v5-stay-marker--${index + 1}`} href={item.detailUrl} key={item.id} title={`View ${formatStayName(item.name)}`}><img src={item.imageUrl} alt="" /><span><strong>{formatStayName(item.name)}</strong><small>{hasGuestRating(item) && <><Star size={13} fill="currentColor" /> {item.rating} · </>}{item.statList.slice(0, 2).map(normaliseStayStatLabel).join(' · ')}</small></span></a>)}
+        </div>
+      </article>
+    </section>
+  );
+}
+
+function HomeTrustStrip({ snapshot, language }: { snapshot: PublicSiteSnapshot; language: Language }) {
+  const stay = snapshot.homepageFeaturedStay;
+  const spanish = language === 'es';
+  return (
+    <section className="public-home-v5-trust-strip" aria-label={spanish ? 'Antes de reservar' : 'Before booking'}>
+      <article><ShieldCheck size={22} /><strong>{spanish ? 'Valoraciones de hu\u00e9spedes' : 'Trusted by guests'}</strong><span>{stay && hasGuestRating(stay) ? `${stay.rating}/5 · ${stay.reviewCount} Airbnb reviews · ${formatStayName(stay.name)}` : (spanish ? 'Consulta los detalles de cada alojamiento.' : 'Read each listing for its own details.')}</span></article>
+      <article><CreditCard size={22} /><strong>{spanish ? 'Reserva segura' : 'Secure booking'}</strong><span>{spanish ? 'Enviar una solicitud no genera ning\u00fan cobro.' : 'No payment is collected with an inquiry.'}</span></article>
+      <article><Bot size={22} /><strong>{spanish ? 'Apoyo del anfitri\u00f3n' : 'Human support'}</strong><span>{spanish ? 'Consulta tus preguntas con MLADIS antes de reservar.' : 'Ask MLADIS your questions before booking.'}</span></article>
     </section>
   );
 }
@@ -1674,14 +1743,20 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
         </div>
         {heroStay && (
           <article className="public-hero__stay public-home-v5-hero-card">
+            {hasGuestRating(heroStay) && <><span className="public-home-v5-favorite"><HeartHandshake size={15} /> {language === 'es' ? 'Valorado por hu\u00e9spedes' : 'Rated by guests'}</span><b className="public-home-v5-rating-badge"><Star size={16} fill="currentColor" /> {heroStay.rating}</b></>}
             <StayImageRotator stay={heroStay} linkUrl={heroStay.detailUrl} className="public-stay-rotator--hero" defaultRotating showControls={false} />
             <div className="public-home-v5-hero-card__body">
+              <span>{t.proof}</span>
               <a className="public-home-v5-hero-card__title-link" href={heroStay.detailUrl}>
                 <h2>{formatStayName(heroStay.name)}</h2>
               </a>
-              <StayGuestRating stay={heroStay} language={language} />
+              {hasGuestRating(heroStay) && <p><HomeStars /> {heroStay.rating} {language === 'es' ? 'de' : 'from'} {heroStay.reviewCount} Airbnb reviews</p>}
               <div className="public-hero__stay-metrics">
                 {heroStay.statList.slice(0, 3).map((stat) => <b key={stat}>{normaliseStayStatLabel(stat)}</b>)}
+              </div>
+              <div className="public-home-v5-hero-card__split">
+                <strong><span>{snapshot.depositPolicyLabel || (language === 'es' ? 'En la cotizaci\u00f3n' : 'In your quote')}</span>{language === 'es' ? 'Dep\u00f3sito: confirmar en cotizaci\u00f3n' : 'Deposit policy: confirmed in quote'}</strong>
+                <strong><span>{userContext.agent.questionLimit > 0 ? `${userContext.agent.questionLimit}/user` : (language === 'es' ? 'Sin l\u00edmite' : 'No limit')}</span>{language === 'es' ? 'L\u00edmite del agente' : 'Agent limit'}</strong>
               </div>
             </div>
           </article>
@@ -1704,15 +1779,12 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
           <h2>{t.staysTitle}</h2>
           <p>{t.staysText}</p>
         </div>
-        {heroStay && (
-          <div className="public-home-v5-stay-comparison">
-            <HomeStayGrid stays={snapshot.homepageComparisonStays} language={language} />
-            <HomeStayMap />
-          </div>
-        )}
+        <HomeStayGrid stays={snapshot.homepageComparisonStays} language={language} />
       </section>
 
       {heroStay && <HomeRulesSection stay={heroStay} stays={snapshot.stays} language={language} />}
+
+      <HomeTrustStrip snapshot={snapshot} language={language} />
 
       <AgentBookingSection snapshot={snapshot} userContext={userContext} stay={heroStay} language={language} guestRatings="home" />
 

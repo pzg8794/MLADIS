@@ -3460,6 +3460,14 @@ class PublicMediaRoutingTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class MarketingPageTests(TestCase):
+    @override_settings(DEPOSIT_AMOUNT_CENTS=18500, DEPOSIT_CURRENCY="usd")
+    def test_public_deposit_policy_uses_configuration_without_creating_a_payment(self):
+        response = self.client.get(reverse("bookings:site-summary-api"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["deposit_policy_label"], "$185.00 USD")
+        self.assertEqual(DamageDeposit.objects.count(), 0)
+        self.assertEqual(ReservationPaymentHold.objects.count(), 0)
+
     def test_home_serves_modern_public_site(self):
         response = self.client.get(reverse("bookings:home"))
 

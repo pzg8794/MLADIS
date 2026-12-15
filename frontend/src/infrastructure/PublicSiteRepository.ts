@@ -91,6 +91,7 @@ interface ApiPublicSiteSnapshot {
   contact_email: string;
   public_address_label: string;
   homepage_featured_stay_id?: number | null;
+  deposit_policy_label?: string;
   stays: ApiStay[];
   area_tiles: ApiAreaTile[];
   mission_causes: ApiMissionCause[];
@@ -175,6 +176,7 @@ export class ApiPublicSiteRepository implements PublicSiteRepository {
       data.generated_at,
       'api',
       data.homepage_featured_stay_id ?? null,
+      data.deposit_policy_label ?? '',
     );
   }
 }

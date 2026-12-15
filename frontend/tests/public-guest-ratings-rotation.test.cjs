@@ -19,7 +19,7 @@ const routes = [
 const viewport = width => ({ width, height: width === 390 ? 950 : 1024 });
 const assets = ['js', 'css'];
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
-const guests = [['4.91', 31], ['4.82', 24], ['4.73', 18]];
+const guests = JSON.parse(process.env.QA_RATINGS || '[["4.91",31],["4.82",24],["4.73",18]]');
 
 async function fixture(browser, origin, width, language, options = {}) {
   const context = await browser.newContext({
@@ -31,7 +31,7 @@ async function fixture(browser, origin, width, language, options = {}) {
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', async route => {
     const r = route.request();
-    if (!r.url().startsWith(origin + '/')) return route.abort();
+    if (!r.url().startsWith(origin + '/')) return ['image', 'font'].includes(r.resourceType()) ? route.continue() : route.abort();
     if (!['GET', 'HEAD'].includes(r.method()) && !(options.inquiry && new URL(r.url()).pathname === '/inquiries/')) {
       return route.abort();
     }
@@ -83,12 +83,15 @@ async function fixture(browser, origin, width, language, options = {}) {
 
 async function value(card, language) {
   const name = await card.locator('.public-rotating-rating__stay').innerText();
-  const score = (await card.locator('.public-guest-rating strong').innerText()).replace(',', '.').replace('/5', '');
-  const caption = await card.locator('.public-guest-rating > span').innerText();
+  const score = (await card.locator('.public-rating-highlight__score').innerText()).replace(',', '.');
+  const caption = await card.locator('.public-rating-highlight__attribution').innerText();
   assert.match(caption, language === 'es' ? /rese.as? en Airbnb/ : /Airbnb reviews?/);
   const count = Number(caption.match(/^\d+/)[0]);
   const index = guests.findIndex(([scoreValue, countValue]) => scoreValue === score && countValue === count);
   assert(index >= 0, `Unexpected synthetic score/count: ${score}/${count}`);
+  assert.equal(await card.locator('.public-home-v5-stars svg').count(), 5);
+  assert(await card.locator('.public-rating-highlight__summary').innerText());
+  assert(!(await card.locator('img').getAttribute('src')).includes('pravatar'));
   assert.match(name, [/G-101/, /G-102/, /Vacation Home|vacaciones|G-101.*G-102/i][index]);
   return { name, score, count, index };
 }
@@ -250,7 +253,7 @@ async function detailAndInquiry(browser, width, language, route, submit = false)
     const rating = await value(page.locator(spotlight), language);
     assert.equal(rating.index, routes.indexOf(route));
     assert.equal(await page.locator(spotlight).getByRole('button').count(), 0);
-    assert.equal(await page.locator(spotlight + ' img').count(), 0);
+    assert.equal(await page.locator(spotlight + ' img').count(), 1);
     const categories = page.locator('.public-rating-breakdown');
     assert(await categories.count());
     if (submit) {
@@ -288,7 +291,7 @@ async function main() {
     () => visual(browser, after, 'after', width, language),
     ...(language === 'en' ? [() => visual(browser, before, 'before', width, language)] : []),
     ...routes.map(route => () => detailAndInquiry(browser, width, language, route,
-      width === 390 && language === 'en' && route === routes[0])),
+      process.env.QA_READ_ONLY !== '1' && width === 390 && language === 'en' && route === routes[0])),
   ]));
   tasks.push(...[1440, 834, 390].map(width => () => timed(browser, width, 'en')));
   tasks.push(() => timed(browser, 390, 'es'), () => edgeCases(browser), () => realTime(browser));

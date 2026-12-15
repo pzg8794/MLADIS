@@ -404,6 +404,7 @@ export class PublicSiteSnapshot {
     public readonly generatedAt: string,
     public readonly source: 'api' | 'mock' = 'api',
     public readonly homepageFeaturedStayId: number | null = null,
+    public readonly depositPolicyLabel: string = '',
   ) {}
 
   get homepageFeaturedStay(): PublicStay | undefined {

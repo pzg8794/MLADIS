@@ -254,6 +254,7 @@ class PublicSiteSummaryAPIView(View):
             "contact_email": settings_obj.contact_email,
             "public_address_label": settings_obj.public_address_label,
             "homepage_featured_stay_id": featured_stay.pk if featured_stay else None,
+            "deposit_policy_label": ReservationPricingService().display_money(settings.DEPOSIT_AMOUNT_CENTS),
             "stays": [self._stay_payload(request, stay) for stay in stays],
             "area_tiles": self._area_tiles(),
             "mission_causes": [
