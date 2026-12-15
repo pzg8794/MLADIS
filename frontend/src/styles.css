@@ -9328,34 +9328,12 @@ details.dashboard-panel[open] {
     padding: 16px;
   }
 
-  .calendar-booking-grid {
-    grid-template-columns: 1fr;
-    overflow: visible;
-  }
-
-  .calendar-booking-grid__corner,
-  .calendar-booking-grid__date {
-    display: none;
-  }
-
-  .calendar-booking-grid__stay,
-  .calendar-booking-grid__cell {
-    position: static;
-  }
-
   .calendar-booking-grid__stay {
     min-height: 86px;
   }
 
   .calendar-booking-grid__cell {
     min-height: 88px;
-  }
-
-  .calendar-booking-grid__mobile-date {
-    display: block;
-    color: var(--calendar-ink);
-    font-size: 0.98rem;
-    font-weight: 900;
   }
 
   .calendar-product-footer,
@@ -14447,21 +14425,12 @@ svg.modern-admin-rail-icon:not([stroke]) {
   }
 
   .calendar-booking-grid {
-    grid-template-columns: 1fr;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow: visible;
+    --stay-column: 136px;
   }
 
-  .calendar-booking-grid__corner,
-  .calendar-booking-grid__date {
-    display: none;
-  }
-
-  .calendar-booking-grid__stay,
-  .calendar-booking-grid__cell {
-    position: static;
+  .calendar-booking-grid__stay {
+    position: sticky;
+    left: 0;
   }
 
   .calendar-booking-grid__stay {
@@ -21192,6 +21161,73 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 /* Calendar right-side contextual navigation polish. */
+/* Calendar scrolling and actions stay inside the existing workspace. */
+.calendar-grid-scroll {
+  min-width: 0;
+  min-height: 240px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.calendar-grid-scroll .calendar-booking-grid {
+  --stay-column: 218px;
+  grid-template-columns: var(--stay-column) repeat(var(--day-count), minmax(74px, 1fr));
+  min-width: calc(var(--stay-column) + var(--day-count) * 74px);
+  min-height: 100%;
+  overflow: visible;
+}
+.calendar-grid-scroll .calendar-booking-grid__corner { display: flex; letter-spacing: 0; }
+.calendar-grid-scroll .calendar-booking-grid__date { display: grid; }
+.calendar-grid-scroll .calendar-booking-grid__mobile-date { display: none; }
+.calendar-stay-unit { display: none; }
+.calendar-booking-grid__cell:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
+.calendar-range-actions { padding: 16px; min-width: 0; }
+.calendar-range-actions form { display: grid; gap: 12px; padding: 12px 0; }
+.calendar-range-actions label { display: grid; gap: 5px; min-width: 0; color: #334155; font-size: 14px; font-weight: 650; }
+.calendar-range-actions input, .calendar-range-actions select, .calendar-range-actions textarea {
+  width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px;
+  border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #0f172a; font: inherit;
+}
+.calendar-range-actions textarea { min-height: 64px; resize: vertical; }
+.calendar-range-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.calendar-action-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.calendar-range-actions button, .calendar-reservation-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px;
+  padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; color: #164e63; background: #f8fafc;
+  font-size: 14px; font-weight: 650; cursor: pointer;
+}
+.calendar-action-tabs button[aria-pressed="true"], .calendar-reservation-link, .calendar-range-actions button[type="submit"] {
+  background: #e0f2fe; border-color: #7dd3fc; color: #075985;
+}
+.calendar-range-actions p { margin: 4px 0; font-size: 14px; color: #475569; line-height: 1.5; }
+.calendar-range-actions [role="alert"] { color: #b91c1c; }
+.calendar-range-actions [role="status"] { color: #166534; }
+.calendar-range-records { border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.calendar-range-records h3 { font-size: 16px; }
+.calendar-range-records article { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+.calendar-range-records article > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.calendar-range-records article > div span, .calendar-range-records small { color: #475569; font-size: 13px; }
+.calendar-range-records a { color: #0369a1; }
+.calendar-day-modal .calendar-day-modal__stay-strip { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.calendar-day-modal .calendar-day-modal__header h2, .calendar-selection-modal .calendar-selection-modal__header h2 { font-size: 22px; letter-spacing: 0; }
+.calendar-settings-panel .calendar-settings-panel__content { padding: 16px; overflow: auto; }
+.calendar-settings-panel { display: flex; flex-direction: column; }
+.calendar-settings-panel__content article { border-bottom: 1px solid #e2e8f0; padding: 12px 0; }
+.calendar-range-actions button:disabled, .calendar-product-context-booking:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .calendar-grid-scroll .calendar-booking-grid { --stay-column: 136px; }
+  .calendar-grid-scroll .calendar-booking-grid__stay { position: sticky; left: 0; }
+  .calendar-grid-scroll .calendar-booking-grid__corner { padding: 8px; font-size: 12px; }
+  .calendar-grid-scroll .calendar-booking-grid__date { position: sticky; top: 0; }
+  .calendar-grid-scroll .calendar-booking-grid__cell { padding: 6px; }
+  .calendar-grid-scroll .calendar-booking-event, .calendar-grid-scroll .calendar-booking-available { padding: 4px; font-size: 11px; white-space: normal; }
+  .calendar-stay-name { display: none; }
+  .calendar-stay-unit { display: inline; }
+  .calendar-product-title h1 { font-size: 24px; letter-spacing: 0; }
+  .calendar-range-actions input, .calendar-range-actions select, .calendar-range-actions textarea { font-size: 16px; }
+  .calendar-range-dates { grid-template-columns: minmax(0, 1fr); }
+  .calendar-range-records article { align-items: flex-start; flex-wrap: wrap; }
+}
+
 .calendar-product-shell.calendar-product-shell--right-context,
 .dashboard-main .calendar-product-shell.calendar-product-shell--right-context {
   --calendar-context-collapsed: 62px;
@@ -21208,11 +21244,13 @@ svg.modern-admin-rail-icon:not([stroke]) {
   transition: grid-template-columns 180ms ease;
 }
 
+@media (min-width: 1181px) {
 .calendar-product-shell.calendar-product-shell--right-context:has(.calendar-product-context:hover),
 .calendar-product-shell.calendar-product-shell--right-context:has(.calendar-product-context:focus-within),
 .dashboard-main .calendar-product-shell.calendar-product-shell--right-context:has(.calendar-product-context:hover),
 .dashboard-main .calendar-product-shell.calendar-product-shell--right-context:has(.calendar-product-context:focus-within) {
   grid-template-columns: minmax(0, 1fr) var(--calendar-context-expanded);
+}
 }
 
 .calendar-product-shell--right-context .calendar-product-main,
@@ -21239,10 +21277,12 @@ svg.modern-admin-rail-icon:not([stroke]) {
   transition: padding 180ms ease;
 }
 
+@media (min-width: 1181px) {
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context,
 .calendar-product-shell--right-context:has(.calendar-product-context:focus-within) .calendar-product-context {
   overflow: auto;
   padding-inline: 10px;
+}
 }
 
 .calendar-product-context__head {
@@ -21255,11 +21295,13 @@ svg.modern-admin-rail-icon:not([stroke]) {
   transition: gap 180ms ease, justify-content 180ms ease;
 }
 
+@media (min-width: 1181px) {
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context__head,
 .calendar-product-shell--right-context:has(.calendar-product-context:focus-within) .calendar-product-context__head {
   justify-content: flex-start;
   gap: 9px;
   padding-inline: 2px;
+}
 }
 
 .calendar-product-context__head > span {
@@ -21325,6 +21367,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease, width 180ms ease, gap 180ms ease, padding 180ms ease;
 }
 
+@media (min-width: 1181px) {
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context-nav a,
 .calendar-product-shell--right-context:has(.calendar-product-context:focus-within) .calendar-product-context-nav a,
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context__actions button,
@@ -21333,6 +21376,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   gap: 8px;
   width: 100%;
   padding-inline: 10px;
+}
 }
 
 .calendar-product-context__head div,
@@ -21348,6 +21392,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   white-space: nowrap;
 }
 
+@media (min-width: 1181px) {
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context__head div,
 .calendar-product-shell--right-context:has(.calendar-product-context:focus-within) .calendar-product-context__head div,
 .calendar-product-shell--right-context:has(.calendar-product-context:hover) .calendar-product-context-nav a span,
@@ -21361,6 +21406,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   overflow: visible;
   clip: auto;
   clip-path: none;
+}
 }
 
 .calendar-product-context-nav a svg,
