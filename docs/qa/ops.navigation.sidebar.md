@@ -2,11 +2,73 @@
 
 Feature: `ops.navigation.sidebar`.
 Classification: restoration / interaction defect correction, not a redesign.
-Current application: `10a86cc45ccdb56944d1923bc842be424282f3c6`.
+Current application: `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`.
 Original hover restoration: `fe05bd2441ed48519698151a451126e19726e417`.
 Baseline: `8c5fd4f8f04454667cdaaf71664a22788526d1ab`.
 Date: December 15, 2026, America/New_York.
 State: LOCAL VERIFIED; production NOT DEPLOYED / NOT TESTED.
+
+## Normal-zoom and short-height layout correction
+
+The owner reported that navigation was usable only at67% zoom. This was a real
+CSS inheritance defect, not an instruction to shrink the browser. Between921px
+and1180px, an older `.modern-admin-sidebar nav` rule supplied FOUR grid columns
+to the 248px overlay, clipping labels into narrow cells. At<=920px, legacy grid
+layout plus `max-height:min(58vh,560px)` and hidden scrollbars wasted available
+height. Previous width-only checks did not assert readable rows or reachability
+of every navigation item.
+
+Restoration stays in the shared View stylesheet: explicit flex-column sidebar,
+single-column/start-aligned content-sized navigation rows at every breakpoint,
+non-shrinking brand/footer, full remaining-height scroll area, thin scrollbar,
+and no horizontal overflow. Existing mobile footer visibility, row typography,
+branding, routes, hover/keyboard/touch interaction and business behavior remain.
+No new component, menu definition, auth or booking logic. Generated JS unchanged.
+
+### Executed checks
+
+- RED: captured the actual four-column corruption at1100x700 in the isolated
+  Django app; new readable-row assertion FAILED before correction. Two tests ran,
+  one contract PASS and one browser error; not counted as a successful run.
+- GREEN: **35 targeted tests PASS, zero skips,44.509s**, all three browser opt-ins.
+- Sidebar: four routes x six100%-zoom Chromium viewports:1440x900,1100x700,
+  1001x700,834x700,390x640,834x480 =24 combinations, plus touch fallback.
+- Every item has a readable full-width row (>=180px,40-54px high), unclipped
+  label; actual wheel scrolling reaches and hit-tests the LAST item. No unused
+  58vh cap. Existing hover/leave, keyboard/Escape, form/header hit targets,
+  no-layout-shift, overflow and console checks PASS. Booking entry/workspace
+  workflows at1440/834/390 remain PASS.
+- Django system check PASS as part of this run; frontend build PASS with the
+  unchanged known warnings. Existing0600 modes and owner changes preserved.
+
+### Actual Codex application
+
+Verified canonical Gunicorn cwd, graceful local worker reload, both health URLs
+and runtime contract. Actual Admin at1100x700 and the visible New reservation
+pane at1001x700 have228px single-column rows and a535px navigation viewport;
+wheel scrolling reaches Admin (scrollTop~171). No console errors. These are
+temporary CSS-viewport checks under the pane's retained zoom, not a claim that
+the Codex zoom toolbar was changed. Normal100% browser execution is covered by
+the isolated Chromium tests above. Temporary emulation/viewport overrides cleared.
+The empty form's existing test option was retained, and no reservation submitted.
+
+```text
+JS unchanged c9df6eba5248947756435006577813596586ad9e2aaf506b4c8c630ca001cdd7
+CSS          33ad0464d6d66de49cefdefb9796e1cf86ee97eeed95a51f2eb627e785d6a2f0
+```
+
+Source and served CSS match. Formal release marker unchanged; no production
+deployment, provider, financial, learning or Stripe activity. Owner review pending.
+
+### Before / after, public-safe synthetic evidence
+
+[Full structured assertions](evidence/sidebar-normal-zoom-2026-12-15/sidebar-results.json).
+
+![Before: corrupted four-column menu](evidence/sidebar-normal-zoom-2026-12-15/before-1100x700.jpg)
+![After: readable original single-column menu](evidence/sidebar-normal-zoom-2026-12-15/admin-open-1100x700.jpg)
+![After: Admin reachable by wheel scroll](evidence/sidebar-normal-zoom-2026-12-15/admin-scrolled-1100x700.jpg)
+![Mobile: last item reachable](evidence/sidebar-normal-zoom-2026-12-15/react-scrolled-390x640.jpg)
+![Short tablet window: last item reachable](evidence/sidebar-normal-zoom-2026-12-15/template-scrolled-834x480.jpg)
 
 ## Codex-pane inset target correction
 
