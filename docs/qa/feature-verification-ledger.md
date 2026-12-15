@@ -1,6 +1,42 @@
 # MLADIS Feature Verification Ledger
 
-**Current owner direction - December 15, 2026 (supersedes earlier approval-gate wording):** Piter is the approval authority. Show him an image of each bounded fix BEFORE applying it to canonical local or production. Viber is kept informed and may give technical advice; Viber's GO is not an additional permission gate. The obsolete Viber-approval polling automation was deleted. Current step: **PITER VISUAL REVIEW** of the existing ratings restoration `d851cfb`, using recovered desktop/mobile before/after browser captures from `0421a1b`, explicitly labelled synthetic fixture evidence. No application or deployment has occurred. Do not rebuild accepted ratings, add another release framework, or mistake old Viber-HOLD text below for the current owner instruction. Preserve actual backup/data/runtime safeguards; after Piter's visual approval, execute only the smallest safe local-first application/release scope he authorizes. [Owner-direction receipt](https://github.com/pzg8794/Viber/issues/3#issuecomment-7728187241).
+**Current owner direction - December 15, 2026 (supersedes earlier approval-gate wording):** Piter is the approval authority. Show him an image of each bounded fix BEFORE applying it to canonical local or production. Viber is informed, not an additional permission gate. Current step: **PITER VISUAL REVIEW** of the actual parallel comparison: unchanged canonical local on port 8000, historical `3f15dc4` on port 8001, and accepted restoration `d851cfb` on port 8002. Both comparison copies use the same genuine public listing snapshots, isolated databases and disabled providers; no canonical activation has occurred. Do not rebuild accepted ratings or restart generalized infrastructure work. Preserve backup/data/runtime safeguards when Piter authorizes application. The obsolete Viber approval polling automation remains deleted.
+
+## Actual parallel ratings comparison - December 15, 2026
+
+Feature: `public.stays.guest_ratings`. **RESTORATION / DEFECT CORRECTION**, not net-new completion. Owner explicitly requested an older version beside canonical local. Exact source archives and their committed Django bundles were used; no application development or build was repeated.
+
+| Environment | Application | Actual observed widgets | Activation |
+| --- | --- | --- | --- |
+| Canonical local, port 8000 | `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d` | Loved-guests card absent; booking spotlight absent | Unchanged |
+| Historical reference, port 8001 | `3f15dc44c1379b40d3c0e807006d8fecf246f1ad` | Both present, including old generated review wording that must NOT be restored | Disposable only |
+| Restored preview, port 8002 | `d851cfb308b2ddcd492fcdd74147c21e11276236` | Both present in original slots, using genuine per-listing score/count | Disposable only |
+
+**Executed browser evidence:** all three versions at 1440/834/390 pixels; no page JS errors, broken images or horizontal overflow. Restored card is immediately after the three metrics; restored spotlight is first in the booking form stack. Timed states demonstrated both widgets cycling G-101 4.93/42, G-102 4.88/24, combined 4.69/26, then G-101 again at approximately five-second intervals. These are actual stored public snapshots, not a fresh Airbnb scrape. Pause, next and previous passed. No invented testimonials or guest identities were restored.
+
+Served candidate bundle matched Git exactly: JS SHA-256 `502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251`; CSS SHA-256 `aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7`. [Exact observations](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-observations.json).
+
+### Current missing strip
+![Actual canonical local before restoration](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-current-1440-metrics.png)
+
+### Actual restored desktop
+![Restored header and metrics in the application](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-1440-header.png)
+![Restored booking section with spotlight above the form](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-1440-booking.jpg)
+
+### Actual restored tablet and mobile
+![834px restored metrics](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-834-metrics.png)
+![390px restored metrics](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-390-metrics.png)
+![390px restored booking section](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-390-booking.jpg)
+
+### Actual captured rotation
+![G-101, G-102, combined and wraparound, approximately 5.2 seconds per frame](https://github.com/pzg8794/MLADIS/blob/aa0930fc5edbc39c27befb8d28f5635d36b84a66/docs/qa/evidence/guest-ratings-restoration/parallel-2026-12-15/actual-restored-rotation.gif)
+
+**Safety and limitations:** public-only separate SQLite copies; no private customers, users, bookings, payments, messages, credentials or environment secrets copied. Loopback-only listeners, distinct cookie names, locmem email and external backend calls denied. Comparison inquiry POST rejected with 405. Browser harness allowed GET/HEAD only and blocked map frames; blank maps in these captures are harness restrictions. The anonymous agent sign-in LINK and inquiry form are visible; the automated `agent: false` field merely searched for an Ask-agent BUTTON, not that link. No authenticated agent execution, inquiry submission, payment, provider or production action was tested. Historical canned review wording is comparison evidence, not approved content.
+
+**Protected archive:** [same-feature comparison evidence](https://drive.google.com/file/d/15-z78rMuM5XeI4lbn-MY013tsVg-nJKz/view), 1,545,663 bytes, SHA-256 `08ddc14ea19d5743d45130a776951b39834581c4dd7365c608d702743a2cfe78`; provider checksum and same five named-user grants verified, no broad link access.
+
+**Current gate:** Piter's visual review before canonical-local application or production deployment. Viber receives an informational handoff, not a permission request. Actual local/production ratings status remains FAIL until actual activation and user verification. Task comparison runtimes and owner-review captures remain intentionally available; do not confuse them with deployment. Preserve the owner checkout and existing sessions; remove the two comparison daemons/copies only when review no longer needs them.
+
 
 Status: active quality record
 
