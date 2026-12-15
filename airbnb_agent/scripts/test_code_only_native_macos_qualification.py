@@ -3,7 +3,6 @@
 from contextlib import closing, contextmanager
 import errno
 import fcntl
-import io
 import hmac
 import importlib.util
 import json
@@ -20,6 +19,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import tarfile
 from time import monotonic
@@ -130,7 +130,7 @@ class FixtureAuthority(NativeMaintenanceAuthority):
         self.paths = NativeBinding(
             root / "airbnb_agent", root / "mount/db.sqlite3", root / "mount/media",
             root, root / "fixture.env", root / "fixture_split_settings.py",
-            Path(sys.executable).resolve(), Path(os.__file__).resolve().parent,
+            Path(sys.executable).resolve(), Path(sysconfig.get_paths()["purelib"]).resolve(),
             root / "backups", root / "backups/receipt.json", root / "stages",
         )
 
@@ -186,29 +186,37 @@ class FixtureAuthority(NativeMaintenanceAuthority):
         self.backup("base" if action == "forward" else "target")
 
     def backup(self, side):
-        # The only DB copy is the actual backup payload, never a verifier mirror.
-        with tempfile.TemporaryDirectory(prefix="payload-", dir=self.root) as work:
-            payload = Path(work) / "db.sqlite3"
-            with closing(sqlite3.connect(self.paths.db.as_uri() + "?mode=ro", uri=True)) as source, \
-                    closing(sqlite3.connect(payload)) as target:
-                source.backup(target)
-            archive = self.paths.backups / "mladis-runtime-native.tar.gz"
-            with tarfile.open(archive, "w:gz") as output:
-                output.add(payload, arcname="fixture/db.sqlite3")
-                output.add(self.paths.media, arcname="fixture/media")
-                content = (
-                    f"created_at_utc={datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\n"
-                    f"app_dir={self.paths.app}\ndb_path={self.paths.db}\nmedia_dir={self.paths.media}\n"
-                    f"git_commit={self.plan[side + '_sha']}\n"
-                ).encode()
-                member = tarfile.TarInfo("fixture/manifest.txt")
-                member.size = len(content)
-                output.addfile(member, io.BytesIO(content))
-            archive.chmod(0o600)
-            replace(self.paths.receipt, json_bytes({
-                "archive": archive.name, "sha256": digest(archive.read_bytes()), "bytes": archive.stat().st_size,
-                "starting_sha": self.plan[side + "_sha"], "starting_tag": self.plan[side + "_tag"],
-            }), 0o600)
+        # Exercise the established SQLite Backup API script against actual RO split paths.
+        result = subprocess.run(
+            ["/bin/bash", str(self.paths.app / "scripts/backup_runtime_state.sh")],
+            cwd=self.paths.app, env={
+                "PATH": "/usr/bin:/bin:/opt/homebrew/bin", "TMPDIR": str(self.root),
+                "PYTHON_BIN": str(self.paths.python), "MLADIS_DB_PATH": str(self.paths.db),
+                "MLADIS_MEDIA_DIR": str(self.paths.media), "MLADIS_BACKUP_DIR": str(self.paths.backups),
+                "COPYFILE_DISABLE": "1",
+            }, capture_output=True, text=True, timeout=40, umask=0o077,
+        )
+        if result.returncode:
+            raise ReleaseError("existing disposable split backup script failed: " + result.stderr)
+        archives = list(self.paths.backups.glob("mladis-runtime-*.tar.gz"))
+        if not archives:
+            raise ReleaseError("existing backup script produced no archive")
+        archive = max(archives, key=lambda path: path.stat().st_mtime_ns)
+        with tarfile.open(archive) as bundle:
+            databases = [member for member in bundle if Path(member.name).name == "db.sqlite3" and member.isfile()]
+            if len(databases) == 1:
+                archived_db = bundle.extractfile(databases[0]).read()
+                source_db = self.paths.db.read_bytes()
+                if digest(archived_db) != digest(source_db):
+                    print("disposable SQLite Backup API byte mismatch:",
+                          "source=" + digest(source_db), "archive=" + digest(archived_db),
+                          "header_offsets=" + repr([index for index, pair in enumerate(zip(source_db[:100], archived_db[:100]))
+                                                    if pair[0] != pair[1]]), flush=True)
+        replace(self.paths.receipt, json_bytes({
+            "archive": archive.name, "sha256": digest(archive.read_bytes()), "bytes": archive.stat().st_size,
+            "starting_sha": self.plan[side + "_sha"], "starting_tag": self.plan[side + "_tag"],
+        }), 0o600)
+        print("established backup_runtime_state.sh: disposable RO authoritative split paths", flush=True)
 
     @contextmanager
     def stage_snapshot(self, tx, side):
@@ -232,7 +240,15 @@ class FixtureAuthority(NativeMaintenanceAuthority):
             if args[0] != str(self.paths.python) or kwargs["cwd"].parent != self.paths.stage:
                 raise FenceLost("fixture compatibility invocation escaped snapshot")
             return subprocess.CompletedProcess(args, 0)
-        return subprocess.run(args, capture_output=True, **kwargs)
+        result = subprocess.run(args, capture_output=True, **kwargs)
+        if result.returncode:
+            # Only this disposable fixture may expose diagnostics; no serving config is loaded.
+            print("disposable compatibility returncode:", result.returncode, flush=True)
+            print("disposable compatibility stdout:", result.stdout.decode(errors="replace"), flush=True)
+            print("disposable compatibility stderr:", result.stderr.decode(errors="replace"), flush=True)
+        else:
+            print("disposable protected compatibility PASS:", "pip" if args[1] == "-IB" else "Django", flush=True)
+        return result
 
     @contextmanager
     def private_probe(self, snapshot, side):
@@ -245,6 +261,7 @@ class FixtureAuthority(NativeMaintenanceAuthority):
                     command = [str(self.paths.python), "-Bm", "gunicorn", "config.wsgi:application",
                                "--bind", f"fd://{listener.fileno()}"]
                     env = fixture_env(self.root)
+                    env["PYTHONPATH"] = os.pathsep.join((str(self.root), str(self.paths.dependencies)))
                     env["DJANGO_SETTINGS_MODULE"] = "fixture_split_settings"
                 else:
                     command = [str(self.paths.python), "-Bc", SYNTHETIC_PROBE,
@@ -323,7 +340,10 @@ class SealedFixture(NativePrivateRuntime):
         if self.fault == "health" and self.ratings_side == "target":
             self.fault = ""
             raise ReleaseError("injected private health failure")
-        return super().health()
+        result = super().health()
+        print("real Django private readiness PASS" if self.supervisor.django_probe
+              else "synthetic private readiness PASS", self.ratings_side, flush=True)
+        return result
 
 
 DENIAL = """
@@ -433,13 +453,6 @@ DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '
                 connection.execute("CREATE TABLE fixture_guard (value TEXT)")
                 connection.execute("INSERT INTO fixture_guard VALUES ('original')")
             db.chmod(0o600)
-            if django_probe:
-                # Fixture initialization only: establish the strict sealed-byte backup precondition.
-                canonical = mount / "fixture-canonical.sqlite3"
-                with closing(sqlite3.connect(db)) as source, closing(sqlite3.connect(canonical)) as destination:
-                    source.backup(destination)
-                canonical.chmod(0o600)
-                canonical.replace(db)
             (mount / "media").mkdir(mode=0o700)
             replace(mount / "media/fixture.txt", b"original fixture media", 0o600)
             replace(mount / "replacement", b"untrusted write candidate", 0o600)
@@ -540,6 +553,70 @@ DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '
         self.assertEqual(json.loads(identity.read_bytes())["commit_sha"], plan[f"{side}_sha"])
         for name, (checksum, mode) in plan[side].items():
             self.assertEqual(file_state(app / name), [checksum, {0o644: 0o600, 0o755: 0o700}[mode]], name)
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("MLADIS_TEST_NATIVE_MAINTENANCE") == "1",
+                     "explicit opt-in required for disposable native macOS mounts")
+class NativeBackupFormatTests(unittest.TestCase):
+    def test_established_split_backup_member_and_preservation_contract(self):
+        with tempfile.TemporaryDirectory(prefix="native-format-") as work:
+            root = Path(work).resolve()
+            app, mount, image = root / "airbnb_agent", root / "mount", root / "data.dmg"
+            app.mkdir(mode=0o700)
+            mount.mkdir(mode=0o700)
+            plan = exact_plan(app)
+            fixture_checkout(root, plan)
+            for name in ("backups", "stages"):
+                (root / name).mkdir(mode=0o700)
+            replace(root / "fixture-key", secrets.token_bytes(32), 0o600)
+            replace(root / "fixture.env", b"SECRET_KEY=disposable-format-only\n", 0o600)
+            replace(root / "fixture_split_settings.py", b"# Archive-only fixture; no Django process.\n", 0o600)
+            script = app / "scripts/backup_runtime_state.sh"
+            self.assertNotIn(b"COPYFILE_DISABLE=1", script.read_bytes(),
+                             "diagnostic must exercise the frozen application's original backup script")
+            disk("create", "-size", "96m", "-fs", "HFS+", "-volname", "MLADIS-Native-QA", image)
+            image.chmod(0o600)
+            disk("attach", "-nobrowse", "-noautoopen", "-mountpoint", mount, image)
+            try:
+                with closing(sqlite3.connect(mount / "db.sqlite3")) as connection, connection:
+                    connection.execute("BEGIN")
+                    connection.execute("CREATE TABLE fixture_guard(value TEXT)")
+                    connection.execute("INSERT INTO fixture_guard VALUES ('original')")
+                (mount / "db.sqlite3").chmod(0o600)
+                (mount / "media").mkdir(mode=0o700)
+                replace(mount / "media/fixture.txt", b"original fixture media", 0o600)
+                disk("detach", mount)
+                disk("attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, image)
+                original = binding(root)
+                signed(root, "closed.json", [digest(json_bytes(plan)), original])
+                authority = FixtureAuthority(root, plan)
+                authority.prepare("forward")
+                adapter = NativePrivateRuntime(app, plan, authority, authority.paths)
+                tx = Transaction(app, plan, adapter)
+                tx.state.mkdir(mode=0o700)
+                with adapter.hold_fence(tx, "forward"):
+                    receipt = adapter.verify_backup(tx, "base")
+                archive = authority.paths.backups / receipt["archive"]
+                with tarfile.open(archive) as bundle:
+                    names = [member.name for member in bundle]
+                print("corrected invocation archive members:", json.dumps(names), flush=True)
+                print("strict split archive verification PASS:", receipt["sha256"], receipt["bytes"], flush=True)
+                self.assertEqual(len({Path(name).parts[0] for name in names}), 1)
+                self.assertEqual(binding(root), original)
+                bad = json.loads(authority.paths.receipt.read_bytes())
+                bad["starting_sha"] = "0" * 40
+                replace(authority.paths.receipt, json_bytes(bad), 0o600)
+                with self.assertRaisesRegex(ReleaseError, "starting release does not match"):
+                    verify_backup_receipt(app, str(authority.paths.receipt), plan["base_sha"], plan["base_tag"],
+                                          tx.state, binding=authority.paths, sealed=authority.paths.frozen())
+                self.assertEqual(binding(root), original)
+                print("wrong-release receipt rejected; authoritative DB/media unchanged", flush=True)
+            finally:
+                entries = plistlib.loads(disk("info", "-plist").stdout)["images"]
+                for item in entries:
+                    if item.get("image-path") == str(image):
+                        device = next(entity["dev-entry"] for entity in item["system-entities"])
+                        disk("detach", device)
 
 
 class NativeAdapterContractTests(unittest.TestCase):

@@ -17,6 +17,22 @@ from code_only_transaction import (
 )
 
 
+PIP_BOOTSTRAP = """
+from pathlib import Path
+import runpy
+import sys
+dependencies = Path(sys.argv[1])
+if dependencies.resolve(strict=True) != dependencies or not dependencies.is_dir():
+    raise SystemExit("noncanonical protected dependency path")
+sys.path.insert(0, str(dependencies))
+import pip
+if not Path(pip.__file__).resolve(strict=True).is_relative_to(dependencies):
+    raise SystemExit("pip imported outside protected dependencies")
+sys.argv = ["pip", "--isolated", "check"]
+runpy.run_module("pip", run_name="__main__")
+"""
+
+
 @dataclass(frozen=True)
 class NativeBinding:
     app: Path
@@ -231,7 +247,8 @@ class NativePrivateRuntime(FencedRuntime):
     def compatibility_inputs(self):
         self.supervisor.verify_binding(self.split)
         return self.split.dotenv, self.split.db, {
-            "PYTHONPATH": str(self.split.config), "DJANGO_SETTINGS_MODULE": "fixture_split_settings",
+            "PYTHONPATH": os.pathsep.join((str(self.split.config), str(self.split.dependencies))),
+            "DJANGO_SETTINGS_MODULE": "fixture_split_settings",
         }, (str(self.split.dotenv), str(self.split.media), str(self.python), str(self.split.settings))
 
     def compatibility_command(self, args, **kwargs):
@@ -240,15 +257,25 @@ class NativePrivateRuntime(FencedRuntime):
     def preflight(self, tx, side):
         self.checkpoint(tx)
         from code_only_runtime import PROBE
+        interpreter_check = "Path(sys.executable) != Path(sys.argv[4])"
+        if PROBE.count(interpreter_check) != 1:
+            raise FenceLost("reviewed compatibility interpreter guard changed")
+        native_probe = PROBE.replace(interpreter_check, (
+            "(Path(sys.argv[4]).resolve(strict=True) != Path(sys.argv[4]) "
+            "or Path(sys.executable).resolve(strict=True) != Path(sys.argv[4]) "
+            "or not Path(sys.executable).samefile(Path(sys.argv[4])))"
+        ))
         dotenv, db, settings_env, extra = self.compatibility_inputs()
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "PIP_DISABLE_PIP_VERSION_CHECK": "1", **settings_env}
         with self.exact_snapshot(tx, side) as stage:
             env.update(HOME=str(stage), TMPDIR=str(stage))
-            for args in ([str(self.python), "-IBm", "pip", "--isolated", "check"],
-                         [str(self.python), "-Bs", "-c", PROBE, str(db), *extra]):
+            for label, args in (
+                ("pip", [str(self.python), "-IB", "-c", PIP_BOOTSTRAP, str(self.split.dependencies)]),
+                ("Django", [str(self.python), "-Bs", "-c", native_probe, str(db), *extra]),
+            ):
                 result = self.compatibility_command(args, cwd=stage, env=env, timeout=60)
                 if result.returncode:
-                    raise ReleaseError("native private compatibility failed")
+                    raise ReleaseError(f"native private {label} compatibility failed")
         self.expect_bundle(tx, "base" if side == "target" else "target")
         self.health()
         self.checkpoint(tx)

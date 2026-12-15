@@ -1870,7 +1870,7 @@ MLADIS_TEST_NATIVE_MAINTENANCE=1 python3 -B -m unittest -v \
   test_code_only_release.ReleaseTests
 ```
 
-Final serial integration run: 20 tests, 19 passed, 0 failed and 1 skipped,
+Historical `c4998a1` serial integration run: 20 tests, 19 passed, 0 failed and 1 skipped,
 39.201 seconds. `git diff --check` passed. No accepted application suite rerun.
 Native macOS disposable HFS+ mount proved writable-descriptor drain, OS denial
 for DB/media writes/rename/unlink and SQLite/WAL/SHM, exact ratings forward and
@@ -1880,11 +1880,58 @@ reopening with data preserved. Three focused contract tests cover exact
 snapshot rejection, missing authority and platform types. Fifteen existing
 transaction regressions passed, including owner modes/refs and recovery.
 
-The executed private HTTP probe and compatibility result are explicitly
-synthetic orchestration fixtures. The real Django/Gunicorn private readiness
-test is skipped because those dependencies are unavailable in the inspected
-non-serving interpreters; none were installed. Real private Django readiness
-is therefore NOT VERIFIED by this run.
+That historical run used synthetic HTTP/compatibility and a generic interpreter.
+Its real-Django skip is superseded by the bounded installed-venv checks below;
+it is not evidence that real native end-to-end integration passes.
+
+#### Actual Installed-Dependency and Backup Verification
+
+Reused the existing canonical venv's executable/dependency library read-only,
+with disposable configuration, SQLite and media only. No packages installed;
+no serving `.env`, DB, settings or services accessed. The native binding records
+the canonical resolved executable and installed `purelib` directory. Pip runs
+under `-IB` using a vetted bootstrap that inserts only that explicit dependency
+path, verifies pip's import location and executes `--isolated check` via runpy.
+The Django probe retains `-Bs` and its explicitly bound PYTHONPATH. Homebrew
+reports a different executable alias in the child; the native guard requires
+the expected path to remain canonical, the observed path to resolve exactly
+to it and same-file device/inode identity. The Linux probe guard is unchanged.
+
+Preserved actual-readiness stage history (all real cases executed, not skipped):
+
+| Stage | Result | Seconds | Observed boundary |
+| --- | --- | --- | --- |
+| Initial independent attempt 1 | 1 failed | 8.126 | Generic native compatibility failure; original main-owned log retained unchanged. |
+| Compatibility attempt 2 | 1 failed | 8.163 | Protected pip passed; Django stderr: `split probe effective paths or settings differ`. |
+| Compatibility attempt 3 | 1 failed | 9.804 | Protected pip, Django compatibility and real baseline private readiness passed; archive rejected as `runtime backup contains multiple payloads`. |
+| New backup-format causal stage, narrow unit | 1 passed | 2.709 | Invocation-level `COPYFILE_DISABLE=1`; one root/five expected members, full strict split verification, wrong-release rejection and unchanged source data. |
+| Single authorized final changed-invocation end-to-end case | 1 failed | 9.461 | Pip, Django compatibility and real baseline private readiness passed; genuine SQLite Backup API output rejected by strict sealed-byte preservation. |
+
+The frozen application's backup script is used unchanged, with explicit split
+paths and `COPYFILE_DISABLE=1` supplied only in the invocation environment.
+No handwritten archive or verifier mirror remains. The qualifying tooling's
+newer script already set this variable, but the frozen app script did not;
+the verifier's root/member restrictions were not relaxed.
+
+**Concrete backup-preservation HOLD:** the final run stopped at
+`split backup differs from the sealed database or media`, before promotion,
+SIGKILL injection or target activation. Synthetic source SQLite SHA-256 was
+`72b9b85b61c8b8abb6a32e71a9a7e18835ae8556fef9b641aa3480306fa9bd17`;
+the established Backup API archive's SQLite was
+`6a428c89aeb6a68d22a964f183b732e3caf93a84cd88a6ff4e012073bf0a6326`.
+Header differences were observed at offsets 27, 42, 43 and 95. Byte equality
+remains required and unchanged. No DB normalization, acceptance of logical-only
+equivalence, filter of archive entries or additional retry was introduced.
+The remaining exact technical prerequisite is a separately reviewed solution
+to Backup API output versus sealed-source byte identity under the existing
+preservation contract. This candidate does not establish that solution.
+
+Protected evidence retains main's initial `actual-django.log` under included
+filename `initial-independent-actual-django.log`, compatibility attempts 2/3,
+the narrow member-list/verification diagnostic, final changed-invocation run
+and dependency diagnostics. Main's original directory is not deleted. All
+actual native end-to-end claims remain HOLD, not PASS; no further tests or
+serving action authorized by this handoff.
 
 **Unavoidable remaining prerequisite / HOLD:** no actual-host trusted native
 authority is supplied or demonstrated. The abstract authority must be supplied
