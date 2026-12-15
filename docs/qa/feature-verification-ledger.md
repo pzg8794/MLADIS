@@ -1,5 +1,15 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - local SMTP and both receipt paths verified; no deployment
+
+Existing features `notifications.customer.authorization`, `notifications.ops.authorization`, `checkout.quote.handoff`. [Exact delivery QA](https://github.com/pzg8794/MLADIS/blob/be6c41fa237074a83cc3b2df88ec189deeafe92e/docs/qa/checkout.quote.handoff.customer_release.md#successful-replacement-credential-and-actual-inbox-verification), docs revision `be6c41fa237074a83cc3b2df88ec189deeafe92e`; application `32673b0` is unchanged.
+
+- **Local SMTP PASS:** owner-generated replacement saved through existing configurator, TLS authentication passed before Google dialog closed. Canonical private `.env` stayed0600; only EMAIL_BACKEND/EMAIL_HOST/EMAIL_HOST_PASSWORD/BOOKING_INQUIRY_RECIPIENTS changed. Non-mail settings and original recipients preserved; agent business recipient added. No secrets in Git/QA.
+- **Actual inbox PASS:** run `MLADIS-SMTP-20261215-00521C`, eight distinct application-generated messages had Inbox labels: guest/business inquiry, stay receipt, deposit receipt and invoice. Opened receipt To headers proved agent inbox versus owned guest plus alias; one physical mailbox, not unrelated-domain deliverability. All eight marked read/archived, not deleted. No real customer or charge.
+- **Regression PASS:** inquiry created no payment objects; duplicate stay/deposit receipt calls sent nothing further; three focused testsPASS, checkPASS/no drift, provider configuration-only contractPASS (PayPal missing warning; existing Stripe live-mode key never invoked), local/tunnel runtime contractPASS. Prior458/458 full suite and1440/834/390 isolated browser evidence reused, not unnecessarily rerun.
+- **NOT ACTIVATED:** normal canonical worker was not restarted and still has its prior process-loaded mail settings; accepted schema0034/application activation remains pending. Production configuration/data/workers unchanged. Do not label these serving or real-payment PASS. Stripe HOLD, external checkoutNOT_TESTED, no deployment.
+- **Remaining gate:** existing qualified full-release migration/live binding, safe normal-local activation and later production SMTP config/verification, fresh maintenance backups and the existing provider-test authorization boundary. Do not bypass with a restart or provisioning installer. Initial worker transfer failure and pre-send request_key harness error retained in evidence; only task harness/docs changed this increment.
+
 ## December 15 - SMTP credential setup follow-up; no activation
 
 Existing features `notifications.customer.authorization` and `notifications.ops.authorization`, composed with `checkout.quote.handoff`. [Exact no-change QA follow-up](https://github.com/pzg8794/MLADIS/blob/ab06980d621ea889634e681840c2ee9a6dd694da/docs/qa/checkout.quote.handoff.customer_release.md#smtp-credential-setup-follow-up), revision `ab06980d621ea889634e681840c2ee9a6dd694da`; application `32673b0` and accepted 458/458 isolated booking results are unchanged and reused.
