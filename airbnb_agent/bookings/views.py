@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.sites.models import Site
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
@@ -21,13 +21,14 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views import View
-from django.views.generic import CreateView, DetailView, TemplateView, UpdateView
+from django.views.generic import CreateView, DetailView, FormView, TemplateView, UpdateView
 import requests
 import stripe
 
 from .forms import (
     AvailabilityBlockForm,
     BookingInquiryForm,
+    OpsReservationCreateForm,
     DailyPriceOverrideForm,
     DamageDepositForm,
     DonationForm,
@@ -81,6 +82,7 @@ from .services import (
     ReservationPaymentHoldService,
     StayAvailabilityService,
     StayListingService,
+    StaffReservationRequestService,
     TransactionDocumentService,
 )
 from .social_auth import SOCIAL_LOGIN_PROVIDER_SPECS, get_social_login_providers
@@ -2187,6 +2189,56 @@ class OpsReservationsView(TemplateView):
 @method_decorator(ops_staff_required, name="dispatch")
 class ModernOpsReservationsView(OpsReservationsView):
     template_name = "bookings/modern_dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["reservation_notice"] = " ".join(
+            str(message) for message in messages.get_messages(self.request)
+            if "reservation-created" in message.tags
+        )
+        return context
+
+
+@method_decorator(never_cache, name="dispatch")
+@method_decorator(ops_staff_required, name="dispatch")
+class OpsReservationCreateView(FormView):
+    template_name = "bookings/modern_dashboard.html"
+    form_class = OpsReservationCreateForm
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm("bookings.add_bookinginquiry"):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "user": self.request.user}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["reservation_entry"] = {
+            **context["form"].entry_payload(),
+            "submit_url": reverse("bookings:ops-reservation-create"),
+            "cancel_url": reverse("bookings:ops-reservations"),
+            "availability_url": reverse("bookings:public-stay-availability"),
+        }
+        return context
+
+    def form_valid(self, form):
+        try:
+            inquiry = StaffReservationRequestService().create_from_form(form, self.request)
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.form_invalid(form)
+        messages.success(
+            self.request,
+            f"{inquiry.request_key} created as a new request. No payment, deposit hold or guest notification was initiated.",
+            extra_tags="reservation-created",
+        )
+        query = urlencode({"search": inquiry.request_key, "selected": f"direct-{inquiry.pk}"})
+        return redirect(f"{reverse('bookings:ops-reservations')}?{query}")
+
+    def form_invalid(self, form):
+        return self.render_to_response(self.get_context_data(form=form), status=422)
 
 
 @method_decorator(ops_staff_required, name="dispatch")

@@ -125,14 +125,12 @@ const observations = [];
       await page.getByRole('link', { name: 'New reservation', exact: true }).click();
       await page.locator('#id_guest_name').fill(`Synthetic Created ${width}`);
       await page.locator('#id_email').fill('created@example.test');
-      await page.locator('.field-item .select2-selection').click();
-      await page.locator('input.select2-search__field').fill('Synthetic stay');
-      await page.locator('.select2-results__option').filter({ hasText: /^Synthetic stay$/ }).click();
+      await page.locator('#id_item').selectOption({ label: 'Synthetic stay' });
       await page.locator('#id_check_in').fill('2038-01-02');
       await page.locator('#id_check_out').fill('2038-01-04');
       await page.locator('#id_guests').fill('2');
-      await page.locator('input[name="_save"]').click();
-      await page.locator('.messagelist .success').waitFor();
+      await page.getByRole('button', { name: 'Create request', exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'created as a new request' }).waitFor();
       await page.goto(origin + '/ops/reservations/');
       await search.fill(`Synthetic Created ${width}`);
       await page.getByText(`Synthetic Created ${width}`, { exact: true }).first().click();
@@ -142,7 +140,7 @@ const observations = [];
         adminRole: 'regular staff, not superuser; explicit model add/change/view permissions',
         search: 'PASS', filters: 'PASS', selectionAndTabs: 'PASS', filteredExport: 'PASS', pagination: 'PASS',
         reviewingConfirmationCancellation: 'PASS', editThroughExistingAdmin: 'PASS', collision409: 'PASS',
-        creationThroughExistingAdmin: 'PASS', authorizedHoldFilter: 'PASS', loadRetry: index === 0 ? 'PASS' : 'covered at desktop',
+        creationThroughModernInheritedForm: 'PASS', authorizedHoldFilter: 'PASS', loadRetry: index === 0 ? 'PASS' : 'covered at desktop',
         responsive: 'PASS', geometry, noPaymentSideEffects: 'asserted by Django after browser exits', errors });
       fs.writeFileSync(path.join(output, 'browser-results.json'), JSON.stringify(observations, null, 2));
       console.log(`PASS actual reservations ${width}px`);

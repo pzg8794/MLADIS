@@ -2,7 +2,8 @@
 
 Feature: `ops.reservations.workspace` / booking entry.
 
-Status: DESIGN REVIEW ONLY. No application implementation or activation.
+Status: Design accepted by Piter; bounded local implementation authorized.
+This directory preserves the original design review, not the operational app.
 Baseline: `64511072e863ba6b61911bf956c282be970647a3`.
 Reviewed December 15, 2026, America/New_York.
 
@@ -91,8 +92,49 @@ not authorize broader pricing, quote, payment, calendar or authentication work.
 - Screenshots were shown in the Codex conversation; these are mock/design
   evidence, not application or deployment evidence.
 
-Next gate: Piter's visual acceptance, then scoped local implementation and
-synthetic end-to-end verification. No deployment authorization is claimed.
+Piter accepted this design and authorized local implementation, inherited
+validation, responsive testing and matching Git/Drive updates. Production remains
+outside that authorization. Current implementation evidence is maintained in
+[Reservations QA](../../qa/ops.reservations.workspace.md).
+
+## Implementation mapping to the existing class schema and relationship model
+
+```mermaid
+classDiagram
+  BookingInquiryForm <|-- OpsReservationCreateForm
+  ReservationRequestService <|-- StaffReservationRequestService
+  OpsReservationCreateView --> OpsReservationCreateForm : validates
+  OpsReservationCreateView --> StaffReservationRequestService : coordinates
+  StaffReservationRequestService --> BookingInquiry : creates NEW
+  BookingInquiry --> CustomerProfile : guest identity
+  BookingInquiry --> BookableItem : requested stay
+  StaffReservationRequestService --> DataLakeObjectEventWriter : actor provenance
+  OpsReservationCreatePage --> OpsReservationEntryService : view controller
+  OpsReservationEntryService --> OpsReservationEntryRepository
+  OpsReservationEntryRepository --> ReservationEntryDraft : form projection
+  ReservationEntryDraft --> ReservationDates : existing value object
+```
+
+The relationship schema remains unchanged: `CustomerProfile` / optional guest
+User -> `BookingInquiry` -> `BookableItem`; existing payment, deposit and invoice
+relations are not populated by request entry. The operator is the audit actor,
+not the guest. No new table, migration or independent booking store exists.
+
+The existing Django FormView owns POST/redirect/error coordination. The form
+inherits dates, property capacity, coupon and availability validation. The staff
+service specializes only actor/account/marketing context and controlled busy
+errors; shared request creation, pricing preparation, guest linkage, submission
+availability recheck and data-lake export remain in their existing owners.
+React renders a server-supplied draft projection and does not decide confirmation,
+financial totals, acceptance or ownership. The existing public availability
+controller supplies the read-only check and truthful calendar-confirmation state.
+
+The composed evidence path remains the same feature in Git master/ledger/QA and
+protected Drive binding. Its data lifecycle uses the established
+COLLECT -> CLEAN -> PREPARE -> LEARN -> USE contract: source provenance and
+validation precede the operational projection; staff entry is not a marketing
+conversion or guest-learning event. This ordinary booking workflow does not
+create a new scientific/ML CRISP-DM pipeline.
 
 ## Reproducibility and cleanup
 

@@ -12,6 +12,7 @@ import { OpsGuestsPage } from './ui/pages/OpsGuestsPage';
 import { OpsPaymentsPage } from './ui/pages/OpsPaymentsPage';
 import { OpsReportsPage } from './ui/pages/OpsReportsPage';
 import { OpsReservationsPage } from './ui/pages/OpsReservationsPage';
+import { OpsReservationCreatePage } from './ui/pages/OpsReservationCreatePage';
 import { OpsSettingsPage } from './ui/pages/OpsSettingsPage';
 import { OpsWorkboardPage } from './ui/pages/OpsWorkboardPage';
 import './styles.css';
@@ -35,6 +36,7 @@ const isOps = isOpsDashboard || isOpsAdmin || isOpsReservations || isOpsReports 
 
 function renderOpsPage() {
   if (isOpsAdmin) return <AdminPage />;
+  if (pathname === '/ops/reservations/new/') return <OpsReservationCreatePage />;
   if (isOpsReservations) return <OpsReservationsPage />;
   if (isOpsReports) return <OpsReportsPage />;
   if (isOpsGuests) return <OpsGuestsPage />;

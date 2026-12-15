@@ -143,6 +143,69 @@ class BookingInquiryForm(forms.ModelForm):
         return cleaned
 
 
+class OpsReservationCreateForm(BookingInquiryForm):
+    """Staff entry specializes the existing inquiry validation, not the model."""
+
+    class Meta(BookingInquiryForm.Meta):
+        labels = {
+            **BookingInquiryForm.Meta.labels,
+            "item": _("Property"),
+            "guest_name": _("Guest name"),
+            "check_in": _("Check-in"),
+            "check_out": _("Check-out"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("guest_name", "email", "phone"):
+            self.fields[name].initial = None
+        self.fields["item"].queryset = self.fields["item"].queryset.filter(category=BookingCategory.STAY)
+        self.fields["item"].required = True
+        self.fields["item"].empty_label = _("Choose a property")
+
+    def clean_guests(self):
+        guests = self.cleaned_data["guests"]
+        if guests < 1:
+            raise forms.ValidationError(_("Enter at least one guest."))
+        return guests
+
+    def entry_payload(self):
+        from .services import ReservationPricingService
+
+        pricing = ReservationPricingService()
+        properties = [
+            {
+                "id": str(item.pk),
+                "name": item.business_display_name,
+                "slug": item.slug,
+                "max_guests": pricing.policy_for_item(item).max_guests,
+                "bedrooms": item.bedrooms,
+                "location": item.location_label,
+            }
+            for item in self.fields["item"].queryset.order_by("name", "pk")
+        ]
+        fields = {}
+        for name, field in self.fields.items():
+            value = self[name].value()
+            if name == "is_admin_test":
+                value = bool(value)
+            else:
+                value = value.isoformat() if hasattr(value, "isoformat") else str(value if value is not None else "")
+            fields[name] = {
+                "label": str(field.label),
+                "required": field.required,
+                "value": value,
+                "errors": [str(error) for error in self[name].errors],
+                "max_length": getattr(field, "max_length", None),
+            }
+        return {
+            "fields": fields,
+            "properties": properties,
+            "errors": [str(error) for error in self.non_field_errors()],
+            "min_date": timezone.localdate().isoformat(),
+        }
+
+
 class DamageDepositForm(forms.ModelForm):
     inquiry_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
     payment_provider = forms.ChoiceField(

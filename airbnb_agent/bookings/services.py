@@ -11,7 +11,7 @@ import re
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import send_mail
 from django.db import connections, router, transaction
 from django.db.models import Count, F, Q, Sum
@@ -2075,17 +2075,11 @@ class QuestionAnalyticsService:
 
 
 class ReservationRequestService:
+    CREATED_EVENT = "reservation_request.created"
+
     def create_from_form(self, form, request):
         inquiry = form.save(commit=False)
-        if request.user.is_authenticated:
-            inquiry.user = request.user
-        from .marketing import analytics_allowed, get_anonymous_id
-
-        if analytics_allowed(request):
-            inquiry.marketing_attribution = {
-                **request.session.get("mladis_marketing_attribution", {}),
-                "anonymous_id": str(get_anonymous_id(request)),
-            }
+        self.attach_request_context(inquiry, request)
         with transaction.atomic():
             if inquiry.item and not inquiry.is_admin_test:
                 availability = StayAvailabilityService()
@@ -2101,7 +2095,22 @@ class ReservationRequestService:
                 if member:
                     member.redeemed_inquiry = inquiry
                     member.save(update_fields=["redeemed_inquiry", "updated_at"])
-        self.log_object_event(inquiry, "reservation_request.created", request=request)
+        self.log_object_event(inquiry, self.CREATED_EVENT, request=request)
+        self.record_submission(inquiry, request)
+        return inquiry
+
+    def attach_request_context(self, inquiry, request):
+        if request.user.is_authenticated:
+            inquiry.user = request.user
+        from .marketing import analytics_allowed, get_anonymous_id
+
+        if analytics_allowed(request):
+            inquiry.marketing_attribution = {
+                **request.session.get("mladis_marketing_attribution", {}),
+                "anonymous_id": str(get_anonymous_id(request)),
+            }
+
+    def record_submission(self, inquiry, request):
         if inquiry.item and not inquiry.is_admin_test:
             from .marketing import record_marketing_event
 
@@ -2112,7 +2121,6 @@ class ReservationRequestService:
                 item_slug=inquiry.item.slug,
                 idempotency_key=str(inquiry.pk),
             )
-        return inquiry
 
     def prepare(self, inquiry: BookingInquiry, coupon=None, redeem_coupon=False):
         inquiry.customer_profile = CustomerProfile.find_or_create_for_email(
@@ -2193,6 +2201,35 @@ class ReservationRequestService:
         except Exception:
             # Data-lake writes are audit side effects and must not block a guest request.
             return
+
+
+class StaffReservationRequestService(ReservationRequestService):
+    """Create the same aggregate on a guest's behalf without guest-side effects."""
+
+    CREATED_EVENT = "ops.reservation_request.created"
+
+    def create_from_form(self, form, request):
+        if not (
+            request.user.is_active
+            and request.user.is_staff
+            and request.user.has_perm("bookings.add_bookinginquiry")
+        ):
+            raise PermissionDenied
+        try:
+            return super().create_from_form(form, request)
+        except OperationalError as error:
+            if BookingConfirmationService._is_sqlite_busy(error):
+                raise ValidationError("The reservation could not be saved because the database is busy. Your entries are retained; try again.") from error
+            raise
+
+    def attach_request_context(self, inquiry, request):
+        profile = CustomerProfile.objects.filter(email__iexact=inquiry.email.strip()).first()
+        inquiry.user_id = profile.user_id if profile else None
+        inquiry.marketing_attribution = {}
+
+    def record_submission(self, inquiry, request):
+        # The actor is recorded by log_object_event; staff entry is not campaign conversion.
+        return None
 
 
 class MaintenanceService:

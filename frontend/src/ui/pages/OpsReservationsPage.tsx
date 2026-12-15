@@ -337,7 +337,7 @@ export function OpsReservationsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') || '');
   const [selectedStatus, setSelectedStatus] = useState<ReservationStatusFilter>('all');
-  const [selectedKey, setSelectedKey] = useState('');
+  const [selectedKey, setSelectedKey] = useState(() => new URLSearchParams(window.location.search).get('selected') || '');
   const [listingFilter, setListingFilter] = useState('All listings');
   const [channelFilter, setChannelFilter] = useState('All channels');
   const [countryFilter, setCountryFilter] = useState('All countries');
@@ -348,7 +348,10 @@ export function OpsReservationsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [pendingAction, setPendingAction] = useState<'reviewing' | 'confirmed' | 'cancelled' | null>(null);
   const [updating, setUpdating] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => {
+    const element = document.getElementById('mladis-reservation-notice');
+    return element?.textContent ? String(JSON.parse(element.textContent)) : '';
+  });
   const [actionError, setActionError] = useState('');
 
   const loadSnapshot = useCallback(() => {

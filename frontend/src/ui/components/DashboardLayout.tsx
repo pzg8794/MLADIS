@@ -110,7 +110,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <Menu size={19} />
           </button>
           <div className="v4-commandbar__actions">
-            {canAddBooking && <a className="v4-new-button" href="/admin/bookings/bookinginquiry/add/">
+            {canAddBooking && pathname !== '/ops/reservations/new/' && <a className="v4-new-button" href="/ops/reservations/new/">
               <Plus size={17} />
               New reservation
             </a>}
