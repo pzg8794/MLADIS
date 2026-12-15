@@ -8,11 +8,36 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - customer workflow recovered; delivery and release remain blocked
+
+Existing features `account.authentication.trust`, `checkout.quote.handoff`, `checkout.receipt.cancellation_state`, `checkout.reservation.confirmation_consistency` and `ops.payments.workspace.receipt_navigation`. The earlier email-ownership label is a scoped alias of the existing authentication trust feature, not a parallel tracker.
+
+Application `32673b077a4477a1fc88e60935cdd3237831a718` includes ownership fix `df10f09` and the minimum accepted `e071147` quote/payment/receipt recovery, preserving restored public design, current staff entry/sidebar, inventory and owner edits. [Pinned implementation/limits](https://github.com/pzg8794/MLADIS/blob/fcf254ea5e5ed1084aa71437b2893315b834e94f/docs/qa/checkout.quote.handoff.customer_release.md); [actual isolated desktop/tablet/mobile visuals](https://github.com/pzg8794/MLADIS/blob/fcf254ea5e5ed1084aa71437b2893315b834e94f/docs/qa/evidence/customer-booking-release-2026-12-15/README.md).
+
+| Customer workflow item | Current verified disposition |
+| --- | --- |
+| Signup/email ownership/sign-in/logout | PASS in isolated actual Django browser,1440/834/390; normal canonical activation pending |
+| Payment-free inquiry and customer context | PASS in isolated actual browser and DB assertions |
+| Regular manager issues frozen reviewed quote | PASS through current workspace action; scoped staff-tablet wrapping corrected |
+| Guest reviews/accepts current terms before checkout | PASS at all three widths |
+| Stale/canceled/duplicate/terminal payment guards and honest receipt states | PASS in isolated regressions; no real provider transaction |
+| Guest and MLADIS actual receipt delivery | FAIL/BLOCKED: production SMTP TLS reached, connection closed during authentication; owned agent inbox has no matching QA messages |
+| External provider checkout | NOT TESTED/HOLD; Stripe remains HOLD |
+| Production archival backup | VERIFIED online SQLite/media snapshot plus private config/identity recovery copies; not a fenced release backup |
+| Canonical-local/production activation | NOT PERFORMED; full site NOT ACCEPTED |
+
+**Final verification:**458/458 bookings tests PASS, zero skips,100.815s with all five browser opt-ins;106 targeted payment/quote/receipt regressions PASS;10 frontend domain tests PASS; Django checkPASS/no migration drift; Django buildPASS. First full run's immediate sidebar focus assertion failed; asynchronous focus wait preserved the assertion, focused rerun and final full run passed. Private failure evidence retained. JS `8989cd68f0cfbc9f7a8434ead0fb9e11590bca1f6fd7a7e2c914f64a25cade8e`; CSS `5957411d36180c9fc124ae6280a904d0ade291703c11d445d056c3fcd167c42f`.
+
+Production snapshot `20261215T193628Z`,10,667,974bytes,SHA256 `68ed5aa3be2b405ef3f67282c3df55231797c1e21b207af911e8e07a419c58b5`, SQLite integrityOK, private0700/0600. Raw DB/media/config remain only in restricted VM backup storage; QA records hold sanitized metadata. Normal writers remained active, so fresh qualified maintenance backups are still required immediately before activation. No source/service/scheduler/data replacement, credentials changed, new release tag or deployment. Current local/tunnel healthPASS; no new schema/worker activation. Existing owner edits unchanged.
+
+**Earliest unfinished gate:**restore/verify actual SMTP delivery, resolve the existing test-provider authorization boundary, then complete the existing full-release migration/live binding and clean release source. Do not run the standard installer's provisioning/scheduler stages as a shortcut. Owner production replacement authorization is conditional and is not being requested again. No actual customer or financial transaction occurred.
+
+
 ## December 15 - customer release scope; email ownership corrected locally
 
 Owner now authorizes the complete customer account/sign-in/booking/guest-and-business-receipt journey, followed by a verified backed-up full application release. This supersedes the prior sidebar-only payload restriction, not production data preservation or Stripe HOLD.
 
-First bounded feature `account.authentication.email_ownership`: application `df10f09cfde26e081f7cce156f10b4b275bd594b`; [exact QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Reproduced typed-email privilege escalation and historical guest-record theft; centralized verified ownership, allauth confirmation, duplicate-email rejection and guarded inquiry/payment access now close those paths. Independent source review identified and corrected future-profile and conflicting-profile variants. No schema/provider/origin change.
+First bounded correction under existing feature `account.authentication.trust`: application `df10f09cfde26e081f7cce156f10b4b275bd594b`; [exact QA](https://github.com/pzg8794/MLADIS/blob/df10f09cfde26e081f7cce156f10b4b275bd594b/docs/qa/account.authentication.email_ownership.md). Reproduced typed-email privilege escalation and historical guest-record theft; centralized verified ownership, allauth confirmation, duplicate-email rejection and guarded inquiry/payment access now close those paths. Independent source review identified and corrected future-profile and conflicting-profile variants. No schema/provider/origin change.
 
 **Verification:** 13 identity regressions PASS; final bookings 396 discovered, 392 executed PASS, 4 opt-in browser skips; separately enabled actual Django browser signup/confirmation/logout/sign-in PASS at1440/834/390, no page JS errors; sign-in contract15PASS, checkPASS, migration driftNONE. Browser email is a file transport, not proof of inbox delivery or Google/Meta token exchange. Production and canonical-local activation NOT PERFORMED. Existing owner changes/modes preserved.
 
