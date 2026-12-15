@@ -8,6 +8,8 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+**Ratings release dependency - 2026-12-15:** tooling candidate `9c0acad4c28c7fe1870c6396e2cf9d3892c3105e` is pushed for independent review. It integrates the bounded native private adapter and corrects backup fidelity without changing the original raw source/media seal. Nine backup-specific cases, native/transaction contracts and actual private Django plus exact profile rehearsals total **33 executed PASS, zero final skips**. [Exact QA](https://github.com/pzg8794/MLADIS/blob/9c0acad4c28c7fe1870c6396e2cf9d3892c3105e/docs/qa/ops.release.code_only.md); [Viber handoff](https://github.com/pzg8794/Viber/issues/3#issuecomment-7727689413). Earlier failed dependency/archive/raw-byte runs are retained. Existing app `d851cfb` and packaging `6ea725e` remain frozen. **Actual activation NOT DONE.** Earliest reserved gate is Viber acceptance of this exact tooling plus the minimum executable trusted actual-native authority/maintenance binding; none was installed or qualified on serving hosts. No more generalized infrastructure prototypes. Code-only evidence `ops.release.code_only-9c0acad-native-backup-fidelity-qa.tar.gz`: 9,203 bytes, SHA-256 `da2ea155fd4f55c95e59ff6f538affc7d23d826fa7a49074f456dc917e26b6da`, protected named-user access verified. Both sites remain `2026.12.12-3`; Stripe HOLD.
+
 **Current restoration checkpoint — 2026-12-15 (supersedes older gate text below).**
 Both actual environments still identify `release/2026.12.12-3` / `cb1b89e`.
 The original two rotating rating slots and genuine scores remain absent;
