@@ -6,7 +6,11 @@ Current ledger: [`feature-verification-ledger.csv`](feature-verification-ledger.
 
 Ledger contract: [`feature-verification-ledger.md`](feature-verification-ledger.md)
 
-Latest verified serving release: `release/2026.12.09-11`
+Latest metadata-verified serving baseline (2026-12-15):
+`release/2026.12.12-3`, `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`.
+Read-only public rendering was checked on both hosts at 1440/834/390;
+this is not current authenticated, transactional or provider acceptance.
+See the existing [restoration audit](feature-verification-ledger.md#december-15-restoration-audit).
 
 Production: https://mladis.com/
 

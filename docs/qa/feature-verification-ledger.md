@@ -76,6 +76,95 @@ The verification axes are:
 7. Update the ledger in the same pull request or commit series as the verified
    feature.
 
+## December 15 Restoration Audit
+
+This is the existing completion ledger, not a new roadmap. Owner priority:
+restore removed working functionality first, then execute each remaining
+feature through reproduce, bounded repair, visual review, regression test,
+independent acceptance, authorized release and actual-site verification.
+No defect is attributed to a particular model without evidence.
+
+**Actual baseline verified 2026-12-15:** canonical local and VM identify
+`release/2026.12.12-3`, `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`.
+Anonymous read-only Chromium covered home and all three stays at 1440, 834
+and 390 px on both origins: **24/24 rendered**, with published rules, inquiry
+form and agent section present, no broken images, horizontal overflow or
+application JS errors. Tracking consent was denied, DNT/GPC enabled, and
+non-GET/HEAD requests blocked; zero write attempts occurred. Third-party
+scripts/frames were intentionally blocked, so provider behavior was not tested.
+The original harness injected localStorage into blocked frames and raised
+storage-access errors; restricting it to the top frame removed those harness
+errors. Do not report the initial harness errors as site defects.
+
+All 24 pages lack the guest-rating widgets. The homepage metrics strip has
+only three children. The live public summary returns empty rating fields.
+**`public.stays.guest_ratings`: current visible defect confirmed; accepted
+restoration is not activated.** Existing accepted app `d851cfb`, aggregate
+parent `860585d`, and cumulative packaging `6ea725e` remain frozen. Existing
+[visual evidence](https://github.com/pzg8794/MLADIS/blob/0421a1b267a8c6e60494a44c4d4e62533a839da3/docs/qa/feature-verification-ledger.md#rotation-restoration-candidate)
+uses explicitly synthetic fixture data; it is not proof of local deployment.
+
+### Removed or Changed Public Functionality
+
+Old reference: `3f15dc44c1379b40d3c0e807006d8fecf246f1ad`.
+Primary removal: `5bb9860`; committed bundle update: `75b1984`.
+Source recovery was read-only. The table distinguishes collateral regressions
+from intentional safety corrections and later repairs.
+
+| Existing scope | Evidence and present disposition | Smallest next action |
+| --- | --- | --- |
+| Genuine listing rating/count | API and display suppressed in `5bb9860`; still absent on both actual sites. Authentic aggregate restoration `860585d` is included in `d851cfb`. | Activate the exact accepted cumulative restoration after the reserved maintenance/release decision. |
+| Homepage rotating ratings | `HomeLovedGuestsCard` after the three metrics and `GuestRatingSpotlight` above the reservation form removed in `5bb9860`; both restored in accepted `d851cfb`, with five-second listing-specific rotation. | Same ratings increment; do not rebuild or split into another feature. |
+| Property rules | `5bb9860` coupled rules to hidden review highlights; `2771b92` and release `5db54b8` restored independent rules. Current 24-case browser audit sees rules. | Preserve existing repair; full content parity remains a separate check from visibility. |
+| Anonymous agent entry | Inquiry-only replacement in `5bb9860`; contextual sign-in and fallback restored by `fd6aa4a`, released through `d5ed7fe`. Current agent section renders. | Keep restored access; actual client/regular-manager/provider journeys remain unverified, not implied by this public smoke. |
+| Directions | Specific destination replaced by a city-wide search in `5bb9860`, while the action remains labelled Directions. Public location precision approval was not established by this audit. | Resolve safe destination/label separately; do not expose a precise address blindly. |
+| Map controls | Original explicit zoom controls absent; iframe remains. | Verify iframe-native behavior before deciding whether a functional regression remains. |
+| Trust presentation | Original presentation replaced with supported inquiry-first explanation (`946e259`). | Preserve truthful accepted replacement; do not restore unsupported payment/review assurances. |
+| Voices/avatars | Historical helper invented quotes, stock avatars and fallback scores. These were removed. | KEEP REMOVED. No approved genuine testimonial established. Restore authentic aggregates only. |
+| Inquiry payment continuation | Old automatic payment/deposit continuation removed in favor of payment-free quote request. | KEEP CURRENT INQUIRY CONTRACT. Separately release/test reviewed quote and downstream payment corrections. |
+
+### Complete Recorded Feature Coverage
+
+The CSV previously contained 63 IDs. Fifteen previously recorded IDs were
+missing: 14 have pinned Git evidence and one is an unreconciled historical
+private account-access record. The CSV now indexes **78 IDs**. This is an
+inventory count, not 78 functional passes. Supplemental isolated results stay
+in notes, not canonical-local or production PASS cells. The original private
+working-tree account record remains untouched and no private contents are
+published.
+
+| Workstream | Existing IDs covered by this audit | Earliest incomplete evidence |
+| --- | --- | --- |
+| Public site | `public.home.load`, `public.home.house_rules`, `public.home.stay_comparison`, `public.home.featured_stay`, `public.booking.accessibility`, `public.stays.guest_ratings` | Ratings actual activation; full accessibility beyond the accepted CTA scope. |
+| Inquiry | `public.booking.create`, `public.booking.create.customer_identity` | Current persisted guest/staff/mail canary; identity correction separate and undeployed. |
+| Authentication | `account.authentication.logout`, `.login_feedback`, `.login_layout`, `.recovery`, `.trust` | Current provider and ordinary-manager journey; automated recovery mail; trust correction independent review. |
+| Guest account | `account.reservation.view`, `.reference`, `.progress`, `.edit`, `.cancel`, `.history`, `.stay_identity`, `.contact_host`, `.edit.amount_preview`, `.load_recovery`, `.route_identity` | Current owned-record persistence, delivery, cross-account boundaries and interruption recovery; historical fixture passes are not current end-to-end acceptance. |
+| Staff operations | `ops.dashboard.load`, `ops.reservations.workspace`, `ops.guests.workspace`, `ops.maintenance.workspace`, `ops.reports.workspace`, `ops.properties.workspace`, `ops.tasks.workspace`, `ops.settings.workspace`, `ops.admin.workspace`, `ops.calendar.navigation`, `.block`, `.price_override` | Regular-manager permissions and actual action/persistence coverage; `928d11a` must be derived onto the serving baseline, never deploy diverged dev wholesale. |
+| Quote/receipt | `checkout.quote.handoff`, `.candidate_sandbox`, `.tablet_layout`, `checkout.reservation.confirmation_consistency`, `checkout.receipt.cancellation_state`, `checkout.payment_confirmation.state` | Exact cumulative release/migration review, current stable guest acceptance/receipt/cancellation journey. |
+| Payments | `ops.payments.workspace`, `.currency_totals`, `.status_semantics`, `.receipt_navigation`, `checkout.external_provider.sandbox`, `checkout.stripe.test_account_attribution`, `.webhook.signature`, `.webhook.missing_secret`, `.webhook.forwarder_binding`, `.webhook.upstream_delivery`, `.authorization`, `notifications.customer.authorization`, `notifications.ops.authorization` | Undeployed held corrections and controlled provider verification; Stripe stays HOLD and does not block unrelated restoration. |
+| Deposits | `checkout.paypal.authorization`, `ops.deposits.workspace`, `.action_integrity`, `.summary_integrity`, `.expiry_integrity`, `.record_state_integrity`, `.receipt_integrity` | Held terminal-state/financial corrections and controlled provider lifecycle reconciliation. |
+| Agent/learning | `public.agent.authenticated_access`, `.discoverability`, `.discovery.anonymous`, `.payment_guidance`, `.reply_presentation`, `.live_openai_reply`, `.question_limit`, `ops.fairagent.workspace`, `agent.interaction.learn_use`, `data.history.promotion`, `airbnb.inbox.poll`, `airbnb.message.low_stakes_send`, `external.airbnb.agent_account` | Current authorized provider/role proof; provider-prompt correction accepted but undeployed; external account provenance unresolved. No live POST/provider/learning activity in this audit. |
+| Release/parity | `ops.release.data_preserving_recovery`, `ops.release.migration_capable`, `ops.release.code_only` | Native private adapter plus actual maintenance authority/binding, then exact authorized local-first activation. No new generalized infrastructure prototype. |
+
+### Baseline Regression Execution
+
+Exact serving baseline source archive, synthetic test databases, no copied
+credentials: `manage.py test bookings operations` ran **363 tests, PASS**, in
+38.232 seconds; system check reported no issues. Initial incomplete archive
+omitted frontend source and collected static manifest (five errors); after
+restoring those fixture inputs, the full suite passed without application
+changes. Retain both failed setup and corrected execution logs in protected
+evidence. This does not repeat accepted ratings tests or establish live
+transaction/provider success.
+
+**Reserved next gate:** [Viber request 7726369744](https://github.com/pzg8794/Viber/issues/3#issuecomment-7726369744)
+asks for the smallest trusted-owner maintenance disposition for accepted
+ratings. The existing native adapter direction is accepted, but current
+normal-writer HUP/readiness is not safe under a fence. `dadbd40` lacks the
+separate `c8521d4` transaction/split-path contracts; copying fixture health
+alone cannot close that integration. No application development, host
+permission/service changes, tags, backups or activation performed here.
+
 ## Current Agent Verification
 
 The 2026-08-13 booking-agent readability pass verified the real local homepage
