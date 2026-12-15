@@ -6,55 +6,73 @@
       "file": "account-verified-390.jpg",
       "bytes": 132630,
       "sha256": "6a140aa6e5a7ba2e41914384e2425c005df54d4246612aeb7681066dc2a2dc62",
-      "captured_at_utc": "2026-12-15T19:39:12.500848+00:00"
+      "captured_at_utc": "2026-12-15T19:36:38.979163+00:00",
+      "width": 390,
+      "height": 2571
     },
     {
       "file": "guest-quote-1440.jpg",
       "bytes": 97936,
       "sha256": "a4829dc3503edb283bbf69f0336bde71f1aeb37f0150fb690186ae8ed6f37008",
-      "captured_at_utc": "2026-12-15T19:39:12.496916+00:00"
+      "captured_at_utc": "2026-12-15T19:35:42.482974+00:00",
+      "width": 1440,
+      "height": 1088
     },
     {
       "file": "guest-quote-390.jpg",
       "bytes": 72262,
       "sha256": "fd4d953bdeb2421fe890e15b3a7872295dbe41dd7fd83710c2fc9d2519b87130",
-      "captured_at_utc": "2026-12-15T19:39:12.498096+00:00"
+      "captured_at_utc": "2026-12-15T19:35:48.008780+00:00",
+      "width": 390,
+      "height": 1342
     },
     {
       "file": "guest-quote-834.jpg",
       "bytes": 84687,
       "sha256": "f1f855d864e71c268e4f9c2695a0a94f6db2270c515ea9f6cefa9ae65b62c994",
-      "captured_at_utc": "2026-12-15T19:39:12.497587+00:00"
+      "captured_at_utc": "2026-12-15T19:35:44.915798+00:00",
+      "width": 834,
+      "height": 1083
     },
     {
       "file": "inquiry-received-390.jpg",
       "bytes": 21018,
       "sha256": "8f659d0c99345dac1719516e301492a7f83d5428f1e2fb865d829a3da9f11b63",
-      "captured_at_utc": "2026-12-15T19:39:12.500345+00:00"
+      "captured_at_utc": "2026-12-15T19:35:46.169713+00:00",
+      "width": 330,
+      "height": 383
     },
     {
       "file": "signup-390.jpg",
       "bytes": 96841,
       "sha256": "590f0ab1979763b452d361dab920a2c5b05f694e6c037a612097c737360c8939",
-      "captured_at_utc": "2026-12-15T19:39:12.501360+00:00"
+      "captured_at_utc": "2026-12-15T19:36:37.836662+00:00",
+      "width": 390,
+      "height": 1965
     },
     {
       "file": "staff-quote-1440.jpg",
       "bytes": 102932,
       "sha256": "497621223d3c959b35a3723207eaa554fc11987b489bd6d577d30789c186d257",
-      "captured_at_utc": "2026-12-15T19:39:12.498670+00:00"
+      "captured_at_utc": "2026-12-15T19:35:41.922723+00:00",
+      "width": 1440,
+      "height": 1342
     },
     {
       "file": "staff-quote-390.jpg",
       "bytes": 80486,
       "sha256": "62d18a83feeb42a154a53b93bdcf931e00fc22a43ce557005b758e106c8cf614",
-      "captured_at_utc": "2026-12-15T19:39:12.499851+00:00"
+      "captured_at_utc": "2026-12-15T19:35:46.807814+00:00",
+      "width": 390,
+      "height": 1664
     },
     {
       "file": "staff-quote-834.jpg",
       "bytes": 90278,
       "sha256": "f5c9d4ea72e1f4ca1f93f01109409189e23b515d1e1709f97fdf91903e1f148c",
-      "captured_at_utc": "2026-12-15T19:39:12.499266+00:00"
+      "captured_at_utc": "2026-12-15T19:35:44.582073+00:00",
+      "width": 834,
+      "height": 1211
     }
   ]
 }
