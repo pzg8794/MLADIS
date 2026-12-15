@@ -1,5 +1,13 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - shared sidebar hover restored locally
+
+Feature `ops.navigation.sidebar`, restoration / interaction correction. Application `fe05bd2441ed48519698151a451126e19726e417`; [pinned QA and open/closed visuals](https://github.com/pzg8794/MLADIS/blob/ae24a221de84295dfb8d43ba47f51f0617c96102/docs/qa/ops.navigation.sidebar.md). Owner requested hover-open/pointer-leave-close, not a pinned menu or an always-visible mobile header.
+
+Both existing console renderers now use the fixed off-canvas overlay at all widths. Missing edge-leave handling, pointer focus/pinning and body-focus Escape were corrected; keyboard/Tab/Escape and touch/outside dismissal remain functional. Navigation definitions/routes and booking/auth/domain/data contracts unchanged. No redesign or new infrastructure.
+
+**Final verification:** 382 bookings tests PASS, zero skips, with all three browser suites enabled in the same run. Navigation checks cover React and server-rendered pages at1440/834/390 plus touch fallback; no content shift, clipped fields, overflow or JS errors. Initial body-focus Escape failure was recorded and corrected before the successful full rerun. Django check and Django bundle build PASS. Actual owner tab's old pinned state was observed before refresh; actual local hover-open/pointer-leave-close passed at1440/834/~390, with original session/empty form preserved. Source/served JS and CSS match. Existing owner changes/staging/0600 modes retained. Local worker reload only, formal release marker unchanged; production NOT DEPLOYED/NOT TESTED, Stripe HOLD. Same-feature Git/Drive records and Viber handoff maintained; disposable evidence cache removed after retention. Piter actual acceptance pending.
+
 ## December 15 - inherited staff reservation-entry form locally operational
 
 Feature `ops.reservations.workspace`, same booking-entry increment. Piter accepted design `0ddf2f1` and authorized local implementation and testing, **no deployment**. Application `35d7dabe2a01d7a8bf1cc1c754ce6e4cf8cf08b0`; [revision-pinned QA and embedded screenshots](https://github.com/pzg8794/MLADIS/blob/8c5fd4f8f04454667cdaaf71664a22788526d1ab/docs/qa/ops.reservations.workspace.md).
