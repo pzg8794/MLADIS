@@ -355,12 +355,37 @@ def _inspect_backup_archive(app, archive, sha, tag, scratch, expected=None, *, b
                 raise ReleaseError("backup capture time is invalid") from error
             if not timedelta(0) <= datetime.now(timezone.utc) - captured <= timedelta(hours=1):
                 raise ReleaseError("runtime backup must be from the preceding hour")
-            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
-                if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                    raise ReleaseError("backup SQLite integrity check failed")
-            if binding and (digest(database.read_bytes()) != sealed["db"][-1]
-                            or media_members != {name: fact[-1] for name, fact in sealed["media"].items()}):
-                raise ReleaseError("split backup differs from the sealed database or media")
+            try:
+                with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
+                    if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                        raise ReleaseError("backup SQLite integrity check failed")
+            except sqlite3.Error as error:
+                if binding:
+                    raise ReleaseError("backup SQLite integrity check failed") from error
+                raise
+            if binding:
+                if binding.frozen() != sealed:
+                    raise FenceLost("authoritative dataset changed before backup verification")
+                # Backup API output changes SQLite header counters. Compare like-for-like
+                # snapshots without modifying or relaxing the original raw dataset seal.
+                canonical = Path(work) / "canonical.sqlite3"
+                deadline = time.monotonic() + 5
+
+                def bounded_snapshot(_status, _remaining, _total):
+                    if time.monotonic() > deadline:
+                        raise ReleaseError("sealed SQLite snapshot deadline exceeded")
+
+                try:
+                    with closing(sqlite3.connect(binding.db.as_uri() + "?mode=ro", uri=True, timeout=1)) as original, \
+                            closing(sqlite3.connect(canonical, timeout=1)) as snapshot:
+                        original.backup(snapshot, pages=256, progress=bounded_snapshot, sleep=0.01)
+                except sqlite3.Error as error:
+                    raise ReleaseError("sealed SQLite snapshot could not be established") from error
+                if binding.frozen() != sealed:
+                    raise FenceLost("authoritative dataset changed during backup verification")
+                if (digest(database.read_bytes()) != digest(canonical.read_bytes())
+                        or media_members != {name: fact[-1] for name, fact in sealed["media"].items()}):
+                    raise ReleaseError("split backup differs from the sealed database or media")
     result = {"archive": archive.name, "sha256": actual, "bytes": info.st_size, "starting_sha": sha, "starting_tag": tag,
               "created_at_utc": metadata["created_at_utc"]}
     if binding:

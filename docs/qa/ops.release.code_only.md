@@ -1946,6 +1946,69 @@ reopen or activation is authorized. Main independently reviews and publishes.
 
 ### Ratings Local Release Decision for Independent Review
 
+#### Canonical Backup Fidelity Correction - December 15
+
+This bounded correction follows forensic checkpoint `5ae9c83` and the actual
+failure retained there. It changes only the split backup verifier, focused
+tests and this QA record. Frozen ratings app `d851cfb` and packaging `6ea725e`
+remain unchanged. No host or application development, installation or release.
+
+**Cause.** A genuine SQLite Backup API copy of the migrated disposable database
+changed header counters/schema cookie (observed offsets 27, 42, 43 and 95).
+Raw source-file equality therefore rejected a faithful backup even with the
+source mounted read-only. The earlier tiny archive test did not expose this.
+Normalizing the source, masking header bytes or accepting arbitrary archive
+entries would not be an acceptable repair.
+
+**Correction.** Preserve the complete raw authoritative database/media/binding
+seal. Require it to match immediately before and after making a fresh SQLite
+Backup API snapshot from the authoritative read-only URI into private scratch.
+Compare the entire archived SQLite file with that canonical snapshot. Keep
+archive/member rejection, private ownership/modes, identity, freshness,
+integrity, media completeness and receipt/archive substitution checks. Source
+seal drift raises `FenceLost`; journal retention and no automatic restoration
+after lost exclusion remain unchanged. The ordinary non-split verifier keeps
+its existing behavior. This is artifact-fidelity verification under the
+existing writer fence, not an alternative to writer exclusion.
+
+The Backup API progress callback has a five-second cooperative budget. A real
+exclusive-lock test failed closed in 5.034 seconds, retaining the source seal.
+This is not a hard timeout for a single blocked operating-system I/O call.
+
+**Executed checks on the existing installed MLADIS venv, synthetic data only:**
+
+| Check | Actual result |
+| --- | --- |
+| Backup fidelity negatives/positive, native snapshot contracts and existing transaction regressions | 26/26 PASS, 3.809 seconds |
+| Additional real SQLite exclusive-lock case | 1/1 PASS, 5.034 seconds |
+| Native OS denial + actual private Django forward/rollback/health failure/SIGKILL/fresh recovery + established backup-format case | 3/3 PASS, 102.971 seconds |
+| Exact cumulative ratings source-served/collected activation, rollback, recovery and tampered input checks | 3/3 PASS, 87.329 seconds with `MLADIS_TEST_EXACT_PAYLOAD=1` |
+
+**33 final checks passed, zero final skips.** An earlier invocation omitted the
+exact-payload opt-in and skipped its three profile cases; the explicit rerun
+above supersedes those skips. Nine backup-specific cases prove faithful API
+copies pass while changed rows, schema, corrupt payloads, changed media, raw
+source drift before/during verification and unavailable snapshots fail closed.
+Ten real private Django readiness probes passed with the exact paired assets
+and DB-backed summary under native write denial. The existing backup script
+was invoked with explicit `COPYFILE_DISABLE=1`; frozen application bytes were
+not changed. No source normalization or verifier mirror was used.
+
+**Independent code review:** Curie found no concrete preservation bypass,
+race or rollback regression in the correction against `5ae9c83`. The reviewer
+did not execute tests. Its noted real-contention coverage gap is addressed by
+the later measured exclusive-lock test; the cooperative I/O limitation remains
+explicit. This is not Viber acceptance or release GO.
+
+**Actual-host prerequisite remains HOLD.** No concrete trusted native
+maintenance authority is installed or qualified on either serving environment.
+The disposable same-UID backing-image limitation remains demonstrated; this
+patch does not erase it. Return the exact revision and evidence to Viber for
+one minimum executable maintenance decision. Do not initiate another general
+infrastructure prototype or change serving permissions/services under this
+qualification. Actual canonical-local ratings activation remains NOT DONE;
+production and Stripe remain HOLD.
+
 [Viber accepted the native fixture evidence, not activation](https://github.com/pzg8794/Viber/issues/3#issuecomment-7684628105).
 This decision consumes the existing [runtime contract](../local-runtime-contract.md),
 [writer inventory](https://github.com/pzg8794/Viber/issues/3#issuecomment-7664397806),

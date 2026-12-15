@@ -5,6 +5,7 @@ import errno
 import fcntl
 import hmac
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ import tarfile
 from time import monotonic
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 from code_only_release import ROOT, read_app
 from code_only_runtime import FencedRuntime, FencedSystemd, Runtime, verify_backup_receipt
@@ -617,6 +619,154 @@ class NativeBackupFormatTests(unittest.TestCase):
                     if item.get("image-path") == str(image):
                         device = next(entity["dev-entry"] for entity in item["system-entities"])
                         disk("detach", device)
+
+
+class SplitBackupFidelityTests(unittest.TestCase):
+    """Portable verifier tests; native OS writer denial is qualified separately."""
+
+    def setUp(self):
+        storage = tempfile.TemporaryDirectory(prefix="split-backup-fidelity-")
+        self.addCleanup(storage.cleanup)
+        self.root = Path(storage.name).resolve()
+        for directory in ("app", "data/media", "config", "backups", "stage", "dependencies", "scratch"):
+            (self.root / directory).mkdir(mode=0o700, parents=True, exist_ok=True)
+        for name in ("config/fixture.env", "config/fixture_settings.py", "python"):
+            replace(self.root / name, b"fixture only; not executed", 0o600)
+        self.paths = NativeBinding(
+            self.root / "app", self.root / "data/db.sqlite3", self.root / "data/media",
+            self.root / "config", self.root / "config/fixture.env", self.root / "config/fixture_settings.py",
+            self.root / "python", self.root / "dependencies", self.root / "backups",
+            self.root / "backups/receipt.json", self.root / "stage",
+        )
+        with closing(sqlite3.connect(self.paths.db)) as connection:
+            connection.execute("CREATE TABLE synthetic(value INTEGER)")
+            connection.commit()
+            for value in range(3):
+                connection.execute("INSERT INTO synthetic VALUES (?)", (value,))
+                connection.commit()
+        self.paths.db.chmod(0o600)
+        replace(self.paths.media / "fixture.txt", b"original synthetic media", 0o600)
+        self.sealed = self.paths.frozen()
+        self.sha, self.tag = "a" * 40, "fixture/backup-fidelity"
+
+    def archive(self, mutation=None, media=b"original synthetic media"):
+        payload = self.root / "backup.sqlite3"
+        if payload.exists():
+            payload.unlink()
+        with closing(sqlite3.connect(self.paths.db.as_uri() + "?mode=ro", uri=True)) as source, \
+                closing(sqlite3.connect(payload)) as destination:
+            source.backup(destination)
+        if mutation == "corruption":
+            payload.write_bytes(b"not a SQLite database")
+        elif mutation:
+            with closing(sqlite3.connect(payload)) as connection:
+                connection.execute(mutation)
+                connection.commit()
+        self.payload_digest = digest(payload.read_bytes())
+        archive = self.paths.backups / "mladis-runtime-unit.tar.gz"
+        with tarfile.open(archive, "w:gz") as bundle:
+            bundle.add(payload, arcname="payload/db.sqlite3")
+            member = tarfile.TarInfo("payload/media")
+            member.type = tarfile.DIRTYPE
+            bundle.addfile(member)
+            content = (
+                f"created_at_utc={datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\n"
+                f"app_dir={self.paths.app}\ndb_path={self.paths.db}\nmedia_dir={self.paths.media}\n"
+                f"git_commit={self.sha}\n"
+            ).encode()
+            for name, value in (("manifest.txt", content), ("media/fixture.txt", media)):
+                member = tarfile.TarInfo("payload/" + name)
+                member.size = len(value)
+                bundle.addfile(member, io.BytesIO(value))
+        archive.chmod(0o600)
+        replace(self.paths.receipt, json_bytes({
+            "archive": archive.name, "sha256": digest(archive.read_bytes()), "bytes": archive.stat().st_size,
+            "starting_sha": self.sha, "starting_tag": self.tag,
+        }), 0o600)
+
+    def verify(self):
+        return verify_backup_receipt(self.paths.app, str(self.paths.receipt), self.sha, self.tag,
+                                     self.root / "scratch", binding=self.paths, sealed=self.sealed)
+
+    def test_faithful_api_backup_passes_without_modifying_raw_source_seal(self):
+        self.archive()
+        self.assertNotEqual(self.payload_digest, self.sealed["db"][-1])
+        self.verify()
+        self.assertEqual(self.paths.frozen(), self.sealed)
+
+    def test_changed_backup_rows_are_rejected(self):
+        self.archive("UPDATE synthetic SET value=99")
+        with self.assertRaisesRegex(ReleaseError, "differs from the sealed"):
+            self.verify()
+        self.assertEqual(self.paths.frozen(), self.sealed)
+
+    def test_changed_backup_schema_is_rejected(self):
+        self.archive("ALTER TABLE synthetic ADD COLUMN unauthorized TEXT")
+        with self.assertRaisesRegex(ReleaseError, "differs from the sealed"):
+            self.verify()
+
+    def test_corrupt_backup_is_rejected(self):
+        self.archive("corruption")
+        with self.assertRaisesRegex(ReleaseError, "integrity check failed"):
+            self.verify()
+
+    def test_changed_media_is_rejected(self):
+        self.archive(media=b"unauthorized replacement")
+        with self.assertRaisesRegex(ReleaseError, "differs from the sealed"):
+            self.verify()
+
+    def test_raw_source_drift_before_verification_is_rejected(self):
+        self.archive()
+        with closing(sqlite3.connect(self.paths.db)) as connection:
+            connection.execute("INSERT INTO synthetic VALUES (99)")
+            connection.commit()
+        with self.assertRaisesRegex(FenceLost, "changed before"):
+            self.verify()
+
+    def test_raw_source_drift_during_snapshot_is_rejected(self):
+        self.archive()
+        original_connect = sqlite3.connect
+        source_uri = self.paths.db.as_uri() + "?mode=ro"
+
+        class CompetingWriter:
+            def __init__(proxy, connection):
+                proxy.connection = connection
+
+            def backup(proxy, target, **kwargs):
+                proxy.connection.backup(target, **kwargs)
+                with closing(original_connect(self.paths.db)) as writer:
+                    writer.execute("INSERT INTO synthetic VALUES (99)")
+                    writer.commit()
+
+            def close(proxy):
+                proxy.connection.close()
+
+        def connect(name, *args, **kwargs):
+            connection = original_connect(name, *args, **kwargs)
+            return CompetingWriter(connection) if name == source_uri else connection
+
+        with mock.patch("code_only_runtime.sqlite3.connect", side_effect=connect):
+            with self.assertRaisesRegex(FenceLost, "changed during"):
+                self.verify()
+
+    def test_unavailable_snapshot_fails_with_bounded_deadline(self):
+        self.archive()
+        with mock.patch("code_only_runtime.time.monotonic", side_effect=[0, 10]):
+            with self.assertRaisesRegex(ReleaseError, "snapshot deadline exceeded"):
+                self.verify()
+
+    def test_real_sqlite_lock_fails_closed_without_modifying_source(self):
+        self.archive()
+        with closing(sqlite3.connect(self.paths.db)) as writer:
+            writer.execute("BEGIN EXCLUSIVE")
+            started = monotonic()
+            try:
+                with self.assertRaisesRegex(ReleaseError, "snapshot deadline exceeded"):
+                    self.verify()
+            finally:
+                writer.rollback()
+            self.assertLess(monotonic() - started, 8)
+        self.assertEqual(self.paths.frozen(), self.sealed)
 
 
 class NativeAdapterContractTests(unittest.TestCase):
