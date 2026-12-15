@@ -8,6 +8,20 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - exact local booking migration/recovery binding rehearsed; serving activation pending
+
+Feature `ops.release.code_only`; accepted application `32673b077a4477a1fc88e60935cdd3237831a718` unchanged. Tooling [`a90c0a36608dcf923daf648f9f2e7bef837386b0`](https://github.com/pzg8794/MLADIS/commit/a90c0a36608dcf923daf648f9f2e7bef837386b0) on existing `review/migration-capable-release`, based on `42be1b1`; remote full SHA matched and worktree clean. [Exact binding, safeguards and reproduction](https://github.com/pzg8794/MLADIS/blob/a90c0a36608dcf923daf648f9f2e7bef837386b0/docs/qa/ops.release.code_only.md#december-15---exact-32673b0-local-staged-source-migration-binding).
+
+- **Isolated execution PASS:** final native macOS network/write-sandbox binding21/21 (95.861s), existing migration21/21 (70.825s), existing release24 passed plus its opt-in real-Django case explicitly passed:25 unique release cases. Total67 unique executed cases, no unresolved skips. Syntax/whitespace checksPASS. Initial failures retained; unchanged458 application tests/SMTP/UI evidence reused, not repeated.
+- **Implemented:** separate exact staged-source and original serving identities; pin owner/index/HEAD/source/modes/interpreter/DB inode; exact0034 migration; real private read-only Django readiness and paired assets; unique protected backup captures; fresh-process and delayed recovery preserve newer rows/media. Reject unsafe backup paths, altered evidence, active writers, source/identity drift and substituted DB.
+- **Recovery truth:** no approved schema-compatible historical rollback; explicit rollback rejects without mutation. Recovery converges to exact accepted target, never restores old DB/media. Private completion records `PRIVATE_READY_SERVING_NOT_VERIFIED`, leaves original marker/journal/fence intact, and never reopens normal writers.
+- **Not actual activation:** cooperative fixture fence does not qualify native actual-host writer exclusion. Minimum next gate is exact native-control binding plus reviewed real serving-process/bundle finalization; no generalized framework, account provisioning or unsafe migrate/restart. Independent worker source review found no remaining concrete defect; Viber acceptance not assumed.
+- **Preservation:** canonical HEAD098d716, owner fingerprint`e42a7c2865f51dc1201a030671638882d252d45b9e18555190098cbd57b18580`, master7733/worker61586 unchanged; both local health URLsok. No canonical source/schema/config/permission/service change. Necessary earlier private backup retained.
+- **Protected evidence:** [archive](https://drive.google.com/file/d/1HAdNUu-1WAP2CnMLB8pO6cZ-iYiejfRs/view),8448bytes,SHA256`a4c3cc900582f133257e202c966974974ac0078c38d1226b9651f1446416ab99`; sanitized logs/results/review only, no real DB/env/owner patches. Five named grants/no broad access; full byte readback required before cleanup. Same Git/Drive feature identity and master, not a competing tracker.
+
+Canonical activation remains technically HOLD; production not contacted/deployed. Stripe HOLD. No new tag/provider activity.
+
+
 ## December 15 - local activation authorized; private backup complete; technical preflight HOLD
 
 Existing features `checkout.quote.handoff`, `notifications.customer.authorization`, `notifications.ops.authorization`, `ops.release.code_only`. Owner authorized canonical-local activation after backup; no further generic owner release confirmation is needed. Production and Stripe remain HOLD. [Exact preflight/backup record](https://github.com/pzg8794/MLADIS/blob/098d7166d5598299673a0264e253c4ea8b33576c/docs/qa/checkout.quote.handoff.customer_release.md#owner-authorized-canonical-local-activation-backup-complete-preflight-hold), docs `098d7166d5598299673a0264e253c4ea8b33576c`; application `32673b0` unchanged.
