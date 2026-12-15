@@ -4,7 +4,7 @@ import errno
 import gzip
 import hashlib
 import json
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -141,20 +141,26 @@ class LocalCheckout:
 def backup_directory(app, path):
     legacy = app / "runtime_backups"
     private = app.parent / PRIVATE_BACKUP_DIRECTORY
-    if not path.is_absolute() or path.parent not in {legacy, private} or ".." in path.parts:
-        raise ReleaseError("backup evidence must be in an approved backup directory")
     directory = path.parent
+    capture = directory.parent == private and re.fullmatch(r'capture-[a-f0-9]{32}', directory.name)
+    if not path.is_absolute() or (directory not in {legacy, private} and not capture) or ".." in path.parts:
+        raise ReleaseError("backup evidence must be in an approved backup directory")
     if directory.resolve(strict=True) != directory:
         raise ReleaseError("backup directory must be nonsymlink")
-    strict = directory == private
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        info = os.fstat(fd)
-        if strict and (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700):
-            raise ReleaseError("private backup directory must be operator-owned and mode 0700")
-        yield fd, strict
-    finally:
-        os.close(fd)
+    strict = directory == private or bool(capture)
+    with ExitStack() as stack:
+        if capture:
+            parent_fd, _ = stack.enter_context(backup_directory(app, private / 'capture-parent-check.json'))
+            fd = os.open(directory.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        else:
+            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            if strict and (info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700):
+                raise ReleaseError("private backup directory must be operator-owned and mode 0700")
+            yield fd, strict
+        finally:
+            os.close(fd)
 
 
 @contextmanager
@@ -179,7 +185,7 @@ def inspect_backup_archive(app, archive, sha, tag, scratch, expected=None):
         return _inspect_backup_archive(app, directory_fd, archive.name, strict, sha, tag, scratch, expected)
 
 
-def _inspect_backup_archive(app, directory_fd, filename, strict, sha, tag, scratch, expected):
+def _inspect_backup_archive(app, directory_fd, filename, strict, sha, tag, scratch, expected, *, retained=False):
     if not re.fullmatch(r"mladis-runtime-[A-Za-z0-9._-]+\.tar\.gz", filename):
         raise ReleaseError("invalid MLADIS runtime backup reference")
     with private_backup_file(directory_fd, filename, strict) as (source, info):
@@ -237,7 +243,8 @@ def _inspect_backup_archive(app, directory_fd, filename, strict, sha, tag, scrat
             if strict and (filename != f"mladis-runtime-{metadata['created_at_utc']}.tar.gz"
                            or (expected is not None and expected.get("created_at_utc") != metadata["created_at_utc"])):
                 raise ReleaseError("private archive and receipt capture time must match the manifest")
-            if not timedelta(0) <= datetime.now(timezone.utc) - captured <= timedelta(hours=1):
+            age = datetime.now(timezone.utc) - captured
+            if age < timedelta(0) or (not retained and age > timedelta(hours=1)):
                 raise ReleaseError("runtime backup must be from the preceding hour")
             with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as copied:
                 if copied.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
@@ -249,7 +256,7 @@ def _inspect_backup_archive(app, directory_fd, filename, strict, sha, tag, scrat
             "created_at_utc": metadata["created_at_utc"]}
 
 
-def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
+def verify_backup_receipt(app, receipt_path, sha, tag, scratch, *, retained_receipt=None):
     """Verify an existing operator-created backup without restoring runtime files."""
     path = Path(receipt_path)
     with backup_directory(app, path) as (directory_fd, strict):
@@ -261,7 +268,10 @@ def verify_backup_receipt(app, receipt_path, sha, tag, scratch):
             raise ReleaseError("runtime backup receipt must name its archive")
         if Path(receipt["archive"]).name != receipt["archive"]:
             raise ReleaseError("runtime backup receipt must name a file, not a path")
-        return _inspect_backup_archive(app, directory_fd, receipt["archive"], strict, sha, tag, scratch, receipt)
+        if retained_receipt is not None and receipt != retained_receipt:
+            raise ReleaseError("retained backup receipt differs from the original journal")
+        return _inspect_backup_archive(app, directory_fd, receipt["archive"], strict, sha, tag, scratch, receipt,
+                                      retained=retained_receipt is not None)
 
 PROBE = """
 from importlib.metadata import PackageNotFoundError, version

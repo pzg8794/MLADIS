@@ -8,6 +8,10 @@ if [[ "${1:-}" == "migration" ]]; then
   shift
   [[ "$#" == 0 ]] || { echo "Migration rehearsal accepts no runtime arguments." >&2; exit 1; }
   RUNNER="$SCRIPT_DIR/test_migration_release.py"
+elif [[ "${1:-}" == "local-booking" ]]; then
+  shift
+  [[ "$#" == 0 ]] || { echo "Local booking rehearsal accepts no runtime arguments." >&2; exit 1; }
+  RUNNER="$SCRIPT_DIR/test_local_booking_migration.py"
 fi
 [[ -x /usr/bin/sandbox-exec ]] || {
   echo "Code-only rehearsal requires the macOS network/write sandbox." >&2

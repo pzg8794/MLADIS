@@ -1,5 +1,128 @@
 # ops.release.code_only
 
+## December 15 - exact 32673b0 local staged-source migration binding
+
+Owner scope: implement and rehearse the local migration/recovery binding, preserve
+canonical owner edits, update existing Git/Drive records and Viber. No canonical
+activation, production deployment, provider or Stripe activity in this task.
+Tooling starts at `42be1b140b2dff8ea6fbc08b2d45877712fd22f4` on the existing clean
+`review/migration-capable-release` worktree. No new worktree or framework.
+Application remains `32673b077a4477a1fc88e60935cdd3237831a718` unchanged.
+
+The new `local_booking_migration.py` composes the existing `MigrationTransaction`,
+`OperationalAdapter`, immutable Git artifact reader, private backup verifier and
+SQLite migration-state checker. Ordinary release behavior/entrypoints are
+unchanged. The existing sandbox wrapper gains only the `local-booking` rehearsal
+selection, which accepts no runtime destination arguments.
+
+### Binding and recovery contract
+
+- Model the retained serving identity (`release/2026.12.12-3` / `cb1b89e`) and the
+  already-staged exact `32673b0` source separately. Never relabel the former as
+  proof that the target was activated. Pin application path, original database
+  inode, interpreter invocation/resolved identity, source hashes and modes,
+  protected configuration/media and HEAD/index/owner work fingerprints.
+- No application-source writes, Git index/ref/HEAD updates, permissions widening,
+  account provisioning, dependency installs or data restoration. Preserve known
+  owner test-helper differences; reject other overlapping application edits.
+  Accepted target configuration and JS/CSS hashes are exact artifact inputs,
+  not a broadened settings/static allowlist.
+- Require an explicitly qualified native writer-control dependency tied to the
+  same journal and exact manifest. Absence is rejected before source/schema or
+  activation changes. Keep admission closed across failures and process exits.
+  The disposable cooperative fence is test-only and cannot establish real
+  macOS writer exclusion. This module does not install or invent that control.
+- Under the retained fence, verify that only `0034_reviewed_quote` is pending;
+  create a fresh private backup through the existing helper and strict archive
+  verifier. Backup provenance records actual checkout/source HEAD independently
+  of the older serving marker. Suppress macOS archive sideband metadata using
+  `COPYFILE_DISABLE=1`, and keep helper scratch inside private transaction state.
+- Apply only the exact forward migration, run Django checks/drift and collectstatic,
+  verify paired committed assets, then execute private Django health/home/login
+  with a read-only SQLite URI and denied external networking. An attempted
+  readiness write must fail. This is real Django execution, not a mock UI or
+  evidence that the normal web writer restarted.
+- On failure, retain the original journal, plan, backup receipt and writer lease.
+  Explicit fresh-process recovery checks all of them and converges to the same
+  accepted target: apply the single forward migration if still on 0033, or keep
+  0034 and its newer records if already committed. Never restore an old database
+  or silently overwrite unexpected media/configuration changes.
+  Recovery revalidates the original journal-pinned receipt/archive for integrity
+  even after its initial one-hour freshness window; it does not substitute a
+  newer receipt or relax initial backup freshness. Future capture times remain
+  invalid. Backup destination ownership, privacy and non-alias checks occur
+  before the helper writes, with the verified directory descriptor retained.
+  Each capture uses an exclusively created `capture-<32hex>` private child
+  directory, preventing second-resolution archive names from overwriting an
+  earlier capture. The shared verifier admits only that exact one-level pattern
+  and validates both protected directories. The backup helper starts with its
+  retained directory descriptor as cwd; this requires the single-threaded CLI
+  coordinator and avoids unsupported macOS `/dev/fd/N/child` traversal.
+- **No compatible rollback artifact is approved.** Explicit rollback is rejected
+  without mutation. Do not substitute historical `fd7c`: it loses later auth/UI
+  fixes. Code predating the JSON field can also fail inserts against 0034's
+  non-null column. Fix-forward recovery is tested separately from rollback, and
+  this scope must not be reported as successful old-code rollback.
+- Private checks write only `local-ready.json` with
+  `PRIVATE_READY_SERVING_NOT_VERIFIED`. The original serving marker is unchanged,
+  and the original journal and writer fence remain pending. Identity drift is
+  checked at every protected boundary and immediately before readiness recording.
+  Normal activation must verify its real serving process/bundle before a later
+  qualified controller may publish serving identity and finalize the journal.
+  No automatic reopening, release tag or serving-host change occurs here.
+
+### Reproduce the exact-target qualification
+
+```bash
+MLADIS_REHEARSAL_PYTHON=/path/to/existing/venv/bin/python \
+  bash airbnb_agent/scripts/rehearse_code_only_release.sh local-booking
+```
+
+The existing macOS sandbox denies all network and all writes outside disposable
+scratch for the whole test process and descendants. Fixtures use actual Git
+indexes, staged/unstaged/untracked synthetic owner files, 0600 source modes,
+SQLite/Django migrations, strict backups, collected assets, read-only readiness,
+actual controller exits and fresh-process recovery. They are not the actual
+canonical-local environment or OS isolation of its existing writers.
+
+Initial unsandboxed smoke reached 14/14 PASS. The first native sandbox run failed
+before migration because the sanitized backup subprocess defaulted to scratch
+outside its writable boundary; `TMPDIR` was pinned to private transaction state,
+with no sandbox weakening. The subsequent 14-test native run passed. Initial
+macOS tar sideband rejection was also retained and corrected at invocation,
+not by relaxing the strict verifier. Final reviewed results and exact revision
+are recorded in the revision-matched handoff; no application tests or UI work
+were repeated unnecessarily.
+
+Independent worker review additionally caught premature serving-identity
+publication, backup-directory validation after writing, retained-backup age
+handling and mid-completion identity drift. All were corrected before acceptance
+and receive targeted regression coverage. An initial 16-test native run passed
+before those review corrections; it is retained as intermediate evidence, not
+the final acceptance result. Private Django read-only readiness is distinct from
+global native writer exclusion and from a running normal website.
+
+Independent source review found no further concrete defect after these
+corrections; it is not Viber acceptance or native writer qualification. Existing
+exact-target binding qualification passed **21/21 in 95.861 seconds**, with no
+skips, under the native macOS network/write sandbox. The added backup capture
+path cases cover valid, malformed, nested, permissive and symlinked children.
+Existing
+release regressions passed 24/24 enabled cases; the default opt-in Django case
+was then run explicitly and passed (25 unique cases total). Existing migration
+rehearsal passed 21/21 under the native network/write sandbox. Initial macOS
+descriptor traversal failures are retained alongside the successful corrected
+19- and 20-test runs. Full application tests were not repeated on unchanged
+`32673b0`.
+
+**Remaining actual-local prerequisite:** qualify and bind the existing native
+writer control to this exact manifest/journal, then obtain independently
+reviewed real serving activation/finalization. The current binding cannot
+reopen writers or claim that the normal Gunicorn process serves the target.
+The historical fallback is deliberately rejected, not reported as a successful
+rollback. Canonical owner-work fingerprint and master/worker identity remained
+unchanged; both existing local health URLs returned `ok` after rehearsal.
+
 Release tooling only. Parent release: `release/2026.12.09-11` at
 `d5ed7fee4eaa253a272cab2b0ff38d7ecfc00942`. Separately reviewed application
 payload: `085961d4d7241b1ee7fb3eb083a8c7bba9a54484`. Neither ref is advanced
