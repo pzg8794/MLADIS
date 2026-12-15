@@ -87,6 +87,33 @@ diagnostics reached TLS but disconnected during authentication
 the correct agent inbox found no matching QA messages. Do not resend blindly or
 label captured/file emails as inbox delivery. Local normal email remains console.
 
+### SMTP credential setup follow-up
+
+The owner completed Google verification in the existing agent mailbox session
+and created an app-specific credential named `MLADIS Django SMTP`. No account
+reprovisioning, main-password change or financial-provider action was performed.
+The private one-use configuration transfer rejected its first request before
+writing the canonical `.env`. The worker prematurely closed Google's generated
+password dialog, so the one-time value was not saved. This is a worker execution
+failure, not a successful SMTP correction or an additional application defect.
+
+The original `.env` was byte-identical after the attempt and remains owner-only
+0600. Production settings, workers, schema, data and services were not changed.
+The corrected task-only transfer was verified against disposable configuration:
+valid one-use CSRF and exact loopback Host succeeded without an Origin header;
+wrong CSRF and wrong Host were rejected; non-mail configuration and 0600 mode
+were preserved. One fixture test passed. No synthetic credential was written to
+the real configuration. This tooling check is not SMTP or inbox evidence.
+
+**Current gate remains BLOCKED:** obtain a replacement one-time generated value,
+save it through the existing SMTP configurator, verify the save before closing
+Google's dialog, then execute allowlisted application-generated guest and business
+delivery and inspect the actual mailbox. Keep credentials out of Git, Drive QA,
+logs and chat. The unused Google credential must not be mistaken for a stored
+runtime credential. Previously accepted 458/458 booking results are reused,
+not rerun or reclassified as real-provider verification. Stripe and deployment
+remain HOLD; canonical local health returned `ok` after this no-change attempt.
+
 ## Backup and release disposition
 
 The existing production backup helper was hash-matched to the serving baseline
