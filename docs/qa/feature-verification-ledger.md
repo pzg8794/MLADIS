@@ -1,6 +1,18 @@
 # MLADIS Feature Verification Ledger
 
-## December 15 - booking-entry form design review
+## December 15 - inherited staff reservation-entry form locally operational
+
+Feature `ops.reservations.workspace`, same booking-entry increment. Piter accepted design `0ddf2f1` and authorized local implementation and testing, **no deployment**. Application `35d7dabe2a01d7a8bf1cc1c754ce6e4cf8cf08b0`; [revision-pinned QA and embedded screenshots](https://github.com/pzg8794/MLADIS/blob/8c5fd4f8f04454667cdaaf71664a22788526d1ab/docs/qa/ops.reservations.workspace.md).
+
+**Implemented:** New reservation now opens `/ops/reservations/new/` inside the shared MLADIS console. `OpsReservationCreateForm` inherits existing validation; `StaffReservationRequestService` specializes the existing request service context. Existing BookingInquiry/CustomerProfile/BookableItem relationships, pricing preparation, availability/combined-inventory rules and private object-lake audit writer are reused. The operator is the actor, never silently the guest. No new table/migration/storage system, duplicated booking/payment state, or guest-learning/marketing conversion. MVC/class-schema and relationship mapping recorded with the feature.
+
+**Real workflow:** properties/capacities supplied by authoritative records; availability check and submission recheck; retained-value server errors and busy recovery; NEW request creation; redirect to selected record/reference with a genuine success notice. Active staff plus model add permission and CSRF enforced. Overposted system/financial/ownership fields cannot mutate them. No confirmation, financial object/provider action or guest notification occurs at request entry. Existing Edit admin is preserved, not represented as modernized by this increment.
+
+**Verification:** 15 new backend tests PASS; full bookings 380 discovered / 378 PASS / 2 opt-in browser suites skipped by default, both separately executed PASS at 1440/834/390. Existing 5 frontend domain tests PASS; Django check PASS; migration drift NONE; Django build PASS. Actual canonical local read-only form/link verification PASS at 1440/834/~390 with existing Piter Codex session, real property options and blank guest defaults; no real reservation submitted. Served JS `8cc16c2111824c16eda48900a85a587e08cce63c17502116526b93136fa05337`, CSS `ea8c7743cd50d357e4c535c3000e975919e3091d248b1695e2f096d15c57394e` match committed bundle. Original file modes/owner edits preserved, both local health URLs PASS. Formal release marker unchanged.
+
+**Current state:** LOCAL IMPLEMENTED / VERIFIED, awaiting Piter's actual operational review. Production NOT DEPLOYED / NOT TESTED; Stripe HOLD. Git/Drive same-feature records updated and Viber informed, not an additional approval gate. Isolated synthetic resources and obsolete static preview are removed after evidence retention; canonical runtime and actual form remain open. This is not whole-site/financial-lifecycle acceptance.
+
+## December 15 - booking-entry form design review (historical; implemented locally above)
 
 Feature `ops.reservations.workspace`, same booking-entry subtask. Piter identified that **New reservation still opens the legacy Django admin form**. The previous workspace functional tests do not approve that form's design or establish that the modern entry workflow is complete.
 
