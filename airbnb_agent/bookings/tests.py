@@ -11,7 +11,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from allauth.account.models import EmailAddress
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from allauth.socialaccount.internal.flows.signup import process_auto_signup
 from allauth.socialaccount.models import SocialApp
 from allauth.socialaccount.models import SocialAccount, SocialLogin
@@ -4136,6 +4136,11 @@ class AccountReservationTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         user = get_user_model().objects.get(username="future-guest")
+        reservation.refresh_from_db()
+        self.assertIsNone(reservation.user_id)
+        address = EmailAddress.objects.get(user=user, email=email)
+        self.assertFalse(address.verified)
+        self.assertEqual(self.client.post(reverse("account_confirm_email", kwargs={"key": EmailConfirmationHMAC(address).key})).status_code, 302)
         profile.refresh_from_db()
         reservation.refresh_from_db()
         self.assertEqual(CustomerProfile.objects.filter(email__iexact=email).count(), 1)
@@ -4186,6 +4191,11 @@ class AccountReservationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         user = get_user_model().objects.get(username="piter-owner")
         self.assertTrue(AdminAccess.objects.filter(email="garciapiterz@gmail.com", is_active=True).exists())
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        address = EmailAddress.objects.get(user=user)
+        self.assertEqual(self.client.post(reverse("account_confirm_email", kwargs={"key": EmailConfirmationHMAC(address).key})).status_code, 302)
+        user.refresh_from_db()
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
 
@@ -4206,6 +4216,11 @@ class AccountReservationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         user = get_user_model().objects.get(username="diana-owner")
         self.assertTrue(AdminAccess.objects.filter(email="garciabdianas@gmail.com", is_active=True).exists())
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        address = EmailAddress.objects.get(user=user)
+        self.assertEqual(self.client.post(reverse("account_confirm_email", kwargs={"key": EmailConfirmationHMAC(address).key})).status_code, 302)
+        user.refresh_from_db()
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
 

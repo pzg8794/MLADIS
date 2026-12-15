@@ -1448,7 +1448,7 @@ class AdminAccessService:
     """Promotes known owner/admin emails after password or social login."""
 
     def apply_to_user(self, user):
-        if not user or not getattr(user, "email", ""):
+        if not CustomerAccountService.verified_email(user):
             return None
 
         access = AdminAccess.objects.filter(email__iexact=user.email, is_active=True).first()
@@ -1511,20 +1511,53 @@ class AdminAccessService:
 class CustomerAccountService:
     """Connects a newly authenticated account to its existing guest records."""
 
+    @staticmethod
+    def verified_email(user):
+        from allauth.account.utils import has_verified_email
+
+        if not user or not getattr(user, "pk", None):
+            return ""
+        email = (getattr(user, "email", "") or "").strip().lower()
+        return email if email and has_verified_email(user, email=email) else ""
+
+    def reservations_for(self, user):
+        if not user or not getattr(user, "is_authenticated", False):
+            return BookingInquiry.objects.none()
+        scope = Q(user=user)
+        if email := self.verified_email(user):
+            scope |= Q(user__isnull=True, email__iexact=email) & (
+                Q(customer_profile__user__isnull=True) | Q(customer_profile__user=user)
+            )
+        return BookingInquiry.objects.filter(scope)
+
+    def invoices_for(self, user):
+        if not user or not getattr(user, "is_authenticated", False):
+            return Invoice.objects.none()
+        scope = Q(inquiry__user=user)
+        if email := self.verified_email(user):
+            scope |= Q(customer_profile__user=user, inquiry__user__isnull=True)
+            scope |= Q(recipient_email__iexact=email, customer_profile__user__isnull=True,
+                       inquiry__user__isnull=True)
+        return Invoice.objects.filter(scope)
+
     @transaction.atomic
     def link_user(self, user, phone=""):
         normalized_email = (getattr(user, "email", "") or "").strip().lower()
         if not normalized_email:
             return None
 
-        profile = CustomerProfile.find_or_create_for_email(
-            normalized_email,
-            defaults={
-                "name": user.get_full_name() or user.username,
-                "phone": (phone or "").strip(),
-                "source": ContactSource.DIRECT,
-            },
-        )
+        profile = CustomerProfile.objects.filter(user=user).first()
+        verified = bool(self.verified_email(user))
+        if not verified:
+            return profile
+        if profile is None:
+            profile = CustomerProfile.objects.filter(email__iexact=normalized_email, user__isnull=True).first()
+        if profile is None:
+            profile = CustomerProfile.objects.create(
+                user=user, email=normalized_email,
+                name=user.get_full_name() or user.username,
+                phone=(phone or "").strip(), source=ContactSource.DIRECT,
+            )
         changed = []
         if profile.user_id != user.id:
             profile.user = user
@@ -1539,11 +1572,15 @@ class CustomerAccountService:
         if changed:
             profile.save(update_fields=[*changed, "updated_at"])
 
-        BookingInquiry.objects.filter(email__iexact=normalized_email).update(
+        BookingInquiry.objects.filter(email__iexact=normalized_email).filter(
+            Q(user__isnull=True) | Q(user=user)
+        ).filter(
+            Q(customer_profile__user__isnull=True) | Q(customer_profile__user=user)
+        ).update(
             user=user,
             customer_profile=profile,
         )
-        Invoice.objects.filter(recipient_email__iexact=normalized_email).update(customer_profile=profile)
+        self.invoices_for(user).filter(recipient_email__iexact=normalized_email).update(customer_profile=profile)
         return profile
 
 
@@ -2130,7 +2167,12 @@ class ReservationRequestService:
                 "phone": inquiry.phone,
             },
         )
-        if inquiry.customer_profile and inquiry.user_id and not inquiry.customer_profile.user_id:
+        if (
+            inquiry.customer_profile
+            and inquiry.user_id
+            and not inquiry.customer_profile.user_id
+            and CustomerAccountService.verified_email(inquiry.user) == inquiry.email.strip().lower()
+        ):
             inquiry.customer_profile.user = inquiry.user
             inquiry.customer_profile.save(update_fields=["user", "updated_at"])
         inquiry.is_blacklist_flagged = bool(

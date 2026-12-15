@@ -107,6 +107,7 @@ type ApiAccountUserContext = {
     phone?: string;
     is_staff?: boolean;
     is_superuser?: boolean;
+    email_verified?: boolean;
   } | null;
   is_staff?: boolean;
   is_superuser?: boolean;
@@ -197,6 +198,7 @@ function userContextFromApi(data: ApiAccountUserContext, fallbackAgent: AgentAcc
     data.profile.phone || '',
     Boolean(data.profile.is_staff || data.profile.is_superuser || data.is_staff || data.is_superuser),
     agent,
+    Boolean(data.profile.email_verified),
   );
 }
 
@@ -2202,6 +2204,13 @@ function AccountExperience({ snapshot, userContext, language }: { snapshot: Publ
       <section className="account-v2-stats" aria-label="Account summary">
         {stats.map((stat) => <AccountStatCard stat={stat} key={stat.label} />)}
       </section>
+
+      {!userContext.emailVerified && <section className="public-section" role="status">
+        <p>{language === 'es'
+          ? 'Confirma tu correo para vincular reservas anteriores de forma segura.'
+          : 'Verify your email to securely connect any previous reservations.'}</p>
+        <a href="/oauth/email/" className="public-secondary">{language === 'es' ? 'Verificar correo' : 'Verify email'}</a>
+      </section>}
 
       {account.isStaff && <AccountAdminTools />}
 

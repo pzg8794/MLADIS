@@ -1,6 +1,7 @@
 from django.contrib.auth.signals import user_logged_in
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from allauth.account.signals import email_confirmed
 from uuid import UUID, uuid5
 
 
@@ -17,8 +18,19 @@ LIVE_OBJECT_STATE_EXCLUDED_MODELS = {
 
 @receiver(user_logged_in)
 def promote_known_admin_email(sender, request, user, **kwargs):
-    from .services import AdminAccessService
+    from .services import AdminAccessService, CustomerAccountService
 
+    AdminAccessService().apply_to_user(user)
+    if CustomerAccountService.verified_email(user):
+        CustomerAccountService().link_user(user)
+
+
+@receiver(email_confirmed)
+def connect_verified_account(sender, request, email_address, **kwargs):
+    from .services import AdminAccessService, CustomerAccountService
+
+    user = email_address.user
+    CustomerAccountService().link_user(user)
     AdminAccessService().apply_to_user(user)
 
 

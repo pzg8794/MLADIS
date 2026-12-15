@@ -11,6 +11,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
@@ -502,13 +503,13 @@ class AccountSummaryAPIView(View):
                 status=200,
             )
         reservations = (
-            BookingInquiry.objects.filter(Q(user=request.user) | Q(email__iexact=request.user.email))
+            CustomerAccountService().reservations_for(request.user)
             .select_related("item", "coupon", "cancellation_policy")
             .prefetch_related("damage_deposits", "payment_holds")
             .order_by("-created_at")
         )
         invoices = (
-            Invoice.objects.filter(Q(recipient_email__iexact=request.user.email) | Q(customer_profile__user=request.user))
+            CustomerAccountService().invoices_for(request.user)
             .select_related("inquiry", "customer_profile")
             .order_by("-created_at")
         )
@@ -524,6 +525,7 @@ class AccountSummaryAPIView(View):
                     "phone": profile.phone if profile else "",
                     "is_staff": request.user.is_staff or request.user.is_superuser,
                     "is_superuser": request.user.is_superuser,
+                    "email_verified": bool(CustomerAccountService.verified_email(request.user)),
                 },
                 "authenticated": True,
                 "is_staff": request.user.is_staff or request.user.is_superuser,
@@ -821,12 +823,21 @@ class SignUpView(CreateView):
     success_url = reverse_lazy("bookings:dashboard")
 
     def form_valid(self, form):
-        from .services import AdminAccessService
+        from allauth.account.models import EmailAddress
 
-        response = super().form_valid(form)
-        CustomerAccountService().link_user(self.object, phone=form.cleaned_data.get("phone", ""))
-        AdminAccessService().apply_to_user(self.object)
+        with transaction.atomic():
+            response = super().form_valid(form)
+            email_address = EmailAddress.objects.create(
+                user=self.object, email=self.object.email, primary=True, verified=False,
+            )
+            CustomerAccountService().link_user(self.object, phone=form.cleaned_data.get("phone", ""))
         login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
+        try:
+            email_address.send_confirmation(self.request, signup=True)
+        except Exception:
+            messages.warning(self.request, "Your account was created, but the verification email could not be sent. You can retry in email settings.")
+        else:
+            messages.success(self.request, "Your account was created. Check your email to verify ownership and connect existing reservations.")
         return response
 
 
@@ -838,18 +849,13 @@ class CustomerDashboardView(LoginRequiredMixin, TemplateView):
         context.update(
             {
                 "reservations": self._reservation_queryset(),
-                "invoices": Invoice.objects.filter(
-                    Q(recipient_email__iexact=self.request.user.email)
-                    | Q(customer_profile__user=self.request.user)
-                ).select_related("inquiry", "customer_profile"),
+                "invoices": CustomerAccountService().invoices_for(self.request.user).select_related("inquiry", "customer_profile"),
             }
         )
         return context
 
     def _reservation_queryset(self):
-        return BookingInquiry.objects.filter(
-            Q(user=self.request.user) | Q(email__iexact=self.request.user.email)
-        ).select_related("item", "coupon", "cancellation_policy")
+        return CustomerAccountService().reservations_for(self.request.user).select_related("item", "coupon", "cancellation_policy")
 
 
 class OwnedReservationMixin(LoginRequiredMixin):
@@ -857,9 +863,7 @@ class OwnedReservationMixin(LoginRequiredMixin):
     context_object_name = "reservation"
 
     def get_queryset(self):
-        return BookingInquiry.objects.filter(
-            Q(user=self.request.user) | Q(email__iexact=self.request.user.email)
-        ).select_related("item", "coupon", "cancellation_policy")
+        return CustomerAccountService().reservations_for(self.request.user).select_related("item", "coupon", "cancellation_policy")
 
 
 class ReservationDetailView(OwnedReservationMixin, DetailView):
@@ -1165,10 +1169,7 @@ class ReservationPaymentContextAPIView(View):
         if request.user.is_authenticated:
             if request.user.is_staff or request.user.is_superuser:
                 return True
-            if inquiry.user_id == request.user.id:
-                return True
-            if request.user.email and inquiry.email.lower() == request.user.email.lower():
-                return True
+            return CustomerAccountService().reservations_for(request.user).filter(pk=inquiry.pk).exists()
         return False
 
 

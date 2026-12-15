@@ -376,6 +376,15 @@ class SignUpForm(UserCreationForm):
             field.widget.attrs.setdefault("class", "form-control")
             field.widget.attrs.setdefault("data-field", field_name)
 
+    def clean_email(self):
+        from allauth.account.models import EmailAddress
+
+        email = self.cleaned_data["email"].strip().lower()
+        if (get_user_model().objects.filter(email__iexact=email).exists()
+                or EmailAddress.objects.filter(email__iexact=email).exists()):
+            raise forms.ValidationError(_("Unable to create an account with this email. Try signing in or recovering your account."))
+        return email
+
 
 class ReservationManageForm(forms.ModelForm):
     class Meta:

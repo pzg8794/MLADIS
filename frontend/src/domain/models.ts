@@ -295,6 +295,7 @@ export class PublicUserContext {
     public readonly phone: string,
     public readonly isStaff: boolean,
     public readonly agent: AgentAccessStatus,
+    public readonly emailVerified: boolean = false,
   ) {}
 
   get isAuthenticated(): boolean {

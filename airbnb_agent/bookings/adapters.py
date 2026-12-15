@@ -8,7 +8,6 @@ from django.contrib import messages
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 
-from .models import CustomerProfile
 from .social_auth import is_provider_configured, sync_social_apps_from_env
 
 
@@ -34,15 +33,9 @@ class MLADISAccountAdapter(DefaultAccountAdapter):
         return super().should_send_confirmation_mail(request, email_address, signup)
 
     def _sync_profile(self, user):
-        if not user.email:
-            return
-        CustomerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "email": user.email,
-                "name": user.get_full_name() or user.username,
-            },
-        )
+        from .services import CustomerAccountService
+
+        CustomerAccountService().link_user(user)
 
 
 class MLADISSocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -85,13 +78,9 @@ class MLADISSocialAccountAdapter(DefaultSocialAccountAdapter):
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form=form)
         _apply_admin_access(user)
-        CustomerProfile.objects.get_or_create(
-            user=user,
-            defaults={
-                "email": user.email,
-                "name": user.get_full_name() or user.username,
-            },
-        )
+        from .services import CustomerAccountService
+
+        CustomerAccountService().link_user(user)
         return user
 
     def _sync_sociallogin_email(self, sociallogin, provider_email=""):
