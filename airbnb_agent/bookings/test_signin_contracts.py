@@ -2,6 +2,10 @@ import os
 from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 
+from allauth.account.models import EmailAddress
+from allauth.account.utils import get_next_redirect_url
+from allauth.socialaccount.helpers import complete_social_login
+from allauth.socialaccount.models import SocialAccount, SocialLogin
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -64,8 +68,21 @@ def queue_booking_messages_then_login(request):
     return redirect(reverse("bookings:login"))
 
 
+def complete_fixture_google_login(request):
+    sociallogin = SocialLogin(
+        user=get_user_model()(email="redirect-guest@example.test"),
+        account=SocialAccount(provider="google", uid="redirect-fixture"),
+    )
+    sociallogin.state = {"process": "login"}
+    next_url = get_next_redirect_url(request)
+    if next_url:
+        sociallogin.state["next"] = next_url
+    return complete_social_login(request, sociallogin)
+
+
 urlpatterns = [
     path("queue-booking-messages/", queue_booking_messages_then_login),
+    path("fixture-google-completion/", complete_fixture_google_login),
     path("", include(("bookings.urls", "bookings"), namespace="bookings")),
 ]
 
@@ -81,6 +98,64 @@ class SignInContractTests(TestCase):
     def _sync_env_apps(self):
         with patch.dict(os.environ, SIGNIN_ENV, clear=False):
             sync_social_apps_from_env()
+
+    def test_authenticated_login_page_returns_home(self):
+        user = get_user_model().objects.create_user("redirect-guest")
+        self.client.force_login(user)
+        response = self.client.get(reverse("bookings:login"))
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_authenticated_login_preserves_safe_return_and_rejects_external_return(self):
+        user = get_user_model().objects.create_user("redirect-guest")
+        self.client.force_login(user)
+        for target, expected in (
+            ("/accounts/reservations/123/?tab=details", "/accounts/reservations/123/?tab=details"),
+            ("https://outside.example.test/", "/"),
+            ("//outside.example.test/", "/"),
+        ):
+            with self.subTest(target=target):
+                response = self.client.get(reverse("bookings:login"), {"next": target})
+                self.assertRedirects(response, expected, fetch_redirect_response=False)
+
+    def test_password_login_defaults_home_and_retains_csrf(self):
+        get_user_model().objects.create_user("redirect-guest", password="Fixture-Redirect-492!")
+        from django.test import Client
+
+        protected = Client(enforce_csrf_checks=True)
+        response = protected.post(reverse("bookings:login"), {
+            "username": "redirect-guest", "password": "Fixture-Redirect-492!",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("_auth_user_id", protected.session)
+        response = self.client.post(reverse("bookings:login"), {
+            "username": "redirect-guest", "password": "Fixture-Redirect-492!",
+        })
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    @override_settings(ROOT_URLCONF=__name__)
+    def test_google_completion_returns_home_or_safe_requested_page(self):
+        user = get_user_model().objects.create_user(
+            "redirect-guest", email="redirect-guest@example.test",
+        )
+        SocialAccount.objects.create(user=user, provider="google", uid="redirect-fixture")
+        EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+        for target, expected in (
+            (None, "/"),
+            ("/accounts/reservations/123/", "/accounts/reservations/123/"),
+            ("/accounts/login/", "/accounts/login/"),
+            ("https://outside.example.test/", "/"),
+        ):
+            with self.subTest(target=target):
+                self.client.logout()
+                response = self.client.get(
+                    "/fixture-google-completion/", {} if target is None else {"next": target},
+                )
+                self.assertRedirects(response, expected, fetch_redirect_response=False)
+                self.assertEqual(str(user.pk), self.client.session["_auth_user_id"])
+                if target == "/accounts/login/":
+                    returned = self.client.get(response["Location"])
+                    self.assertRedirects(returned, "/", fetch_redirect_response=False)
 
     def _oauth_redirect_query(self, provider_url_name, host="127.0.0.1:8000", secure=False):
         self._sync_env_apps()

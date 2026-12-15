@@ -115,7 +115,15 @@ urlpatterns = [
         name="damage-deposit-terms",
     ),
     path("accounts/signup/", SignUpView.as_view(), name="signup"),
-    path("accounts/login/", LoginView.as_view(authentication_form=MLADISAuthenticationForm, template_name="registration/login.html"), name="login"),
+    path(
+        "accounts/login/",
+        LoginView.as_view(
+            authentication_form=MLADISAuthenticationForm,
+            template_name="registration/login.html",
+            redirect_authenticated_user=True,
+        ),
+        name="login",
+    ),
     path("accounts/social/<slug:provider_id>/", SocialProviderLaunchView.as_view(), name="social-provider-launch"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("accounts/", ModernAccountView.as_view(), name="dashboard"),
