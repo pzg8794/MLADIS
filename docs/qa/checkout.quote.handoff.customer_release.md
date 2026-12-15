@@ -61,7 +61,7 @@ fixes its actual staff tablet overflow; the current React workspace is retained.
 | Django check | PASS |
 | Migration drift | NONE; new accepted 0034 still requires serving activation |
 | `npm run build:django` | PASS; committed paired bundle |
-| Real SMTP delivery | **FAIL / NOT CONFIRMED** |
+| Real SMTP delivery | **PASS** from isolated application through canonical-local SMTP; 8 actual inbox messages, guest-role alias and business copies. Serving activation still pending. |
 | Real external payment checkout and signed provider delivery | **BLOCKED / NOT TESTED**, Stripe HOLD |
 | Canonical-local schema/backend activation | NOT PERFORMED |
 | Production deployment | NOT PERFORMED |
@@ -76,18 +76,80 @@ file/capture email, denied external networking and controlled provider failures.
 It is not actual deployment, Google/Meta token exchange or real payment evidence.
 Synthetic prices and policies are not public offers or production settings.
 
-## Receipt delivery blocker
+## Receipt delivery verification
 
-The existing production SMTP configuration targets the documented agent mailbox.
+The initial production SMTP configuration targeted the documented agent mailbox.
 No credentials were printed, replaced or copied into Git. An allowlisted attempt
 used application-generated synthetic inquiry and receipt messages addressed only
 to the owned agent inbox and its guest-role alias. It failed. Read-only SMTP
 diagnostics reached TLS but disconnected during authentication
 (`SMTPServerDisconnected`); no successful delivery is claimed. Chrome search in
 the correct agent inbox found no matching QA messages. Do not resend blindly or
-label captured/file emails as inbox delivery. Local normal email remains console.
+label captured/file emails as inbox delivery. That initial local configuration
+was console-only; the successful local correction below supersedes that blocker,
+not the unchanged production configuration.
 
-### SMTP credential setup follow-up
+### Successful replacement credential and actual inbox verification
+
+Run `MLADIS-SMTP-20261215-00521C`, December 15, 2026. The owner generated the
+replacement Google app password. It was saved through the existing
+`scripts/configure_email_env.sh` into canonical `airbnb_agent/.env` and then
+authenticated against `smtp.gmail.com:587` using TLS. The Google dialog remained
+open until both save verification and SMTP authentication passed. Its value was
+never logged, committed, included in QA archives or sent to another provider.
+
+Only `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_HOST_PASSWORD` and
+`BOOKING_INQUIRY_RECIPIENTS` changed. Existing non-mail configuration and prior
+notification recipients were preserved; `agent-admin@mladis.com` was added to the
+business recipients. Canonical configuration stayed owner-only 0600. No account
+reprovisioning, main-password change or production configuration mutation.
+
+The unchanged `BookingEmailService` and `InvoiceEmailService` generated and sent
+eight messages from disposable SQLite records, using an allowlisted test backend
+that delegates delivery to Django's real SMTP backend. Each message was clearly
+marked as synthetic and stated that no actual booking, money or deposit existed.
+
+| Message type | Guest-role alias | Agent business copy |
+| --- | --- | --- |
+| Payment-free inquiry acknowledgment | INBOX VERIFIED | INBOX VERIFIED |
+| Stay-authorization receipt | INBOX VERIFIED | INBOX VERIFIED |
+| Damage-deposit authorization receipt | INBOX VERIFIED | INBOX VERIFIED |
+| Invoice | INBOX VERIFIED | INBOX VERIFIED |
+
+The existing signed-in agent Gmail tab displayed all eight distinct messages with
+Inbox labels, not merely Sent copies. Opened stay receipts and their detail
+headers confirmed the guest alias versus `agent-admin@mladis.com` recipients and
+`mailed-by: mladis.com`. The guest address was an owned plus alias of that same
+mailbox: this proves both application recipient paths, not deliverability to an
+unrelated external mailbox. No real guest identity/contact information was used.
+All eight messages were marked read and archived, not deleted, after verification.
+
+Database assertions proved inquiry creation had no payment/deposit objects.
+Repeated stay/deposit confirmation calls returned false and sent no additional
+messages; exactly eight messages were accepted and observed. Three focused tests
+passed: truthful captured receipt for both roles, dual-recipient invoice, and
+combined retry of unsent mail without provider calls. Django check PASS; migration
+drift NONE; configuration-only provider contract PASS with PayPal-missing warning;
+normal local/tunnel runtime contract PASS. Existing 458/458 full booking and
+1440/834/390 browser evidence remains applicable to unchanged application
+`32673b0`; it was not unnecessarily rerun or represented as a real-provider test.
+
+An initial synthetic harness setup incorrectly assigned the model-owned
+`request_key` property and stopped before sending anything. The harness alone
+was corrected to reuse the existing property; failure evidence is retained.
+No application source, frontend assets or business schema changed in this SMTP
+increment. Financial/agent provider credentials were blank in the test settings;
+no real financial-provider calls, production records or canonical DB writes.
+
+**Activation boundary:** the normal canonical worker was not restarted and still
+uses its earlier process-loaded mail configuration. The new SMTP settings are
+verified for fresh processes and will load during the separately authorized
+application activation. Production SMTP/settings remain unchanged and unverified
+with this replacement credential. Pending schema 0034 and existing release
+qualification must not be bypassed with an ad hoc restart. Stripe remains HOLD;
+real external checkout is NOT TESTED; no deployment occurred.
+
+### Failed initial credential setup (retained history)
 
 The owner completed Google verification in the existing agent mailbox session
 and created an app-specific credential named `MLADIS Django SMTP`. No account
@@ -105,7 +167,7 @@ wrong CSRF and wrong Host were rejected; non-mail configuration and 0600 mode
 were preserved. One fixture test passed. No synthetic credential was written to
 the real configuration. This tooling check is not SMTP or inbox evidence.
 
-**Current gate remains BLOCKED:** obtain a replacement one-time generated value,
+**At that checkpoint the gate remained BLOCKED:** obtain a replacement one-time generated value,
 save it through the existing SMTP configurator, verify the save before closing
 Google's dialog, then execute allowlisted application-generated guest and business
 delivery and inspect the actual mailbox. Keep credentials out of Git, Drive QA,
@@ -129,8 +191,9 @@ active. A later activation needs a fresh qualified maintenance backup. Raw
 database/media/configuration remain private; only a sanitized receipt is retained
 with QA evidence.
 
-**RELEASE HOLD.** Resolve actual SMTP delivery and the existing external-provider
-test/Stripe authorization boundary, then qualify the existing full-release
+**RELEASE HOLD.** Local isolated actual SMTP delivery is now verified; production
+mail configuration/activation and the existing external-provider test/Stripe
+authorization boundary remain outstanding. Qualify the existing full-release
 migration/live binding and clean source. The current standard installer includes
 unnecessary provisioning/scheduler stages and must not be run as a shortcut.
 Do not restore an old database for ordinary code rollback or replace production
