@@ -8,6 +8,35 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+**Current restoration checkpoint — 2026-12-15 (supersedes older gate text below).**
+Both actual environments still identify `release/2026.12.12-3` / `cb1b89e`.
+The original two rotating rating slots and genuine scores remain absent;
+restoration app `d851cfb` and cumulative packaging `6ea725e` are independently
+ACCEPTED but NOT ACTIVATED. No new ratings implementation is needed.
+The existing ledger now indexes 78 recorded IDs (63 previous rows plus 15
+previously documented omissions); that is coverage, not 78 verified features.
+See the [itemized restoration audit](https://github.com/pzg8794/MLADIS/blob/review/website-operational-assessment/docs/qa/feature-verification-ledger.md#december-15-restoration-audit)
+for removed functionality, already repaired behavior, intentional integrity
+removals and each workstream's first incomplete gate.
+
+Actual read-only browser audit: **24/24** home/stay/viewport cases rendered
+with rules, inquiry form and agent section, no broken images/overflow or
+application JS errors. Both rating widgets are absent. Complete baseline
+fixture regression: **363/363 passed**, after fixing missing fixture source
+and static inputs, not application code. No live transactions or providers.
+Regular-manager/client ownership and all current transactional workflows
+remain unverified; historical or synthetic passes do not close them.
+
+**One increment at a time:** ratings actual-local restoration first. Reuse
+Viber's accepted native private adapter/split-path direction (`dadbd40`);
+no repeated application work or generalized framework. Current release
+HOLD remains until the exact maintenance and release decision is cleared.
+The existing normal-writer readiness path cannot run while fenced; Linux
+split/lease/transaction contracts are on a separate lineage and must not be
+mistaken for integrated native tooling. [Current Viber request](https://github.com/pzg8794/Viber/issues/3#issuecomment-7726369744).
+Access correction `928d11a` remains a separate baseline-derived preparation,
+not authorization to deploy divergent `codex/dev`. Stripe stays HOLD.
+
 Website scope reviewed: 2026-12-12 (America/New_York). **Overall: not fully
 operational end to end.** The public site is serving. The verified live/local
 baseline is [Release 2026.12.12-3](https://github.com/pzg8794/MLADIS/tree/release/2026.12.12-3)
