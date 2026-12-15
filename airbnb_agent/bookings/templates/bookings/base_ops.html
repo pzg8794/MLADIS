@@ -24,7 +24,7 @@
   </head>
   <body>
     {{ ops_nav_public_items|json_script:"mladis-ops-nav-items" }}
-    <div class="dashboard-shell" id="ops-dashboard-shell" data-theme-reference="gentelella-v4" data-sidebar-pinned="false">
+    <div class="dashboard-shell" id="ops-dashboard-shell" data-theme-reference="gentelella-v4" data-sidebar-controlled="true">
 
       <aside class="modern-admin-sidebar v4-command-sidebar" id="main-sidebar">
         <a class="modern-admin-brand" href="/">
@@ -158,8 +158,11 @@
         <header class="dashboard-topbar v4-commandbar">
           <button
             class="v4-icon-button"
+            id="ops-sidebar-toggle"
             type="button"
-            aria-label="Toggle menu"
+            aria-label="Open navigation"
+            aria-expanded="false"
+            aria-controls="main-sidebar"
             onclick="window.mladisOpsSidebarToggle && window.mladisOpsSidebarToggle();"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
@@ -194,38 +197,63 @@
         const hoverZone = document.getElementById("v4-sidebar-hover-zone");
         if (!shell || !sidebar || !hoverZone) return;
 
-        const isPinned = () => shell.dataset.sidebarPinned === "true";
+        const toggle = document.getElementById("ops-sidebar-toggle");
+        let keyboardFocus = false;
+        let suppressHover = false;
         const setExpanded = (expanded) => {
           shell.classList.toggle("is-sidebar-expanded", expanded);
-          shell.classList.toggle("is-sidebar-pinned", isPinned());
           sidebar.classList.toggle("is-expanded", expanded);
+          toggle.setAttribute("aria-expanded", String(expanded));
+          toggle.setAttribute("aria-label", expanded ? "Close navigation" : "Open navigation");
         };
-        const reveal = () => setExpanded(true);
-        const hideIfFloating = () => {
-          if (!isPinned()) setExpanded(false);
+        const reveal = (event) => { if (event.pointerType !== "touch" && !suppressHover) setExpanded(true); };
+        const leave = (event) => {
+          if (event.pointerType === "touch") return;
+          if (event.relatedTarget instanceof Node && (sidebar.contains(event.relatedTarget) || hoverZone.contains(event.relatedTarget))) return;
+          suppressHover = false;
+          if (keyboardFocus && sidebar.contains(document.activeElement)) return;
+          setExpanded(false);
         };
 
         window.mladisOpsSidebarToggle = () => {
-          const nextPinned = !isPinned();
-          shell.dataset.sidebarPinned = String(nextPinned);
-          setExpanded(nextPinned);
+          suppressHover = false;
+          setExpanded(!sidebar.classList.contains("is-expanded"));
         };
 
         hoverZone.addEventListener("pointerenter", reveal);
-        hoverZone.addEventListener("mouseenter", reveal);
+        hoverZone.addEventListener("pointerleave", leave);
         sidebar.addEventListener("pointerenter", reveal);
-        sidebar.addEventListener("mouseenter", reveal);
-        sidebar.addEventListener("mouseleave", hideIfFloating);
-        sidebar.addEventListener("focusin", reveal);
-        sidebar.addEventListener("focusout", () => {
-          window.setTimeout(() => {
-            if (!sidebar.contains(document.activeElement)) hideIfFloating();
-          }, 0);
+        sidebar.addEventListener("pointerleave", leave);
+        sidebar.addEventListener("pointerdown", () => { keyboardFocus = false; });
+        sidebar.addEventListener("focusin", (event) => {
+          if (event.target.matches(":focus-visible")) { keyboardFocus = true; setExpanded(true); }
+        });
+        sidebar.addEventListener("focusout", (event) => {
+          if (!sidebar.contains(event.relatedTarget)) {
+            keyboardFocus = false;
+            if (!sidebar.matches(":hover")) setExpanded(false);
+          }
+        });
+        toggle.addEventListener("pointerleave", leave);
+        toggle.addEventListener("keydown", (event) => {
+          if (["Enter", " ", "ArrowDown"].includes(event.key)) {
+            event.preventDefault();
+            suppressHover = false;
+            keyboardFocus = true;
+            setExpanded(true);
+            sidebar.querySelector("nav a")?.focus();
+          }
+        });
+        document.addEventListener("pointerdown", (event) => {
+          if (!sidebar.contains(event.target) && !toggle.contains(event.target)) setExpanded(false);
         });
         document.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") {
-            shell.dataset.sidebarPinned = "false";
+          if (event.key === "Tab" && sidebar.contains(document.activeElement)) keyboardFocus = true;
+          if (event.key === "Escape" && sidebar.classList.contains("is-expanded")) {
+            keyboardFocus = false;
+            suppressHover = true;
             setExpanded(false);
+            toggle.focus();
           }
         });
       })();

@@ -33,11 +33,11 @@ const observations = [];
       if (index === 0) await page.getByRole('button', { name: 'Retry reservations' }).click();
       await page.getByRole('heading', { name: 'Reservations Workspace' }).waitFor();
       const search = page.getByRole('textbox', { name: 'Search reservations' });
-      await page.getByRole('button', { name: 'Pin menu open' }).click();
-      await page.locator('.dashboard-shell.is-sidebar-pinned').waitFor();
-      await page.getByRole('button', { name: 'Close navigation' }).click();
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.locator('.dashboard-shell.is-sidebar-expanded').waitFor();
+      await page.locator('.v4-sidebar-close').click();
       await page.mouse.move(width - 2, 1);
-      assert.equal(await page.locator('.dashboard-shell.is-sidebar-pinned').count(), 0);
+      assert.equal(await page.locator('.dashboard-shell.is-sidebar-expanded').count(), 0);
 
       const lastPage = page.getByRole('button', { name: /^Page \d+$/ }).last();
       const lastNumber = Number((await lastPage.getAttribute('aria-label')).split(' ')[1]);

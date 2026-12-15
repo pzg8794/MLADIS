@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, Menu, Plus, X } from 'lucide-react';
-import { Fragment, ReactNode, useRef, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { OPS_NAV_ITEMS } from '../opsNavigation';
 import { getConfiguredLogoUrl } from '../helpers/brand';
 import { opsTheme } from '../theme/opsTheme';
@@ -26,35 +26,72 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     .map((part) => part[0])
     .join('')
     .toUpperCase() || 'OP';
-  const [sidebarPinned, setSidebarPinned] = useState(false);
-  const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [sidebarFocused, setSidebarFocused] = useState(false);
-  const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarFocused;
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const menuToggle = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const hoverZone = useRef<HTMLDivElement>(null);
+  const keyboardFocus = useRef(false);
+  const suppressHover = useRef(false);
+  const focusFirstLink = useRef(false);
+
+  useEffect(() => {
+    if (sidebarExpanded && focusFirstLink.current) {
+      focusFirstLink.current = false;
+      sidebar.current?.querySelector<HTMLAnchorElement>('nav a')?.focus();
+    }
+  }, [sidebarExpanded]);
+
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && sidebarExpanded) closeNavigation();
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [sidebarExpanded]);
 
   function closeNavigation() {
-    setSidebarPinned(false);
-    setSidebarHovered(false);
-    setSidebarFocused(false);
+    keyboardFocus.current = false;
+    suppressHover.current = true;
+    setSidebarExpanded(false);
     menuToggle.current?.focus();
+  }
+
+  function leaveNavigation(target: EventTarget | null) {
+    if (target instanceof Node && (sidebar.current?.contains(target) || hoverZone.current?.contains(target))) return;
+    suppressHover.current = false;
+    if (keyboardFocus.current && sidebar.current?.contains(document.activeElement)) return;
+    setSidebarExpanded(false);
   }
 
   return (
     <div
-      className={`dashboard-shell${pathname.startsWith('/ops/reservations') ? ' is-reservations-workspace' : ''}${sidebarExpanded ? ' is-sidebar-expanded' : ''}${sidebarPinned ? ' is-sidebar-pinned' : ''}`}
+      className={`dashboard-shell${pathname.startsWith('/ops/reservations') ? ' is-reservations-workspace' : ''}${sidebarExpanded ? ' is-sidebar-expanded' : ''}`}
       data-theme-reference={opsTheme.referenceName}
+      data-sidebar-controlled="true"
+      onPointerDown={(event) => {
+        if (!sidebar.current?.contains(event.target as Node) && !menuToggle.current?.contains(event.target as Node)) setSidebarExpanded(false);
+      }}
     >
       <aside
+        ref={sidebar}
+        id="ops-main-sidebar"
         className={`modern-admin-sidebar v4-command-sidebar${sidebarExpanded ? ' is-expanded' : ''}`}
-        onMouseEnter={() => setSidebarHovered(true)}
-        onMouseLeave={() => setSidebarHovered(false)}
-        onFocus={() => setSidebarFocused(true)}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            setSidebarFocused(false);
+        onPointerEnter={(event) => { if (event.pointerType !== 'touch' && !suppressHover.current) setSidebarExpanded(true); }}
+        onPointerLeave={(event) => { if (event.pointerType !== 'touch') leaveNavigation(event.relatedTarget); }}
+        onPointerDownCapture={() => { keyboardFocus.current = false; }}
+        onKeyDownCapture={(event) => { if (event.key === 'Tab') keyboardFocus.current = true; }}
+        onFocus={(event) => {
+          if (event.target.matches(':focus-visible')) {
+            keyboardFocus.current = true;
+            setSidebarExpanded(true);
           }
         }}
-        onKeyDown={(event) => { if (event.key === 'Escape') closeNavigation(); }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            keyboardFocus.current = false;
+            if (!event.currentTarget.matches(':hover')) setSidebarExpanded(false);
+          }
+        }}
       >
         <button className="v4-sidebar-close" type="button" aria-label="Close navigation" title="Close navigation" onClick={closeNavigation}><X size={17} /></button>
         <a className="modern-admin-brand" href="/">
@@ -93,9 +130,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       </aside>
       <div
+        ref={hoverZone}
         className="v4-sidebar-hover-zone"
         aria-hidden="true"
-        onMouseEnter={() => setSidebarHovered(true)}
+        onPointerEnter={(event) => { if (event.pointerType !== 'touch' && !suppressHover.current) setSidebarExpanded(true); }}
+        onPointerLeave={(event) => { if (event.pointerType !== 'touch') leaveNavigation(event.relatedTarget); }}
       />
       <div className="dashboard-main">
         <header className="dashboard-topbar v4-commandbar">
@@ -103,9 +142,28 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             className="v4-icon-button"
             ref={menuToggle}
             type="button"
-            aria-label={sidebarPinned ? 'Unpin menu' : 'Pin menu open'}
+            aria-label={sidebarExpanded ? 'Close navigation' : 'Open navigation'}
+            aria-controls="ops-main-sidebar"
             aria-expanded={sidebarExpanded}
-            onClick={() => setSidebarPinned((current) => !current)}
+            onPointerLeave={(event) => { if (event.pointerType !== 'touch') leaveNavigation(event.relatedTarget); }}
+            onClick={(event) => {
+              suppressHover.current = false;
+              keyboardFocus.current = event.detail === 0;
+              focusFirstLink.current = event.detail === 0;
+              setSidebarExpanded((current) => !current);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                suppressHover.current = false;
+                keyboardFocus.current = true;
+                if (sidebarExpanded) sidebar.current?.querySelector<HTMLAnchorElement>('nav a')?.focus();
+                else {
+                  focusFirstLink.current = true;
+                  setSidebarExpanded(true);
+                }
+              }
+            }}
           >
             <Menu size={19} />
           </button>

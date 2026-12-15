@@ -14854,6 +14854,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   top: 0;
   width: 248px;
   height: 100vh;
+  height: 100dvh;
   padding: 18px 10px 16px;
   border: 0;
   border-radius: 0;
@@ -14874,6 +14875,17 @@ svg.modern-admin-rail-icon:not([stroke]) {
   z-index: 89;
   width: 14px;
   background: transparent;
+}
+
+/* Controlled menus must not be held open by pointer-created focus or CSS hover. */
+.dashboard-shell[data-sidebar-controlled="true"] > .modern-admin-sidebar.v4-command-sidebar:not(.is-expanded) {
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-102%);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .v4-sidebar-hover-zone { display: none; }
 }
 
 .dashboard-shell[data-theme-reference="gentelella-v4"] > .modern-admin-sidebar.v4-command-sidebar::before {
@@ -15884,19 +15896,17 @@ svg.modern-admin-rail-icon:not([stroke]) {
   }
 
   .dashboard-shell[data-theme-reference="gentelella-v4"] > .modern-admin-sidebar.v4-command-sidebar {
-    position: sticky;
+    position: fixed;
     top: 0;
     z-index: 80;
-    width: 100%;
-    height: auto;
-    max-height: none;
+    width: 248px;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     overflow: hidden;
-    transform: none;
+    transform: translateX(-102%);
     border-radius: 0;
-  }
-
-  .v4-sidebar-hover-zone {
-    display: none;
   }
 
   .dashboard-shell[data-theme-reference="gentelella-v4"] .v4-sidebar-user {
@@ -15904,7 +15914,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   }
 
   .dashboard-shell[data-theme-reference="gentelella-v4"] .modern-admin-sidebar nav {
-    display: none;
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: stretch;
     gap: 4px;
