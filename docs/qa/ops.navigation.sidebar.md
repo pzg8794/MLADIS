@@ -6,7 +6,72 @@ Current application: `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`.
 Original hover restoration: `fe05bd2441ed48519698151a451126e19726e417`.
 Baseline: `8c5fd4f8f04454667cdaaf71664a22788526d1ab`.
 Date: December 15, 2026, America/New_York.
-State: LOCAL VERIFIED; production NOT DEPLOYED / NOT TESTED.
+State: LOCAL OWNER ACCEPTED; deployment AUTHORIZED but RELEASE PREFLIGHT BLOCKED.
+
+## Sidebar-only release preflight
+
+Piter accepted the local result and explicitly authorized deploying ONLY the
+sidebar fixes, then verifying at100% zoom on desktop/tablet/mobile and checking
+local parity. No repeat owner deployment confirmation is required. This does
+not authorize unrelated feature promotion or bypassing the release contract.
+
+### Actual baseline established
+
+Strict known-host SSH with an existing identity reached the documented production
+VM. Host/user/service and release metadata were read only; no database, environment
+secrets, backup, serving file, service or scheduler was changed.
+
+- Production service: active; public `/healthz`:200 / `ok`.
+- Production release: `release/2026.12.12-3`.
+- Production SHA: `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`.
+- Rollback recorded by production: `release/2026.12.12-2`.
+- Production source JS SHA-256:
+  `0de8ff65ee5ac75828fbfa9a9fd9d5fbd2115baf37ef63f89f124a64a8287fca`.
+- Production source CSS SHA-256:
+  `8d026f88a4ac9ee6ca65d6a200ae3c7be56d17eb426e5f5a19a5a44fea70c9d8`.
+- Canonical local: `d64137c15c619cf00bb8eab8e051e0b1e7c699c6`, with the
+  accepted sidebar application `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`
+  and pre-existing owner changes/staging. Formal local release marker is NOT
+  evidence that local source matches production.
+
+Initial cloud API inspection lacked instance-read permissions. Existing strict
+SSH access succeeded without changing the active cloud account, credentials,
+host trust or infrastructure; access recovery is NOT the release blocker.
+
+### Concrete failed release gate
+
+The local branch has unrelated unreleased ratings/public presentation,
+reservation-entry/workspace and sign-in changes. Comparing the exact production
+SHA to local confirms different forms/services/views/routes/settings/templates
+and compiled bundles. Shipping current `app.js`/`app.css` or using the standard
+whole-app installer would violate the owner's sidebar-only instruction.
+
+The documented code-only pipeline was inspected through exact packaging/tooling
+source `6ea725ecca298908a4b287265de2a640872ca7d9`. Its pinned profiles do not
+admit this mixed sidebar payload (the server-rendered base template plus paired
+JS/CSS assets). There is no revision-matched sidebar-only release profile or
+qualified candidate based on the actual production baseline. Calling the
+ordinary installer would additionally run migrations, dependency installation
+and account/provider provisioning; it was NOT invoked. No profile guard was
+changed or bypassed. Existing maintenance/preservation qualifications were not
+represented as live-ready merely because fixture tests exist.
+
+### Earliest incomplete stage and next bounded action
+
+Release packaging/tooling qualification, not application redesign. Isolate only
+the accepted navigation source changes onto the verified production baseline;
+preserve production's unrelated header links, public pages and booking behavior.
+Generate the paired bundles from that source, qualify one exact existing-runner
+profile for the template/assets, and rehearse activation/rollback/recovery before
+tagging or activation. Keep canonical local/owner work intact. Viber has been
+asked for the minimum compatible release path, not another framework.
+
+No release tag, fresh runtime backup or deployment was created under this failed
+preflight. Both environments remain unchanged by this release attempt. Actual
+live sidebar100%-zoom checks and sidebar release parity are BLOCKED/NOT TESTED,
+not PASS. The accepted local result remains available; production remains on its
+established baseline. Stripe HOLD. Same Git master/ledger and protected Drive
+binding carry this disposition; no competing tracker.
 
 ## Normal-zoom and short-height layout correction
 
