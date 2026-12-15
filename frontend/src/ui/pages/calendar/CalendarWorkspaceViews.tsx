@@ -172,7 +172,7 @@ export function CalendarRoomsView({
       <aside className="calendar-rooms-list">
         <div>
           <strong>Stays</strong>
-          <button type="button" aria-label="Add stay"><Sparkles size={18} /></button>
+          <a href="/ops/properties/" aria-label="Manage stays"><Building2 size={18} /></a>
         </div>
         {rowSummaries.map(({ projection: { row, meta }, roomReservations, occupiedPercent }) => {
           return (
@@ -208,7 +208,7 @@ export function CalendarRoomsView({
             <p>{cleanCalendarSubtitle(active.row.stay.subtitle)}</p>
             <small><Users size={18} /> {active.meta.capacityLabel}</small>
           </div>
-          <strong>{active.row.stay.feedStatus}</strong>
+          <strong>{active.row.stay.isConfigured ? 'Feed configured' : 'Feed needs setup'}</strong>
         </article>
 
         <div className="calendar-room-metrics">
@@ -221,18 +221,18 @@ export function CalendarRoomsView({
           <h3>Calendar setup</h3>
           <span>{active.row.stay.defaultPrice} default</span>
           <span>{cleanCalendarSubtitle(active.row.stay.feedLabel)}</span>
-          <span>{active.row.stay.isConfigured ? 'Feed connected' : 'Feed needs setup'}</span>
+          <span>{active.row.stay.isConfigured ? 'Feed configured; sync not verified' : 'Feed needs setup'}</span>
           <span>{active.row.stay.lastCheckedAt ? `Last checked ${compactDate(active.row.stay.lastCheckedAt.slice(0, 10))}` : 'No feed check yet'}</span>
         </section>
 
         <section className="calendar-room-schedule">
-          <h3>{view === 'list' ? 'Day Schedule' : `${periodTitle(view)} Schedule`} <span>{periodLabel(view, focusDate, periodDays)}</span></h3>
-          {scheduleSlots.map(({ slot, event: unavailable }) => {
+          <h3>Nights <span>{periodLabel(view, focusDate, periodDays)}</span></h3>
+          {scheduleSlots.map(({ slot, event: unavailable, isAvailable }) => {
             return (
-              <article className={unavailable ? 'is-booked' : 'is-free'} key={slot}>
+              <article className={!isAvailable ? 'is-booked' : 'is-free'} key={slot}>
                 <Clock3 size={17} />
                 <strong>{slot}</strong>
-                {unavailable ? (
+                {!isAvailable && unavailable ? (
                   <>
                     <AlertCircle size={17} />
                     <span>{unavailable.title}</span>
@@ -241,8 +241,8 @@ export function CalendarRoomsView({
                 ) : (
                   <>
                     <CheckCircle2 size={17} />
-                    <span>Available</span>
-                    <em>Free</em>
+                    <span>No blocking record</span>
+                    <em>{unavailable?.type === 'price' ? unavailable.amount : 'MLADIS records'}</em>
                   </>
                 )}
               </article>

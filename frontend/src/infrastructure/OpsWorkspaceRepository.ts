@@ -316,6 +316,7 @@ interface ApiOpsCalendarSnapshot {
   agenda: ApiOpsCalendarEvent[];
   admin_records_url: string;
   generated_at: string;
+  permissions?: import('../domain/models').OpsCalendarPermissions;
 }
 
 interface ApiOpsCalendarStayRow {
@@ -777,6 +778,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
       data.agenda.map(toCalendarEvent),
       data.admin_records_url,
       data.generated_at,
+      data.permissions,
     );
   }
 

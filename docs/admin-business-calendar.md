@@ -17,7 +17,7 @@ The modern ops calendar is the main operator-facing calendar surface. The old ad
 
 For the selected stay and month, the calendar shows each day as one of these states:
 
-- `booked`: at least one active `BookingInquiry` overlaps that night.
+- `booked`: a CONFIRMED, non-admin-test `BookingInquiry` overlaps that night.
 - `blocked`: a manual `AvailabilityBlock` closes that date and no active reservation already covers it.
 - `available`: no active reservation or manual block covers that day.
 
@@ -26,18 +26,26 @@ Each day cell also shows pricing:
 - Default nightly price comes from `BookableItem.starting_price`.
 - If an active `DailyPriceOverride` covers that day, the override price is shown instead.
 
-The calendar also includes a click-to-fill range helper:
+Single-unit and combined products share physical inventory through the existing
+`StayAvailabilityService` mapping. A confirmed single-unit booking or active
+block affects the combined product, and a combined booking/block affects both
+units. NEW, REVIEWING, and QUOTED inquiries do not own inventory. Rates remain
+product-specific. Reservations use checkout-exclusive ranges; manual blocks and
+price overrides include their final selected date.
 
-- Click one day to start a range.
-- Click another day to finish the range.
-- The `Block days` and `Override nightly price` forms are both prefilled automatically.
-- Use `Clear selected range` to reset the helper.
-- Each day cell also has `Block day` and `Price day` quick actions that prefill a single-day range and jump to the matching form.
-- Cells with existing records expose direct links to the related reservation, block, or price override admin record.
+Click, tap, or keyboard-activate a day to inspect its actual records. Desktop
+drag selection retains the selected product and night range. The grid scrolls
+inside a bounded region on small screens; date headers and unit labels remain
+visible rather than becoming an unbounded one-column date stack.
+
+`New Booking` continues to the existing reservation entry form with the selected
+property, check-in, and checkout. Checkout is the day after the final selected
+night. It does not create a block, payment, or reservation by itself. The existing
+form owns validation and creation of a payment-free NEW inquiry.
 
 ## Manage Availability
 
-Use the `Block days` form on the right side of the calendar page to close a date range manually.
+Use `Block` in day/range details to close a date range manually.
 
 Fields:
 
@@ -46,11 +54,13 @@ Fields:
 - `Reason`
 - `Notes`
 
-Saved blocks appear both on the calendar grid and in the `Manual blocks in view` panel, where they can also be removed. If a day is already blocked, the day cell also exposes an `Edit block` link.
+Saved blocks appear in the grid and day details. Authorized staff can remove
+them from those details; the original record identity is retained even when the
+closure is projected onto the combined product. Form errors retain entered values.
 
 ## Manage Nightly Pricing
 
-Use the `Override nightly price` form on the calendar page to apply a temporary nightly rate for a date range.
+Use `Price` in day/range details to apply a temporary nightly rate.
 
 Fields:
 
@@ -60,17 +70,21 @@ Fields:
 - `Label`
 - `Notes`
 
-Saved overrides appear on the calendar grid and in the `Price overrides in view` panel, where they can also be removed. If a day already carries an override, the day cell also exposes an `Edit price` link.
+Saved overrides appear in the grid and day details, where authorized staff can
+remove them. A rate override does not consume inventory. Form errors retain values.
 
 ## Reservation Visibility
 
-The `Reservations in view` panel lists the reservation records that overlap the displayed month and links directly to the corresponding `BookingInquiry` admin pages. Day cells that belong to a reservation also expose an `Open booking` link for faster navigation.
+Day details and List View link to the existing reservation workspace. Shared
+inventory projections preserve the owning reservation identity and do not
+double-count a record in aggregate totals. Search does not hide the booked state
+of a displayed night. Rooms shows real nights, not invented hourly inventory.
 
 That means the calendar is the visual scheduling surface, while the `BookingInquiry` record stays the source of truth for reservation details.
 
 ## Data Models Behind The Calendar
 
-- `BookingInquiry`: active reservations shown as booked days.
+- `BookingInquiry`: CONFIRMED, non-admin-test reservations shown as booked nights.
 - `AvailabilityBlock`: manual closures for owner holds, maintenance, or blackout dates.
 - `DailyPriceOverride`: temporary nightly pricing for selected date ranges.
 - `CalendarFeed`: Airbnb iCal and Google Calendar feed metadata for each stay.
@@ -104,6 +118,15 @@ Do not fake imported Airbnb reservations in the UI. If a feed is not synced, the
 
 ## Validation Commands
 
+Block and price creation/deletion require the matching Django model permission
+on the server, in addition to staff access and CSRF. Read-only staff may inspect
+the calendar but cannot invoke those actions. Snapshot permissions also control
+the view. Calendar view settings only expose actual view options and link to the
+existing settings page; no simulated role/security/notification saves remain.
+
+The 2026-12-15 restoration evidence and actual-local activation boundary are in
+[the calendar workspace QA record](qa/ops.calendar.workspace.md).
+
 Focused calendar validation:
 
 ```bash
@@ -124,3 +147,34 @@ cd airbnb_agent
   bookings.tests.DamageDepositTests \
   bookings.tests.DamageDepositAdminTests
 ```
+
+## Isolated Backend Verification - 2026-12-15
+
+The calendar backend sidecar on `codex/calendar-operational-20261215`, based
+at `098d716`, passed **55 focused tests in 1.163 seconds**: 26 calendar
+workspace tests and 29 existing tests. Django system checks reported no issues.
+
+The executed test labels were:
+
+- `bookings.test_calendar_workspace`
+- `bookings.tests.BookingCalendarServiceTests`
+- `bookings.tests.CalendarOpsTests`
+- `bookings.tests.BookableItemCalendarAdminTests`
+- `bookings.test_reservation_entry.ReservationEntryTests`
+
+Coverage included shared physical inventory, collisions, checkout-exclusive
+reservations, inclusive blocks/prices, admin-test exclusion, original event
+identities, action permissions, CSRF, invalid inputs, read-only reservation
+prefill, feed-configuration wording, and readable POST `error` messages alongside
+the existing field-level `errors` map.
+
+The run used the existing canonical virtual environment with settings outside
+the repository, task-local SQLite files, local storage, in-memory email,
+disabled data-store sync, and blocked socket connections. Independent prefill
+probes for `9223372036854775808` and `9999999999999999999` returned empty initial
+data with zero SQL queries and no `OverflowError`.
+
+The disposable databases and settings directory were removed after retaining
+these results. No canonical worker reload, canonical database connection,
+migration, provider operation, commit, or push was performed. Full-suite and
+actual-browser verification remain separate from this sidecar result.

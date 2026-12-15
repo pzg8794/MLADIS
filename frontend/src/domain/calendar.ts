@@ -178,7 +178,19 @@ const roomPalette = [
 ];
 
 export function calendarTodayIso() {
-  return new Date().toISOString().slice(0, 10);
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+}
+
+export function nextCalendarDate(value: string) {
+  const date = dateFromIso(value);
+  date.setDate(date.getDate() + 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function reservationEntryUrl(itemId: number, range: CalendarRange) {
+  const dates = sortedRange(range.start, range.end);
+  return `/ops/reservations/new/?${new URLSearchParams({ item: String(itemId), check_in: dates.start, check_out: nextCalendarDate(dates.end) })}`;
 }
 
 export function dateFromIso(value: string) {
@@ -440,9 +452,9 @@ function rowMatchesSearch({ row, meta }: CalendarWorkspaceRowProjection, query: 
 
 function matchesCalendarTimeFilter(event: OpsCalendarEvent, filter: CalendarTimeFilter) {
   if (filter === 'all') return true;
-  if (filter === 'today') return event.start <= calendarTodayIso() && event.end >= calendarTodayIso();
+  if (filter === 'today') return eventCoversDay(event, calendarTodayIso());
   if (filter === 'upcoming') return isFutureOrToday(event.start);
-  return isPast(event.end);
+  return event.type === 'reservation' ? event.end <= calendarTodayIso() : isPast(event.end);
 }
 
 function countReservationsForDays(events: OpsCalendarEvent[], days: OpsCalendarDay[]) {
@@ -472,12 +484,10 @@ export class CalendarWorkspace {
   }
 
   filteredEvents(filters: CalendarWorkspaceFilters = {}) {
-    const rows = this.rowProjections();
-    const filterSet = activeFilterSet(filters.activeStayFilters);
+    const rows = this.visibleRows({ activeStayFilters: filters.activeStayFilters });
     const query = (filters.search || '').trim().toLowerCase();
     return uniqueEvents(rows).filter((event) => {
-      const inFilter = filterSet.has('all') || filterSet.has(event.itemId);
-      return inFilter && eventMatchesQuery(event, query, stayMeta(rows, event.itemId));
+      return eventMatchesQuery(event, query, stayMeta(rows, event.itemId));
     });
   }
 
@@ -528,7 +538,7 @@ export class CalendarWorkspace {
 
     const filteredEvents = uniqueEvents(rows).filter((event) => {
       const meta = stayMeta(rows, event.itemId);
-      const matchesStay = stayFilter === 'all' || event.itemId === stayFilter;
+      const matchesStay = stayFilter === 'all' || rows.some(({ row }) => row.stay.id === stayFilter && row.events.some((record) => record.id === event.id));
       const matchesType = typeFilter === 'all' || event.type === typeFilter;
       const matchesPeriod = eventOverlapsDates(event, periodDates);
       return (
@@ -596,12 +606,14 @@ export class CalendarWorkspace {
         projection,
         roomReservations,
         roomBlocks,
-        occupiedPercent: Math.round(Math.min(((roomReservations + roomBlocks) / totalDays) * 100, 100)),
+        occupiedPercent: Math.round(periodDates.filter((date) => roomPeriodEvents.some((event) => event.type !== 'price' && eventCoversDay(event, date))).length / totalDays * 100),
       };
     });
-    const scheduleSlots = calendarDefaultTimeSlots.map((slot) => {
-      const event = focusEvents[0] || null;
-      return { slot, event, isAvailable: !event };
+    const scheduleSlots = periodDays.map((day) => {
+      const events = active?.row.events.filter((event) => eventCoversDay(event, day.date)) || [];
+      const event = events.find((value) => value.type !== 'price') || events[0] || null;
+      const ownDay = active?.row.weeks.flat().find((value) => value.date === day.date);
+      return { slot: day.label, event, isAvailable: ownDay ? ownDay.status === 'available' : !events.some((value) => value.type !== 'price') };
     });
 
     return {
@@ -644,6 +656,7 @@ export class CalendarWorkspace {
       bgColor: meta.bgColor,
       count: row.events.filter((event) => (
         event.type === 'reservation'
+        && event.itemId === row.stay.id
         && eventOverlapsDates(event, periodDates)
         && eventMatchesQuery(event, globalQuery, meta)
       )).length,

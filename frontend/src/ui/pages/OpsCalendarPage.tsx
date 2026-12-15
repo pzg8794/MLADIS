@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, MouseEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -9,22 +9,16 @@ import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   DollarSign,
   Filter,
   Home,
   LayoutList,
-  Moon,
   MapPin,
-  Monitor,
-  Palette,
   Plus,
   Search,
   Settings,
   Shield,
   Square,
-  Sun,
-  User,
   Users,
   X,
   type LucideIcon,
@@ -50,16 +44,13 @@ import {
   rangeLabel,
   selectedGridCoversCell,
   sortedRange,
+  reservationEntryUrl,
+  periodLabel,
 } from '../../domain/calendar';
-import { OpsCalendarDay, OpsCalendarEvent, OpsCalendarViewMode } from '../../domain/models';
+import { OpsCalendarDay, OpsCalendarEvent, OpsCalendarViewMode, OpsCalendarPermissions } from '../../domain/models';
 import { CalendarAnalyticsView, CalendarListView, CalendarRoomsView } from './calendar/CalendarWorkspaceViews';
 
 type RangeState = CalendarRange;
-
-type BlockFormState = {
-  reason: string;
-  notes: string;
-};
 
 type GridCellPosition = CalendarGridCellPosition;
 
@@ -74,17 +65,8 @@ type DayModalState = {
 
 type SelectionModalState = CalendarSelectionProjection;
 
-type BookingDraftFormState = {
-  title: string;
-  startTime: string;
-  endTime: string;
-  bookedBy: string;
-  notes: string;
-};
-
 type CalendarWorkspaceSection = 'calendar' | 'list' | 'rooms' | 'analytics';
 type StayFilterId = CalendarStayFilterId;
-type CalendarSettingsSection = 'profile' | 'notifications' | 'appearance' | 'booking' | 'rooms' | 'security';
 
 const calendarWorkspaceLinks: {
   id: CalendarWorkspaceSection;
@@ -105,32 +87,6 @@ const viewLabels: Record<OpsCalendarViewMode, string> = {
   list: 'Day',
 };
 
-const timeSlots = [
-  '09:00 - 10:00',
-  '10:00 - 11:00',
-  '11:00 - 12:00',
-  '12:00 - 13:00',
-  '13:00 - 14:00',
-  '14:00 - 15:00',
-  '15:00 - 16:00',
-  '16:00 - 17:00',
-  '17:00 - 18:00',
-];
-
-const calendarSettingsSections: {
-  id: CalendarSettingsSection;
-  label: string;
-  desc: string;
-  icon: LucideIcon;
-}[] = [
-  { id: 'profile', label: 'Profile', desc: 'Operator identity', icon: User },
-  { id: 'notifications', label: 'Notifications', desc: 'Alerts and reminders', icon: Bell },
-  { id: 'appearance', label: 'Appearance', desc: 'Theme and density', icon: Palette },
-  { id: 'booking', label: 'Booking rules', desc: 'Defaults and limits', icon: Clock3 },
-  { id: 'rooms', label: 'Stays', desc: 'Calendar resources', icon: Building2 },
-  { id: 'security', label: 'Security', desc: 'Access and sessions', icon: Shield },
-];
-
 export function OpsCalendarPage() {
   const service = useMemo(() => CalendarWorkspaceFactory.create(), []);
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -143,6 +99,9 @@ export function OpsCalendarPage() {
   }, []);
   const [workspace, setWorkspace] = useState<CalendarWorkspace | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const requestSequence = useRef(0);
+  const ignoreNextCellClick = useRef(false);
   const [actionMessage, setActionMessage] = useState('');
   const [selectedItemId, setSelectedItemId] = useState<number | null>(() => {
     const item = params.get('item');
@@ -168,7 +127,6 @@ export function OpsCalendarPage() {
   const [settingsOpen, setSettingsOpen] = useState(() => params.get('panel') === 'settings');
   const [showWeekends, setShowWeekends] = useState(true);
   const [selectedRange, setSelectedRange] = useState<RangeState>(() => emptyRange(params.get('date') || calendarTodayIso()));
-  const [blockForm] = useState<BlockFormState>({ reason: 'Direct booking hold', notes: '' });
   const [dragStart, setDragStart] = useState<GridCellPosition | null>(null);
   const [dragEnd, setDragEnd] = useState<GridCellPosition | null>(null);
   const [dayModal, setDayModal] = useState<DayModalState | null>(null);
@@ -184,20 +142,22 @@ export function OpsCalendarPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filterRef = useRef<HTMLDivElement | null>(null);
 
-  const loadSnapshot = useCallback(() => {
-    service
-      .loadWorkspace({ itemId: null, view, date: focusDate })
-      .then((nextWorkspace) => {
-        setWorkspace(nextWorkspace);
-        setError('');
-      })
-      .catch((caught: unknown) => {
-        setError(caught instanceof Error ? caught.message : 'Could not load calendar.');
-      });
+  const loadSnapshot = useCallback(async () => {
+    const sequence = ++requestSequence.current;
+    setLoading(true);
+    try {
+      const next = await service.loadWorkspace({ itemId: null, view, date: focusDate });
+      if (sequence === requestSequence.current) { setWorkspace(next); setError(''); }
+    } catch (caught) {
+      if (sequence === requestSequence.current) setError(caught instanceof Error ? caught.message : 'Could not load calendar.');
+    } finally {
+      if (sequence === requestSequence.current) setLoading(false);
+    }
   }, [focusDate, service, view]);
 
   useEffect(() => {
-    loadSnapshot();
+    void loadSnapshot();
+    return () => { requestSequence.current += 1; };
   }, [loadSnapshot]);
 
   useEffect(() => {
@@ -224,16 +184,13 @@ export function OpsCalendarPage() {
   const selectedStay = useMemo(() => {
     if (!workspace) return null;
     const id = activeStayFilter === 'all' ? selectedItemId : activeStayFilter;
-    return rowsWithMeta.find(({ row }) => row.stay.id === id) || rowsWithMeta[0] || null;
-  }, [activeStayFilter, rowsWithMeta, selectedItemId, workspace]);
+    return visibleRows.find(({ row }) => row.stay.id === id) || visibleRows[0] || null;
+  }, [activeStayFilter, visibleRows, selectedItemId, workspace]);
 
   const filteredEvents = useMemo(() => {
     return workspace?.filteredEvents({ activeStayFilters, search }) || [];
   }, [activeStayFilters, search, workspace]);
 
-  const reservationCount = useMemo(() => (
-    workspace?.reservationCount({ activeStayFilters, search }) || 0
-  ), [activeStayFilters, search, workspace]);
 
   const visibleDays = workspace?.periodDays(view, focusDate, showWeekends, visibleRows[0]?.row) || [];
   const selectedVisualRows = selectionModal?.rows || [];
@@ -302,7 +259,9 @@ export function OpsCalendarPage() {
   }
 
   function beginCellDrag(event: MouseEvent<HTMLButtonElement>, rowIndex: number, colIndex: number) {
+    if (event.button !== 0) return;
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     const position = { rowIndex, colIndex };
     isDraggingRef.current = true;
     dragStartRef.current = position;
@@ -329,6 +288,7 @@ export function OpsCalendarPage() {
       const rows = visibleRowsRef.current;
       const selection = workspaceRef.current?.selectionFromCells(rows, viewRef.current, focusDateRef.current, showWeekendsRef.current, start, end) || { rows: [], dates: [] };
       const sameCell = start.rowIndex === end.rowIndex && start.colIndex === end.colIndex;
+      ignoreNextCellClick.current = !sameCell;
       if (sameCell) {
         const row = selection.rows[0];
         const day = selection.dates[0];
@@ -372,33 +332,36 @@ export function OpsCalendarPage() {
     return () => document.body.classList.remove('calendar-is-dragging');
   }, [dragStart, dragEnd]);
 
-  async function createBookingHold(data: BookingDraftFormState, selection: SelectionModalState) {
-    if (selection.rows.length === 0 || selection.dates.length === 0) return;
-    const firstDate = selection.dates[0].date;
-    const lastDate = selection.dates[selection.dates.length - 1].date;
-    setActionMessage('Creating booking hold...');
-    await Promise.all(selection.rows.map(({ row }) => service.createCalendarBlock({
-      item: row.stay.id,
-      start_date: firstDate,
-      end_date: lastDate,
-      reason: data.title || blockForm.reason,
-      notes: [
-        data.bookedBy ? `Booked by: ${data.bookedBy}` : '',
-        `${data.startTime} - ${data.endTime}`,
-        data.notes,
-      ].filter(Boolean).join('\n'),
-    })));
-    setSelectionModal(null);
-    setDragStart(null);
-    setDragEnd(null);
-    setActionMessage('Booking hold created.');
-    loadSnapshot();
-    window.setTimeout(() => setActionMessage(''), 2400);
+  function openCell(rowIndex: number, colIndex: number) {
+    if (ignoreNextCellClick.current) { ignoreNextCellClick.current = false; return; }
+    const row = visibleRows[rowIndex];
+    const day = row && daysForWeekendPreference(calendarRowDays(row.row, view, focusDate), showWeekends)[colIndex];
+    if (row && day) { setSelectedItemId(row.row.stay.id); setSelectedRange({ start: day.date, end: day.date }); setDayModal({ row, day }); }
   }
+
+  const dialogOpen = Boolean(dayModal || selectionModal || settingsOpen || notificationsOpen);
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]') || []).filter((node) => node.getClientRects().length);
+    focusable()[0]?.focus();
+    const handle = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setDayModal(null); setSelectionModal(null); setSettingsOpen(false); setNotificationsOpen(false); }
+      if (event.key === 'Tab') {
+        const nodes = focusable(), first = nodes[0], last = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener('keydown', handle);
+    return () => { document.removeEventListener('keydown', handle); previous?.focus({ preventScroll: true }); };
+  }, [dialogOpen]);
 
   function openQuickBooking() {
     const targetRow = selectedStay || visibleRows[0];
-    const targetDay = visibleDays.find((day) => day.date === focusDate)
+    const targetDay = visibleDays.find((day) => day.date === selectedRange.start)
+      || visibleDays.find((day) => day.date === focusDate)
       || visibleDays.find((day) => day.isToday)
       || visibleDays[0];
     if (!targetRow || !targetDay) {
@@ -406,11 +369,12 @@ export function OpsCalendarPage() {
       window.setTimeout(() => setActionMessage(''), 2400);
       return;
     }
-    setSelectionModal({ rows: [targetRow], dates: [targetDay] });
+    const selectedDates = visibleDays.filter((day) => day.date >= selectedRange.start && day.date <= selectedRange.end);
+    setSelectionModal({ rows: [targetRow], dates: selectedDates.length ? selectedDates : [targetDay] });
   }
 
   if (error) {
-    return <section className="dashboard-error"><AlertCircle /> {error}</section>;
+    return <section className="dashboard-error" role="alert"><AlertCircle /> {error}<button type="button" onClick={() => void loadSnapshot()}>Retry calendar</button></section>;
   }
 
   if (!workspace || !snapshot) {
@@ -418,17 +382,17 @@ export function OpsCalendarPage() {
   }
 
   return (
-    <main className="calendar-product-shell calendar-product-shell--right-context">
+    <main className="calendar-product-shell calendar-product-shell--right-context" aria-busy={loading}>
       <section className="calendar-product-main">
         <header className="calendar-product-header">
           <div className="calendar-product-title">
             <h1>Booking Calendar</h1>
-            <p>{snapshot.monthLabel} · {reservationCount} bookings this month</p>
+            <p>{periodLabel(view, focusDate, visibleDays)} · {workspace.analyticsForPeriod(view, focusDate, showWeekends, { activeStayFilters, search }).reservations.length} reservations</p>
           </div>
 
           <div className="calendar-product-room-stats" aria-label="Stay booking totals">
-            {rowsWithMeta.slice(0, 5).map(({ row, meta }) => {
-              const count = row.events.filter((event) => event.type === 'reservation').length;
+            {rowsWithMeta.map(({ row, meta }) => {
+              const count = row.events.filter((event) => event.type === 'reservation' && event.itemId === row.stay.id && visibleDays.some((day) => eventCoversDay(event, day.date))).length;
               return (
                 <button
                   className={activeStayFilter === row.stay.id ? 'is-active' : ''}
@@ -518,7 +482,7 @@ export function OpsCalendarPage() {
           </div>
 
           <span className="calendar-product-hint">
-            {search ? `Search: ${search}` : 'Click a cell to view · Drag to multi-book'}
+            {search ? `Search: ${search}` : rangeLabel(selectedRange)}
           </span>
 
           <div className="calendar-product-filter-wrap" ref={filterRef}>
@@ -585,18 +549,20 @@ export function OpsCalendarPage() {
 
         {currentSection === 'calendar' && (
           <>
+            <div className="calendar-grid-scroll" role="region" aria-label="Stay calendar" tabIndex={0}>
             <CalendarMatrix
               dragEnd={dragEnd}
               dragStart={dragStart}
               mode={view}
               rows={visibleRows}
-              search={search}
               showWeekends={showWeekends}
               focusDate={focusDate}
               visibleDays={visibleDays}
               onCellEnter={enterCell}
               onCellMouseDown={beginCellDrag}
+              onCellClick={openCell}
             />
+            </div>
 
             <section className="calendar-product-footer">
               <article>
@@ -629,7 +595,7 @@ export function OpsCalendarPage() {
 
         <nav className="calendar-product-context-nav" aria-label="Calendar workspace">
           {calendarWorkspaceLinks.map(({ href, icon: Icon, id, label }) => (
-            <a aria-label={label} className={currentSection === id ? 'is-active' : ''} href={href} key={id}>
+            <a aria-label={label} className={currentSection === id ? 'is-active' : ''} href={`${href}?${new URLSearchParams({ date: focusDate, view, ...(activeStayFilter !== 'all' ? { item: String(activeStayFilter) } : {}) })}`} key={id}>
               <Icon size={16} />
               <span>{label}</span>
             </a>
@@ -650,7 +616,7 @@ export function OpsCalendarPage() {
             <Settings size={16} />
             <span>Settings</span>
           </button>
-          <button type="button" className="calendar-product-context-booking" aria-label="New Booking" onClick={openQuickBooking}>
+          <button type="button" className="calendar-product-context-booking" aria-label="New Booking" disabled={loading || !snapshot.permissions.create_reservation} onClick={openQuickBooking}>
             <Plus size={16} />
             <span>New Booking</span>
           </button>
@@ -662,6 +628,9 @@ export function OpsCalendarPage() {
           activeDay={dayModal.day}
           initialRow={dayModal.row}
           rows={rowsWithMeta}
+          workspace={workspace}
+          service={service}
+          onChanged={loadSnapshot}
           onClose={() => setDayModal(null)}
         />
       )}
@@ -675,7 +644,9 @@ export function OpsCalendarPage() {
             setDragStart(null);
             setDragEnd(null);
           }}
-          onConfirm={(formData) => createBookingHold(formData, selectionModal)}
+          workspace={workspace}
+          service={service}
+          onChanged={loadSnapshot}
         />
       )}
 
@@ -784,282 +755,29 @@ function CalendarNotificationsPanel({
   );
 }
 
-function CalendarSettingsPanel({
-  isOpen,
-  rows,
-  view,
-  showWeekends,
-  selectedFilterSummary,
-  onClose,
-  onShowWeekendsChange,
-}: {
-  isOpen: boolean;
-  rows: StayRowWithMeta[];
-  view: OpsCalendarViewMode;
-  showWeekends: boolean;
-  selectedFilterSummary: string;
-  onClose: () => void;
-  onShowWeekendsChange: (value: boolean) => void;
+function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilterSummary, onClose, onShowWeekendsChange }: {
+  isOpen: boolean; rows: StayRowWithMeta[]; view: OpsCalendarViewMode; showWeekends: boolean;
+  selectedFilterSummary: string; onClose: () => void; onShowWeekendsChange: (value: boolean) => void;
 }) {
-  const [activeSection, setActiveSection] = useState<CalendarSettingsSection>('profile');
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [pushNotifications, setPushNotifications] = useState(true);
-  const [bookingReminders, setBookingReminders] = useState(true);
-  const [dailyDigest, setDailyDigest] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
-  const [compactView, setCompactView] = useState(false);
-  const [showCapacity, setShowCapacity] = useState(true);
-  const [showAmenities, setShowAmenities] = useState(true);
-  const [autoRelease, setAutoRelease] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(false);
-
   if (!isOpen) return null;
-  const configured = rows.filter(({ row }) => row.stay.isConfigured).length;
-  const active = calendarSettingsSections.find((section) => section.id === activeSection) || calendarSettingsSections[0];
-
-  return (
-    <div className="calendar-drawer-backdrop" role="presentation" onClick={onClose}>
-      <aside className="calendar-settings-panel" role="dialog" aria-modal="true" aria-label="Calendar settings" onClick={(event) => event.stopPropagation()}>
-        <header className="calendar-settings-panel__header">
-          <div>
-            <span><Settings size={17} /> Calendar settings</span>
-            <h3>Room booking controls</h3>
-          </div>
-          <button type="button" aria-label="Close settings" onClick={onClose}><X size={18} /></button>
-        </header>
-
-        <div className="calendar-settings-panel__layout">
-          <nav className="calendar-settings-panel__sections" aria-label="Calendar settings sections">
-            {calendarSettingsSections.map((section) => {
-              const Icon = section.icon;
-              return (
-                <button
-                  className={activeSection === section.id ? 'is-active' : ''}
-                  key={section.id}
-                  type="button"
-                  onClick={() => setActiveSection(section.id)}
-                >
-                  <Icon size={17} />
-                  <span>{section.label}</span>
-                  <small>{section.desc}</small>
-                </button>
-              );
-            })}
-          </nav>
-
-          <section className="calendar-settings-panel__content">
-            <h4>{active.label}</h4>
-
-            {activeSection === 'profile' && (
-              <div className="calendar-settings-stack">
-                <div className="calendar-settings-profile">
-                  <span>JD</span>
-                  <div>
-                    <strong>MLADIS calendar admin</strong>
-                    <p>Staff workspace for availability, holds, stay sync, and reservation review.</p>
-                  </div>
-                </div>
-                <label className="calendar-settings-field">
-                  <span>Display name</span>
-                  <input defaultValue="MLADIS Operations" />
-                </label>
-                <label className="calendar-settings-field">
-                  <span>Calendar email</span>
-                  <input defaultValue="agent-admin@mladis.com" type="email" />
-                </label>
-                <label className="calendar-settings-field">
-                  <span>Role</span>
-                  <select defaultValue="admin">
-                    <option value="admin">Admin</option>
-                    <option value="manager">Manager</option>
-                    <option value="viewer">Viewer</option>
-                  </select>
-                </label>
-              </div>
-            )}
-
-            {activeSection === 'notifications' && (
-              <div className="calendar-settings-stack">
-                <CalendarSettingRow label="Email notifications" desc="Reservation holds, feed failures, and admin reminders.">
-                  <CalendarSettingsToggle value={emailNotifications} onChange={setEmailNotifications} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Push notifications" desc="In-app alerts for new booking activity.">
-                  <CalendarSettingsToggle value={pushNotifications} onChange={setPushNotifications} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Booking reminders" desc="Remind admins before check-in and checkout windows.">
-                  <CalendarSettingsToggle value={bookingReminders} onChange={setBookingReminders} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Daily digest" desc="Morning summary of stays, holds, and feed issues.">
-                  <CalendarSettingsToggle value={dailyDigest} onChange={setDailyDigest} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Reminder lead time" desc="How early a stay reminder should appear.">
-                  <select className="calendar-settings-select" defaultValue="24">
-                    <option value="2">2 hours</option>
-                    <option value="12">12 hours</option>
-                    <option value="24">24 hours</option>
-                    <option value="48">48 hours</option>
-                  </select>
-                </CalendarSettingRow>
-              </div>
-            )}
-
-            {activeSection === 'appearance' && (
-              <div className="calendar-settings-stack">
-                <div className="calendar-settings-theme-grid" aria-label="Calendar theme">
-                  {[
-                    { id: 'light', label: 'Light', icon: Sun },
-                    { id: 'dark', label: 'Dark', icon: Moon },
-                    { id: 'system', label: 'System', icon: Monitor },
-                  ].map((option) => {
-                    const Icon = option.icon;
-                    return (
-                      <button
-                        className={theme === option.id ? 'is-active' : ''}
-                        key={option.id}
-                        type="button"
-                        onClick={() => setTheme(option.id as 'light' | 'dark' | 'system')}
-                      >
-                        <Icon size={18} />
-                        <span>{option.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <CalendarSettingRow label="Compact view" desc="Reduce row height to fit more stay rows.">
-                  <CalendarSettingsToggle value={compactView} onChange={setCompactView} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Show weekends" desc="Include Saturday and Sunday in the grid.">
-                  <CalendarSettingsToggle value={showWeekends} onChange={onShowWeekendsChange} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Current view" desc={`${viewLabels[view]} view. ${selectedFilterSummary}.`}>
-                  <span className="calendar-settings-pill">{viewLabels[view]}</span>
-                </CalendarSettingRow>
-              </div>
-            )}
-
-            {activeSection === 'booking' && (
-              <div className="calendar-settings-stack">
-                <CalendarSettingRow label="Default check-in" desc="Used when quick booking creates a hold.">
-                  <select className="calendar-settings-select" defaultValue="15:00">
-                    <option value="14:00">2:00 PM</option>
-                    <option value="15:00">3:00 PM</option>
-                    <option value="16:00">4:00 PM</option>
-                  </select>
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Default checkout" desc="Used when quick booking creates a hold.">
-                  <select className="calendar-settings-select" defaultValue="12:00">
-                    <option value="11:00">11:00 AM</option>
-                    <option value="12:00">12:00 PM</option>
-                    <option value="13:00">1:00 PM</option>
-                  </select>
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Buffer between stays" desc="Optional cleanup/readiness gap.">
-                  <select className="calendar-settings-select" defaultValue="0">
-                    <option value="0">None</option>
-                    <option value="1">1 day</option>
-                    <option value="2">2 days</option>
-                  </select>
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Auto-release tentative holds" desc="Release unpaid direct holds after review window.">
-                  <CalendarSettingsToggle value={autoRelease} onChange={setAutoRelease} />
-                </CalendarSettingRow>
-              </div>
-            )}
-
-            {activeSection === 'rooms' && (
-              <div className="calendar-settings-stack">
-                <CalendarSettingRow label="Show capacity labels" desc="Display bed/capacity labels in stay rows.">
-                  <CalendarSettingsToggle value={showCapacity} onChange={setShowCapacity} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Show amenities" desc="Show room/stay amenities in details panels.">
-                  <CalendarSettingsToggle value={showAmenities} onChange={setShowAmenities} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Airbnb iCal feeds" desc={`${configured}/${rows.length} connected. Sync import is the next backend step.`}>
-                  <a className="calendar-settings-link" href="/admin/bookings/calendarfeed/">Feeds</a>
-                </CalendarSettingRow>
-                <div className="calendar-settings-room-list">
-                  {rows.map(({ row, meta }) => (
-                    <article key={row.stay.id} style={{ '--room-color': meta.color, '--room-bg': meta.bgColor } as CSSProperties}>
-                      <i />
-                      <div>
-                        <strong>{meta.displayName}</strong>
-                        <span>{row.stay.isConfigured ? 'Feed configured' : 'Feed missing'} · {meta.capacityLabel}</span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeSection === 'security' && (
-              <div className="calendar-settings-stack">
-                <CalendarSettingRow label="Staff-only calendar" desc="Only authenticated staff can open the calendar API.">
-                  <span className="calendar-settings-pill">Active</span>
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Two-factor authentication" desc="Require 2FA for calendar operators.">
-                  <CalendarSettingsToggle value={twoFactor} onChange={setTwoFactor} />
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Session timeout" desc="Auto logout after inactivity.">
-                  <select className="calendar-settings-select" defaultValue="60">
-                    <option value="30">30 minutes</option>
-                    <option value="60">1 hour</option>
-                    <option value="240">4 hours</option>
-                  </select>
-                </CalendarSettingRow>
-                <CalendarSettingRow label="Audit trail" desc="Calendar blocks, holds, and price changes remain logged.">
-                  <a className="calendar-settings-link" href="/admin/bookings/bookinginquiry/">Audit</a>
-                </CalendarSettingRow>
-              </div>
-            )}
-          </section>
-        </div>
-
-        <footer className="calendar-settings-panel__footer">
-          <button type="button" onClick={onClose}>Cancel</button>
-          <button type="button" onClick={onClose}>Save changes</button>
-        </footer>
-      </aside>
-    </div>
-  );
-}
-
-function CalendarSettingsToggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <button
-      className={`calendar-settings-toggle-switch ${value ? 'is-active' : ''}`}
-      type="button"
-      aria-pressed={value}
-      onClick={() => onChange(!value)}
-    >
-      <span />
-    </button>
-  );
-}
-
-function CalendarSettingRow({
-  label,
-  desc,
-  children,
-}: {
-  label: string;
-  desc?: string;
-  children: ReactNode;
-}) {
-  return (
-    <article className="calendar-settings-row">
-      <div>
-        <strong>{label}</strong>
-        {desc && <p>{desc}</p>}
+  return <div className="calendar-drawer-backdrop" onClick={onClose}>
+    <aside className="calendar-settings-panel" role="dialog" aria-modal="true" aria-label="Calendar settings" onClick={(event) => event.stopPropagation()}>
+      <header className="calendar-settings-panel__header"><h3>Calendar settings</h3><button type="button" aria-label="Close settings" onClick={onClose}><X /></button></header>
+      <div className="calendar-settings-panel__content">
+        <label className="calendar-settings-row"><span>Show weekends</span><input type="checkbox" checked={showWeekends} onChange={(event) => onShowWeekendsChange(event.target.checked)} /></label>
+        <p>{viewLabels[view]} · {selectedFilterSummary}</p>
+        <a className="calendar-settings-link" href="/ops/settings/">Open operational settings</a>
+        <h4>Calendar feeds</h4>
+        {rows.map(({ row, meta }) => <article key={row.stay.id}><strong>{meta.unitLabel}</strong><p>{row.stay.isConfigured ? 'Feed configured' : 'Feed not configured'} · {row.stay.lastCheckedAt ? `Last checked ${row.stay.lastCheckedAt}` : 'No successful check recorded'}</p></article>)}
       </div>
-      <div>{children}</div>
-    </article>
-  );
+      <footer className="calendar-settings-panel__footer"><button type="button" onClick={onClose}>Done</button></footer>
+    </aside>
+  </div>;
 }
 
 function CalendarMatrix({
   rows,
   mode,
-  search,
   showWeekends,
   focusDate,
   visibleDays,
@@ -1067,10 +785,10 @@ function CalendarMatrix({
   dragEnd,
   onCellMouseDown,
   onCellEnter,
+  onCellClick,
 }: {
   rows: StayRowWithMeta[];
   mode: OpsCalendarViewMode;
-  search: string;
   showWeekends: boolean;
   focusDate: string;
   visibleDays: OpsCalendarDay[];
@@ -1078,8 +796,8 @@ function CalendarMatrix({
   dragEnd: GridCellPosition | null;
   onCellMouseDown: (event: MouseEvent<HTMLButtonElement>, rowIndex: number, colIndex: number) => void;
   onCellEnter: (rowIndex: number, colIndex: number) => void;
+  onCellClick: (rowIndex: number, colIndex: number) => void;
 }) {
-  const query = search.trim().toLowerCase();
 
   return (
     <section
@@ -1115,22 +833,12 @@ function CalendarMatrix({
               <span className="calendar-booking-grid__rail" />
               <div>
                 <Building2 size={22} />
-                <strong>{meta.displayName}</strong>
+                <strong title={meta.displayName}><span className="calendar-stay-name">{meta.displayName}</span><span className="calendar-stay-unit">{meta.unitLabel}</span></strong>
                 <small><Users size={15} /> {meta.capacityLabel}</small>
               </div>
             </article>
             {days.map((day, colIndex) => {
-              const events = row.events
-                .filter((event) => eventCoversDay(event, day.date))
-                .filter((event) => !query || [
-                  event.title,
-                  event.subtitle,
-                  event.itemName,
-                  event.guestLabel,
-                  event.rangeLabel,
-                  meta.displayName,
-                  meta.shortLabel,
-                ].some((value) => value.toLowerCase().includes(query)));
+              const events = row.events.filter((event) => eventCoversDay(event, day.date));
               return (
                 <CalendarMatrixCell
                   colIndex={colIndex}
@@ -1143,6 +851,7 @@ function CalendarMatrix({
                   selected={selectedGridCoversCell(dragStart, dragEnd, rowIndex, colIndex)}
                   onEnter={onCellEnter}
                   onMouseDown={onCellMouseDown}
+                  onClick={onCellClick}
                 />
               );
             })}
@@ -1163,6 +872,7 @@ function CalendarMatrixCell({
   colIndex,
   onMouseDown,
   onEnter,
+  onClick,
 }: {
   day: OpsCalendarDay;
   events: OpsCalendarEvent[];
@@ -1173,6 +883,7 @@ function CalendarMatrixCell({
   colIndex: number;
   onMouseDown: (event: MouseEvent<HTMLButtonElement>, rowIndex: number, colIndex: number) => void;
   onEnter: (rowIndex: number, colIndex: number) => void;
+  onClick: (rowIndex: number, colIndex: number) => void;
 }) {
   const reservation = events.find((event) => event.type === 'reservation');
   const block = events.find((event) => event.type === 'block');
@@ -1190,6 +901,8 @@ function CalendarMatrixCell({
         primaryEvent ? `has-${calendarEventTone(primaryEvent)}` : '',
       ].filter(Boolean).join(' ')}
       type="button"
+      aria-label={`${meta.unitLabel}, ${fullDate(day.date)}, ${day.status}, ${day.priceDisplay || 'price not set'}`}
+      onClick={() => onClick(rowIndex, colIndex)}
       onMouseDown={(event) => onMouseDown(event, rowIndex, colIndex)}
       onMouseEnter={() => onEnter(rowIndex, colIndex)}
       onMouseMove={() => onEnter(rowIndex, colIndex)}
@@ -1200,237 +913,122 @@ function CalendarMatrixCell({
       <strong className="calendar-booking-grid__mobile-date">{day.label}</strong>
       {primaryEvent ? (
         <span className={`calendar-booking-event calendar-booking-event--${calendarEventTone(primaryEvent)}`}>
-          {eventLabel(primaryEvent)}
+          {primaryEvent.type === 'price' ? 'Rate' : eventLabel(primaryEvent)}
         </span>
       ) : (
         <span className="calendar-booking-available">Available</span>
       )}
-      {day.hasPriceOverride && <em>{day.priceDisplay}</em>}
+      {day.priceDisplay && <em>{day.priceDisplay}</em>}
       {events.length > 1 && <small>+{events.length - 1}</small>}
     </button>
   );
 }
 
-function CalendarDayDetailsModal({
-  rows,
-  activeDay,
-  initialRow,
-  onClose,
-}: {
-  rows: StayRowWithMeta[];
-  activeDay: OpsCalendarDay;
-  initialRow: StayRowWithMeta;
-  onClose: () => void;
+function CalendarDayDetailsModal({ rows, activeDay, initialRow, workspace, service, onChanged, onClose }: {
+  rows: StayRowWithMeta[]; activeDay: OpsCalendarDay; initialRow: StayRowWithMeta; workspace: CalendarWorkspace;
+  service: ReturnType<typeof CalendarWorkspaceFactory.create>; onChanged: () => Promise<void>; onClose: () => void;
 }) {
   const [activeStayId, setActiveStayId] = useState(initialRow.row.stay.id);
   const current = rows.find(({ row }) => row.stay.id === activeStayId) || initialRow;
-  const eventsForDay = rows.flatMap(({ row }) => row.events.filter((event) => eventCoversDay(event, activeDay.date)));
-  const currentEvents = current.row.events.filter((event) => eventCoversDay(event, activeDay.date));
-  const booked = currentEvents.filter((event) => event.type === 'reservation').length;
-  const blocked = currentEvents.filter((event) => event.type === 'block').length;
-  const price = currentEvents.find((event) => event.type === 'price');
-  const isUnavailable = booked > 0 || blocked > 0;
-
-  return (
-    <div className="calendar-modal-backdrop" role="dialog" aria-modal="true" aria-label="Day details">
-      <section className="calendar-day-modal">
-        <header className="calendar-day-modal__header">
-          <div>
-            <span>Day Details</span>
-            <h2>{fullDate(activeDay.date)}</h2>
-            <p>{eventsForDay.length} bookings scheduled across all stays</p>
-          </div>
-          <button type="button" aria-label="Close day details" onClick={onClose}><X size={32} /></button>
-        </header>
-
-        <nav className="calendar-day-modal__tabs">
-          {rows.map(({ row, meta }) => {
-            const tabEvents = row.events.filter((event) => eventCoversDay(event, activeDay.date));
-            return (
-              <button
-                className={row.stay.id === activeStayId ? 'is-active' : ''}
-                key={row.stay.id}
-                type="button"
-                onClick={() => setActiveStayId(row.stay.id)}
-                style={{ '--room-color': meta.color } as CSSProperties}
-              >
-                <span />
-                {meta.shortLabel}
-                {tabEvents.length > 0 && <em>{tabEvents.length}</em>}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="calendar-day-modal__body">
-          <article
-            className="calendar-day-modal__stay-strip"
-            style={{ '--room-color': current.meta.color } as CSSProperties}
-          >
-            <div>
-              <MapPin size={25} />
-              <strong>{current.meta.displayName}</strong>
-            </div>
-            <div>
-              <span><Users size={22} /> {current.meta.capacityLabel}</span>
-              <b>{booked} booked · {blocked} blocked · {isUnavailable ? 'review' : 'available'}</b>
-            </div>
-          </article>
-
-          <div className="calendar-day-modal__slots">
-            {timeSlots.map((slot) => (
-              <article className={isUnavailable ? 'is-booked' : 'is-available'} key={slot}>
-                <strong><Clock3 size={21} /> {slot}</strong>
-                <span>
-                  {isUnavailable ? (
-                    <>
-                      <AlertCircle size={18} />
-                      {currentEvents[0]?.title || 'Unavailable'}
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={18} />
-                      Available
-                    </>
-                  )}
-                </span>
-              </article>
-            ))}
-          </div>
-
-          {price && (
-            <article className="calendar-day-modal__note">
-              <DollarSign size={20} />
-              <span>{price.title} · {price.amount}</span>
-            </article>
-          )}
-        </div>
-
-        <footer className="calendar-modal-footer">
-          <button type="button" onClick={onClose}>Close</button>
-        </footer>
-      </section>
-    </div>
-  );
+  const day = current.row.weeks.flat().find((value) => value.date === activeDay.date) || activeDay;
+  return <div className="calendar-modal-backdrop" role="dialog" aria-modal="true" aria-label="Day details">
+    <section className="calendar-day-modal">
+      <header className="calendar-day-modal__header"><div><span>Day details</span><h2>{fullDate(day.date)}</h2></div><button type="button" aria-label="Close day details" onClick={onClose}><X /></button></header>
+      <nav className="calendar-day-modal__tabs">{rows.map(({ row, meta }) => <button key={row.stay.id} type="button" className={row.stay.id === activeStayId ? 'is-active' : ''} onClick={() => setActiveStayId(row.stay.id)}>{meta.unitLabel}</button>)}</nav>
+      <div className="calendar-day-modal__body">
+        <div className="calendar-day-modal__stay-strip"><strong>{current.meta.displayName}</strong><span>{day.status === 'available' ? 'No blocking record in MLADIS' : day.status === 'booked' ? 'Reservation overlaps this night' : 'Dates blocked'}</span><b>{day.priceDisplay ? `${day.priceDisplay} / night` : 'Nightly price not set'}</b></div>
+        <CalendarRangeActions key={current.row.stay.id} rows={[current]} initialRange={{ start: day.date, end: day.date }} workspace={workspace} service={service} onChanged={onChanged} />
+      </div>
+      <footer className="calendar-modal-footer"><button type="button" onClick={onClose}>Close</button></footer>
+    </section>
+  </div>;
 }
 
-function CalendarSelectionModal({
-  selectedRows,
-  selectedDates,
-  onClose,
-  onConfirm,
-}: {
-  selectedRows: StayRowWithMeta[];
-  selectedDates: OpsCalendarDay[];
-  onClose: () => void;
-  onConfirm: (data: BookingDraftFormState) => void;
+function CalendarSelectionModal({ selectedRows, selectedDates, workspace, service, onChanged, onClose }: {
+  selectedRows: StayRowWithMeta[]; selectedDates: OpsCalendarDay[]; workspace: CalendarWorkspace;
+  service: ReturnType<typeof CalendarWorkspaceFactory.create>; onChanged: () => Promise<void>; onClose: () => void;
 }) {
-  const [form, setForm] = useState<BookingDraftFormState>({
-    title: '',
-    startTime: '15:00',
-    endTime: '12:00',
-    bookedBy: '',
-    notes: '',
-  });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const totalBookings = selectedRows.length * selectedDates.length;
+  return <div className="calendar-modal-backdrop" role="dialog" aria-modal="true" aria-label="Selected dates">
+    <section className="calendar-selection-modal">
+      <header className="calendar-selection-modal__header"><div><h2>Selected dates</h2><p>{dateRangeLabel(selectedDates)}</p></div><button type="button" aria-label="Close selected dates" onClick={onClose}><X /></button></header>
+      <CalendarRangeActions rows={selectedRows} initialRange={{ start: selectedDates[0].date, end: selectedDates[selectedDates.length - 1].date }} workspace={workspace} service={service} onChanged={onChanged} />
+    </section>
+  </div>;
+}
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+function CalendarRangeActions({ rows, initialRange, workspace, service, onChanged }: {
+  rows: StayRowWithMeta[]; initialRange: CalendarRange; workspace: CalendarWorkspace;
+  service: ReturnType<typeof CalendarWorkspaceFactory.create>; onChanged: () => Promise<void>;
+}) {
+  const [itemId, setItemId] = useState(rows[0].row.stay.id);
+  const [range, setRange] = useState(initialRange);
+  const [mode, setMode] = useState<'reservation' | 'block' | 'price'>('reservation');
+  const [reason, setReason] = useState('');
+  const [notes, setNotes] = useState('');
+  const [price, setPrice] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const current = workspace.rowProjections().find(({ row }) => row.stay.id === itemId) || rows[0];
+  const records = current.row.events.filter((event) => eventOverlapsRange(event, range));
+  const permissions = workspace.snapshot.permissions;
+  const allowed = mode === 'reservation' ? permissions.create_reservation : mode === 'block' ? permissions.add_block : permissions.add_price;
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-    if (!form.title.trim()) nextErrors.title = 'Booking title is required';
-    if (!form.bookedBy.trim()) nextErrors.bookedBy = 'Booked by is required';
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-    onConfirm({
-      ...form,
-      title: form.title.trim(),
-      bookedBy: form.bookedBy.trim(),
-      notes: form.notes.trim(),
-    });
+    if (pending || !allowed) return;
+    setPending(true); setError(''); setMessage('');
+    try {
+      if (mode === 'block') await service.createCalendarBlock({ item: itemId, start_date: range.start, end_date: range.end, reason: reason.trim(), notes: notes.trim() });
+      else if (mode === 'price') await service.createCalendarPrice({ item: itemId, start_date: range.start, end_date: range.end, nightly_price: price, label: reason.trim(), notes: notes.trim() });
+      await onChanged();
+      setMessage(mode === 'block' ? 'Dates blocked.' : 'Nightly price saved.');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The change was not saved.'); }
+    finally { setPending(false); }
   }
-
-  return (
-    <div className="calendar-modal-backdrop" role="dialog" aria-modal="true" aria-label="New booking">
-      <section className="calendar-selection-modal">
-        <header className="calendar-selection-modal__header">
-          <div>
-            <h2>New Booking</h2>
-            <p>{totalBookings} booking{totalBookings === 1 ? '' : 's'} will be created</p>
-          </div>
-          <button type="button" aria-label="Close new booking" onClick={onClose}><X size={30} /></button>
-        </header>
-
-        <article className="calendar-selection-modal__summary">
-          <div>
-            <MapPin size={24} />
-            <span>
-              {selectedRows.map(({ row, meta }) => (
-                <b key={row.stay.id} style={{ '--room-color': meta.color } as CSSProperties}>{meta.shortLabel}</b>
-              ))}
-            </span>
-          </div>
-          <div>
-            <CalendarDays size={24} />
-            <strong>{dateRangeLabel(selectedDates)}</strong>
-          </div>
-        </article>
-
-        <form onSubmit={submit}>
-          <label>
-            <span>Booking Title *</span>
-            <input
-              className={errors.title ? 'has-error' : ''}
-              value={form.title}
-              onChange={(event) => setForm({ ...form, title: event.target.value })}
-              placeholder="e.g. Direct guest hold, owner stay, maintenance..."
-            />
-          </label>
-
-          <div className="calendar-selection-modal__time">
-            <label>
-              <span><Clock3 size={20} /> Check-in / start</span>
-              <input
-                value={form.startTime}
-                onChange={(event) => setForm({ ...form, startTime: event.target.value })}
-                type="time"
-              />
-            </label>
-            <label>
-              <span>Check-out / end</span>
-              <input
-                value={form.endTime}
-                onChange={(event) => setForm({ ...form, endTime: event.target.value })}
-                type="time"
-              />
-            </label>
-          </div>
-
-          <label>
-            <span>Booked By *</span>
-            <input
-              className={errors.bookedBy ? 'has-error' : ''}
-              value={form.bookedBy}
-              onChange={(event) => setForm({ ...form, bookedBy: event.target.value })}
-              placeholder="Guest, owner, platform, or team member"
-            />
-          </label>
-
-          <label>
-            <span>Notes (optional)</span>
-            <textarea
-              value={form.notes}
-              onChange={(event) => setForm({ ...form, notes: event.target.value })}
-              placeholder="Additional details, source, payment status, or internal notes..."
-            />
-          </label>
-
-          <footer className="calendar-modal-footer">
-            <button type="button" onClick={onClose}>Cancel</button>
-            <button type="submit">Confirm ({totalBookings})</button>
-          </footer>
-        </form>
-      </section>
+  async function remove(event: OpsCalendarEvent) {
+    if (pending) return;
+    setPending(true); setError(''); setMessage('');
+    try {
+      if (event.type === 'block') await service.deleteCalendarBlock(event.recordId);
+      else if (event.type === 'price') await service.deleteCalendarPrice(event.recordId);
+      await onChanged(); setMessage('Calendar record removed.');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The record was not removed.'); }
+    finally { setPending(false); }
+  }
+  return <section className="calendar-range-actions">
+    <label>Property<select aria-label="Selected property" value={itemId} disabled={pending} onChange={(event) => setItemId(Number(event.target.value))}>{rows.map(({ row, meta }) => <option key={row.stay.id} value={row.stay.id}>{meta.displayName}</option>)}</select></label>
+    <div className="calendar-action-tabs" aria-label="Date actions">
+      <button type="button" aria-pressed={mode === 'reservation'} disabled={pending} onClick={() => setMode('reservation')}><CalendarDays size={16} /> Reservation</button>
+      <button type="button" aria-pressed={mode === 'block'} disabled={pending} onClick={() => setMode('block')}><Shield size={16} /> Block dates</button>
+      <button type="button" aria-pressed={mode === 'price'} disabled={pending} onClick={() => setMode('price')}><DollarSign size={16} /> Nightly price</button>
     </div>
-  );
+    <form onSubmit={submit}>
+      <div className="calendar-range-dates">
+        <label>First night<input aria-label="First night" type="date" required value={range.start} disabled={pending} onChange={(event) => setRange({ ...range, start: event.target.value })} /></label>
+        <label>Last night<input aria-label="Last night" type="date" required min={range.start} value={range.end} disabled={pending} onChange={(event) => setRange({ ...range, end: event.target.value })} /></label>
+      </div>
+      {mode === 'reservation' ? <>
+        <p>A reservation request does not charge or authorize payment. Availability is checked again when the request is submitted.</p>
+        {allowed && range.start && range.end >= range.start && <a className="calendar-reservation-link" href={reservationEntryUrl(itemId, range)}>Continue to reservation <ChevronRight size={16} /></a>}
+      </> : <>
+        {mode === 'price' && <label>Nightly price<input aria-label="Nightly price" type="number" min="0.01" step="0.01" required value={price} disabled={pending} onChange={(event) => setPrice(event.target.value)} /></label>}
+        <label>{mode === 'block' ? 'Reason' : 'Label'}<input aria-label={mode === 'block' ? 'Block reason' : 'Price label'} required={mode === 'block'} maxLength={120} value={reason} disabled={pending} onChange={(event) => setReason(event.target.value)} /></label>
+        <label>Notes<textarea aria-label="Calendar notes" value={notes} disabled={pending} onChange={(event) => setNotes(event.target.value)} /></label>
+        <button type="submit" disabled={pending || !allowed}>{pending ? 'Saving...' : mode === 'block' ? 'Save block' : 'Save nightly price'}</button>
+      </>}
+      {!allowed && <p role="status">Your account does not have permission for this action.</p>}
+      {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+    </form>
+    <div className="calendar-range-records"><h3>Records for these nights</h3>
+      {records.length === 0 && <p>No reservation, block or price override recorded.</p>}
+      {records.map((event) => <article key={event.id}>
+        <div><strong>{event.title}</strong><span>{event.itemName} · {event.rangeLabel}</span><small>{event.type === 'reservation' ? event.subtitle : event.type === 'price' ? event.amount : 'Manual block'}</small></div>
+        {event.type === 'reservation' ? <a href={`/ops/reservations/?selected=direct-${event.recordId}`}>Open reservation</a> : ((event.type === 'block' && permissions.delete_block) || (event.type === 'price' && permissions.delete_price)) && <button type="button" disabled={pending} aria-label={`Remove ${event.type} ${event.title}`} onClick={() => void remove(event)}>Remove</button>}
+      </article>)}
+    </div>
+  </section>;
+}
+
+function eventOverlapsRange(event: OpsCalendarEvent, range: CalendarRange) {
+  return event.start <= range.end && (event.type === 'reservation' ? event.end > range.start : event.end >= range.start);
 }

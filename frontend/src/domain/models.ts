@@ -897,6 +897,14 @@ export class OpsCalendarStayRow {
   ) {}
 }
 
+export type OpsCalendarPermissions = {
+  create_reservation: boolean;
+  add_block: boolean;
+  delete_block: boolean;
+  add_price: boolean;
+  delete_price: boolean;
+};
+
 export class OpsCalendarSnapshot {
   constructor(
     public readonly view: OpsCalendarViewMode,
@@ -916,6 +924,10 @@ export class OpsCalendarSnapshot {
     public readonly agenda: OpsCalendarEvent[],
     public readonly adminRecordsUrl: string,
     public readonly generatedAt: string,
+    public readonly permissions: OpsCalendarPermissions = {
+      create_reservation: false, add_block: false, delete_block: false,
+      add_price: false, delete_price: false,
+    },
   ) {}
 }
 

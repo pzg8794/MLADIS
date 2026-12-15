@@ -957,23 +957,24 @@ class BookingCalendarService:
         weeks = calendar.Calendar(firstweekday=6).monthdatescalendar(month_start.year, month_start.month)
         visible_start = weeks[0][0]
         visible_end = weeks[-1][-1]
+        inventory_ids = StayAvailabilityService.physical_items(item).values_list("pk", flat=True)
 
         reservations = list(
             BookingInquiry.objects.filter(
-                item=item,
+                item_id__in=inventory_ids,
                 status__in=self.ACTIVE_BOOKING_STATUSES,
                 is_admin_test=False,
                 check_in__lt=visible_end + timedelta(days=1),
                 check_out__gt=visible_start,
-            ).order_by("check_in", "id")
+            ).select_related("item").order_by("check_in", "id")
         )
         blocks = list(
             AvailabilityBlock.objects.filter(
-                item=item,
+                item_id__in=inventory_ids,
                 is_active=True,
                 start_date__lte=visible_end,
                 end_date__gte=visible_start,
-            ).order_by("start_date", "id")
+            ).select_related("item").order_by("start_date", "id")
         )
         overrides = list(
             DailyPriceOverride.objects.filter(

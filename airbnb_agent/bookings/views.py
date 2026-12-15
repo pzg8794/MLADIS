@@ -1868,7 +1868,19 @@ class OpsCalendarAPIView(View):
                 "stay_rows": calendar_rows,
                 "events": self._events_payload(request, calendar_data),
                 "agenda": self._agenda_payload(request, calendar_data),
-                "admin_records_url": reverse("admin:bookings_bookableitem_changelist"),
+                "permissions": {
+                    "create_reservation": request.user.has_perm("bookings.add_bookinginquiry"),
+                    "add_block": request.user.has_perm("bookings.add_availabilityblock"),
+                    "delete_block": request.user.has_perm("bookings.delete_availabilityblock"),
+                    "add_price": request.user.has_perm("bookings.add_dailypriceoverride"),
+                    "delete_price": request.user.has_perm("bookings.delete_dailypriceoverride"),
+                },
+                "admin_records_url": (
+                    reverse("admin:bookings_bookableitem_changelist")
+                    if request.user.has_perm("bookings.view_bookableitem")
+                    or request.user.has_perm("bookings.change_bookableitem")
+                    else ""
+                ),
                 "generated_at": timezone.now().isoformat(),
             }
         )
@@ -1934,7 +1946,7 @@ class OpsCalendarAPIView(View):
             "default_price": f"${stay.starting_price:,.2f}" if stay.starting_price is not None else "Not set",
             "is_configured": bool(feed and feed.is_active and feed.is_configured),
             "feed_label": feed.google_calendar_name if feed and feed.google_calendar_name else "Airbnb iCal",
-            "feed_status": "Connected" if feed and feed.is_active and feed.is_configured else "Needs setup",
+            "feed_status": "Configured (sync not verified)" if feed and feed.is_active and feed.is_configured else "Needs setup",
             "last_checked_at": feed.last_checked_at.isoformat() if feed and feed.last_checked_at else "",
         }
 
@@ -1971,8 +1983,8 @@ class OpsCalendarAPIView(View):
             },
             {
                 "label": "Calendar feed",
-                "value": "Connected" if feed and feed.is_active and feed.is_configured else "Needs setup",
-                "caption": "Airbnb iCal is tracked in Django CalendarFeed records.",
+                "value": "Configured (sync not verified)" if feed and feed.is_active and feed.is_configured else "Needs setup",
+                "caption": "Feed configuration does not verify channel synchronization.",
             },
         ]
 
@@ -2070,25 +2082,50 @@ class OpsCalendarMutationMixin:
     def _payload(request):
         if request.content_type == "application/json":
             try:
-                return json.loads(request.body.decode("utf-8") or "{}")
-            except json.JSONDecodeError:
+                payload = json.loads(request.body.decode("utf-8") or "{}")
+            except (ValueError, RecursionError):
                 return None
+            if not isinstance(payload, dict) or any(
+                value is not None and (isinstance(value, bool) or not isinstance(value, (str, int, float)))
+                for value in payload.values()
+            ):
+                return None
+            # Django form fields expect text input, including JSON dates and IDs.
+            return {key: str(value) if value is not None else None for key, value in payload.items()}
         return request.POST
+
+    @staticmethod
+    def _record_id(payload):
+        value = payload.get("id")
+        if not isinstance(value, str) or not value.isascii() or not value.isdecimal() or len(value) > 19:
+            return None
+        record_id = int(value)
+        return record_id if 0 < record_id <= 9223372036854775807 else None
 
     @staticmethod
     def _form_errors(form):
         return {field: [str(error) for error in errors] for field, errors in form.errors.items()}
 
+    @staticmethod
+    def _form_error_message(form):
+        messages = []
+        for name, errors in form.errors.items():
+            label = f"{form.fields[name].label or name}: " if name in form.fields else ""
+            messages.append(label + "; ".join(str(error) for error in errors))
+        return " ".join(messages)
+
 
 @method_decorator(ops_staff_required, name="dispatch")
 class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
     def post(self, request):
+        if not request.user.has_perm("bookings.add_availabilityblock"):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         payload = self._payload(request)
         if payload is None:
             return JsonResponse({"error": "Invalid JSON."}, status=400)
         form = AvailabilityBlockForm(data=payload)
         if not form.is_valid():
-            return JsonResponse({"errors": self._form_errors(form)}, status=400)
+            return JsonResponse({"error": self._form_error_message(form), "errors": self._form_errors(form)}, status=400)
         block = form.save()
         return JsonResponse(
             {
@@ -2100,10 +2137,15 @@ class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
         )
 
     def delete(self, request):
+        if not request.user.has_perm("bookings.delete_availabilityblock"):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         payload = self._payload(request)
         if payload is None:
             return JsonResponse({"error": "Invalid JSON."}, status=400)
-        block = AvailabilityBlock.objects.filter(pk=payload.get("id")).first()
+        record_id = self._record_id(payload)
+        if record_id is None:
+            return JsonResponse({"error": "Invalid block ID."}, status=400)
+        block = AvailabilityBlock.objects.filter(pk=record_id).first()
         if not block:
             return JsonResponse({"error": "Block not found."}, status=404)
         block.delete()
@@ -2113,12 +2155,14 @@ class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
 @method_decorator(ops_staff_required, name="dispatch")
 class OpsCalendarPriceAPIView(OpsCalendarMutationMixin, View):
     def post(self, request):
+        if not request.user.has_perm("bookings.add_dailypriceoverride"):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         payload = self._payload(request)
         if payload is None:
             return JsonResponse({"error": "Invalid JSON."}, status=400)
         form = DailyPriceOverrideForm(data=payload)
         if not form.is_valid():
-            return JsonResponse({"errors": self._form_errors(form)}, status=400)
+            return JsonResponse({"error": self._form_error_message(form), "errors": self._form_errors(form)}, status=400)
         override = form.save()
         return JsonResponse(
             {
@@ -2130,10 +2174,15 @@ class OpsCalendarPriceAPIView(OpsCalendarMutationMixin, View):
         )
 
     def delete(self, request):
+        if not request.user.has_perm("bookings.delete_dailypriceoverride"):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         payload = self._payload(request)
         if payload is None:
             return JsonResponse({"error": "Invalid JSON."}, status=400)
-        override = DailyPriceOverride.objects.filter(pk=payload.get("id")).first()
+        record_id = self._record_id(payload)
+        if record_id is None:
+            return JsonResponse({"error": "Invalid price override ID."}, status=400)
+        override = DailyPriceOverride.objects.filter(pk=record_id).first()
         if not override:
             return JsonResponse({"error": "Price override not found."}, status=404)
         override.delete()
@@ -2465,6 +2514,25 @@ class OpsReservationCreateView(FormView):
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "user": self.request.user}
+
+    def get_initial(self):
+        initial = super().get_initial()
+        item_id = self.request.GET.get("item", "")
+        if item_id.isascii() and item_id.isdecimal() and len(item_id) <= 19:
+            item = BookableItem.objects.filter(
+                pk=int(item_id), is_active=True, category=BookingCategory.STAY,
+            ).first()
+            if item:
+                initial["item"] = item.pk
+        for field in ("check_in", "check_out"):
+            value = self.request.GET.get(field, "")
+            try:
+                parsed = date.fromisoformat(value)
+            except ValueError:
+                continue
+            if parsed.isoformat() == value:
+                initial[field] = parsed
+        return initial
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
