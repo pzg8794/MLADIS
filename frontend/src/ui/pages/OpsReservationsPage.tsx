@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   Search,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Users,
@@ -14,14 +15,15 @@ import { OpsReservationsFactory } from '../../application/OpsReservationsFactory
 import { OpsReservationsSnapshot } from '../../domain/models';
 import {
   OpsReservation,
+  reservationPageNumbers,
   type ReservationDetailTab,
   type ReservationStatusFilter,
 } from '../../domain/reservations';
 
 function formatTimestamp(value: string) {
-  if (!value) return 'Ready';
+  if (!value) return 'Not recorded';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Updated recently';
+  if (Number.isNaN(date.getTime())) return 'Not recorded';
   return date.toLocaleString([], {
     month: 'short',
     day: 'numeric',
@@ -71,6 +73,7 @@ function ReservationTabs({
     { id: 'hold', label: 'Hold', dot: 'yellow' },
     { id: 'cancelled', label: 'Cancelled', dot: 'red' },
     { id: 'completed', label: 'Completed', dot: 'slate' },
+    { id: 'imported', label: 'Imported', dot: 'slate' },
   ];
 
   return (
@@ -107,7 +110,7 @@ function WorkspaceSelect({
   return (
     <label className="ops-res-v4-select">
       <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
     </label>
@@ -122,6 +125,7 @@ function DetailTabContent({
   activeTab: ReservationDetailTab;
 }) {
   if (activeTab === 'payments') {
+    if (!selected.paymentPlan.steps.length) return <p>No payment or deposit hold records.</p>;
     return (
       <>
         {selected.paymentPlan.steps.map((step) => (
@@ -144,7 +148,7 @@ function DetailTabContent({
         <ShieldCheck size={18} />
         <p>
           <strong>{selected.depositHold.label}</strong>
-          {selected.depositHold.amount.withCurrencySuffix()} through {selected.depositHold.provider || 'MLADIS checkout'}
+          {selected.depositHold.amount.withCurrencySuffix()}{selected.depositHold.provider ? ` through ${selected.depositHold.provider}` : ''}
         </p>
         <time>{selected.depositHold.status}</time>
       </div>
@@ -158,7 +162,7 @@ function DetailTabContent({
           <FileText size={18} />
           <p>
             <strong>Property Rules</strong>
-            Version {selected.documents.propertyRulesVersion}
+            {selected.documents.propertyRulesVersion ? `Version ${selected.documents.propertyRulesVersion}` : 'No accepted version recorded'}
           </p>
           <time>{selected.documents.propertyRulesAccepted ? 'Accepted' : 'Pending'}</time>
         </div>
@@ -166,10 +170,11 @@ function DetailTabContent({
           <FileText size={18} />
           <p>
             <strong>Damage Deposit Hold Terms</strong>
-            Version {selected.documents.damageTermsVersion}
+            {selected.documents.damageTermsVersion ? `Version ${selected.documents.damageTermsVersion}` : 'No accepted version recorded'}
           </p>
           <time>{selected.documents.damageTermsAccepted ? 'Accepted' : 'Pending'}</time>
         </div>
+        <a href={`/ops/payments/?search=${encodeURIComponent(selected.requestKey)}`}>View transaction documents</a>
       </>
     );
   }
@@ -193,10 +198,11 @@ function DetailTabContent({
 
   return (
     <>
+      {!selected.messages.items.length && <p>No guest message recorded.</p>}
       {selected.messages.items.map((message) => (
         <div className={`ops-res-v4-message-card${message.fromStaff ? ' is-reply' : ''}`} key={message.id}>
           <div className={`ops-res-v4-avatar is-small${message.fromStaff ? ' is-owner' : ''}`}>
-            {message.fromStaff ? 'PG' : selected.initials}
+            {message.fromStaff ? 'ML' : selected.initials}
           </div>
           <p>
             <strong>{message.senderLabel}</strong>
@@ -213,10 +219,14 @@ function ReservationDetailPanel({
   selected,
   activeTab,
   onTabChange,
+  onStatusChange,
+  updating,
 }: {
   selected: OpsReservation | undefined;
   activeTab: ReservationDetailTab;
   onTabChange: (tab: ReservationDetailTab) => void;
+  onStatusChange: (status: 'reviewing' | 'confirmed' | 'cancelled') => void;
+  updating: boolean;
 }) {
   if (!selected) {
     return (
@@ -238,6 +248,7 @@ function ReservationDetailPanel({
         <div className="ops-res-v4-avatar">{selected.initials}</div>
         <div>
           <h3>{selected.guest.name}</h3>
+          <small>{selected.requestKey}</small>
           <StatusBadge reservation={selected} />
           <p>{selected.guest.contactLabel}</p>
           <small>{selected.guest.country}</small>
@@ -246,10 +257,17 @@ function ReservationDetailPanel({
           {selected.guest.profileAdminUrl && <a href={selected.guest.profileAdminUrl}>View profile</a>}
           {selected.guest.threadUrl && <a href={selected.guest.threadUrl} target="_blank" rel="noreferrer">Message guest</a>}
         </div>
+        {selected.canTransitionStatus() && (
+          <div className="ops-res-v4-mini-actions" aria-label="Reservation actions">
+            {!['reviewing', 'confirmed'].includes(selected.status.value) && <button type="button" disabled={updating} onClick={() => onStatusChange('reviewing')}>Mark reviewing</button>}
+            {selected.status.value !== 'confirmed' && <button type="button" disabled={updating} onClick={() => onStatusChange('confirmed')}>Confirm reservation</button>}
+            <button type="button" className="is-danger" disabled={updating} onClick={() => onStatusChange('cancelled')}>Cancel reservation</button>
+          </div>
+        )}
         <section>
           <header>
             <strong>Booking Summary</strong>
-            <a href={selected.admin.record_url}>Edit</a>
+            {selected.admin.record_url && <a href={selected.admin.record_url}>Edit</a>}
           </header>
           <dl>
             <dt>Listing</dt>
@@ -259,7 +277,7 @@ function ReservationDetailPanel({
             <dt>Nights</dt>
             <dd>{selected.dates.nightsLabel}</dd>
             <dt>Guests</dt>
-            <dd>{selected.guestsLabel} guests</dd>
+            <dd>{selected.guestCountSummary}</dd>
             <dt>Total Amount</dt>
             <dd>{selected.paymentPlan.total.withCurrencySuffix()}</dd>
           </dl>
@@ -289,14 +307,15 @@ function ReservationDetailPanel({
           <span>{selected.depositHold.label}</span>
         </header>
         <strong>{selected.depositHold.amount.withCurrencySuffix()}</strong>
-        <p>Requested for {selected.guest.name}</p>
-        <small><Clock3 size={14} /> {selected.depositHold.expiresAt || 'Managed by reservation timeline'}</small>
+        <p>{selected.depositHold.status === 'not_requested' ? 'No hold has been requested.' : selected.depositHold.status === 'none' ? 'No deposit hold record.' : `Recorded for ${selected.guest.name}`}</p>
+        {selected.depositHold.expiresAt && <small><Clock3 size={14} /> {selected.depositHold.expiresAt}</small>}
         <div className="ops-res-v4-related-links">
           <a href={depositUrl}>Open deposit hold</a>
           <a href={paymentsUrl}>Open payments</a>
         </div>
         <section>
           <h4>Payment Timeline</h4>
+          {!selected.paymentPlan.steps.length && <p>No financial activity recorded.</p>}
           <ol>
             {selected.paymentPlan.steps.map((step) => (
               <li key={step.label}>
@@ -316,7 +335,7 @@ export function OpsReservationsPage() {
   const service = useMemo(() => OpsReservationsFactory.create(), []);
   const [snapshot, setSnapshot] = useState<OpsReservationsSnapshot | null>(null);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') || '');
   const [selectedStatus, setSelectedStatus] = useState<ReservationStatusFilter>('all');
   const [selectedKey, setSelectedKey] = useState('');
   const [listingFilter, setListingFilter] = useState('All listings');
@@ -326,9 +345,15 @@ export function OpsReservationsPage() {
   const [detailTab, setDetailTab] = useState<ReservationDetailTab>('messages');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [page, setPage] = useState(1);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'reviewing' | 'confirmed' | 'cancelled' | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const loadSnapshot = useCallback(() => {
-    service
+    setRefreshing(true);
+    return service
       .loadReservations()
       .then((data) => {
         setSnapshot(data);
@@ -336,7 +361,8 @@ export function OpsReservationsPage() {
       })
       .catch((caught: unknown) => {
         setError(caught instanceof Error ? caught.message : 'Could not load reservations.');
-      });
+      })
+      .finally(() => setRefreshing(false));
   }, [service]);
 
   useEffect(() => {
@@ -366,7 +392,9 @@ export function OpsReservationsPage() {
   ));
   const pageStart = filteredRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const pageEnd = Math.min(safePage * pageSize, filteredRows.length);
-  const visiblePageButtons = Array.from({ length: Math.min(3, pageCount) }, (_, index) => index + 1);
+  const visiblePageButtons = reservationPageNumbers(safePage, pageCount);
+
+  useEffect(() => { setPendingAction(null); setActionError(''); }, [selectedKey]);
 
   useEffect(() => {
     setPage(1);
@@ -398,8 +426,34 @@ export function OpsReservationsPage() {
     setDetailTab('messages');
   }
 
-  if (error) {
-    return <section className="dashboard-error"><AlertCircle /> {error}</section>;
+  function exportRows() {
+    const url = URL.createObjectURL(new Blob([service.exportCsv(filteredRows)], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mladis-reservations.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function applyStatus() {
+    if (!pendingAction || !selectedReservation || updating) return;
+    setUpdating(true);
+    setActionError('');
+    try {
+      const updated = await service.updateStatus(selectedReservation, pendingAction);
+      if (!updated) throw new Error('The server did not return the updated reservation. Refresh before retrying.');
+      setNotice(`${updated.requestKey}: ${updated.status.label}. Payment and deposit records are unchanged.`);
+      setPendingAction(null);
+      await loadSnapshot();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Could not update the reservation.');
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  if (error && !snapshot) {
+    return <section className="dashboard-error" role="alert"><AlertCircle /> {error} <button type="button" onClick={loadSnapshot}>Retry reservations</button></section>;
   }
 
   if (!snapshot) {
@@ -418,12 +472,24 @@ export function OpsReservationsPage() {
           <p>Review real guest, stay, payment, deposit, document, and timeline records.</p>
         </div>
         <div className="ops-res-v4-title-actions">
+          <button type="button" onClick={loadSnapshot} disabled={refreshing || updating} title="Refresh reservations" aria-label="Refresh reservations"><RefreshCw size={15} /></button>
           <button type="button" onClick={() => setShowAdvancedFilters((value) => !value)}>
             <SlidersHorizontal size={15} /> Filters
           </button>
-          <a href={snapshot.exportUrl}><Download size={15} /> Export</a>
+          <button type="button" onClick={exportRows}><Download size={15} /> Export</button>
         </div>
       </section>
+
+      {error && <p role="alert">{error} Showing the last loaded records.</p>}
+      {notice && <p role="status">{notice}</p>}
+      {pendingAction && selectedReservation && (
+        <section className="ops-res-v4-filter-drawer" role="group" aria-label="Confirm reservation status change">
+          <p>Change {selectedReservation.requestKey} to {pendingAction}? {selectedReservation.stay.name}: {selectedReservation.dates.displayRange}. This does not charge, capture, or release any payment or deposit.</p>
+          <button type="button" disabled={updating} onClick={applyStatus}>{updating ? 'Saving...' : 'Apply status change'}</button>
+          <button type="button" disabled={updating} onClick={() => { setPendingAction(null); setActionError(''); }}>Keep current status</button>
+          {actionError && <p role="alert">{actionError}</p>}
+        </section>
+      )}
 
       <ReservationTabs active={selectedStatus} counts={statusCounts} onChange={setSelectedStatus} />
 
@@ -437,8 +503,8 @@ export function OpsReservationsPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search by guest name, email, or confirmation #..."
+                  aria-label="Search reservations"
                 />
-                <kbd>Cmd F</kbd>
               </label>
               <WorkspaceSelect label="Listing" value={listingFilter} options={options.listings} onChange={setListingFilter} />
               <WorkspaceSelect label="Channel" value={channelFilter} options={options.channels} onChange={setChannelFilter} />
@@ -461,9 +527,12 @@ export function OpsReservationsPage() {
 
             <div className="ops-res-v4-table-wrap">
               <table className="ops-res-v4-table">
+                <colgroup>
+                  {[5, 18, 18, 12, 5, 10, 10, 15, 7].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
+                </colgroup>
                 <thead>
                   <tr>
-                    <th><input aria-label="Select all visible reservations" type="checkbox" /></th>
+                    <th>View</th>
                     <th>Guest</th>
                     <th>Stay / Listing</th>
                     <th>Dates</th>
@@ -486,7 +555,9 @@ export function OpsReservationsPage() {
                           checked={selectedReservation?.key === reservation.key}
                           onClick={(event) => event.stopPropagation()}
                           onChange={() => toggleSelection(reservation)}
-                          type="checkbox"
+                          type="radio"
+                          name="reservation-detail"
+                          aria-label={`View ${reservation.requestKey}`}
                         />
                       </td>
                       <td>
@@ -494,6 +565,7 @@ export function OpsReservationsPage() {
                           <span className="ops-res-v4-avatar">{reservation.initials}</span>
                           <span>
                             <strong>{reservation.guest.name}</strong>
+                            <small>{reservation.requestKey}</small>
                             <small>{reservation.guest.contactLabel}</small>
                           </span>
                         </div>
@@ -511,14 +583,14 @@ export function OpsReservationsPage() {
                         <MoneyBadge
                           tone={reservation.depositHold.tone}
                           label={reservation.depositHold.label}
-                          amount={reservation.depositHold.amount.display}
+                          amount={reservation.depositHold.amount.withCurrencySuffix()}
                         />
                       </td>
                       <td>
                         <MoneyBadge
                           tone={reservation.paymentPlan.tone}
                           label={reservation.paymentPlan.label}
-                          amount={reservation.paymentPlan.total.display}
+                          amount={reservation.paymentPlan.total.withCurrencySuffix()}
                         />
                       </td>
                       <td>
@@ -528,6 +600,7 @@ export function OpsReservationsPage() {
                       <td><span className={`ops-res-v4-risk ops-res-v4-risk--${reservation.risk.level}`}>{reservation.risk.label}</span></td>
                     </tr>
                   ))}
+                  {!visibleRows.length && <tr><td colSpan={9}>No reservations match these filters.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -546,10 +619,13 @@ export function OpsReservationsPage() {
                 >
                   <ChevronRight size={14} />
                 </button>
-                {visiblePageButtons.map((pageNumber) => (
+                {visiblePageButtons.map((pageNumber, index) => (
+                  <span className="ops-res-v4-page-number" key={pageNumber}>
+                  {index > 0 && pageNumber > visiblePageButtons[index - 1] + 1 && <span aria-hidden="true">...</span>}
                   <button
                     className={safePage === pageNumber ? 'is-active' : ''}
-                    key={pageNumber}
+                    aria-label={`Page ${pageNumber}`}
+                    aria-current={safePage === pageNumber ? 'page' : undefined}
                     type="button"
                     onClick={() => {
                       setSelectedKey('');
@@ -558,20 +634,8 @@ export function OpsReservationsPage() {
                   >
                     {pageNumber}
                   </button>
+                  </span>
                 ))}
-                {pageCount > 4 && <span>...</span>}
-                {pageCount > 3 && (
-                  <button
-                    className={safePage === pageCount ? 'is-active' : ''}
-                    type="button"
-                    onClick={() => {
-                      setSelectedKey('');
-                      setPage(pageCount);
-                    }}
-                  >
-                    {pageCount}
-                  </button>
-                )}
                 <button
                   type="button"
                   aria-label="Next page"
@@ -591,6 +655,8 @@ export function OpsReservationsPage() {
             selected={selectedReservation}
             activeTab={detailTab}
             onTabChange={setDetailTab}
+            onStatusChange={setPendingAction}
+            updating={updating}
           />
         </div>
       </section>

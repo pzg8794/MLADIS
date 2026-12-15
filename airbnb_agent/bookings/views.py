@@ -76,6 +76,7 @@ from .services import (
     MaintenanceOperationsService,
     MaintenanceService,
     OpsReservationProjection,
+    OpsReservationStatusService,
     ReservationPricingService,
     ReservationPaymentHoldService,
     StayAvailabilityService,
@@ -2201,7 +2202,7 @@ class OpsReservationsAPIView(View):
         rows = view._reservation_customer_rows()
         all_rows = view._reservation_customer_rows(apply_filter=False)
         reservations = [
-            OpsReservationProjection(row, index).to_payload()
+            OpsReservationProjection(row, index, request=request).to_payload()
             for index, row in enumerate(rows)
         ]
         direct_count = sum(1 for row in all_rows if row["record_type"] == "direct")
@@ -2274,22 +2275,20 @@ class OpsReservationStatusAPIView(View):
     def post(self, request, pk):
         try:
             payload = json.loads(request.body.decode("utf-8") or "{}")
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid JSON."}, status=400)
 
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "Expected a JSON object."}, status=400)
         next_status = self.STATUS_MAP.get(str(payload.get("status", "")).strip().lower())
         if not next_status:
             return JsonResponse({"error": "Unknown reservation status."}, status=400)
 
         reservation = get_object_or_404(BookingInquiry, pk=pk)
-        reservation.status = next_status
         try:
-            if next_status == BookingStatus.CANCELED and not reservation.canceled_at:
-                reservation.canceled_at = timezone.now()
-                reservation.cancellation_reason = reservation.cancellation_reason or "Updated from modern reservations dashboard."
-                reservation.save(update_fields=["status", "canceled_at", "cancellation_reason", "updated_at"])
-            else:
-                reservation.save(update_fields=["status", "updated_at"])
+            reservation = OpsReservationStatusService().update(
+                reservation, next_status, expected_status=payload.get("expected_status"),
+            )
         except ValidationError as error:
             return JsonResponse(
                 {"error": error.messages[0] if error.messages else str(error)},
@@ -2307,7 +2306,7 @@ class OpsReservationStatusAPIView(View):
             ),
             None,
         )
-        normalized = OpsReservationProjection(selected_row, 0).to_payload() if selected_row else None
+        normalized = OpsReservationProjection(selected_row, 0, request=request).to_payload() if selected_row else None
         return JsonResponse(
             {
                 "ok": True,

@@ -4826,19 +4826,51 @@ class OpsWorkOrder:
         }
 
 
+class OpsReservationStatusService:
+    """Coordinate staff status changes without payment/provider side effects."""
+
+    def update(self, inquiry, next_status, expected_status=None):
+        using = inquiry._state.db or "default"
+        try:
+            with transaction.atomic(using=using):
+                BookingConfirmationService._reserve_sqlite_writer(inquiry, using)
+                current = BookingInquiry.objects.using(using).select_for_update().get(pk=inquiry.pk)
+                current_value = "cancelled" if current.status == BookingStatus.CANCELED else current.status
+                if current.status == next_status:
+                    return current
+                if expected_status is not None and expected_status != current_value:
+                    raise ValidationError("This reservation changed. Refresh it before trying again.")
+                if current.status in {BookingStatus.CANCELED, BookingStatus.DECLINED}:
+                    raise ValidationError("Closed reservations cannot be reopened from this workspace.")
+                current.status = next_status
+                fields = ["status", "updated_at"]
+                if next_status == BookingStatus.CANCELED:
+                    current.canceled_at = timezone.now()
+                    current.cancellation_reason = current.cancellation_reason or "Updated from reservations workspace."
+                    fields.extend(["canceled_at", "cancellation_reason"])
+                current.save(update_fields=fields, using=using)
+                return current
+        except OperationalError as error:
+            if connections[using].vendor == "sqlite" and BookingConfirmationService._is_sqlite_busy(error):
+                raise ValidationError("Inventory is busy. Refresh and retry shortly.") from error
+            raise
+
+
 @dataclass(frozen=True)
 class OpsReservationMoney:
-    amount_cents: int
+    amount_cents: int | None
     currency: str = "usd"
 
     @property
     def display(self):
+        if self.amount_cents is None:
+            return "Not recorded"
         value = self.amount_cents / 100
         if self.amount_cents % 100 == 0:
             amount = f"${value:,.0f}"
         else:
             amount = f"${value:,.2f}"
-        return amount
+        return amount if self.currency.lower() == "usd" else amount.removeprefix("$")
 
     def to_payload(self):
         return {
@@ -4854,6 +4886,7 @@ class OpsReservationProjection:
 
     source_row: dict
     index: int
+    request: object = None
 
     STATUS_TONES = {
         "new": "warning",
@@ -4897,9 +4930,7 @@ class OpsReservationProjection:
 
     @property
     def country(self):
-        if self.record_type == "airbnb":
-            return ["United States", "Dominican Republic", "Canada", "France"][self.index % 4]
-        return "Dominican Republic"
+        return "Not recorded"
 
     @property
     def guest_name(self):
@@ -4949,12 +4980,12 @@ class OpsReservationProjection:
             if self.record.status == BookingStatus.CANCELED:
                 return "cancelled"
             return self.record.status
-        if self.check_out and self.check_out < timezone.localdate():
-            return "completed"
-        return "confirmed"
+        return "imported"
 
     @property
     def status_tab(self):
+        if self.status_value == "imported":
+            return "imported"
         if self.status_value in {"new", "reviewing", "quoted"}:
             return "pending"
         if self.status_value in {"canceled", "cancelled", "declined"}:
@@ -4966,7 +4997,7 @@ class OpsReservationProjection:
         if isinstance(self.record, BookingInquiry):
             label = self.record.get_status_display()
             return "Cancelled" if label == "Canceled" else label
-        return "Completed" if self.status_value == "completed" else "Confirmed"
+        return "Imported"
 
     @property
     def risk_level(self):
@@ -4986,26 +5017,24 @@ class OpsReservationProjection:
     @property
     def stay_payment_cents(self):
         if isinstance(self.record, BookingInquiry):
-            return self.record.reservation_payment_cents
-        return self._fallback_stay_payment_cents()
+            hold = self.latest_payment_hold
+            return hold.amount_cents if hold else self.record.reservation_payment_cents or None
+        return None
 
     @property
     def deposit_cents(self):
         if isinstance(self.record, BookingInquiry):
-            if self.record.deposit_cents:
-                return self.record.deposit_cents
             deposit = self.latest_deposit
             if deposit:
                 return deposit.amount_cents
-        return 0 if self.record_type == "airbnb" else 20000
+            return self.record.deposit_cents or None
+        return None
 
     @property
     def total_cents(self):
         if isinstance(self.record, BookingInquiry):
-            if self.record.total_cents:
-                return self.record.total_cents
-            return self.stay_payment_cents + self.deposit_cents
-        return self.stay_payment_cents + self.deposit_cents
+            return self.record.total_cents or None
+        return None
 
     @property
     def latest_deposit(self):
@@ -5021,16 +5050,8 @@ class OpsReservationProjection:
 
     @property
     def payment_status(self):
-        if self.status_tab in {"confirmed", "completed"}:
-            return "paid"
-        if self.status_tab == "cancelled":
-            return "cancelled"
         hold = self.latest_payment_hold
-        if hold and hold.status in {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}:
-            return "paid"
-        if hold and hold.status in {DepositStatus.CHECKOUT_CREATED, DepositStatus.NEW}:
-            return "pending"
-        return "pending" if self.record_type == "direct" else "imported"
+        return hold.status if hold else "not_recorded"
 
     @property
     def deposit_status(self):
@@ -5039,7 +5060,7 @@ class OpsReservationProjection:
             return deposit.status
         if self.record_type == "airbnb":
             return "none"
-        return "pending" if self.deposit_cents else "none"
+        return "not_requested"
 
     @property
     def deposit_label(self):
@@ -5048,6 +5069,8 @@ class OpsReservationProjection:
             return "N/A"
         if self.deposit_status == "pending":
             return "Pending"
+        if self.deposit_status == "not_requested":
+            return "Not requested"
         label = labels.get(self.deposit_status, self.deposit_status.replace("_", " ").title())
         return "On Hold" if self.deposit_status == DepositStatus.REQUIRES_CAPTURE else label
 
@@ -5077,10 +5100,13 @@ class OpsReservationProjection:
             "timeline": self._timeline_payload(),
             "agent": self._agent_payload(),
             "admin": {
-                "record_url": self.source_row["record_admin_url"],
-                "profile_url": self.source_row["profile_admin_url"],
-                "feedback_url": self.source_row["feedback_admin_url"],
-                "can_transition_status": self.record_type == "direct",
+                "record_url": self._permitted_admin_url(
+                    "bookinginquiry" if self.record_type == "direct" else "airbnbguestrecord",
+                    self.source_row["record_admin_url"],
+                ),
+                "profile_url": self._permitted_admin_url("customerprofile", self.source_row["profile_admin_url"], view_only=True),
+                "feedback_url": self._permitted_admin_url("customerfeedback", self.source_row["feedback_admin_url"]),
+                "can_transition_status": self.record_type == "direct" and self.status_value not in {"cancelled", "declined"},
             },
             "legacy_row": self._legacy_payload(),
         }
@@ -5092,7 +5118,7 @@ class OpsReservationProjection:
             "phone": self.phone,
             "contact_label": self.contact_label,
             "country": self.country,
-            "profile_admin_url": self.source_row["profile_admin_url"],
+            "profile_admin_url": self._permitted_admin_url("customerprofile", self.source_row["profile_admin_url"], view_only=True),
             "thread_url": self.source_row["thread_url"],
             "segment": self.source_row["segment"],
             "segment_value": self.source_row["segment_value"],
@@ -5128,7 +5154,7 @@ class OpsReservationProjection:
     def _risk_payload(self):
         signals = []
         if self.email or self.phone:
-            signals.append("Verified contact path")
+            signals.append("Contact path recorded")
         if self.item:
             signals.append("Stay details available")
         if self.total_cents:
@@ -5142,75 +5168,63 @@ class OpsReservationProjection:
         }
 
     def _payment_plan_payload(self):
+        steps = []
+        for record, label in (
+            (self.latest_deposit, "Deposit hold"),
+            (self.latest_payment_hold, "Stay payment"),
+        ):
+            if record:
+                scheduled = getattr(record, "capture_after", None)
+                steps.append({
+                    "label": label,
+                    "amount": OpsReservationMoney(record.amount_cents, record.currency).to_payload(),
+                    "status": record.get_status_display(),
+                    "due_label": f"Scheduled capture: {scheduled.isoformat()}" if scheduled else "No capture time recorded",
+                })
         return {
-            "total": OpsReservationMoney(self.total_cents).to_payload(),
-            "stay_payment": OpsReservationMoney(self.stay_payment_cents).to_payload(),
-            "deposit": OpsReservationMoney(self.deposit_cents).to_payload(),
+            "total": OpsReservationMoney(self.total_cents, getattr(self.record, "currency", "usd")).to_payload(),
+            "stay_payment": OpsReservationMoney(self.stay_payment_cents, self.latest_payment_hold.currency if self.latest_payment_hold else getattr(self.record, "currency", "usd")).to_payload(),
+            "deposit": OpsReservationMoney(self.deposit_cents, self.latest_deposit.currency if self.latest_deposit else getattr(self.record, "currency", "usd")).to_payload(),
             "status": self.payment_status,
-            "steps": [
-                {
-                    "label": "Deposit hold requested",
-                    "amount": OpsReservationMoney(self.deposit_cents).to_payload(),
-                    "status": self.deposit_status,
-                    "due_label": "At reservation confirmation",
-                },
-                {
-                    "label": "Stay payment hold",
-                    "amount": OpsReservationMoney(self.stay_payment_cents).to_payload(),
-                    "status": self.payment_status,
-                    "due_label": "Captured 24 hours before check-in",
-                },
-            ],
+            "steps": steps,
         }
 
     def _deposit_payload(self):
         deposit = self.latest_deposit
         return {
-            "amount": OpsReservationMoney(self.deposit_cents).to_payload(),
+            "amount": OpsReservationMoney(self.deposit_cents, deposit.currency if deposit else getattr(self.record, "currency", "usd")).to_payload(),
             "status": self.deposit_status,
             "label": self.deposit_label,
             "expires_at": "",
             "provider": deposit.payment_provider if deposit else "",
-            "can_approve": self.record_type == "direct" and self.deposit_status in {"pending", DepositStatus.NEW, DepositStatus.CHECKOUT_CREATED, DepositStatus.REQUIRES_CAPTURE},
-            "can_release": self.record_type == "direct" and self.deposit_status in {DepositStatus.NEW, DepositStatus.CHECKOUT_CREATED, DepositStatus.REQUIRES_CAPTURE},
+            "can_approve": False,
+            "can_release": False,
         }
 
     def _document_payload(self):
         return {
             "property_rules_accepted": bool(getattr(self.record, "property_rules_accepted_at", None)),
             "damage_terms_accepted": bool(getattr(self.record, "damage_terms_accepted_at", None)),
-            "property_rules_version": getattr(self.record, "accepted_property_rules_version", "") or "2026-06-15",
-            "damage_terms_version": getattr(self.record, "accepted_damage_terms_version", "") or "2026-06-15",
+            "property_rules_version": getattr(self.record, "accepted_property_rules_version", ""),
+            "damage_terms_version": getattr(self.record, "accepted_damage_terms_version", ""),
             "all_accepted": self.documents_accepted,
         }
 
     def _message_payload(self):
-        inbound_body = self.source_row["feedback"] or getattr(self.record, "message", "") or "No guest message captured yet."
-        reply = (
-            f"Hi {self.guest_name.split()[0] if self.guest_name.split() else 'there'}! "
-            "Your reservation details are ready. We can confirm check-in instructions, payment/deposit status, and next steps from MLADIS."
-        )
-        timestamp = self.source_row["updated_at"].isoformat() if self.source_row.get("updated_at") else ""
+        inbound_body = getattr(self.record, "message", "") if self.record_type == "direct" else getattr(self.record, "message_excerpt", "")
+        created = getattr(self.record, "created_at", None)
         return {
-            "suggested_draft": reply,
+            "suggested_draft": "",
             "items": [
                 {
                     "id": f"{self.key}-guest",
                     "sender_label": self.guest_name,
                     "body": inbound_body,
                     "status": "received",
-                    "timestamp": timestamp,
+                    "timestamp": created.isoformat() if created else "",
                     "from_staff": False,
                 },
-                {
-                    "id": f"{self.key}-draft",
-                    "sender_label": "MLADIS",
-                    "body": reply,
-                    "status": "draft",
-                    "timestamp": "",
-                    "from_staff": True,
-                },
-            ],
+            ] if inbound_body else [],
         }
 
     def _timeline_payload(self):
@@ -5225,21 +5239,21 @@ class OpsReservationProjection:
                 "note": self.request_key,
             },
             {
-                "type": "reservation_status",
-                "label": self.status_label,
-                "actor": "System",
+                "type": "reservation_updated",
+                "label": "Record last updated",
+                "actor": "Not recorded",
                 "timestamp": updated.isoformat() if updated else "",
-                "note": self.source_row["source_subject"],
+                "note": f"Current status: {self.status_label}",
             },
         ]
-        if self.deposit_status != "none":
+        if self.latest_deposit:
             events.append(
                 {
                     "type": "reservation_deposit",
                     "label": self.deposit_label,
                     "actor": "Payments",
-                    "timestamp": "",
-                    "note": OpsReservationMoney(self.deposit_cents).display,
+                    "timestamp": self.latest_deposit.updated_at.isoformat(),
+                    "note": f"{OpsReservationMoney(self.deposit_cents, self.latest_deposit.currency).display} {self.latest_deposit.currency.upper()}",
                 }
             )
         return events
@@ -5307,11 +5321,13 @@ class OpsReservationProjection:
             return self.source_row["stay_dates"].replace(" to ", " - ").replace(" – ", " - ")
         return "Dates pending"
 
-    def _fallback_stay_payment_cents(self):
-        nights = self.nights or max(1, (self.index % 4) + 1)
-        guests = self.guest_count
-        nightly = 12000 if guests <= 3 else 18000
-        return nights * nightly
+    def _permitted_admin_url(self, model, url, view_only=False):
+        if self.request is None:
+            return url
+        allowed = self.request.user.has_perm(f"bookings.change_{model}")
+        if view_only:
+            allowed = allowed or self.request.user.has_perm(f"bookings.view_{model}")
+        return url if allowed else ""
 
     @staticmethod
     def _first_related(queryset):

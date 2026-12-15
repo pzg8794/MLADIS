@@ -1,11 +1,11 @@
-export type ReservationStatusFilter = 'all' | 'confirmed' | 'pending' | 'hold' | 'cancelled' | 'completed';
+export type ReservationStatusFilter = 'all' | 'confirmed' | 'pending' | 'hold' | 'cancelled' | 'completed' | 'imported';
 export type ReservationRecordType = 'direct' | 'airbnb';
 export type ReservationRiskLevel = 'low' | 'medium' | 'high';
 export type ReservationDepositTone = 'paid' | 'hold' | 'pending' | 'none' | 'unpaid';
 export type ReservationDetailTab = 'messages' | 'payments' | 'deposits' | 'documents' | 'activity';
 
 export interface ReservationMoneyPayload {
-  amount_cents: number;
+  amount_cents: number | null;
   currency: string;
   display: string;
 }
@@ -167,7 +167,7 @@ export interface OpsReservationPayload {
 
 export class ReservationMoney {
   constructor(
-    public readonly cents: number,
+    public readonly cents: number | null,
     public readonly currency: string,
     public readonly display: string,
   ) {}
@@ -177,7 +177,7 @@ export class ReservationMoney {
   }
 
   withCurrencySuffix(): string {
-    return `${this.display} ${this.currency}`;
+    return this.cents === null ? this.display : `${this.display} ${this.currency}`;
   }
 }
 
@@ -323,17 +323,22 @@ export class ReservationPaymentPlan {
   }
 
   get tone(): ReservationDepositTone {
-    if (this.status === 'paid') return 'paid';
-    if (this.status === 'pending') return 'pending';
+    if (this.status === 'captured') return 'paid';
+    if (this.status === 'requires_capture') return 'hold';
+    if (['new', 'checkout_created', 'pending'].includes(this.status)) return 'pending';
+    if (this.status === 'not_recorded') return 'none';
     if (this.status === 'cancelled' || this.status === 'canceled') return 'none';
     return 'unpaid';
   }
 
   get label(): string {
-    if (this.status === 'paid') return 'Paid';
-    if (this.status === 'pending') return 'Pending';
+    if (this.status === 'captured') return 'Paid';
+    if (this.status === 'requires_capture') return 'Authorized';
+    if (['new', 'checkout_created', 'pending'].includes(this.status)) return 'Pending';
+    if (this.status === 'not_recorded') return 'Not recorded';
+    if (this.status === 'failed') return 'Failed';
     if (this.status === 'imported') return 'Imported';
-    if (this.status === 'cancelled' || this.status === 'canceled') return 'N/A';
+    if (this.status === 'cancelled' || this.status === 'canceled') return 'Canceled';
     return 'Unpaid';
   }
 }
@@ -362,7 +367,7 @@ export class ReservationDepositHold {
   }
 
   get tone(): ReservationDepositTone {
-    if (this.status === 'none') return 'none';
+    if (['none', 'not_requested'].includes(this.status)) return 'none';
     if (this.status === 'captured') return 'paid';
     if (this.status === 'requires_capture' || this.label.toLowerCase().includes('hold')) return 'hold';
     if (this.status === 'canceled' || this.status === 'cancelled') return 'none';
@@ -522,7 +527,11 @@ export class OpsReservation {
   }
 
   get guestsLabel(): string {
-    return String(this.legacyRow.guests || '1');
+    return String(this.legacyRow.guests || 'Not recorded');
+  }
+
+  get guestCountSummary(): string {
+    return this.legacyRow.guests ? `${this.guestsLabel} guests` : 'Not recorded';
   }
 
   get searchText(): string {
@@ -557,6 +566,7 @@ export class OpsReservation {
   }
 
   matchesStatus(status: ReservationStatusFilter): boolean {
+    if (status === 'hold') return this.depositHold.status === 'requires_capture' || this.paymentPlan.status === 'requires_capture';
     return status === 'all' || this.statusFilter === status;
   }
 }
@@ -575,9 +585,10 @@ export function reservationStatusCounts(reservations: OpsReservation[]): Record<
     (counts, reservation) => {
       counts.all += 1;
       counts[reservation.statusFilter] += 1;
+      if (reservation.statusFilter !== 'hold' && reservation.matchesStatus('hold')) counts.hold += 1;
       return counts;
     },
-    { all: 0, confirmed: 0, pending: 0, hold: 0, cancelled: 0, completed: 0 },
+    { all: 0, confirmed: 0, pending: 0, hold: 0, cancelled: 0, completed: 0, imported: 0 },
   );
 }
 
@@ -600,10 +611,33 @@ export function filterReservations(reservations: OpsReservation[], filters: Rese
 
 export function reservationOptions(reservations: OpsReservation[]) {
   return {
-    listings: ['All listings', ...Array.from(new Set(reservations.map((reservation) => reservation.listing))).slice(0, 8)],
+    listings: ['All listings', ...Array.from(new Set(reservations.map((reservation) => reservation.listing)))],
     channels: ['All channels', ...Array.from(new Set(reservations.map((reservation) => reservation.channel)))],
     countries: ['All countries', ...Array.from(new Set(reservations.map((reservation) => reservation.guest.country)))],
   };
+}
+
+export function reservationPageNumbers(page: number, pageCount: number): number[] {
+  return [...new Set([1, page - 1, page, page + 1, pageCount])]
+    .filter(value => value >= 1 && value <= pageCount).sort((a, b) => a - b);
+}
+
+export function reservationsCsv(reservations: OpsReservation[]): string {
+  const cell = (value: string) => {
+    const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const rows = [
+    ['Reference', 'Source', 'Guest', 'Email', 'Phone', 'Listing', 'Check in', 'Check out', 'Guests', 'Status', 'Payment status', 'Recorded total', 'Deposit status'],
+    ...reservations.map(reservation => [
+      reservation.requestKey, reservation.channel, reservation.guest.name,
+      reservation.guest.email, reservation.guest.phone, reservation.stay.name,
+      reservation.dates.checkIn, reservation.dates.checkOut, reservation.guestsLabel,
+      reservation.status.label, reservation.paymentPlan.label,
+      reservation.paymentPlan.total.withCurrencySuffix(), reservation.depositHold.label,
+    ]),
+  ];
+  return rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 function normalizeStayName(value: string) {

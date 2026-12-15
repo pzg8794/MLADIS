@@ -1,5 +1,5 @@
-import { CalendarDays, ChevronDown, Menu, Plus } from 'lucide-react';
-import { Fragment, ReactNode, useState } from 'react';
+import { CalendarDays, ChevronDown, Menu, Plus, X } from 'lucide-react';
+import { Fragment, ReactNode, useRef, useState } from 'react';
 import { OPS_NAV_ITEMS } from '../opsNavigation';
 import { getConfiguredLogoUrl } from '../helpers/brand';
 import { opsTheme } from '../theme/opsTheme';
@@ -18,6 +18,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const pathname = window.location.pathname;
   const logoUrl = getConfiguredLogoUrl();
   const currentUserName = document.querySelector<HTMLMetaElement>('meta[name="mladis-ops-user-name"]')?.content || 'Operator';
+  const canAddBooking = document.querySelector<HTMLMetaElement>('meta[name="mladis-ops-can-add-booking"]')?.content === 'true';
   const currentUserInitials = currentUserName
     .split(/\s+/)
     .filter(Boolean)
@@ -29,10 +30,18 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarFocused, setSidebarFocused] = useState(false);
   const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarFocused;
+  const menuToggle = useRef<HTMLButtonElement>(null);
+
+  function closeNavigation() {
+    setSidebarPinned(false);
+    setSidebarHovered(false);
+    setSidebarFocused(false);
+    menuToggle.current?.focus();
+  }
 
   return (
     <div
-      className={`dashboard-shell${sidebarExpanded ? ' is-sidebar-expanded' : ''}${sidebarPinned ? ' is-sidebar-pinned' : ''}`}
+      className={`dashboard-shell${pathname.startsWith('/ops/reservations') ? ' is-reservations-workspace' : ''}${sidebarExpanded ? ' is-sidebar-expanded' : ''}${sidebarPinned ? ' is-sidebar-pinned' : ''}`}
       data-theme-reference={opsTheme.referenceName}
     >
       <aside
@@ -45,7 +54,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             setSidebarFocused(false);
           }
         }}
+        onKeyDown={(event) => { if (event.key === 'Escape') closeNavigation(); }}
       >
+        <button className="v4-sidebar-close" type="button" aria-label="Close navigation" title="Close navigation" onClick={closeNavigation}><X size={17} /></button>
         <a className="modern-admin-brand" href="/">
           <img src={logoUrl} alt="MLADIS" />
           <div>
@@ -90,17 +101,19 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <header className="dashboard-topbar v4-commandbar">
           <button
             className="v4-icon-button"
+            ref={menuToggle}
             type="button"
             aria-label={sidebarPinned ? 'Unpin menu' : 'Pin menu open'}
+            aria-expanded={sidebarExpanded}
             onClick={() => setSidebarPinned((current) => !current)}
           >
             <Menu size={19} />
           </button>
           <div className="v4-commandbar__actions">
-            <a className="v4-new-button" href="/admin/bookings/bookinginquiry/add/">
+            {canAddBooking && <a className="v4-new-button" href="/admin/bookings/bookinginquiry/add/">
               <Plus size={17} />
               New reservation
-            </a>
+            </a>}
             <a className="v4-icon-button" href="/ops/calendar/" aria-label="Calendar"><CalendarDays size={18} /></a>
             <a className="v4-user-menu" href="/accounts/">
               <span>{currentUserInitials}</span>

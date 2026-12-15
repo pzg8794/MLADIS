@@ -6548,7 +6548,7 @@ Viajeros
         self.assertEqual(payload["reservations"][0]["guest"]["name"], "Diana")
         self.assertEqual(payload["reservations"][0]["stay"]["name"], "6 Bedrooms Vacation Home & Pool")
         self.assertEqual(payload["reservations"][0]["dates"]["nights"], 10)
-        self.assertEqual(payload["reservations"][0]["status"]["tab"], "completed")
+        self.assertEqual(payload["reservations"][0]["status"]["tab"], "imported")
         self.assertEqual(payload["reservations"][0]["agent"]["risk_level"], "low")
 
     def test_ops_reservation_status_api_returns_updated_reservation_object(self):

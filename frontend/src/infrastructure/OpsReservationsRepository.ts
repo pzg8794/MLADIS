@@ -105,7 +105,7 @@ export class ApiOpsReservationsRepository implements OpsReservationsRepository {
   async updateStatus(reservation: OpsReservation, status: 'reviewing' | 'confirmed' | 'cancelled'): Promise<OpsReservation | null> {
     const data = await this.http.post<{ reservation?: OpsReservationPayload }>(
       `/api/ops/reservations/${reservation.id}/status/`,
-      { status },
+      { status, expected_status: reservation.status.value },
     );
     return data.reservation ? OpsReservation.fromPayload(data.reservation) : null;
   }

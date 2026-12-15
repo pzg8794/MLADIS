@@ -4,6 +4,7 @@ import {
   OpsReservation,
   reservationOptions,
   reservationStatusCounts,
+  reservationsCsv,
   type ReservationStatusFilter,
   type ReservationWorkspaceFilters,
 } from '../domain/reservations';
@@ -26,6 +27,10 @@ export class OpsReservationsService {
 
   statusCounts(reservations: OpsReservation[]): Record<ReservationStatusFilter, number> {
     return reservationStatusCounts(reservations);
+  }
+
+  exportCsv(reservations: OpsReservation[]): string {
+    return reservationsCsv(reservations);
   }
 
   async updateStatus(

@@ -32,7 +32,14 @@ export class HttpClient {
     });
 
     if (!response.ok) {
-      throw new Error(`POST ${path} failed with ${response.status}`);
+      let message = `POST ${path} failed with ${response.status}`;
+      try {
+        const payload = await response.json();
+        if (typeof payload.error === 'string') message = payload.error;
+      } catch {
+        // Non-JSON failures retain the status message.
+      }
+      throw new Error(message);
     }
 
     return (await response.json()) as T;

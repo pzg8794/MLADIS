@@ -19163,6 +19163,30 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 /* Reservations workspace v4 */
+.dashboard-shell.is-reservations-workspace,
+.dashboard-shell.is-reservations-workspace .dashboard-main,
+.ops-res-v4-page {
+  overflow-x: clip;
+}
+
+.v4-sidebar-close {
+  z-index: 3;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  color: #fff;
+  background: #123f56;
+  cursor: pointer;
+}
+
+.v4-command-sidebar .modern-admin-brand { padding-right: 30px; }
+
 .ops-res-v4-page {
   gap: 12px;
   padding: 18px 20px 24px;
@@ -19318,6 +19342,8 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .ops-res-v4-table-card,
 .ops-res-v4-detail,
 .ops-res-v4-assistant {
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid #dbe3ee;
   border-radius: 8px;
   background: #fff;
@@ -19423,6 +19449,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 
 .ops-res-v4-table {
   width: 100%;
+  table-layout: fixed;
   min-width: 1080px;
   border-collapse: collapse;
 }
@@ -19469,11 +19496,20 @@ svg.modern-admin-rail-icon:not([stroke]) {
   background: #eff6ff;
 }
 
-.ops-res-v4-table input[type="checkbox"] {
+.ops-res-v4-table input[type="radio"] {
   width: 16px;
   height: 16px;
   accent-color: #2563eb;
 }
+
+.ops-res-v4-page-number { display: inline-flex; align-items: center; gap: 6px; }
+.ops-res-v4-table td { overflow-wrap: anywhere; }
+.ops-res-v4-guest > span:last-child { min-width: 0; }
+.ops-res-v4-message-panel nav { overflow-x: auto; max-width: 100%; }
+.ops-res-v4-message-panel nav button { flex-shrink: 0; white-space: nowrap; }
+.ops-res-v4-message-panel,
+.ops-res-v4-guest-card,
+.ops-res-v4-deposit-panel { min-width: 0; overflow-wrap: anywhere; }
 
 .ops-res-v4-guest {
   display: flex;
