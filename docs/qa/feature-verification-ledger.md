@@ -716,3 +716,11 @@ MLADIS may be described as fully functional only when every enabled function in
 the CSV has `PASS` for all applicable verification axes on one immutable release
 and no open P0/P1 defect. Until then, reports must state the verified scope and
 the remaining `FAIL`, `BLOCKED`, and `NOT_TESTED` rows.
+
+
+## December 15 - local sign-in return correction
+
+Feature `account.authentication.login_redirect`; exact application `a5bc50af6e8f2ed938ceca41e63ccd089f1575a2` (parent `7073290`). Owner reported Google authentication succeeds but the sign-in form remains. Reproduced authenticated GET `/accounts/login/` showing the form. Existing Django LoginView now redirects authenticated users and the default successful-login target is Home; explicit safe account/reservation return paths and CSRF remain intact. No provider/callback/credential, frontend, account, data, or booking-flow changes.
+
+**Actual canonical-local PASS:** existing Codex tab redirected from the previously stuck login screen to Home with Account/Sign out visible; explicit account return retained the signed-in session. Shared local server gracefully reloaded; both local health URLs and loopback bind passed. **15 sign-in contract + 347 bookings tests PASS**, Django check PASS, migration drift NONE. First full disposable run lacked static manifest; existing assets were collected inside the fixture and the next full run passed without app changes. Google allauth completion used a synthetic account with network disabled; a fresh real Google provider token round trip is NOT TESTED. Production NOT DEPLOYED / NOT TESTED, prior formal release marker and Stripe HOLD unchanged. Owner changes/staging preserved by exact diff fingerprint; task fixture artifacts removed after use. [Exact QA](https://github.com/pzg8794/MLADIS/blob/a5bc50af6e8f2ed938ceca41e63ccd089f1575a2/docs/qa/account.authentication.login_redirect.md). Viber informed only; no new approval gate or admin redesign.
+
