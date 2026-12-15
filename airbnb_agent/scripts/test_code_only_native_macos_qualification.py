@@ -1,11 +1,15 @@
 """Disposable native macOS evidence only; never a serving-environment adapter."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 import errno
+import fcntl
+import io
 import hmac
+import importlib.util
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 import plistlib
 import secrets
 import select
@@ -17,15 +21,18 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tarfile
 from time import monotonic
+from types import SimpleNamespace
 import unittest
 
 from code_only_release import ROOT, read_app
-from code_only_runtime import Runtime, verify_backup_receipt
+from code_only_runtime import FencedRuntime, FencedSystemd, Runtime, verify_backup_receipt
+from code_only_native_private import NativeBinding, NativeMaintenanceAuthority, NativePrivateRuntime
 from code_only_transaction import (
     AGENT_PROMPT_BASE, AGENT_PROMPT_BASE_TAG, RATINGS_RESTORATION_PROFILE,
-    RATINGS_RESTORATION_REVIEWED, RATINGS_RUNTIME_PATHS, ReleaseError, Transaction,
-    digest, encoded, file_state, json_bytes, replace,
+    RATINGS_RESTORATION_REVIEWED, RATINGS_RUNTIME_PATHS, RATINGS_PROFILES, ReleaseError, Transaction,
+    FenceLost, decoded, digest, encoded, file_state, json_bytes, replace,
 )
 from test_code_only_release import backup_fixture
 
@@ -93,86 +100,161 @@ def fixture_env(root, *, readonly=True):
             "FIXTURE_MOUNT": str(root / "mount"), "FIXTURE_MODE": "ro" if readonly else "rwc"}
 
 
-class SealedFixture(Runtime):
-    def __init__(self, root, plan, fault=""):
-        super().__init__(root / "airbnb_agent", "http://127.0.0.1:1/healthz")
-        self.root, self.plan, self.fault = root, plan, fault
-        self.journal = self.app / ".mladis-code-only/pending.json"
+def fixture_checkout(root, plan):
+    # Disposable object-backed fixture, not a clone or an additional worktree.
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    objects = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-path", "objects"],
+                             check=True, capture_output=True, text=True).stdout.strip()
+    alternate = root / ".git/objects/info/alternates"
+    replace(alternate, (objects + "\n").encode(), 0o600)
+    for args in (("read-tree", plan["base_sha"]),
+                 ("update-ref", "refs/heads/fixture-owner", plan["base_sha"]),
+                 ("symbolic-ref", "HEAD", "refs/heads/fixture-owner")):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    for name in RATINGS_PROFILES[plan["profile"]][2]:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(["git", "-C", str(ROOT), "show", f"{plan['base_sha']}:{name}"], capture_output=True)
+        if result.returncode == 0:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            replace(path, result.stdout, 0o600)
 
-    def preserve_recovery_modes(self, _app):
-        return True
 
-    def validate(self, recovery=False):
+class FixtureAuthority(NativeMaintenanceAuthority):
+    """Same-UID disposable authority; not proof of administrator separation."""
+
+    def __init__(self, root, plan, *, django_probe=False):
+        self.root, self.plan, self.django_probe = root, plan, django_probe
+        self.lease_file = root / "fenced-release.json"
+        self.probe = None
+        self.paths = NativeBinding(
+            root / "airbnb_agent", root / "mount/db.sqlite3", root / "mount/media",
+            root, root / "fixture.env", root / "fixture_split_settings.py",
+            Path(sys.executable).resolve(), Path(os.__file__).resolve().parent,
+            root / "backups", root / "backups/receipt.json", root / "stages",
+        )
+
+    @contextmanager
+    def hold(self):
+        with (self.root / "authority.lock").open("a+b") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
+    def verify_closed(self):
         if (signed(self.root, "closed.json") != [digest(json_bytes(self.plan)), binding(self.root)]
                 or (self.root / "reopened").exists()):
-            raise ReleaseError("fixture maintenance boundary not retained")
-        if recovery and signed(self.root, "journal.json") != digest(self.journal.read_bytes()):
-            raise ReleaseError("fixture pending journal no longer matches")
+            raise FenceLost("fixture maintenance boundary not retained")
 
-    def preflight(self, tx, side):
-        self.expect_bundle(tx, "base" if side == "target" else "target")
-        self.health()
+    def verify_binding(self, paths):
+        if paths != self.paths:
+            raise FenceLost("unexpected explicit fixture binding")
+        self.verify_closed()
+        if not self.root.name.startswith("native-") or not self.root.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+            raise FenceLost("disposable native fixture required")
+        paths.context()
 
-    def verify_backup(self, tx, side):
-        self.validate()
-        mirror = self.root / ("backup-" + side)
-        mirror.mkdir(mode=0o700, exist_ok=True)
-        mount = self.root / "mount"
-        with closing(sqlite3.connect((mount / "db.sqlite3").as_uri() + "?mode=ro", uri=True)) as source, \
-                closing(sqlite3.connect(mirror / "db.sqlite3")) as destination:
-            source.backup(destination)
-            if list(source.iterdump()) != list(destination.iterdump()):
-                raise ReleaseError("fixture backup contents differ from the protected dataset")
-        (mirror / "db.sqlite3").chmod(0o600)
-        shutil.copytree(mount / "media", mirror / "media", dirs_exist_ok=True)
-        if (mirror / "media/fixture.txt").read_bytes() != (mount / "media/fixture.txt").read_bytes():
-            raise ReleaseError("fixture media copy differs from protected media")
-        sha, tag = (tx.plan[f"{side}_{field}"] for field in ("sha", "tag"))
-        receipt = backup_fixture(mirror, sha, tag)
-        result = verify_backup_receipt(mirror, receipt, sha, tag, tx.state)
-        print(f"fixture backup verified: {side}, {result['bytes']} bytes", flush=True)
-        return result
+    def boot_identity(self):
+        return "disposable-native-epoch"
 
-    def after_file(self):
-        self.validate()
-        signed(self.root, "journal.json", digest(self.journal.read_bytes()))
-        if self.fault == "interrupt":
-            os.kill(os.getpid(), signal.SIGKILL)
+    def journal_owner(self, observed):
+        return observed.st_uid == os.getuid()
 
-    def activate(self):
-        self.validate()
+    def read_lease(self):
+        document = signed(self.root, "lease-auth.json")
+        info = self.lease_file.lstat()
+        content = self.lease_file.read_bytes()
+        if (stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or json.loads(content) != document):
+            raise FenceLost("fixture original lease changed")
+        return (info.st_dev, info.st_ino, info.st_ctime_ns, digest(content)), document
 
-    def health(self):
-        self.validate()
-        if self.fault == "health" and self.ratings_side == "target":
-            self.fault = ""
-            raise ReleaseError("injected private health failure")
-        started = monotonic()
+    def prepare(self, action):
+        self.verify_closed()
+        if (self.paths.app / ".mladis-code-only/pending.json").exists():
+            return
+        document = {
+            "boot": self.boot_identity(), "host": os.uname().nodename, "app": str(self.paths.app),
+            "database": self.paths.frozen(), "sealed": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+            "key": secrets.token_hex(32), "action": action, "plan_sha256": digest(json_bytes(self.plan)),
+            "split_binding": digest(json_bytes(self.paths.context())),
+        }
+        replace(self.lease_file, json_bytes(document), 0o600)
+        signed(self.root, "lease-auth.json", document)
+        self.backup("base" if action == "forward" else "target")
+
+    def backup(self, side):
+        # The only DB copy is the actual backup payload, never a verifier mirror.
+        with tempfile.TemporaryDirectory(prefix="payload-", dir=self.root) as work:
+            payload = Path(work) / "db.sqlite3"
+            with closing(sqlite3.connect(self.paths.db.as_uri() + "?mode=ro", uri=True)) as source, \
+                    closing(sqlite3.connect(payload)) as target:
+                source.backup(target)
+            archive = self.paths.backups / "mladis-runtime-native.tar.gz"
+            with tarfile.open(archive, "w:gz") as output:
+                output.add(payload, arcname="fixture/db.sqlite3")
+                output.add(self.paths.media, arcname="fixture/media")
+                content = (
+                    f"created_at_utc={datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\n"
+                    f"app_dir={self.paths.app}\ndb_path={self.paths.db}\nmedia_dir={self.paths.media}\n"
+                    f"git_commit={self.plan[side + '_sha']}\n"
+                ).encode()
+                member = tarfile.TarInfo("fixture/manifest.txt")
+                member.size = len(content)
+                output.addfile(member, io.BytesIO(content))
+            archive.chmod(0o600)
+            replace(self.paths.receipt, json_bytes({
+                "archive": archive.name, "sha256": digest(archive.read_bytes()), "bytes": archive.stat().st_size,
+                "starting_sha": self.plan[side + "_sha"], "starting_tag": self.plan[side + "_tag"],
+            }), 0o600)
+
+    @contextmanager
+    def stage_snapshot(self, tx, side):
+        self.verify_binding(self.paths)
+        with tempfile.TemporaryDirectory(prefix="snapshot-", dir=self.paths.stage) as work:
+            stage = Path(work)
+            for name, (checksum, mode) in tx.plan[side].items():
+                delta = tx.plan["delta"].get(name)
+                content = decoded(delta[0 if side == "base" else 1]) if delta else (tx.app / name).read_bytes()
+                if digest(content) != checksum:
+                    raise FenceLost("fixture exact snapshot differs")
+                path = stage / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                replace(path, content, {0o644: 0o600, 0o755: 0o700}[mode])
+            yield stage
+            self.verify_binding(self.paths)
+
+    def compatibility_command(self, args, **kwargs):
+        if not self.django_probe:
+            # Synthetic orchestration coverage only, not a Django compatibility claim.
+            if args[0] != str(self.paths.python) or kwargs["cwd"].parent != self.paths.stage:
+                raise FenceLost("fixture compatibility invocation escaped snapshot")
+            return subprocess.CompletedProcess(args, 0)
+        return subprocess.run(args, capture_output=True, **kwargs)
+
+    @contextmanager
+    def private_probe(self, snapshot, side):
         with closing(socket.socket()) as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
-            self.url = f"http://127.0.0.1:{listener.getsockname()[1]}/healthz"
-            fd = listener.fileno()
+            self.probe = (snapshot, listener.getsockname(), side)
             with tempfile.TemporaryFile(dir=self.root) as log:
-                child = subprocess.Popen(
-                    [sys.executable, "-Bm", "gunicorn", "config.wsgi:application", "--bind", f"fd://{fd}"],
-                    cwd=self.app, env=fixture_env(self.root), pass_fds=(fd,), stdout=log, stderr=log,
-                    start_new_session=True,
-                )
+                if self.django_probe:
+                    command = [str(self.paths.python), "-Bm", "gunicorn", "config.wsgi:application",
+                               "--bind", f"fd://{listener.fileno()}"]
+                    env = fixture_env(self.root)
+                    env["DJANGO_SETTINGS_MODULE"] = "fixture_split_settings"
+                else:
+                    command = [str(self.paths.python), "-Bc", SYNTHETIC_PROBE,
+                               str(listener.fileno()), str(self.paths.db), str(snapshot)]
+                    env = {"PATH": "/usr/bin:/bin"}
+                child = subprocess.Popen(command, cwd=snapshot, env=env, pass_fds=(listener.fileno(),),
+                                         stdout=log, stderr=log, start_new_session=True)
+                self.child = child
                 try:
-                    super().health()
-                    # /healthz alone does not exercise the database.
-                    from urllib.request import ProxyHandler, Request, build_opener
-                    from code_only_runtime import SMOKE_HEADERS
-
-                    url = self.url.removesuffix("/healthz") + "/api/site/summary/"
-                    with build_opener(ProxyHandler({})).open(Request(url, headers=SMOKE_HEADERS), timeout=5) as response:
-                        if not json.load(response)["stays"]:
-                            raise ReleaseError("fixture summary did not read the protected SQLite data")
-                except Exception:
-                    log.seek(0)
-                    print(log.read().decode(errors="replace"), file=sys.stderr)
-                    raise
+                    yield f"http://127.0.0.1:{listener.getsockname()[1]}/healthz"
                 finally:
                     try:
                         os.killpg(child.pid, signal.SIGTERM)
@@ -182,9 +264,66 @@ class SealedFixture(Runtime):
                         child.wait(timeout=5)
                     except ProcessLookupError:
                         child.wait(timeout=5)
-        self.validate()
-        print(f"private Django {self.ratings_side}: health, homepage, JS/CSS, SQLite summary ({monotonic()-started:.2f}s)",
-              flush=True)
+                    self.probe = None
+
+    def verify_probe(self):
+        if self.probe is None or self.child.poll() is not None:
+            raise FenceLost("fixture private probe unavailable")
+        self.verify_closed()
+
+
+SYNTHETIC_PROBE = r"""
+import json, socket, sqlite3, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+fd, db, snapshot = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+    def do_GET(self):
+        with sqlite3.connect(db.as_uri() + '?mode=ro', uri=True) as con:
+            assert con.execute('SELECT value FROM fixture_guard').fetchall() == [('original',)]
+        if self.path == '/healthz':
+            body = b'ok'
+        elif self.path == '/api/site/summary/':
+            body = b'{"stays":[]}'
+        elif self.path == '/':
+            body = b'<script src="/static/frontend/modern-dashboard/assets/app.js"></script><link href="/static/frontend/modern-dashboard/assets/app.css">'
+        elif self.path.startswith('/static/'):
+            body = (snapshot / 'bookings/static' / self.path.removeprefix('/static/')).read_bytes()
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+server = HTTPServer(('127.0.0.1', 0), Handler, bind_and_activate=False)
+server.socket.close()
+server.socket = socket.socket(fileno=fd)
+server.server_address = server.socket.getsockname()
+server.serve_forever()
+"""
+
+
+class SealedFixture(NativePrivateRuntime):
+    def __init__(self, root, plan, fault=""):
+        authority = FixtureAuthority(root, plan, django_probe=(root / "django-probe").exists())
+        super().__init__(root / "airbnb_agent", plan, authority, authority.paths)
+        self.root, self.fault = root, fault
+
+    def after_file(self):
+        self.checkpoint(self._transaction)
+        if self.fault == "interrupt":
+            os.kill(os.getpid(), signal.SIGKILL)
+        if self.fault == "fence":
+            replace(self.root / "reopened", b"lost fixture admission", 0o600)
+            self.checkpoint(self._transaction)
+
+    def health(self):
+        if self.fault == "health" and self.ratings_side == "target":
+            self.fault = ""
+            raise ReleaseError("injected private health failure")
+        return super().health()
 
 
 DENIAL = """
@@ -242,11 +381,24 @@ class NativeRatingsMaintenanceTest(unittest.TestCase):
             self.root = root = Path(work).resolve()
             self.exercise(root)
 
-    def exercise(self, root):
+    @unittest.skipUnless(importlib.util.find_spec("django") and importlib.util.find_spec("gunicorn"),
+                         "real Django private readiness requires existing dependencies; no installs")
+    def test_real_django_private_readiness_integration(self):
+        with tempfile.TemporaryDirectory(prefix="native-", dir=os.environ.get("MLADIS_FIXTURE_PARENT")) as work:
+            self.root = root = Path(work).resolve()
+            self.exercise(root, django_probe=True)
+
+    def exercise(self, root, django_probe=False):
         mount, image, app = (root / name for name in ("mount", "data.dmg", "airbnb_agent"))
         mount.mkdir(mode=0o700)
         app.mkdir(mode=0o700)
         plan = exact_plan(app)
+        fixture_checkout(root, plan)
+        (root / "stages").mkdir(mode=0o700)
+        (root / "backups").mkdir(mode=0o700)
+        replace(root / "fixture.env", b"SECRET_KEY=native-disposable-not-a-credential\nDEBUG=True\n", 0o600)
+        if django_probe:
+            replace(root / "django-probe", b"fixture only", 0o600)
         replace(app / Transaction.IDENTITY, json_bytes({"release": AGENT_PROMPT_BASE_TAG,
                                                         "commit_sha": AGENT_PROMPT_BASE}), 0o600)
         replace(root / "plan.json", json_bytes(plan), 0o600)
@@ -256,21 +408,38 @@ SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 MEDIA_ROOT = Path(os.environ['FIXTURE_MOUNT']) / 'media'
 DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '?mode=' + os.environ['FIXTURE_MODE'], OPTIONS={'uri': True})
 """, 0o600)
+        replace(root / "fixture_split_settings.py", (
+            "from config.settings import *\n"
+            "SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'\n"
+            "EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'\n"
+            f"MEDIA_ROOT = Path({str(mount / 'media')!r})\n"
+            "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', "
+            f"'NAME': {(mount / 'db.sqlite3').as_uri() + '?mode=ro'!r}, 'OPTIONS': {{'uri': True}}}}}}\n"
+        ).encode(), 0o600)
         disk("create", "-size", "96m", "-fs", "HFS+", "-volname", "MLADIS-Native-QA", image)
         image.chmod(0o600)
         attach = ("attach", "-nobrowse", "-noautoopen", "-mountpoint", mount, image)
         disk(*attach)
         try:
-            subprocess.run([sys.executable, "-B", "manage.py", "migrate", "--noinput", "--verbosity=0"],
-                           cwd=app, env=fixture_env(root, readonly=False), timeout=90, check=True)
-            subprocess.run([sys.executable, "-B", "manage.py", "shell", "-c",
-                            "from bookings.models import SiteSettings; SiteSettings.current()"],
-                           cwd=app, env=fixture_env(root, readonly=False), timeout=20, check=True)
             db = mount / "db.sqlite3"
-            db.chmod(0o600)
+            if django_probe:
+                subprocess.run([sys.executable, "-B", "manage.py", "migrate", "--noinput", "--verbosity=0"],
+                               cwd=app, env=fixture_env(root, readonly=False), timeout=90, check=True)
+                subprocess.run([sys.executable, "-B", "manage.py", "shell", "-c",
+                                "from bookings.models import SiteSettings; SiteSettings.current()"],
+                               cwd=app, env=fixture_env(root, readonly=False), timeout=20, check=True)
             with closing(sqlite3.connect(db)) as connection, connection:
+                connection.execute("BEGIN")
                 connection.execute("CREATE TABLE fixture_guard (value TEXT)")
                 connection.execute("INSERT INTO fixture_guard VALUES ('original')")
+            db.chmod(0o600)
+            if django_probe:
+                # Fixture initialization only: establish the strict sealed-byte backup precondition.
+                canonical = mount / "fixture-canonical.sqlite3"
+                with closing(sqlite3.connect(db)) as source, closing(sqlite3.connect(canonical)) as destination:
+                    source.backup(destination)
+                canonical.chmod(0o600)
+                canonical.replace(db)
             (mount / "media").mkdir(mode=0o700)
             replace(mount / "media/fixture.txt", b"original fixture media", 0o600)
             replace(mount / "replacement", b"untrusted write candidate", 0o600)
@@ -302,7 +471,7 @@ DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '
             self.worker("forward", code=1, expected="unfinished release")
             saved = pending.read_bytes()
             replace(pending, saved + b"\n", 0o600)
-            self.worker("recover", code=1, expected="pending journal no longer matches")
+            self.worker("recover", code=1, expected="fenced transaction journal changed")
             replace(pending, saved, 0o600)
             self.worker("recover")
             self.assertFalse(pending.exists())
@@ -313,6 +482,11 @@ DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '
             self.worker("forward")
             self.assert_side(app, plan, "target")
             self.worker("rollback")
+            self.assert_side(app, plan, "base")
+            self.worker("forward", "fence", 1, "fixture maintenance boundary not retained")
+            self.assertTrue(pending.is_file(), "fence loss must retain the authenticated journal")
+            (root / "reopened").unlink()
+            self.worker("recover")
             self.assert_side(app, plan, "base")
             self.assertEqual(binding(root), seal)
             self.assertFalse(pending.exists())
@@ -368,6 +542,52 @@ DATABASES['default'].update(NAME=(MEDIA_ROOT.parent / 'db.sqlite3').as_uri() + '
             self.assertEqual(file_state(app / name), [checksum, {0o644: 0o600, 0o755: 0o700}[mode]], name)
 
 
+class NativeAdapterContractTests(unittest.TestCase):
+    def setUp(self):
+        storage = tempfile.TemporaryDirectory(prefix="native-snapshot-")
+        self.addCleanup(storage.cleanup)
+        self.root = Path(storage.name).resolve()
+        self.snapshot = self.root / "snapshot"
+        self.snapshot.mkdir()
+        self.adapter = NativePrivateRuntime.__new__(NativePrivateRuntime)
+        self.adapter.split = SimpleNamespace(stage=self.root)
+        self.tx = SimpleNamespace(plan={"base": {"source.py": [digest(b"exact"), 0o644]}})
+        replace(self.snapshot / "source.py", b"exact", 0o600)
+
+    def test_snapshot_missing_and_extra_entries_fail_with_fence_lost(self):
+        self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+        (self.snapshot / "source.py").unlink()
+        with self.assertRaisesRegex(FenceLost, "missing an exact plan path"):
+            self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+        replace(self.snapshot / "source.py", b"exact", 0o600)
+        replace(self.snapshot / "extra.py", b"not reviewed", 0o600)
+        with self.assertRaisesRegex(FenceLost, "extra or unsafe entry"):
+            self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+
+    def test_snapshot_rejects_symlink_extra_directory_and_changed_bytes(self):
+        (self.snapshot / "alias").symlink_to(self.snapshot / "source.py")
+        with self.assertRaises(FenceLost):
+            self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+        (self.snapshot / "alias").unlink()
+        (self.snapshot / "extra").mkdir()
+        with self.assertRaisesRegex(FenceLost, "extra directory"):
+            self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+        (self.snapshot / "extra").rmdir()
+        replace(self.snapshot / "source.py", b"wrong", 0o600)
+        with self.assertRaisesRegex(FenceLost, "bytes or mode"):
+            self.adapter.verify_snapshot(self.tx, "base", self.snapshot)
+
+    def test_platform_types_and_missing_authority_fail_closed(self):
+        self.assertTrue(issubclass(NativePrivateRuntime, FencedRuntime))
+        self.assertTrue(issubclass(FencedSystemd, FencedRuntime))
+        self.assertFalse(issubclass(NativePrivateRuntime, FencedSystemd))
+        with self.assertRaisesRegex(FenceLost, "explicit trusted native"):
+            NativePrivateRuntime(self.root, {}, None, None)
+        if sys.platform != "linux":
+            with self.assertRaisesRegex(ReleaseError, "trusted Linux supervisor"):
+                FencedSystemd(self.root, "http://127.0.0.1:1/healthz", "", None)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["fixture-worker"]:
         if sys.platform != "darwin" or os.environ.get("MLADIS_TEST_NATIVE_MAINTENANCE") != "1":
@@ -378,7 +598,9 @@ if __name__ == "__main__":
             sys.exit("expected a disposable native fixture path")
         plan = json.loads((root / "plan.json").read_bytes())
         try:
-            Transaction(root / "airbnb_agent", plan, SealedFixture(root, plan, fault)).run(action)
+            adapter = SealedFixture(root, plan, fault)
+            adapter.supervisor.prepare(action)
+            Transaction(root / "airbnb_agent", plan, adapter).run(action)
         except ReleaseError as error:
             sys.exit(str(error))
     else:

@@ -1829,6 +1829,74 @@ writers and freeze privileged overrides; any unmanaged path aborts.
    live ratings. No production activation before local acceptance and a
    separate production decision. Stripe remains HOLD.
 
+### Native Private Ratings Adapter Integration
+
+Bounded non-serving implementation under [Viber 7688608836](https://github.com/pzg8794/Viber/issues/3#issuecomment-7688608836),
+on `review/native-private-ratings-adapter` from `dadbd40`. This is source and
+disposable integration evidence, not independent acceptance or release GO.
+Application `d851cfb` and packaging `6ea725e` remain frozen. No launcher,
+serving entrypoint, deployment profile, provider, installation or live authority
+is enabled by this increment.
+
+- Ported retained-lease transaction checkpoints, authenticated journal/recovery
+  and split backup/compatibility contracts from `c8521d4`. Added checkpoints at
+  individual static and ratings checkout mutations. `FenceLost` retains the
+  journal and does not attempt automatic restoration without exclusion.
+- Extracted only common retained-lease/journal mechanics into internal
+  `FencedRuntime(Runtime)`. `FencedSystemd` retains its Linux/root, exact
+  agent-prompt profile, fixed guest topology, unit and private-process guards.
+  Native runtime is a separate concrete specialization, not a Systemd subtype.
+- `NativePrivateRuntime` requires an explicitly supplied
+  `NativeMaintenanceAuthority` and `NativeBinding`, and the exact cumulative
+  ratings plan. It authenticates checkout, local modes, static and identity
+  state in the original lease/journal. It stages exact source snapshots with
+  missing paths, extra files/directories, unsafe entries and changed bytes/modes
+  rejected as `FenceLost`. Private readiness is loopback-only, no redirects,
+  exact paired assets and a DB-backed summary; no normal writer restart.
+- Split backup verification uses actual authoritative DB/media paths, original
+  release, freshness, archive/member checks, sealed DB/media and stable private
+  receipt/archive identities. It no longer checks a verifier mirror. The
+  accepted strict sealed SQLite byte-digest comparison is unchanged: a backup
+  that differs from the sealed DB is rejected, even if logically equivalent.
+  Actual SQLite Backup API output must satisfy this check; this increment does
+  not authorize weakening it or normalizing a serving database.
+
+Verification command (serial, no accepted app suite):
+
+```sh
+MLADIS_TEST_NATIVE_MAINTENANCE=1 python3 -B -m unittest -v \
+  test_code_only_native_macos_qualification.NativeAdapterContractTests \
+  test_code_only_native_macos_qualification.NativeRatingsMaintenanceTest \
+  test_code_only_release.ReleaseTests
+```
+
+Final serial integration run: 20 tests, 19 passed, 0 failed and 1 skipped,
+39.201 seconds. `git diff --check` passed. No accepted application suite rerun.
+Native macOS disposable HFS+ mount proved writable-descriptor drain, OS denial
+for DB/media writes/rename/unlink and SQLite/WAL/SHM, exact ratings forward and
+rollback, SIGKILL plus fresh-process recovery, tampered journal rejection,
+health-failure recovery, fence-loss journal retention and guarded fixture
+reopening with data preserved. Three focused contract tests cover exact
+snapshot rejection, missing authority and platform types. Fifteen existing
+transaction regressions passed, including owner modes/refs and recovery.
+
+The executed private HTTP probe and compatibility result are explicitly
+synthetic orchestration fixtures. The real Django/Gunicorn private readiness
+test is skipped because those dependencies are unavailable in the inspected
+non-serving interpreters; none were installed. Real private Django readiness
+is therefore NOT VERIFIED by this run.
+
+**Unavoidable remaining prerequisite / HOLD:** no actual-host trusted native
+authority is supplied or demonstrated. The abstract authority must be supplied
+by a reviewed administrator-controlled process that independently verifies
+effective ancestry/ACLs, interpreter/dependencies/config, raw storage and mount
+authority, all restart/ingress/descriptor paths, write-denied probe identity
+and egress constraints. The only concrete authority here is same-UID and
+disposable: the test explicitly proves that account can modify the detached
+backing image. Fixture HMAC and read-only mounting are not proof against that
+account. No live setup, permission change, relocation, backup, service change,
+reopen or activation is authorized. Main independently reviews and publishes.
+
 ### Ratings Local Release Decision for Independent Review
 
 [Viber accepted the native fixture evidence, not activation](https://github.com/pzg8794/Viber/issues/3#issuecomment-7684628105).

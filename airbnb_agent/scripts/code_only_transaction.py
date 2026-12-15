@@ -1,6 +1,7 @@
 """Apply a reviewed code-only release without writing application data."""
 
 import base64
+from contextlib import nullcontext
 import fcntl
 import hashlib
 import json
@@ -146,6 +147,10 @@ class ReleaseError(RuntimeError):
     pass
 
 
+class FenceLost(ReleaseError):
+    """The retained exclusion proof failed; do not write or auto-restore."""
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -269,6 +274,7 @@ class Transaction:
             raise ReleaseError("runtime path must be the canonical nonsymlink app directory")
         self.plan = plan
         self.adapter = adapter
+        self.fence = None
         self.state = self.app / ".mladis-code-only"
         self.identity = self.app / self.IDENTITY
         self.journal = self.state / "pending.json"
@@ -402,6 +408,7 @@ class Transaction:
                 raise ReleaseError(f"local release source changed after capture: {name}")
             if observed == target:
                 continue
+            self.fence_checkpoint()
             if target is None:
                 remove(path)
             else:
@@ -410,6 +417,7 @@ class Transaction:
         self.verify(side)
 
     def restore_identity(self, content, mode):
+        self.fence_checkpoint()
         if content is None:
             if self.identity.exists():
                 remove(self.identity)
@@ -417,6 +425,7 @@ class Transaction:
             replace(self.identity, decoded(content), mode, scratch=self.state)
 
     def restore(self, record):
+        self.fence_checkpoint(record)
         if record["plan_sha256"] != self.plan_sha:
             raise ReleaseError("recovery requires the exact original release plan")
         self.local_modes = None
@@ -445,8 +454,10 @@ class Transaction:
         if self.frontend:
             self.adapter.set_static(self, record["static"], original)
         self.adapter.set_checkout(record["checkout"], original, restoring=True)
+        self.fence_checkpoint()
         self.adapter.activate()
         self.adapter.health()
+        self.fence_checkpoint()
         self.verify(original)
         if self.frontend:
             self.adapter.finish_static(self, original)
@@ -455,12 +466,20 @@ class Transaction:
         if self.preserve_modes:
             self.verify_recovery_identity_mode(self.identity_state(), content, mode, has_snapshot=has_snapshot)
         self.restore_identity(content, mode)
+        self.fence_checkpoint()
         remove(self.journal)
+
+    def fence_checkpoint(self, record=None):
+        if self.fence is not None:
+            self.fence.checkpoint(self, record)
+        elif getattr(self.adapter, "hold_fence", None):
+            raise FenceLost("fenced operation requires the locked transaction entrypoint")
 
     def collect_pending_files(self):
         # Only this release engine writes these files in its private directory.
         for path in self.state.glob(".pending-*"):
             if file_state(path) is not None:
+                self.fence_checkpoint()
                 remove(path)
 
     def run(self, action):
@@ -481,24 +500,41 @@ class Transaction:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
                 raise ReleaseError("another release holds the runtime lock") from error
-            self.collect_pending_files()
-            self.run_locked(action)
+            hold = getattr(self.adapter, "hold_fence", None)
+            with (hold(self, action) if hold else nullcontext()) as fence:
+                self.fence = fence
+                try:
+                    self.run_locked(action)
+                finally:
+                    self.fence = None
         finally:
             os.close(fd)
 
     def run_locked(self, action):
+        self.fence_checkpoint()
         self.local_modes = None
         pending = self.source_state(self.journal)
         if pending is not None:
             if self.preserve_modes and pending[1] != 0o600:
                 raise ReleaseError("local release journal is not private")
+            try:
+                record = json.loads(self.journal.read_bytes())
+            except ValueError:
+                if action != "recover":
+                    raise ReleaseError("unfinished release; run recover with the exact original plan") from None
+                raise
+            if self.fence is None and "fence" in record:
+                raise ReleaseError("fenced journal requires its original fenced adapter")
             if action != "recover":
                 raise ReleaseError("unfinished release; run recover with the exact original plan")
+            self.fence_checkpoint(record)
+            self.collect_pending_files()
             self.adapter.validate(recovery=True)
-            self.restore(json.loads(self.journal.read_bytes()))
+            self.restore(record)
             return
         if action == "recover":
             raise ReleaseError("no interrupted release to recover")
+        self.collect_pending_files()
         identity = self.read_identity()
         original, destination = ("base", "target") if action == "forward" else ("target", "base")
         if identity[2] != original:
@@ -510,8 +546,11 @@ class Transaction:
         checkout = self.adapter.capture_checkout(self.plan, identity)
         if self.frontend:
             static = self.adapter.prepare_static(self, original)
+        self.fence_checkpoint()
         self.adapter.preflight(self, destination)
+        self.fence_checkpoint()
         backup = self.adapter.verify_backup(self, original)
+        self.fence_checkpoint()
         self.adapter.validate(recovery=False)
         self.verify(original)
         self.adapter.verify_checkout(checkout, original)
@@ -525,15 +564,21 @@ class Transaction:
         if self.frontend:
             self.adapter.verify_static(self, static, original)
             record["static"] = static
+        if self.fence is not None:
+            self.fence.seal_record(self, record)
+        self.fence_checkpoint()
         replace(self.journal, json_bytes(record), 0o600)
         try:
+            self.fence_checkpoint(record)
             self.set_source(destination)
             if self.frontend:
                 self.adapter.set_static(self, static, destination)
                 self.adapter.expect_bundle(self, destination)
             self.adapter.set_checkout(checkout, destination)
+            self.fence_checkpoint()
             self.adapter.activate()
             self.adapter.health()
+            self.fence_checkpoint()
             self.verify(destination)
             if self.frontend:
                 self.adapter.finish_static(self, destination)
@@ -551,9 +596,13 @@ class Transaction:
             if self.local_modes is not None:
                 self.verify_identity_snapshot(identity)
                 identity_mode = identity[1] if identity[1] is not None else 0o600
+            self.fence_checkpoint()
             replace(self.identity, json_bytes(payload), identity_mode, scratch=self.state)
+        except FenceLost:
+            raise
         except Exception:
             self.restore(record)
             raise
         # Journal removal is the durable commit point. Interrupted recovery is repeatable.
+        self.fence_checkpoint()
         remove(self.journal)
