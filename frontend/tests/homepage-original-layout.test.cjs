@@ -123,7 +123,8 @@ const observations = [];
       const aboutCards = page.locator('[data-stay-card="listing"]');
       assert.equal(await aboutCards.count(), data.stays.length);
       for (const card of await aboutCards.all()) {
-        const property = data.stays.find(stay => stay.id === Number(await card.getAttribute('data-stay-id')));
+        const propertyId = Number(await card.getAttribute('data-stay-id'));
+        const property = data.stays.find(stay => stay.id === propertyId);
         assert.equal(await card.locator('.public-guest-rating--badge').innerText(), property.rating);
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
