@@ -14872,8 +14872,9 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .v4-sidebar-hover-zone {
   position: fixed;
   inset: 0 auto 0 0;
-  z-index: 89;
-  width: 14px;
+  /* Reach inside embedded panes without covering the command bar controls. */
+  z-index: 59;
+  width: 32px;
   background: transparent;
 }
 

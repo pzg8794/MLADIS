@@ -14,7 +14,8 @@ const output = process.argv[2];
   const results = [];
   try {
     for (const width of [1440, 834, 390]) {
-      for (const route of ['/ops/reservations/new/', '/ops/properties/']) {
+      for (const route of ['/ops/admin/', '/ops/reservations/', '/ops/reservations/new/', '/ops/properties/']) {
+        const captureName = route.includes('/new/') ? 'react' : route.includes('/admin/') ? 'admin' : route.includes('/reservations/') ? 'reservations' : 'template';
         const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
         await context.route('**/*', (request) => new URL(request.request().url()).origin === origin ? request.continue() : request.abort());
         const page = await context.newPage();
@@ -44,12 +45,22 @@ const output = process.argv[2];
         };
         await page.mouse.move(width - 5, 500);
         await closed();
+        const zone = await page.locator('.v4-sidebar-hover-zone').boundingBox();
+        assert(zone && zone.width >= 31, 'Embedded-pane hover target must reach 28px inside the page');
+        for (const control of [trigger, page.locator('.v4-new-button')]) {
+          if (await control.count()) {
+            assert.equal(await control.evaluate((element) => {
+              const rect = element.getBoundingClientRect();
+              return element.contains(document.elementFromPoint(rect.left + 2, rect.top + rect.height / 2));
+            }), true, 'Hover target must not cover topbar controls');
+          }
+        }
         const before = await page.locator('.dashboard-main').boundingBox();
-        await page.mouse.move(2, 250);
+        await page.mouse.move(28, 250);
         await open();
         const after = await page.locator('.dashboard-main').boundingBox();
         assert.deepEqual(after, before, 'Overlay must not move the booking page');
-        await page.screenshot({ path: path.join(output, `${route.includes('new') ? 'react' : 'template'}-open-${width}.jpg`) });
+        await page.screenshot({ path: path.join(output, `${captureName}-open-${width}.jpg`) });
         await page.keyboard.press('Escape');
         await closed();
         await page.mouse.move(width - 5, 500);
@@ -59,7 +70,7 @@ const output = process.argv[2];
         await page.mouse.move(width - 5, 600);
         await closed();
         // A pointer click/focus in the menu must not latch it open.
-        await page.mouse.move(2, 250);
+        await page.mouse.move(28, 250);
         await open();
         await page.locator('.v4-command-sidebar nav a').first().focus();
         await page.mouse.click(244, 90);
@@ -85,9 +96,16 @@ const output = process.argv[2];
         for (const field of fields) {
           assert(field.left >= -1 && field.right <= width + 1, `Clipped booking field: ${JSON.stringify(field)}`);
         }
-        await page.screenshot({ path: path.join(output, `${route.includes('new') ? 'react' : 'template'}-closed-${width}.jpg`) });
+        for (const field of await page.locator('.ops-entry-field input,.ops-entry-field select').all()) {
+          await field.scrollIntoViewIfNeeded();
+          assert.equal(await field.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(rect.left + 2, rect.top + rect.height / 2));
+          }), true, 'Hover target must not cover reservation fields');
+        }
+        await page.screenshot({ path: path.join(output, `${captureName}-closed-${width}.jpg`) });
         assert.deepEqual(errors, []);
-        results.push({ width, route, hoverOpen: 'PASS', pointerLeave: 'PASS', fastEdgeLeave: 'PASS', pointerFocusDoesNotPin: 'PASS', keyboardAndEscape: 'PASS', fixedOverlayNoLayoutShift: 'PASS', fields, consoleErrors: errors });
+        results.push({ width, route, insetHoverAt28px: 'PASS', headerAndFormTargetsUncovered: 'PASS', hoverOpen: 'PASS', pointerLeave: 'PASS', fastEdgeLeave: 'PASS', pointerFocusDoesNotPin: 'PASS', keyboardAndEscape: 'PASS', fixedOverlayNoLayoutShift: 'PASS', fields, consoleErrors: errors });
         await context.close();
       }
     }
