@@ -5,11 +5,6 @@
     "sha256": "74f58dad5e93a6f67a4e30ed67c0b1fbd01cf441acce18c205cf37b1f510d8a2"
   },
   {
-    "path": "artifact-manifest.json",
-    "bytes": 2019,
-    "sha256": "a32a47894509b3e94626558960535fc89d065a26728170635b94a3867520090f"
-  },
-  {
     "path": "canonical-local-1440-about.jpg",
     "bytes": 803583,
     "sha256": "d6dbab9cfcd4e5843f94952ae1cbdff75a668dd5565887e2217bd862fe61d345"
