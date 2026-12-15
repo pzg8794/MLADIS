@@ -178,6 +178,55 @@ remain HOLD; canonical local health returned `ok` after this no-change attempt.
 
 ## Backup and release disposition
 
+### Owner-authorized canonical-local activation: backup complete, preflight HOLD
+
+On December 15 the owner authorized canonical-local activation of SMTP and the
+verified booking candidate, after backup. This supersedes the prior local
+activation prohibition, not the documented technical release gates. Production
+activation and Stripe activity remain prohibited.
+
+Readback established canonical HEAD `be6c41fa237074a83cc3b2df88ec189deeafe92e`
+with no tracked application/frontend delta since accepted `32673b0`; preserved
+owner edits remain staged/unstaged. The existing marker still identifies
+`release/2026.12.12-3` / `cb1b89e`, and Gunicorn master7733/worker61586 serves the
+canonical directory. No incomplete transaction journal was present and no stash
+existed. The marker is a retained record, not a claim of newly verified runtime
+source parity. No owner edits were reset, stashed, cleaned or overwritten.
+
+The existing backup helper created private online snapshot
+`mladis-runtime-20261215T210439Z.tar.gz`: 270,661 bytes, SHA-256
+`e18f5954fabd02be56c4ce6833019d8e33c26bedc3bbe90025fa6025dd39b3af`.
+Extracted snapshot SQLite integrity was `ok`; last bookings migration was
+`0033_sitesettings_homepage_featured_stay`, with 0034 not applied. Canonical
+`media/` does not exist and no media files were present to back up. Protected
+configuration/release-identity recovery copies are byte-equal; exact source,
+owner-work patch, staged patch and untracked owner-file recovery are also
+retained locally under owner-only 0700/0600 protection. Raw backup/configuration
+were not uploaded to the five-user QA evidence folder. No off-machine recovery
+copy is claimed. This is an online archival backup, not a continuously fenced
+maintenance-window backup.
+
+**Technical activation HOLD:** the documented release contract requires clean,
+pinned source. Preserving owner edits does not make this checkout clean. The
+existing clean migration tooling at
+`42be1b140b2dff8ea6fbc08b2d45877712fd22f4` was read back against origin, but its
+operational contract explicitly has no concrete live writer controller; its
+schema-aware engine is isolated-rehearsal code. No exact qualified native-macOS
+activation/recovery binding for cumulative `32673b0` was established. It requires
+a retained writer fence and a schema-compatible recovery target. Runtime-only
+startup deliberately skips migration, while ordinary startup includes setup and
+account provisioning. Neither was run as a workaround.
+
+No source activation, schema change, restart, service/tunnel change, release tag,
+new worktree, production access or provider call occurred. Actual post-activation
+booking verification is **NOT TESTED**, not PASS. Existing isolated 458/458 and
+actual SMTP/inbox proof are retained without redundant reruns. The concrete next
+step is the exact local migration/recovery compatibility binding and clean-source
+resolution within existing architecture; any necessary host storage/privilege
+changes require specific authorization before execution. This is not another
+application-development or generalized infrastructure task. Owner activation
+permission is already recorded and must not be requested again generically.
+
 The existing production backup helper was hash-matched to the serving baseline
 and used with a private directory. Snapshot dated `20261215T193628Z`: 10,667,974
 bytes, SHA-256 `68ed5aa3be2b405ef3f67282c3df55231797c1e21b207af911e8e07a419c58b5`.
