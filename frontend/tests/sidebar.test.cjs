@@ -22,6 +22,7 @@ const output = process.argv[2];
       { width: 834, height: 480 },
     ]) {
       for (const route of ['/ops/admin/', '/ops/reservations/', '/ops/reservations/new/', '/ops/properties/']) {
+        console.log(`Checking sidebar ${route} ${width}x${height}`);
         const captureName = route.includes('/new/') ? 'react' : route.includes('/admin/') ? 'admin' : route.includes('/reservations/') ? 'reservations' : 'template';
         const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
         await context.route('**/*', (request) => new URL(request.request().url()).origin === origin ? request.continue() : request.abort());
@@ -123,6 +124,7 @@ const output = process.argv[2];
         await trigger.focus();
         await page.keyboard.press('ArrowDown');
         await open();
+        await page.waitForFunction(() => document.querySelector('.v4-command-sidebar')?.contains(document.activeElement));
         assert.equal(await sidebar.evaluate((element) => element.contains(document.activeElement)), true);
         await page.keyboard.press('Tab');
         assert.equal(await sidebar.evaluate((element) => element.contains(document.activeElement)), true);

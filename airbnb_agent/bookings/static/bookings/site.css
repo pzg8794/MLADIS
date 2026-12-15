@@ -1572,6 +1572,18 @@ a {
   color: #fff;
 }
 
+.reviewed-quote-page .site-footer nav {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.reviewed-quote-page .site-header,
+.reviewed-quote-page .nav-links {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 1080px) {
   .travel-hero,
   .stay-hero,

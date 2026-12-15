@@ -43,6 +43,7 @@ interface ApiAccountReservation {
   coupon_code: string;
   message: string;
   detail_url: string;
+  reviewed_quote_url?: string;
   edit_url: string;
   cancel_url: string;
   airbnb_url: string;
@@ -138,6 +139,7 @@ export class ApiAccountRepository implements AccountRepository {
         reservation.cancel_url,
         reservation.airbnb_url,
         reservation.created_at,
+        reservation.reviewed_quote_url,
       )),
       data.invoices.map((invoice) => new AccountInvoice(
         invoice.id,

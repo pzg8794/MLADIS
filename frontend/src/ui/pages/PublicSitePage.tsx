@@ -2446,7 +2446,7 @@ function AccountReservationCenter({
       <section className="account-v2-documents" aria-label="Documents and receipts">
         <header>
           <h3><ReceiptText size={17} /> Documents &amp; receipts</h3>
-          <p>Available here and sent to your account email when generated.</p>
+          <p>View available invoices and payment records.</p>
         </header>
         {reservationDocuments.length > 0 ? (
           <div>
@@ -2468,6 +2468,7 @@ function AccountReservationCenter({
       </section>
 
       <footer className="account-v2-center__actions">
+        {reservation.reviewedQuoteUrl && <a href={reservation.reviewedQuoteUrl}><FileText size={16} /> Review quote</a>}
         <a href={reservation.detailUrl}><ReceiptText size={16} /> View details</a>
         {reservation.canEdit && <a href={reservation.editUrl}><PencilLine size={16} /> Edit request</a>}
         {reservation.canCancel && <a href={reservation.cancelUrl}><X size={16} /> Cancel request</a>}

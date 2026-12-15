@@ -134,6 +134,10 @@ def _stripe_event_parts(event):
     return event_data.get("type", ""), payload
 
 
+def _stripe_is_setup_checkout(session):
+    return _stripe_object_value(session, "mode") == "setup" or bool(_stripe_object_value(session, "setup_intent"))
+
+
 def _stripe_payment_intent_status(payment_intent):
     if not payment_intent:
         return ""
@@ -147,16 +151,15 @@ def _stripe_payment_intent_status(payment_intent):
     return _stripe_object_status(retrieved)
 
 
-def _stripe_checkout_successful(session):
-    if getattr(session, "status", "") == "complete":
-        return True
-    payment_status = getattr(session, "payment_status", "")
-    if payment_status in {"paid", "no_payment_required"}:
-        return True
-    return _stripe_payment_intent_status(getattr(session, "payment_intent", "")) in {
-        "requires_capture",
-        "succeeded",
-    }
+STRIPE_AUTHORIZED_STATES = frozenset({DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED})
+
+
+def _stripe_authorization_status(status):
+    return {
+        "requires_capture": DepositStatus.REQUIRES_CAPTURE,
+        "succeeded": DepositStatus.CAPTURED,
+        "canceled": DepositStatus.CANCELED,
+    }.get(status, DepositStatus.CHECKOUT_CREATED)
 
 
 LOCAL_STRIPE_ENVIRONMENTS = {"local", "dev", "development", "test", "testing"}
@@ -285,16 +288,42 @@ class PaymentAuthorization:
 
     def __init__(self, record, session):
         self.record = record
-        self.session = session
-        self.payment_intent_id = _stripe_object_id(getattr(session, "payment_intent", ""))
-        self.successful = _stripe_checkout_successful(session)
+        self.expected_payment_intent_id = record.stripe_payment_intent_id
+        self.expected_checkout_session_id = record.stripe_checkout_session_id
+        payment_intent = _stripe_object_value(session, "payment_intent")
+        self.payment_intent_id = _stripe_object_id(payment_intent)
+        self.status = _stripe_authorization_status(_stripe_payment_intent_status(payment_intent))
+        self.successful = self.status in STRIPE_AUTHORIZED_STATES
 
     def persist(self):
-        if self.payment_intent_id:
-            self.record.stripe_payment_intent_id = self.payment_intent_id
-        if self.successful:
-            self.record.status = DepositStatus.REQUIRES_CAPTURE
-        self.record.save(update_fields=["status", "stripe_payment_intent_id", "updated_at"])
+        updated = 0
+        if self.payment_intent_id and self.expected_payment_intent_id in {"", self.payment_intent_id}:
+            updated = type(self.record).objects.using(self.record._state.db).filter(
+                pk=self.record.pk,
+                payment_provider=DepositProvider.STRIPE,
+                stripe_checkout_session_id=self.expected_checkout_session_id,
+                stripe_payment_intent_id=self.expected_payment_intent_id,
+            ).exclude(status__in=[DepositStatus.CANCELED, DepositStatus.CAPTURED]).update(
+                stripe_payment_intent_id=self.payment_intent_id,
+                status=self.status,
+                updated_at=timezone.now(),
+            )
+        self.record.refresh_from_db()
+        if updated:
+            from .signals import _write_object_state
+
+            _write_object_state(
+                event_name="object.updated", instance=self.record, created=False,
+                using=self.record._state.db,
+                update_fields=["status", "stripe_payment_intent_id", "updated_at"],
+            )
+        self.successful = bool(
+            self.payment_intent_id
+            and self.record.payment_provider == DepositProvider.STRIPE
+            and self.record.stripe_checkout_session_id == self.expected_checkout_session_id
+            and self.record.stripe_payment_intent_id == self.payment_intent_id
+            and self.record.status in STRIPE_AUTHORIZED_STATES
+        )
         return self.record
 
     def send_confirmation(self, email_service, request=None):
@@ -1646,16 +1675,32 @@ class TransactionDocumentService:
         }
 
     def _confirmation_document(self, request, inquiry):
+        from .ops_finance import DepositHoldProjection
+
         records = [
             record
-            for record in [*inquiry.damage_deposits.all(), *inquiry.payment_holds.all()]
-            if record.status in self.DOCUMENTED_HOLD_STATUSES
+            for record in (
+                self.preferred_payment_record(inquiry.damage_deposits.all()),
+                self.preferred_payment_record(inquiry.payment_holds.all()),
+            )
+            if record and record.status in self.DOCUMENTED_HOLD_STATUSES
         ]
         if not records:
             return None
         latest = max(records, key=lambda record: record.created_at)
-        total_cents = sum(record.amount_cents for record in records)
-        currency = latest.currency.upper()
+        totals = {}
+        for record in records:
+            if record.status not in {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}:
+                continue
+            if record.status == DepositStatus.REQUIRES_CAPTURE and not DepositHoldProjection(record, "stay").has_recorded_authorization:
+                continue
+            key = (record.status, record.currency.upper())
+            totals[key] = totals.get(key, 0) + record.amount_cents
+        amounts = [
+            f"{'Authorized' if status == DepositStatus.REQUIRES_CAPTURE else 'Recorded captured'}: "
+            f"${Decimal(cents).scaleb(-2):,.2f} {currency}"
+            for (status, currency), cents in sorted(totals.items())
+        ]
         view_url = self._absolute(
             request,
             reverse(
@@ -1669,13 +1714,22 @@ class TransactionDocumentService:
             "title": self._confirmation_title(latest.status),
             "reference": inquiry.request_key,
             "status": latest.get_status_display(),
-            "display_amount": f"${total_cents / 100:,.2f} {currency}",
+            "display_amount": "; ".join(amounts) or "No verified authorization or recorded capture",
             "reservation_id": inquiry.pk,
             "recipient_email": inquiry.email,
             "view_url": view_url,
             "download_url": f"{view_url}?download=1",
             "created_at": latest.created_at.isoformat(),
         }
+
+    @staticmethod
+    def preferred_payment_record(records):
+        ordered = sorted(records, key=lambda record: record.created_at, reverse=True)
+        for status in (DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED, DepositStatus.CHECKOUT_CREATED):
+            for record in ordered:
+                if record.status == status:
+                    return record
+        return ordered[0] if ordered else None
 
     @staticmethod
     def _confirmation_title(status):
@@ -2920,16 +2974,20 @@ class BookingEmailService:
                 f"Confirmation: {confirmation_url}",
                 "",
             ]
+        captured = status == DepositStatus.CAPTURED
+        if captured:
+            subject = subject.replace("hold recorded", "capture recorded")
+            customer_subject = customer_subject.replace("hold is recorded", "capture is recorded")
         customer_body = "\n".join(
             [
                 f"Hi {guest_name},",
                 "",
-                f"{self._mode_header(provider)}Your {amount} authorization hold is recorded for {item_name}.",
+                f"{self._mode_header(provider)}Your {amount} {'capture' if captured else 'authorization hold'} is recorded for {item_name}.",
                 f"Reference: {request_key}",
                 f"Status: {status}",
                 "",
-                "This is an authorization hold, not a final capture at this step.",
-                customer_note,
+                "This payment is recorded as captured." if captured else "This is an authorization hold, not a final capture at this step.",
+                "This does not by itself confirm your reservation or establish a refund." if captured else customer_note,
                 "",
                 *confirmation_lines,
                 "MLADIS",
@@ -3396,6 +3454,8 @@ class DamageDepositService(StripeServiceMixin):
         if not self.is_configured:
             return None
         session = stripe.checkout.Session.retrieve(session_id)
+        if _stripe_is_setup_checkout(session):
+            return None
         deposit = DamageDeposit.objects.filter(stripe_checkout_session_id=session.id).first()
         if not deposit:
             return None
@@ -3414,9 +3474,11 @@ class DamageDepositService(StripeServiceMixin):
         if charge_id:
             note += f" as charge {charge_id}"
         note += f" at {timezone.now().isoformat()}"
-        deposit.status = DepositStatus.CAPTURED
+        deposit.status = _stripe_authorization_status(_stripe_object_status(payment_intent))
         deposit.notes = self._append_note(deposit.notes, note)
         deposit.save(update_fields=["status", "notes", "updated_at"])
+        if deposit.status != DepositStatus.CAPTURED:
+            raise ValueError("Stripe has not confirmed the deposit capture.")
         return deposit
 
     def release_deposit(self, deposit: DamageDeposit):
@@ -3439,7 +3501,7 @@ class DamageDepositService(StripeServiceMixin):
         if not self.is_configured or not deposit.stripe_payment_intent_id:
             return deposit
         payment_intent = stripe.PaymentIntent.retrieve(deposit.stripe_payment_intent_id)
-        status = self._status_from_payment_intent(payment_intent)
+        status = _stripe_authorization_status(_stripe_object_status(payment_intent))
         if deposit.status != status:
             deposit.status = status
             deposit.notes = self._append_note(
@@ -3486,12 +3548,13 @@ class DamageDepositService(StripeServiceMixin):
         event_type, payload = _stripe_event_parts(event)
 
         if event_type == "checkout.session.completed":
+            if _stripe_is_setup_checkout(payload):
+                return None
             deposit = DamageDeposit.objects.filter(stripe_checkout_session_id=payload.get("id")).first()
             if deposit:
-                deposit.stripe_payment_intent_id = payload.get("payment_intent") or ""
-                deposit.status = DepositStatus.REQUIRES_CAPTURE
-                deposit.save(update_fields=["stripe_payment_intent_id", "status", "updated_at"])
-                BookingEmailService().send_damage_deposit_confirmation(deposit)
+                payment = PaymentAuthorization(deposit, payload)
+                payment.persist()
+                payment.send_confirmation(BookingEmailService())
             return deposit
 
         if event_type in {
@@ -3507,7 +3570,9 @@ class DamageDepositService(StripeServiceMixin):
             elif event_type == "payment_intent.canceled":
                 deposit.status = DepositStatus.CANCELED
             else:
-                deposit.status = DepositStatus.REQUIRES_CAPTURE
+                if deposit.status in {DepositStatus.CAPTURED, DepositStatus.CANCELED}:
+                    return deposit
+                deposit.status = _stripe_authorization_status(payload.get("status", ""))
             deposit.save(update_fields=["status", "updated_at"])
             if deposit.status == DepositStatus.REQUIRES_CAPTURE:
                 BookingEmailService().send_damage_deposit_confirmation(deposit)
@@ -3540,62 +3605,100 @@ class DamageDepositService(StripeServiceMixin):
             raise ValueError("Only authorized Stripe deposits can be captured or released.")
         return deposit
 
-    @staticmethod
-    def _status_from_payment_intent(payment_intent):
-        status = _stripe_object_status(payment_intent)
-        if status == "succeeded":
-            return DepositStatus.CAPTURED
-        if status == "canceled":
-            return DepositStatus.CANCELED
-        if status in {"requires_capture", "processing", "requires_confirmation"}:
-            return DepositStatus.REQUIRES_CAPTURE
-        return DepositStatus.CHECKOUT_CREATED
-
-
 class ReservationPaymentHoldService(StripeServiceMixin):
+    AUTHORIZED_STATES = STRIPE_AUTHORIZED_STATES
+
     def __init__(self, api_key=None):
         self._init_stripe(api_key)
 
-    def create_checkout_for_inquiry(self, inquiry: BookingInquiry, request) -> DepositCheckoutResult:
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
-        hold = ReservationPaymentHold.objects.filter(inquiry=inquiry).order_by("-created_at").first()
-        if not hold:
-            hold = ReservationPaymentHold(inquiry=inquiry)
+    @staticmethod
+    def _known_checkout_result(session):
+        status = _stripe_object_status(session)
+        url = _stripe_object_value(session, "url", "")
+        if status == "open" and url:
+            return DepositCheckoutResult(True, "Existing checkout is ready.", url)
+        if status == "complete":
+            return DepositCheckoutResult(False, "Checkout already completed. Check your reservation or contact MLADIS.")
+        return DepositCheckoutResult(False, "Checkout status is uncertain. Please retry or contact MLADIS.")
 
-        hold.item = inquiry.item
-        hold.guest_name = inquiry.guest_name
-        hold.email = inquiry.email
-        hold.amount_cents = inquiry.reservation_payment_cents
-        hold.currency = inquiry.currency
-        hold.payment_provider = DepositProvider.STRIPE
-        hold.capture_after = self._capture_after(inquiry)
-        hold.save()
+    def _existing_checkout(self, records):
+        session_ids = {record.stripe_checkout_session_id for record in records if record.stripe_checkout_session_id}
+        if not session_ids:
+            return None
+        if len(session_ids) != 1 or any(not record.stripe_checkout_session_id for record in records):
+            return DepositCheckoutResult(False, "Checkout needs reconciliation. Contact MLADIS.")
+        try:
+            session = stripe.checkout.Session.retrieve(session_ids.pop())
+        except stripe.StripeError:
+            return DepositCheckoutResult(False, "Could not verify checkout status. Please try again.")
+        if _stripe_object_status(session) != "expired":
+            return self._known_checkout_result(session)
+        if any(record.status in self.AUTHORIZED_STATES for record in records):
+            return DepositCheckoutResult(False, "An authorization already exists. Contact MLADIS.")
+        self._retire_expired_records(records)
+        return None
 
-        return self.create_checkout_session(hold, request)
+    @staticmethod
+    @transaction.atomic
+    def _retire_expired_records(records):
+        for record in records:
+            record.status = DepositStatus.CANCELED
+            record.checkout_url = ""
+            record.save(update_fields=["status", "checkout_url", "updated_at"])
 
-    def create_combined_checkout_for_inquiry(self, inquiry: BookingInquiry, request) -> DepositCheckoutResult:
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
+    def retire_reviewed_checkout_for_requote(self, inquiry, request):
+        records = [
+            *inquiry.damage_deposits.exclude(status=DepositStatus.CANCELED),
+            *inquiry.payment_holds.exclude(status=DepositStatus.CANCELED),
+        ]
+        if any(record.status in self.AUTHORIZED_STATES for record in records):
+            return False
+        pending = [record for record in records if record.stripe_checkout_session_id]
+        if any(
+            not record.stripe_checkout_session_id
+            and record.status != DepositStatus.REQUIRES_CONFIGURATION
+            for record in records
+        ):
+            return False
+        if not pending:
+            return True
+        if not inquiry.reviewed_quote.get("checkout_started_at") or not self._configure_for_request(request):
+            return False
+        try:
+            if any(
+                _stripe_object_status(stripe.checkout.Session.retrieve(session_id)) != "expired"
+                for session_id in {record.stripe_checkout_session_id for record in pending}
+            ):
+                return False
+        except stripe.StripeError:
+            return False
+        self._retire_expired_records(pending)
+        return True
 
+    @staticmethod
+    def _attempt_expired(hold):
+        # Beyond Stripe's minimum idempotency retention, an unresolved request needs reconciliation.
+        return hold.created_at and hold.created_at <= timezone.now() - timedelta(hours=23)
+
+    def create_combined_checkout_for_inquiry(self, inquiry: BookingInquiry, request, *, reviewed_quote) -> DepositCheckoutResult:
+        self._configure_for_request(request)
+        if not self.is_configured:
+            return DepositCheckoutResult(False, self._stripe_unavailable_message("Stripe checkout is not configured."))
+        current_deposit = inquiry.damage_deposits.filter(payment_provider=DepositProvider.STRIPE).exclude(
+            status=DepositStatus.CANCELED
+        ).first()
+        current_hold = inquiry.payment_holds.filter(payment_provider=DepositProvider.STRIPE).exclude(
+            status=DepositStatus.CANCELED
+        ).first()
+        records = [record for record in (current_deposit, current_hold) if record]
+        if any(record.stripe_checkout_session_id for record in records):
+            if len(records) != 2:
+                return DepositCheckoutResult(False, "Checkout needs reconciliation. Contact MLADIS.")
+            result = self._existing_checkout(records)
+            if result:
+                return result
+        elif current_hold and current_hold.status != DepositStatus.REQUIRES_CONFIGURATION and self._attempt_expired(current_hold):
+            return DepositCheckoutResult(False, "The previous checkout needs reconciliation. Contact MLADIS.")
         deposit = (
             DamageDeposit.objects.filter(
                 inquiry=inquiry,
@@ -3615,8 +3718,8 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         deposit.item = inquiry.item
         deposit.guest_name = inquiry.guest_name
         deposit.email = inquiry.email
-        deposit.amount_cents = settings.DEPOSIT_AMOUNT_CENTS
-        deposit.currency = settings.DEPOSIT_CURRENCY
+        deposit.amount_cents = reviewed_quote["deposit_cents"]
+        deposit.currency = reviewed_quote["currency"]
         deposit.payment_provider = DepositProvider.STRIPE
         deposit.notes = self._append_note(
             deposit.notes,
@@ -3643,8 +3746,8 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         hold.item = inquiry.item
         hold.guest_name = inquiry.guest_name
         hold.email = inquiry.email
-        hold.amount_cents = inquiry.reservation_payment_cents
-        hold.currency = inquiry.currency
+        hold.amount_cents = reviewed_quote["stay_cents"]
+        hold.currency = reviewed_quote["currency"]
         hold.payment_provider = DepositProvider.STRIPE
         hold.capture_after = self._capture_after(inquiry)
         hold.notes = self._append_note(
@@ -3653,41 +3756,13 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         )
         hold.save()
 
-        existing_checkout_session_id = deposit.stripe_checkout_session_id
-        if (
-            existing_checkout_session_id
-            and existing_checkout_session_id.startswith("cs_")
-            and existing_checkout_session_id == hold.stripe_checkout_session_id
-            and deposit.checkout_url
-            and hold.checkout_url
-            and not deposit.stripe_payment_intent_id
-            and not hold.stripe_payment_intent_id
-        ):
-            return DepositCheckoutResult(
-                success=True,
-                message="Combined payment checkout already exists.",
-                checkout_url=deposit.checkout_url,
-            )
-
-        self._configure_for_request(request)
-        if not self.is_configured:
-            message = self._stripe_unavailable_message(
-                "Stripe is not configured. Set STRIPE_TEST_SECRET_KEY before collecting combined payments locally."
-            )
-            deposit.status = DepositStatus.REQUIRES_CONFIGURATION
-            deposit.notes = self._append_note(deposit.notes, message)
-            deposit.save(update_fields=["status", "notes", "updated_at"])
-            hold.status = DepositStatus.REQUIRES_CONFIGURATION
-            hold.notes = self._append_note(hold.notes, message)
-            hold.save(update_fields=["status", "notes", "updated_at"])
-            return DepositCheckoutResult(success=False, message=message)
-
         try:
             metadata = {
                 "booking_inquiry_id": str(inquiry.id),
                 "damage_deposit_id": str(deposit.id),
                 "reservation_payment_hold_id": str(hold.id),
                 "request_key": inquiry.request_key,
+                "reviewed_quote_revision": reviewed_quote["revision"],
             }
             customer_payload = {
                 "email": inquiry.email,
@@ -3696,7 +3771,7 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             }
             if inquiry.phone:
                 customer_payload["phone"] = inquiry.phone
-            customer = stripe.Customer.create(**customer_payload)
+            customer = stripe.Customer.create(**customer_payload, idempotency_key=f"mladis-checkout-customer-{hold.pk}")
             customer_id = _stripe_object_id(customer)
             metadata["customer_id"] = customer_id
             session = stripe.checkout.Session.create(
@@ -3712,6 +3787,7 @@ class ReservationPaymentHoldService(StripeServiceMixin):
                     + "?session_id={CHECKOUT_SESSION_ID}"
                 ),
                 cancel_url=request.build_absolute_uri(reverse("bookings:home")) + "#booking",
+                idempotency_key=f"mladis-combined-checkout-{hold.pk}",
             )
         except stripe.StripeError as error:
             deposit.status = DepositStatus.FAILED
@@ -3725,11 +3801,12 @@ class ReservationPaymentHoldService(StripeServiceMixin):
 
         checkout_session_id = _stripe_object_id(session)
         checkout_url = _stripe_object_value(session, "url", "")
-        for record in (deposit, hold):
-            record.status = DepositStatus.CHECKOUT_CREATED
-            record.stripe_checkout_session_id = checkout_session_id
-            record.checkout_url = checkout_url
-            record.save(update_fields=["status", "stripe_checkout_session_id", "checkout_url", "updated_at"])
+        with transaction.atomic():
+            for record in (deposit, hold):
+                record.status = DepositStatus.CHECKOUT_CREATED
+                record.stripe_checkout_session_id = checkout_session_id
+                record.checkout_url = checkout_url
+                record.save(update_fields=["status", "stripe_checkout_session_id", "checkout_url", "updated_at"])
 
         self._log_payment_event(hold, "reservation_payment_hold.combined_setup_created", request)
         return DepositCheckoutResult(
@@ -3738,14 +3815,38 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             checkout_url=checkout_url,
         )
 
+    def _retry_combined_confirmation(self, checkout_session_id, request):
+        try:
+            hold = ReservationPaymentHold.objects.select_related("inquiry").get(
+                payment_provider=DepositProvider.STRIPE, stripe_checkout_session_id=checkout_session_id,
+            )
+            deposit = DamageDeposit.objects.get(
+                inquiry_id=hold.inquiry_id, payment_provider=DepositProvider.STRIPE,
+                stripe_checkout_session_id=checkout_session_id,
+            )
+        except (ReservationPaymentHold.DoesNotExist, ReservationPaymentHold.MultipleObjectsReturned,
+                DamageDeposit.DoesNotExist, DamageDeposit.MultipleObjectsReturned):
+            return None
+        if (not hold.inquiry or hold.inquiry.status in {BookingStatus.CANCELED, BookingStatus.DECLINED}
+                or hold.status not in self.AUTHORIZED_STATES or deposit.status not in self.AUTHORIZED_STATES
+                or not hold.stripe_payment_intent_id.strip() or not deposit.stripe_payment_intent_id.strip()):
+            return None
+        email_service = BookingEmailService()
+        email_service.send_damage_deposit_confirmation(deposit, request=request)
+        email_service.send_reservation_payment_confirmation(hold, request=request)
+        return deposit, hold
+
     def finalize_combined_checkout_session(self, checkout_session_id: str, request=None):
         self._configure_for_request(request)
         if not self.is_configured or not checkout_session_id:
             return None, None
 
+        completed = self._retry_combined_confirmation(checkout_session_id, request)
+        if completed:
+            return completed
         session = stripe.checkout.Session.retrieve(checkout_session_id)
         setup_intent_id = _stripe_object_id(_stripe_object_value(session, "setup_intent", ""))
-        if not setup_intent_id:
+        if not setup_intent_id or _stripe_object_status(session) != "complete":
             return None, None
         return self.finalize_combined_setup_intent(
             setup_intent_id,
@@ -3778,10 +3879,6 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         if _stripe_object_status(setup_intent) != "succeeded" or not inquiry_id:
             return None, None
 
-        inquiry = BookingInquiry.objects.select_related("item").filter(pk=inquiry_id).first()
-        if not inquiry:
-            return None, None
-
         payment_method_id = _stripe_object_id(_stripe_object_value(setup_intent, "payment_method", ""))
         customer_id = _stripe_object_id(_stripe_object_value(setup_intent, "customer", "")) or metadata.get(
             "customer_id", ""
@@ -3789,21 +3886,84 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         if not payment_method_id:
             return None, None
 
-        checkout_lookup_ids = [value for value in {setup_intent_id, checkout_session_id} if value]
-        deposit = (
-            DamageDeposit.objects.filter(inquiry=inquiry, stripe_checkout_session_id__in=checkout_lookup_ids)
-            .order_by("-created_at")
-            .first()
-        )
-        hold = (
-            ReservationPaymentHold.objects.filter(inquiry=inquiry, stripe_checkout_session_id__in=checkout_lookup_ids)
-            .order_by("-created_at")
-            .first()
-        )
-        if not deposit or not hold:
-            return None, None
-        idempotency_basis = checkout_session_id or setup_intent_id
+        from .reviewed_quotes import ReviewedQuoteService
 
+        failure = None
+        try:
+            with transaction.atomic():
+                inquiry = ReviewedQuoteService._locked(inquiry_id)
+                deposit, hold = self._combined_records(inquiry, checkout_session_id, setup_intent_id, metadata)
+                if not deposit or not hold or inquiry.status in {BookingStatus.CANCELED, BookingStatus.DECLINED}:
+                    return None, None
+                already_authorized = bool(deposit.stripe_payment_intent_id and hold.stripe_payment_intent_id)
+                if already_authorized:
+                    if deposit.status not in self.AUTHORIZED_STATES or hold.status not in self.AUTHORIZED_STATES:
+                        return None, None
+                else:
+                    if self._attempt_expired(hold):
+                        return None, None
+                    if inquiry.item_id:
+                        StayAvailabilityService().lock_physical_items(inquiry.item)
+                    if inquiry.reviewed_quote:
+                        if not self._matches_reviewed_checkout(inquiry, deposit, hold, metadata):
+                            return None, None
+                        ReviewedQuoteService.validate_authorization(inquiry, allow_confirmed=True)
+                    else:
+                        ReviewedQuoteService._check_stay(inquiry)
+                    # Keep inventory stable from this final check through manual authorization.
+                    # Commit any successful first hold even if the second provider call fails.
+                    try:
+                        self._authorize_combined_records(inquiry, deposit, hold, setup_intent_id, customer_id, payment_method_id)
+                    except stripe.StripeError as error:
+                        failure = error
+        except (ValidationError, BookingInquiry.DoesNotExist):
+            return None, None
+        if failure:
+            raise failure
+
+        email_service = BookingEmailService()
+        email_service.send_damage_deposit_confirmation(deposit, request=request)
+        email_service.send_reservation_payment_confirmation(hold, request=request)
+        self._log_payment_event(hold, "reservation_payment_hold.combined_setup_confirmed", request)
+        return deposit, hold
+
+    @staticmethod
+    def _combined_records(inquiry, checkout_session_id, setup_intent_id, metadata):
+        deposits = inquiry.damage_deposits
+        holds = inquiry.payment_holds
+        if checkout_session_id:
+            deposits = deposits.filter(stripe_checkout_session_id=checkout_session_id)
+            holds = holds.filter(stripe_checkout_session_id=checkout_session_id)
+        elif metadata.get("damage_deposit_id") and metadata.get("reservation_payment_hold_id"):
+            deposits = deposits.filter(pk=metadata["damage_deposit_id"])
+            holds = holds.filter(pk=metadata["reservation_payment_hold_id"])
+        else:
+            deposits = deposits.filter(stripe_checkout_session_id=setup_intent_id)
+            holds = holds.filter(stripe_checkout_session_id=setup_intent_id)
+        deposit = deposits.exclude(status=DepositStatus.CANCELED).first()
+        hold = holds.exclude(status=DepositStatus.CANCELED).first()
+        if not deposit or not hold or not deposit.stripe_checkout_session_id or (
+            deposit.stripe_checkout_session_id != hold.stripe_checkout_session_id
+        ):
+            return None, None
+        return deposit, hold
+
+    @staticmethod
+    def _matches_reviewed_checkout(inquiry, deposit, hold, metadata):
+        quote = inquiry.reviewed_quote
+        return (
+            metadata.get("reviewed_quote_revision") == quote["revision"]
+            and metadata.get("damage_deposit_id") == str(deposit.pk)
+            and metadata.get("reservation_payment_hold_id") == str(hold.pk)
+            and quote.get("checkout_kind") == "combined"
+            and quote["deposit_cents"] == deposit.amount_cents
+            and quote["stay_cents"] == hold.amount_cents
+            and quote["currency"] == hold.currency == deposit.currency
+        )
+
+    def _authorize_combined_records(self, inquiry, deposit, hold, setup_intent_id, customer_id, payment_method_id):
+        # Browser and webhook retries must use the same stored session as their key.
+        checkout_session_id = hold.stripe_checkout_session_id
         if not deposit.stripe_payment_intent_id:
             deposit_intent = self._create_combined_payment_intent(
                 amount_cents=deposit.amount_cents,
@@ -3818,12 +3978,14 @@ class ReservationPaymentHoldService(StripeServiceMixin):
                     "setup_intent_id": setup_intent_id,
                     "stripe_checkout_session_id": checkout_session_id,
                 },
-                idempotency_key=f"mladis-combined-deposit-{deposit.id}-{idempotency_basis}",
+                idempotency_key=f"mladis-combined-deposit-{deposit.id}-{checkout_session_id}",
             )
             deposit.stripe_payment_intent_id = _stripe_object_id(deposit_intent)
-            deposit.status = self._status_from_payment_intent(deposit_intent)
-            deposit.notes = self._append_note(deposit.notes, "Combined checkout confirmed: deposit hold created.")
-            deposit.save(update_fields=["stripe_payment_intent_id", "status", "notes", "updated_at"])
+            deposit.status = _stripe_authorization_status(_stripe_object_status(deposit_intent))
+            deposit.save(update_fields=["stripe_payment_intent_id", "status", "updated_at"])
+
+        if deposit.status not in self.AUTHORIZED_STATES:
+            raise stripe.StripeError("The damage deposit authorization needs reconciliation.")
 
         if not hold.stripe_payment_intent_id:
             hold_intent = self._create_combined_payment_intent(
@@ -3840,18 +4002,13 @@ class ReservationPaymentHoldService(StripeServiceMixin):
                     "stripe_checkout_session_id": checkout_session_id,
                     "capture_after": hold.capture_after.isoformat() if hold.capture_after else "",
                 },
-                idempotency_key=f"mladis-combined-stay-{hold.id}-{idempotency_basis}",
+                idempotency_key=f"mladis-combined-stay-{hold.id}-{checkout_session_id}",
             )
             hold.stripe_payment_intent_id = _stripe_object_id(hold_intent)
-            hold.status = self._status_from_payment_intent(hold_intent)
-            hold.notes = self._append_note(hold.notes, "Combined checkout confirmed: stay payment hold created.")
-            hold.save(update_fields=["stripe_payment_intent_id", "status", "notes", "updated_at"])
-
-        email_service = BookingEmailService()
-        email_service.send_damage_deposit_confirmation(deposit, request=request)
-        email_service.send_reservation_payment_confirmation(hold, request=request)
-        self._log_payment_event(hold, "reservation_payment_hold.combined_setup_confirmed", request)
-        return deposit, hold
+            hold.status = _stripe_authorization_status(_stripe_object_status(hold_intent))
+            hold.save(update_fields=["stripe_payment_intent_id", "status", "updated_at"])
+        if hold.status not in self.AUTHORIZED_STATES:
+            raise stripe.StripeError("The stay authorization needs reconciliation.")
 
     def _create_combined_payment_intent(
         self,
@@ -3877,104 +4034,13 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             idempotency_key=idempotency_key,
         )
 
-    @staticmethod
-    def _status_from_payment_intent(payment_intent):
-        status = _stripe_object_status(payment_intent)
-        if status == "succeeded":
-            return DepositStatus.CAPTURED
-        if status == "canceled":
-            return DepositStatus.CANCELED
-        if status in {"requires_capture", "processing", "requires_confirmation"}:
-            return DepositStatus.REQUIRES_CAPTURE
-        return DepositStatus.CHECKOUT_CREATED
-
-    def create_checkout_session(self, hold: ReservationPaymentHold, request) -> DepositCheckoutResult:
-        hold.payment_provider = DepositProvider.STRIPE
-        self._configure_for_request(request)
-        if hold.amount_cents <= 0:
-            hold.status = DepositStatus.CANCELED
-            hold.notes = self._append_note(hold.notes, "No reservation payment amount is due for this request.")
-            hold.save(update_fields=["payment_provider", "status", "notes", "updated_at"])
-            self._log_payment_event(hold, "reservation_payment_hold.no_amount_due", request)
-            return DepositCheckoutResult(success=False, message="No reservation payment amount is due for this request.")
-
-        if not self.is_configured:
-            hold.status = DepositStatus.REQUIRES_CONFIGURATION
-            hold.notes = self._stripe_unavailable_message(
-                "Stripe is not configured. Set STRIPE_TEST_SECRET_KEY before collecting reservation payment holds locally."
-            )
-            hold.save(update_fields=["payment_provider", "status", "notes", "updated_at"])
-            self._log_payment_event(hold, "reservation_payment_hold.requires_configuration", request)
-            return DepositCheckoutResult(
-                success=False,
-                message=self._stripe_unavailable_message(
-                    "Stripe is not configured yet, so no reservation payment hold was created."
-                ),
-            )
-
-        try:
-            session = stripe.checkout.Session.create(
-                mode="payment",
-                customer_email=hold.email,
-                phone_number_collection={"enabled": True},
-                line_items=[
-                    {
-                        "price_data": {
-                            "currency": hold.currency,
-                            "product_data": {
-                                "name": "MLADIS reservation payment hold",
-                                "description": "Authorization hold for the stay payment. Captured 24 hours before check-in.",
-                            },
-                            "unit_amount": hold.amount_cents,
-                        },
-                        "quantity": 1,
-                    }
-                ],
-                payment_intent_data={
-                    "capture_method": "manual",
-                    "description": "MLADIS reservation payment authorization hold",
-                    "metadata": self._metadata(hold),
-                },
-                metadata=self._metadata(hold),
-                success_url=request.build_absolute_uri(reverse("bookings:reservation-payment-success"))
-                + "?session_id={CHECKOUT_SESSION_ID}",
-                cancel_url=request.build_absolute_uri(reverse("bookings:home")) + "#booking",
-            )
-        except stripe.StripeError as error:
-            hold.status = DepositStatus.FAILED
-            hold.notes = str(error)
-            hold.save(update_fields=["payment_provider", "status", "notes", "updated_at"])
-            self._log_payment_event(hold, "reservation_payment_hold.failed", request)
-            return DepositCheckoutResult(success=False, message=str(error))
-
-        hold.status = DepositStatus.CHECKOUT_CREATED
-        hold.stripe_checkout_session_id = session.id
-        hold.checkout_url = session.url or ""
-        if session.payment_intent:
-            hold.stripe_payment_intent_id = session.payment_intent
-        hold.save(
-            update_fields=[
-                "payment_provider",
-                "status",
-                "stripe_checkout_session_id",
-                "stripe_payment_intent_id",
-                "checkout_url",
-                "capture_after",
-                "updated_at",
-            ]
-        )
-        self._log_payment_event(hold, "reservation_payment_hold.checkout_created", request)
-        return DepositCheckoutResult(
-            success=True,
-            message="Reservation payment checkout created.",
-            checkout_url=hold.checkout_url,
-        )
-
     def sync_checkout_session(self, session_id, request=None):
         self._configure_for_request(request)
         if not self.is_configured:
             return None
         session = stripe.checkout.Session.retrieve(session_id)
+        if _stripe_is_setup_checkout(session):
+            return None
         hold = ReservationPaymentHold.objects.filter(stripe_checkout_session_id=session.id).first()
         if not hold:
             return None
@@ -3988,7 +4054,7 @@ class ReservationPaymentHoldService(StripeServiceMixin):
         if not self.is_configured or not hold.stripe_payment_intent_id:
             return hold
         payment_intent = stripe.PaymentIntent.retrieve(hold.stripe_payment_intent_id)
-        status = self._status_from_payment_intent(payment_intent)
+        status = _stripe_authorization_status(_stripe_object_status(payment_intent))
         if hold.status != status:
             hold.status = status
             hold.notes = self._append_note(
@@ -4009,14 +4075,15 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             hold.stripe_payment_intent_id,
             idempotency_key=f"mladis-scheduled-stay-capture-{hold.pk}",
         )
-        hold.status = self._status_from_payment_intent(payment_intent)
+        hold.status = _stripe_authorization_status(_stripe_object_status(payment_intent))
         hold.notes = self._append_note(
             hold.notes,
             f"Scheduled stay payment captured at {timezone.now().isoformat()}",
         )
         hold.save(update_fields=["status", "notes", "updated_at"])
-        self._log_payment_event(hold, "reservation_payment_hold.captured")
-        BookingEmailService().send_transaction_lifecycle_update(hold, "reservation_payment_captured")
+        if hold.status == DepositStatus.CAPTURED:
+            self._log_payment_event(hold, "reservation_payment_hold.captured")
+            BookingEmailService().send_transaction_lifecycle_update(hold, "reservation_payment_captured")
         return hold
 
     def release_hold(self, hold: ReservationPaymentHold):
@@ -4055,8 +4122,8 @@ class ReservationPaymentHoldService(StripeServiceMixin):
                     self.release_hold(hold)
                     result["released"] += 1
                 elif hold.capture_after and hold.capture_after <= now:
-                    self.capture_hold(hold)
-                    result["captured"] += 1
+                    captured = self.capture_hold(hold)
+                    result["captured"] += captured.status == DepositStatus.CAPTURED
             except (stripe.StripeError, ValueError) as error:
                 result["errors"].append(f"reservation-hold-{hold.pk}: {error}")
         return result
@@ -4066,11 +4133,15 @@ class ReservationPaymentHoldService(StripeServiceMixin):
 
         if event_type == "checkout.session.completed":
             hold = ReservationPaymentHold.objects.filter(stripe_checkout_session_id=payload.get("id")).first()
+            if _stripe_is_setup_checkout(payload):
+                # Setup completion stores a card; it is not a payment authorization.
+                if hold and hold.inquiry_id:
+                    return self.finalize_combined_checkout_session(payload["id"])[1]
+                return None
             if hold:
-                hold.stripe_payment_intent_id = payload.get("payment_intent") or ""
-                hold.status = DepositStatus.REQUIRES_CAPTURE
-                hold.save(update_fields=["stripe_payment_intent_id", "status", "updated_at"])
-                BookingEmailService().send_reservation_payment_confirmation(hold)
+                payment = PaymentAuthorization(hold, payload)
+                payment.persist()
+                payment.send_confirmation(BookingEmailService())
             return hold
 
         if event_type in {
@@ -4086,7 +4157,9 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             elif event_type == "payment_intent.canceled":
                 hold.status = DepositStatus.CANCELED
             else:
-                hold.status = DepositStatus.REQUIRES_CAPTURE
+                if hold.status in {DepositStatus.CAPTURED, DepositStatus.CANCELED}:
+                    return hold
+                hold.status = _stripe_authorization_status(payload.get("status", ""))
             hold.save(update_fields=["status", "updated_at"])
             if hold.status == DepositStatus.REQUIRES_CAPTURE:
                 BookingEmailService().send_reservation_payment_confirmation(hold)
@@ -4106,13 +4179,6 @@ class ReservationPaymentHoldService(StripeServiceMixin):
             timezone.get_current_timezone(),
         )
         return check_in_start - timedelta(hours=24)
-
-    def _metadata(self, hold):
-        return {
-            "reservation_payment_hold_id": str(hold.id),
-            "bookable_item_id": str(hold.item_id or ""),
-            "booking_inquiry_id": str(hold.inquiry_id or ""),
-        }
 
     def _log_payment_event(self, hold, event_name, request=None):
         try:
@@ -4245,15 +4311,17 @@ class PayPalDamageDepositService:
         if not self.is_configured or not order_id:
             return None
 
-        deposit = DamageDeposit.objects.filter(paypal_order_id=order_id).first()
-        if not deposit:
+        deposits = DamageDeposit.objects.filter(payment_provider=DepositProvider.PAYPAL, paypal_order_id=order_id)
+        try:
+            deposit = deposits.get()
+        except (DamageDeposit.DoesNotExist, DamageDeposit.MultipleObjectsReturned):
             return None
-        if deposit.paypal_authorization_id:
-            if deposit.status != DepositStatus.REQUIRES_CAPTURE:
-                deposit.status = DepositStatus.REQUIRES_CAPTURE
-                deposit.save(update_fields=["status", "updated_at"])
-            BookingEmailService().send_damage_deposit_confirmation(deposit, request=request)
+        if deposit.status in {DepositStatus.CANCELED, DepositStatus.CAPTURED}:
             return deposit
+        if deposit.paypal_authorization_id:
+            return deposit if deposit.status == DepositStatus.REQUIRES_CAPTURE and deposit.paypal_authorization_id.strip() else None
+        if deposit.status != DepositStatus.CHECKOUT_CREATED:
+            return None
 
         access_token = self._create_access_token()
         order = self._paypal_api_request(
@@ -4262,16 +4330,34 @@ class PayPalDamageDepositService:
             access_token=access_token,
             json_body={},
         )
+        if not isinstance(order, dict) or order.get("id") != order_id:
+            raise PayPalAPIError("PayPal returned a different order.")
         authorization_id = self._extract_authorization_id(order)
-        if not authorization_id:
+        if not isinstance(authorization_id, str) or not authorization_id.strip():
             raise PayPalAPIError("PayPal did not return an authorization for this deposit.")
 
-        deposit.payment_provider = DepositProvider.PAYPAL
-        deposit.paypal_authorization_id = authorization_id
-        deposit.status = DepositStatus.REQUIRES_CAPTURE
-        deposit.save(update_fields=["payment_provider", "paypal_authorization_id", "status", "updated_at"])
-        BookingEmailService().send_damage_deposit_confirmation(deposit, request=request)
-        return deposit
+        # Compare and write in one statement so even SQLite preserves a concurrent terminal transition.
+        saved = deposits.filter(
+            pk=deposit.pk, status=DepositStatus.CHECKOUT_CREATED, paypal_authorization_id="",
+        ).update(
+            paypal_authorization_id=authorization_id, status=DepositStatus.REQUIRES_CAPTURE,
+            updated_at=timezone.now(),
+        )
+        current = deposits.filter(pk=deposit.pk).first()
+        if not current or current.status in {DepositStatus.CANCELED, DepositStatus.CAPTURED}:
+            return current
+        if current.status != DepositStatus.REQUIRES_CAPTURE or current.paypal_authorization_id != authorization_id:
+            return None
+        if saved:
+            from .signals import _write_object_state
+
+            _write_object_state(
+                event_name="object.updated", instance=current, created=False,
+                using=current._state.db,
+                update_fields=["paypal_authorization_id", "status", "updated_at"],
+            )
+            BookingEmailService().send_damage_deposit_confirmation(current, request=request)
+        return current
 
     def capture_deposit(self, deposit: DamageDeposit):
         return self.capture_authorization(deposit)
@@ -5179,6 +5265,7 @@ class OpsReservationProjection:
             "timeline": self._timeline_payload(),
             "agent": self._agent_payload(),
             "admin": {
+                "quote_url": self._reviewed_quote_url(),
                 "record_url": self._permitted_admin_url(
                     "bookinginquiry" if self.record_type == "direct" else "airbnbguestrecord",
                     self.source_row["record_admin_url"],
@@ -5189,6 +5276,15 @@ class OpsReservationProjection:
             },
             "legacy_row": self._legacy_payload(),
         }
+
+    def _reviewed_quote_url(self):
+        if self.record_type != "direct":
+            return ""
+        from .reviewed_quotes import ReviewedQuoteService
+
+        if not ReviewedQuoteService.can_issue(self.record):
+            return ""
+        return reverse("bookings:ops-reservation-quote", args=[self.record.pk])
 
     def _guest_payload(self):
         return {

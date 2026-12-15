@@ -316,8 +316,7 @@ tr.is-selected .payments-object-check {
   font-weight: 800;
 }
 
-.payments-object-status--paid,
-.payments-object-status--settled {
+.payments-object-status--paid {
   background: #dcfce7;
   color: #15803d;
 }
@@ -327,6 +326,18 @@ tr.is-selected .payments-object-check {
   color: #ea580c;
 }
 
+.payments-object-status--settled {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.payments-object-status--canceled,
+.payments-object-status--released {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.payments-object-status--failed,
 .payments-object-status--refunded {
   background: #fee2e2;
   color: #dc2626;

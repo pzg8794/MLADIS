@@ -1,19 +1,22 @@
 import csv
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.contrib import messages
+from django import forms
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.conf import settings
 from django.contrib.sites.models import Site
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils import timezone
 from django.templatetags.static import static
@@ -66,7 +69,8 @@ from .models import (
     ReservationPaymentHold,
     SiteSettings,
 )
-from .ops_finance import DepositHoldOperationsService, PaymentsTransactionsService
+from .ops_finance import DepositHoldOperationsService, DepositHoldProjection, PaymentsTransactionsService
+from .reviewed_quotes import ReviewedQuoteService
 from .guest_services import GuestService
 from .services import (
     AgentAccessContext,
@@ -560,7 +564,8 @@ class AccountSummaryAPIView(View):
             "status": reservation.get_status_display(),
             "status_code": reservation.status,
             "deposit_status_code": deposit.status if deposit else None,
-            "can_edit": reservation.status in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED},
+            "can_edit": reservation.status in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED}
+            and not reservation.reviewed_quote.get("checkout_started_at"),
             "can_cancel": reservation.can_customer_cancel,
             "display_subtotal": reservation.display_subtotal,
             "display_discount": reservation.display_discount,
@@ -572,6 +577,9 @@ class AccountSummaryAPIView(View):
             "coupon_code": reservation.coupon_code,
             "message": reservation.message,
             "detail_url": request.build_absolute_uri(reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk})),
+            "reviewed_quote_url": reverse("bookings:reviewed-quote", args=[reservation.pk])
+            if ReviewedQuoteService.is_owner(request, reservation) and ReviewedQuoteService.is_current(reservation)
+            else "",
             "edit_url": request.build_absolute_uri(reverse("bookings:reservation-edit", kwargs={"pk": reservation.pk})),
             "cancel_url": request.build_absolute_uri(reverse("bookings:reservation-cancel", kwargs={"pk": reservation.pk})),
             "airbnb_url": item.airbnb_embed_url if item else "",
@@ -898,7 +906,8 @@ class ReservationUpdateView(OwnedReservationMixin, UpdateView):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         reservation = self.get_object()
-        if reservation.status not in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED}:
+        if (reservation.status not in {BookingStatus.NEW, BookingStatus.REVIEWING, BookingStatus.QUOTED}
+                or reservation.reviewed_quote.get("checkout_started_at")):
             messages.warning(request, "This reservation can no longer be edited. Please contact MLADIS.")
             return redirect(reverse("bookings:reservation-detail", kwargs={"pk": reservation.pk}))
         return super().dispatch(request, *args, **kwargs)
@@ -1011,9 +1020,8 @@ class DamageDepositCheckoutView(View):
             return render(request, "bookings/home.html", context, status=400)
 
         deposit = form.save(commit=False)
-        document_error = _accept_payment_documents(request, deposit.inquiry)
-        if document_error:
-            return document_error
+        if form.cleaned_data.get("inquiry_id"):
+            return JsonResponse({"ok": False, "message": "Use the reviewed quote to authorize an inquiry deposit."}, status=409)
         deposit.save()
         from .services import get_damage_deposit_service
 
@@ -1110,7 +1118,7 @@ class DamageDepositSuccessView(View):
             except stripe.StripeError:
                 deposit = None
 
-        if deposit:
+        if deposit and deposit.status in ReservationPaymentHoldService.AUTHORIZED_STATES:
             messages.success(
                 request,
                 f"Your {deposit.display_amount} damage deposit authorization is recorded.",
@@ -1124,7 +1132,7 @@ class DamageDepositSuccessView(View):
                     )
                 )
         else:
-            messages.success(request, "Thanks. Your deposit checkout was completed.")
+            messages.warning(request, "No deposit authorization could be verified yet. Contact MLADIS for help.")
         return redirect(reverse("bookings:home") + "#deposit")
 
 
@@ -1138,19 +1146,12 @@ class ReservationPaymentContextAPIView(View):
 
         from .services import ReservationRequestService
 
-        ReservationRequestService().prepare(inquiry, coupon=inquiry.coupon, redeem_coupon=False)
-        inquiry.save(
-            update_fields=[
-                "subtotal_cents",
-                "discount_cents",
-                "deposit_cents",
-                "total_cents",
-                "currency",
-                "updated_at",
-            ]
-        )
         request.session["payment_inquiry_id"] = inquiry.id
-        return JsonResponse({"ok": True, "inquiry": BookingInquiryCreateView._inquiry_payload(request, inquiry)})
+        payload = BookingInquiryCreateView._inquiry_payload(request, inquiry)
+        if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
+            payload["quote_state"] = "reviewed"
+            payload["reviewed_quote_url"] = reverse("bookings:reviewed-quote", args=[inquiry.pk])
+        return JsonResponse({"ok": True, "inquiry": payload})
 
     def _inquiry(self, request):
         inquiry_id = request.GET.get("inquiry_id") or request.session.get("payment_inquiry_id")
@@ -1173,27 +1174,163 @@ class ReservationPaymentContextAPIView(View):
         return False
 
 
+class PrivateQuoteView(View):
+    referrer_policy = "no-referrer"
+
+    @method_decorator(never_cache)
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        response["Referrer-Policy"] = self.referrer_policy
+        response["X-Robots-Tag"] = "noindex"
+        return response
+
+
+class ReviewedQuoteLinkView(PrivateQuoteView):
+    def get(self, request, token):
+        try:
+            inquiry = ReviewedQuoteService.grant_link_access(request, token)
+        except signing.BadSignature:
+            return HttpResponse("This private quote link is expired or no longer current. Contact MLADIS for a new link.", status=404)
+        return redirect("bookings:reviewed-quote", pk=inquiry.pk)
+
+
+class ReviewedQuoteView(PrivateQuoteView):
+    referrer_policy = "same-origin"
+
+    def get(self, request, pk):
+        inquiry = get_object_or_404(BookingInquiry.objects.select_related("item"), pk=pk)
+        if not ReviewedQuoteService.can_view(request, inquiry):
+            raise Http404
+        if ReviewedQuoteService.is_current(inquiry):
+            request.session["reviewed_quote_seen"] = [inquiry.pk, inquiry.reviewed_quote["revision"]]
+        return self.render_quote(request, inquiry)
+
+    @staticmethod
+    def render_quote(request, inquiry, *, error="", status=200):
+        current = ReviewedQuoteService.is_current(inquiry)
+        quote = inquiry.reviewed_quote if current else {}
+        checkout_allowed = current and not (
+            inquiry.payment_holds.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists()
+            or inquiry.damage_deposits.filter(status__in=[DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED]).exists()
+        )
+        response = render(request, "bookings/reviewed_quote.html", {
+            "inquiry": inquiry,
+            "quote": quote,
+            "error": error,
+            "checkout_allowed": checkout_allowed,
+            "stay_amount": Decimal(quote.get("stay_cents", 0)) / 100,
+            "deposit_amount": Decimal(quote.get("deposit_cents", 0)) / 100,
+            "authorization_total": Decimal(quote.get("stay_cents", 0) + quote.get("deposit_cents", 0)) / 100,
+        }, status=status)
+        response["Referrer-Policy"] = ReviewedQuoteView.referrer_policy
+        response["Cache-Control"] = "no-store, private"
+        return response
+
+
+class ReviewedQuoteForm(forms.Form):
+    review_key = forms.CharField(widget=forms.HiddenInput)
+    stay_amount = forms.DecimalField(
+        label="Final stay amount (including fees and discounts)", min_value=Decimal("0.01"),
+        max_digits=8, decimal_places=2, widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    note = forms.CharField(
+        label="Guest-facing fee breakdown or notes", max_length=1200,
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+    )
+
+
+@method_decorator(ops_staff_required, name="dispatch")
+class SendReviewedQuoteView(PrivateQuoteView):
+    referrer_policy = "same-origin"
+
+    def get(self, request, pk):
+        inquiry = self._inquiry(pk)
+        site = SiteSettings.current()
+        return self._render(request, inquiry, site, ReviewedQuoteForm(initial={
+            "review_key": ReviewedQuoteService.review_key(inquiry, site),
+            "stay_amount": Decimal(inquiry.reservation_payment_cents) / 100,
+            "note": inquiry.reviewed_quote.get("note", ""),
+        }))
+
+    def post(self, request, pk):
+        inquiry = self._inquiry(pk)
+        form = ReviewedQuoteForm(request.POST)
+        if form.is_valid():
+            try:
+                inquiry = ReviewedQuoteService.issue(
+                    inquiry, user=request.user, stay_cents=int(form.cleaned_data["stay_amount"] * 100),
+                    note=form.cleaned_data["note"], review_key=form.cleaned_data["review_key"], request=request,
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            except OperationalError as error:
+                from .services import BookingConfirmationService
+
+                if not BookingConfirmationService._is_sqlite_busy(error):
+                    raise
+                form.add_error(None, "The inquiry is busy. Reload and review it before trying again.")
+            else:
+                try:
+                    sent = ReviewedQuoteService.send(inquiry, request)
+                except Exception:
+                    sent = False
+                if sent:
+                    messages.success(request, "Reviewed quote sent to the guest.")
+                else:
+                    messages.error(request, "Quote saved, but the email was not sent. Open this quote and send it again.")
+                return redirect("bookings:ops-reservation-quote", pk=pk)
+        return self._render(request, inquiry, SiteSettings.current(), form, status=422)
+
+    @staticmethod
+    def _inquiry(pk):
+        return get_object_or_404(BookingInquiry.objects.select_related("item", "cancellation_policy"), pk=pk)
+
+    @staticmethod
+    def _render(request, inquiry, site, form, *, status=200):
+        return render(request, "bookings/send_reviewed_quote.html", {
+            "inquiry": inquiry, "form": form, "can_issue": ReviewedQuoteService.can_issue(inquiry),
+            "calendar_rates": ReviewedQuoteService.calendar_price_context(inquiry),
+            "terms": ReviewedQuoteService.terms(site), "cancellation": ReviewedQuoteService.cancellation(inquiry),
+            "currency": settings.DEPOSIT_CURRENCY, "deposit_amount": Decimal(settings.DEPOSIT_AMOUNT_CENTS) / 100,
+        }, status=status)
+
+
 class ReservationPaymentCheckoutView(View):
     def post(self, request):
         inquiry = self._inquiry(request)
         if not inquiry:
             return JsonResponse({"ok": False, "message": "Reservation request not found."}, status=404)
-        if not ReservationPaymentContextAPIView._can_access(request, inquiry):
+        if not ReviewedQuoteService.can_view(request, inquiry):
             return JsonResponse({"ok": False, "message": "This payment hold is not available."}, status=403)
 
-        from .services import ReservationPaymentHoldService
+        if request.POST.get("payment_choice") != "combined":
+            return self._rejected(request, inquiry, "Use the reviewed quote checkout for both the stay and deposit.")
+        try:
+            inquiry = ReviewedQuoteService.accept_for_checkout(inquiry, request)
+        except ValidationError as error:
+            return self._rejected(request, inquiry, error.messages[0])
+        except OperationalError as error:
+            from .services import BookingConfirmationService
 
-        document_error = _accept_payment_documents(request, inquiry)
-        if document_error:
-            return document_error
-        service = ReservationPaymentHoldService()
-        if request.POST.get("payment_choice") == "combined":
-            result = service.create_combined_checkout_for_inquiry(inquiry, request)
-        else:
-            result = service.create_checkout_for_inquiry(inquiry, request)
+            if not BookingConfirmationService._is_sqlite_busy(error):
+                raise
+            return self._rejected(request, inquiry, "Checkout is busy. Please try again.")
+        try:
+            service = ReservationPaymentHoldService()
+            result = service.create_combined_checkout_for_inquiry(inquiry, request, reviewed_quote=inquiry.reviewed_quote)
+        finally:
+            try:
+                ReviewedQuoteService.release_checkout(inquiry)
+            except OperationalError:
+                # The short checkout lease expires even if SQLite is busy during cleanup.
+                pass
         request.session["payment_inquiry_id"] = inquiry.id
         hold = inquiry.payment_holds.order_by("-created_at").first()
         if result.success:
+            if not BookingInquiryCreateView._wants_json(request):
+                response = redirect(result.checkout_url)
+                response["Referrer-Policy"] = "no-referrer"
+                return response
             return JsonResponse(
                 {
                     "ok": True,
@@ -1204,6 +1341,8 @@ class ReservationPaymentCheckoutView(View):
                 },
                 status=201,
             )
+        if not BookingInquiryCreateView._wants_json(request):
+            return self._rejected(request, inquiry, "Checkout could not be opened. Try again or contact MLADIS.")
         return JsonResponse(
             {
                 "ok": False,
@@ -1213,6 +1352,12 @@ class ReservationPaymentCheckoutView(View):
             },
             status=400,
         )
+
+    @staticmethod
+    def _rejected(request, inquiry, message):
+        if BookingInquiryCreateView._wants_json(request):
+            return JsonResponse({"ok": False, "message": message}, status=409)
+        return ReviewedQuoteView.render_quote(request, inquiry, error=message, status=409)
 
     @staticmethod
     def _inquiry(request):
@@ -1238,7 +1383,7 @@ class ReservationPaymentSuccessView(View):
             except stripe.StripeError:
                 hold = None
 
-        if hold:
+        if hold and hold.status in ReservationPaymentHoldService.AUTHORIZED_STATES:
             messages.success(
                 request,
                 f"Your {hold.display_amount} reservation payment authorization is recorded.",
@@ -1251,32 +1396,32 @@ class ReservationPaymentSuccessView(View):
                         kwargs={"token": hold.inquiry.payment_confirmation_token},
                     )
                 )
-        messages.success(request, "Thanks. Your reservation payment checkout was completed.")
+        messages.warning(request, "No payment authorization could be verified yet. Check your reservation or contact MLADIS.")
         return redirect(reverse("bookings:home") + "#booking")
 
 
-class CombinedPaymentCheckoutView(View):
+class CombinedPaymentCheckoutView(PrivateQuoteView):
     def get(self, request, token):
-        from .services import ReservationPaymentHoldService
-
         inquiry = get_object_or_404(
             BookingInquiry.objects.select_related("item"),
             payment_confirmation_token=token,
         )
-        checkout_url = (
-            inquiry.payment_holds.exclude(checkout_url="")
-            .order_by("-created_at")
-            .values_list("checkout_url", flat=True)
-            .first()
-            or ""
-        )
-        if checkout_url.startswith("http") and "/payments/combined-checkout/" not in checkout_url:
-            return redirect(checkout_url)
-        service = ReservationPaymentHoldService()
-        result = service.create_combined_checkout_for_inquiry(inquiry, request)
-        if result.success and result.checkout_url:
-            return redirect(result.checkout_url)
-        messages.error(request, result.message or "The combined checkout could not be restarted.")
+        if inquiry.status not in {BookingStatus.CANCELED, BookingStatus.DECLINED}:
+            if not inquiry.reviewed_quote or ReviewedQuoteService.can_view(request, inquiry):
+                authorized = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+                if inquiry.payment_holds.filter(status__in=authorized).exists() and (
+                    inquiry.damage_deposits.filter(status__in=authorized).exists()
+                    or inquiry.reviewed_quote.get("checkout_kind") == "stay"
+                ):
+                    return redirect("bookings:payment-confirmation", token=token)
+            if ReviewedQuoteService.can_view(request, inquiry) and ReviewedQuoteService.is_current(inquiry):
+                try:
+                    ReviewedQuoteService.validate_authorization(inquiry)
+                except ValidationError:
+                    pass
+                else:
+                    return redirect("bookings:reviewed-quote", pk=inquiry.pk)
+        messages.error(request, "There is no existing checkout to reopen. Use the reviewed quote or contact MLADIS.")
         return redirect(reverse("bookings:home") + "#booking")
 
 
@@ -1292,18 +1437,18 @@ class CombinedPaymentSuccessView(View):
         if session_id:
             try:
                 deposit, hold = service.finalize_combined_checkout_session(session_id, request=request)
-            except stripe.StripeError as error:
-                messages.error(request, f"Stripe could not finish the combined authorization: {error}")
+            except (stripe.StripeError, OperationalError):
+                messages.error(request, "Checkout could not finish. Try again or contact MLADIS.")
         elif setup_intent_id:
             try:
                 deposit, hold = service.finalize_combined_setup_intent(setup_intent_id, request=request)
-            except stripe.StripeError as error:
-                messages.error(request, f"Stripe could not finish the combined authorization: {error}")
+            except (stripe.StripeError, OperationalError):
+                messages.error(request, "Checkout could not finish. Try again or contact MLADIS.")
 
         record = hold or deposit
         if record and record.inquiry_id:
             request.session["payment_inquiry_id"] = record.inquiry_id
-            messages.success(request, "Payment confirmed. Your MLADIS reservation authorization is recorded.")
+            messages.success(request, "Your stay and deposit authorizations are recorded. See your reservation status below.")
             return redirect(
                 reverse(
                     "bookings:payment-confirmation",
@@ -1317,16 +1462,19 @@ class CombinedPaymentSuccessView(View):
 class PaymentConfirmationView(View):
     template_name = "bookings/payment_confirmation.html"
 
+    @method_decorator(never_cache)
     def get(self, request, token):
         inquiry = get_object_or_404(
             BookingInquiry.objects.select_related("item").prefetch_related("damage_deposits", "payment_holds"),
             payment_confirmation_token=token,
         )
-        context = self._context(request, inquiry)
+        return self._render_confirmation(request, self._context(request, inquiry))
+
+    def _render_confirmation(self, request, context):
         if request.GET.get("download") == "1":
             response = HttpResponse(self._download_body(context), content_type="text/plain; charset=utf-8")
             response["Content-Disposition"] = (
-                f'attachment; filename="{inquiry.request_key.lower()}-payment-confirmation.txt"'
+                f'attachment; filename="{context["inquiry"].request_key.lower()}-payment-confirmation.txt"'
             )
             return response
         return render(request, self.template_name, context)
@@ -1334,26 +1482,48 @@ class PaymentConfirmationView(View):
     def _context(self, request, inquiry):
         deposit = self._preferred_record(inquiry.damage_deposits.all())
         hold = self._preferred_record(inquiry.payment_holds.all())
-        authorization_records = [record for record in (hold, deposit) if record]
-        authorization_total_cents = sum(record.amount_cents for record in authorization_records)
-        authorization_currency = authorization_records[0].currency if authorization_records else inquiry.currency
+        booking_status, booking_detail = self._guest_booking_status(inquiry)
+        transactions = [
+            ("Stay payment", DepositHoldProjection(hold, "stay") if hold else None),
+            ("Damage deposit", DepositHoldProjection(deposit, "damage") if deposit else None),
+        ]
+        totals = []
+        for status, label in (
+            (DepositStatus.REQUIRES_CAPTURE, "Total currently authorized"),
+            (DepositStatus.CAPTURED, "Total recorded as captured"),
+        ):
+            amounts = {}
+            for _, transaction in transactions:
+                if not transaction or transaction.record.status != status:
+                    continue
+                if status == DepositStatus.REQUIRES_CAPTURE and not transaction.has_recorded_authorization:
+                    continue
+                record = transaction.record
+                currency = record.currency.upper()
+                amounts[currency] = amounts.get(currency, 0) + record.amount_cents
+            totals.extend(
+                {"label": label, "amount": f"${Decimal(cents).scaleb(-2):,.2f} {currency}"}
+                for currency, cents in sorted(amounts.items())
+            )
         confirmation_url = request.build_absolute_uri(
             reverse("bookings:payment-confirmation", kwargs={"token": inquiry.payment_confirmation_token})
         )
         share_text = (
-            f"{inquiry.request_key} payment confirmation for "
+            f"{inquiry.request_key} payment statement for "
             f"{inquiry.item.business_display_name if inquiry.item else 'MLADIS reservation'}: {confirmation_url}"
         )
         return {
             "inquiry": inquiry,
-            "deposit": deposit,
-            "hold": hold,
-            "authorization_total": f"${authorization_total_cents / 100:,.2f} {authorization_currency.upper()}",
+            "booking_status": booking_status,
+            "booking_detail": booking_detail,
+            "booking_confirmed": inquiry.status == BookingStatus.CONFIRMED,
+            "transaction_lines": [self._guest_transaction_line(*line) for line in transactions],
+            "transaction_totals": totals,
             "confirmation_url": confirmation_url,
             "download_url": f"{confirmation_url}?download=1",
             "mailto_url": "mailto:?" + urlencode(
                 {
-                    "subject": f"{inquiry.request_key} MLADIS payment confirmation",
+                    "subject": f"{inquiry.request_key} MLADIS payment statement",
                     "body": share_text,
                 }
             ),
@@ -1363,37 +1533,108 @@ class PaymentConfirmationView(View):
         }
 
     @staticmethod
+    def _guest_booking_status(inquiry):
+        if inquiry.status == BookingStatus.CONFIRMED:
+            return "Reservation confirmed", "MLADIS has confirmed your reservation."
+        if inquiry.status == BookingStatus.CANCELED:
+            return "Reservation canceled", "See the recorded stay payment and damage deposit statuses below."
+        if inquiry.status == BookingStatus.DECLINED:
+            return "Reservation declined", "This request did not become a confirmed reservation."
+        return (
+            "Reservation pending confirmation",
+            "MLADIS has not confirmed your reservation. Payment authorization does not reserve the dates.",
+        )
+
+    @staticmethod
+    def _guest_transaction_line(label, transaction):
+        if not transaction:
+            return {"label": label, "status": "Not recorded", "amount": ""}
+        record = transaction.record
+        status = {
+            DepositStatus.REQUIRES_CAPTURE: "Authorized (hold open)",
+            DepositStatus.CAPTURED: "Captured",
+            DepositStatus.CHECKOUT_CREATED: "Authorization pending",
+            DepositStatus.REQUIRES_CONFIGURATION: "Payment unavailable",
+            DepositStatus.FAILED: "Authorization failed",
+            DepositStatus.NEW: "Not authorized",
+        }.get(record.status, record.get_status_display())
+        if transaction.status_key == "authorization_unverified":
+            status = transaction.status_label
+        elif record.status == DepositStatus.CANCELED:
+            status = (
+                "Authorization canceled or released"
+                if transaction.has_authorization_reference else "Canceled (no authorization recorded)"
+            )
+        return {"label": label, "status": status, "amount": record.display_amount}
+
+    @staticmethod
     def _preferred_record(records):
-        ordered = sorted(records, key=lambda record: record.created_at, reverse=True)
-        for status in (DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED, DepositStatus.CHECKOUT_CREATED):
-            for record in ordered:
-                if record.status == status:
-                    return record
-        return ordered[0] if ordered else None
+        return TransactionDocumentService.preferred_payment_record(records)
 
     @staticmethod
     def _download_body(context):
         inquiry = context["inquiry"]
-        deposit = context["deposit"]
-        hold = context["hold"]
+        if context.get("ops_receipt"):
+            deposit = context["deposit"]
+            hold = context["hold"]
+            return "\n".join([
+                "MLADIS payment confirmation", context["payment_heading"], "",
+                f"Reference: {inquiry.request_key}",
+                f"Reservation status: {inquiry.get_status_display()}",
+                f"Reservation payment hold: {hold.display_amount}",
+                f"Reservation payment status: {hold.get_status_display()}",
+                f"Damage deposit hold: {deposit.display_amount if deposit else 'Not recorded'}",
+                f"Damage deposit status: {deposit.get_status_display() if deposit else 'Not recorded'}",
+                f"Total authorized or captured: {context['authorization_total']}",
+                "",
+            ])
         lines = [
-            "MLADIS payment confirmation",
+            "MLADIS payment statement",
             "",
             f"Reference: {inquiry.request_key}",
+            f"Reservation status: {context['booking_status']}",
+            context["booking_detail"],
             f"Guest: {inquiry.guest_name}",
             f"Email: {inquiry.email}",
             f"Stay: {inquiry.item.business_display_name if inquiry.item else 'Flexible / help me choose'}",
             f"Dates: {inquiry.check_in} to {inquiry.check_out}",
             f"Guests: {inquiry.guests}",
-            f"Reservation payment hold: {hold.display_amount if hold else inquiry.display_reservation_payment}",
-            f"Reservation payment status: {hold.get_status_display() if hold else 'Pending'}",
-            f"Damage deposit hold: {deposit.display_amount if deposit else inquiry.display_deposit}",
-            f"Damage deposit status: {deposit.get_status_display() if deposit else 'Pending'}",
-            f"Total authorized: {context['authorization_total']}",
+            *(
+                f"{line['label']}: {line['status']}"
+                + (f" | {line['amount']}" if line["amount"] else "")
+                for line in context["transaction_lines"]
+            ),
+            *(f"{total['label']}: {total['amount']}" for total in context["transaction_totals"]),
             "",
-            f"Confirmation URL: {context['confirmation_url']}",
+            f"Statement URL: {context['confirmation_url']}",
         ]
         return "\n".join(lines)
+
+
+@method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
+class OpsPaymentReceiptView(PaymentConfirmationView):
+    def get(self, request, transaction_key):
+        selection = PaymentsTransactionsService().receipt(transaction_key)
+        if not selection or not selection.get("records"):
+            raise Http404("No payment confirmation is available for this transaction.")
+        inquiry, hold, deposit = selection["records"]
+        authorized = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
+        records = [record for record in (hold, deposit) if record and record.status in authorized]
+        if deposit and deposit.status not in authorized:
+            heading = "Stay payment recorded; damage deposit not authorized"
+        elif all(record.status == DepositStatus.CAPTURED for record in records):
+            heading = "Payment captured"
+        else:
+            heading = "Payment authorization recorded"
+        total = Decimal(sum(record.amount_cents for record in records)).scaleb(-2)
+        response = self._render_confirmation(request, {
+            "inquiry": inquiry, "hold": hold, "deposit": deposit, "ops_receipt": True, "has_payment": True,
+            "payment_heading": heading, "authorization_total": f"${total:,.2f} {hold.currency.upper()}",
+            "download_url": selection["url"] + "?download=1", "site_settings": SiteSettings.current(),
+        })
+        response["Referrer-Policy"] = "no-referrer"
+        return response
 
 
 class PayPalDamageDepositSuccessView(View):
@@ -1408,7 +1649,11 @@ class PayPalDamageDepositSuccessView(View):
             except (PayPalAPIError, requests.RequestException):
                 deposit = None
 
-        if deposit:
+        if deposit and deposit.status == DepositStatus.CANCELED:
+            messages.info(request, "This PayPal damage deposit was canceled.")
+        elif deposit and deposit.status == DepositStatus.CAPTURED:
+            messages.info(request, "This PayPal damage deposit was already captured.")
+        elif deposit and deposit.status == DepositStatus.REQUIRES_CAPTURE and deposit.paypal_authorization_id:
             messages.success(
                 request,
                 f"Your {deposit.display_amount} damage deposit authorization is recorded.",
@@ -1442,25 +1687,32 @@ class PayPalDamageDepositCancelView(View):
 @method_decorator(csrf_exempt, name="dispatch")
 class StripeWebhookView(View):
     def post(self, request):
+        secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", None)
+        if not isinstance(secret, str) or not secret.strip():
+            return HttpResponse(status=503)
+
         from .services import DamageDepositService, DonationService, ReservationPaymentHoldService
 
-        payload = request.body
-        signature = request.headers.get("Stripe-Signature", "")
-
         try:
-            if settings.STRIPE_WEBHOOK_SECRET:
-                event = stripe.Webhook.construct_event(
-                    payload,
-                    signature,
-                    settings.STRIPE_WEBHOOK_SECRET,
-                )
-            else:
-                event = json.loads(payload.decode("utf-8") or "{}")
+            event = stripe.Webhook.construct_event(
+                request.body,
+                request.headers.get("Stripe-Signature", ""),
+                secret,
+            )
         except (ValueError, stripe.SignatureVerificationError):
             return HttpResponse(status=400)
 
-        DamageDepositService().handle_event(event)
-        ReservationPaymentHoldService().handle_event(event)
+        try:
+            DamageDepositService().handle_event(event)
+            ReservationPaymentHoldService().handle_event(event)
+        except stripe.StripeError:
+            return HttpResponse(status=503)
+        except OperationalError as error:
+            from .services import BookingConfirmationService
+
+            if not BookingConfirmationService._is_sqlite_busy(error):
+                raise
+            return HttpResponse(status=503)
         DonationService().handle_event(event)
         return HttpResponse(status=200)
 
@@ -2338,6 +2590,8 @@ class OpsReservationStatusAPIView(View):
             return JsonResponse({"error": "Unknown reservation status."}, status=400)
 
         reservation = get_object_or_404(BookingInquiry, pk=pk)
+        if next_status == BookingStatus.QUOTED:
+            return JsonResponse({"error": "Send a reviewed quote to mark this inquiry as quoted."}, status=409)
         try:
             reservation = OpsReservationStatusService().update(
                 reservation, next_status, expected_status=payload.get("expected_status"),

@@ -1,0 +1,19 @@
+<details>
+  <summary>{{ terms.rules.0 }} ({{ terms.rules.1 }})</summary>
+  {{ terms.rules.2|linebreaks }}
+</details>
+<details>
+  <summary>{{ terms.deposit.0 }} ({{ terms.deposit.1 }})</summary>
+  {{ terms.deposit.2|linebreaks }}
+</details>
+{% if cancellation %}
+  <details>
+    <summary>Cancellation: {{ cancellation.0 }}</summary>
+    {{ cancellation.1|linebreaks }}
+    {% if cancellation.2 %}
+      <p>The guest cancellation cutoff is {{ cancellation.3 }} hours before the check-in date starts (local time).</p>
+    {% else %}
+      <p>Contact MLADIS about cancellation.</p>
+    {% endif %}
+  </details>
+{% endif %}
