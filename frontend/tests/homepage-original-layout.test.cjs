@@ -51,6 +51,9 @@ const observations = [];
       assert((await metrics.nth(2).innerText()).includes(data.deposit_policy_label));
       const cards = page.locator('#stays .public-stay-card');
       assert.equal(await cards.count(), data.stays.length);
+      assert.equal(await page.locator('[data-stay-card="hero"]').count(), 1);
+      assert.equal(await page.locator('[data-stay-card="listing"]').count(), data.stays.length);
+      assert.equal(await page.locator('[data-stay-card="map"]').count(), data.stays.length);
       for (const card of await page.locator('[data-stay-card]').all()) {
         const id = Number(await card.getAttribute('data-stay-id'));
         const property = data.stays.find(stay => stay.id === id);
@@ -115,7 +118,17 @@ const observations = [];
         await page.getByRole('button', { name: 'Previous trust page', exact: true }).click();
         assert.equal(await active(), '1');
       }
-      observations.push({ label, origin, width, capturedAt: new Date().toISOString(), featuredId: featured.id, cards: data.stays.length, rules: featured.rules.length, depositPolicy: data.deposit_policy_label, mapResponses, errors, broken, trustRotation, transactions: 'NOT EXECUTED - application GET/HEAD only; official Maps read-only RPCs permitted' });
+      await page.goto(origin + '/about/', { waitUntil: 'domcontentloaded' });
+      await page.locator('[data-stay-card="listing"]').first().waitFor();
+      const aboutCards = page.locator('[data-stay-card="listing"]');
+      assert.equal(await aboutCards.count(), data.stays.length);
+      for (const card of await aboutCards.all()) {
+        const property = data.stays.find(stay => stay.id === Number(await card.getAttribute('data-stay-id')));
+        assert.equal(await card.locator('.public-guest-rating--badge').innerText(), property.rating);
+      }
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+      await page.screenshot({ path: path.join(output, `${label}-${width}-about.png`), fullPage: true, animations: 'disabled' });
+      observations.push({ label, origin, width, capturedAt: new Date().toISOString(), featuredId: featured.id, cards: data.stays.length, aboutCards: data.stays.length, rules: featured.rules.length, depositPolicy: data.deposit_policy_label, mapResponses, errors, broken, trustRotation, transactions: 'NOT EXECUTED - application GET/HEAD only; official Maps read-only RPCs permitted' });
       fs.writeFileSync(path.join(output, `${label}-layout-observations.json`), JSON.stringify(observations, null, 2));
       console.log(`PASS ${label} ${width}px`);
       await context.close();
