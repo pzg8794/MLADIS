@@ -8,6 +8,14 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - sidebar accepted; sidebar-only deployment preflight BLOCKED
+
+Feature `ops.navigation.sidebar`. Owner accepted the actual local result and authorized ONLY its deployment; permission is already given. Local sidebar app `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`; [exact preflight receipt](https://github.com/pzg8794/MLADIS/blob/9671e12fe8c7f8440cf8fb18c70268a9da3cf38e/docs/qa/ops.navigation.sidebar.md#sidebar-only-release-preflight). Read-only strict existing SSH established production `release/2026.12.12-3` / `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d`, service active/public health OK. Cloud API permission failure was worked around through existing trusted transport without new credentials or configuration.
+
+**Concrete release gate:** current local compiled bundles also include unrelated unreleased public/ratings, booking and sign-in changes. The documented pinned code-only pipeline has no sidebar profile for the mixed base template plus paired JS/CSS payload on that actual baseline. Standard whole-app deployment/provisioning and copying current full bundles were NOT attempted. No new tag, runtime backup, service change or deployment; production untouched. Existing local35-test evidence retained, not rerun or represented as live acceptance. Production sidebar100%-zoom verification and release parity are BLOCKED/NOT TESTED.
+
+Earliest incomplete stage: isolate a sidebar-only candidate from the verified production baseline and qualify its exact existing-runner template/asset profile with forward/rollback/recovery evidence. No application redesign or new framework. Viber receives the bounded technical-path request; owner deployment authorization is NOT being requested again. Same Git/Drive master/ledger/evidence binding updated. Local owner acceptance PASS; Stripe HOLD.
+
 ## December 15 - normal-zoom sidebar corruption restored
 
 Same feature `ops.navigation.sidebar`, application `6889f5261b6cb5fbff290875b2f9e4ea00fa7bee`; [pinned before/after QA](https://github.com/pzg8794/MLADIS/blob/d64137c15c619cf00bb8eab8e051e0b1e7c699c6/docs/qa/ops.navigation.sidebar.md#normal-zoom-and-short-height-layout-correction). Owner reported the menu only worked at67% zoom. Reproduced actual corruption: legacy921-1180px rule supplied four columns to the248px overlay; narrower legacy layout capped nav at58vh and hid its scrollbar. Explicit single-column content-sized rows, flex sidebar/full remaining-height navigation and thin scrollbar restore readability without shrinking text. Shared CSS/generated CSS only; JS/domain/auth/nav definitions unchanged.
