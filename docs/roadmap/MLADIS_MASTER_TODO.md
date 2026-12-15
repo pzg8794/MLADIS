@@ -8,6 +8,14 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - SMTP credential setup follow-up; no activation
+
+Existing features `notifications.customer.authorization` and `notifications.ops.authorization`, composed with `checkout.quote.handoff`. [Exact no-change QA follow-up](https://github.com/pzg8794/MLADIS/blob/ab06980d621ea889634e681840c2ee9a6dd694da/docs/qa/checkout.quote.handoff.customer_release.md#smtp-credential-setup-follow-up), revision `ab06980d621ea889634e681840c2ee9a6dd694da`; application `32673b0` and accepted 458/458 isolated booking results are unchanged and reused.
+
+Owner completed agent Google verification and generated an app-specific SMTP credential. The one-use private save was rejected before any configuration write; the worker then prematurely closed Google's one-time credential dialog. The value was not saved. This execution failure is not SMTP success. Canonical `.env` is byte-identical to its pre-attempt state and remains 0600; production/runtime/schema/permissions are unchanged; local health returned `ok`. No new mail or financial-provider calls were made.
+
+A corrected task-only transfer passed one disposable fixture test: valid exact-host/one-use CSRF setup accepted, wrong Host/CSRF rejected, non-mail settings and 0600 preserved. This is not inbox delivery evidence. Notification CSV statuses remain FAIL/BLOCKED, not promoted. Next: obtain a replacement generated value, save/verify it before closing the dialog, then allowlisted application-generated guest/business delivery and actual inbox checks. No account reprovisioning. Keep credentials out of Git and shared QA storage. Stripe HOLD; no deployment. Full-site acceptance remains outstanding.
+
 ## December 15 - customer workflow recovered; delivery and release remain blocked
 
 Existing features `account.authentication.trust`, `checkout.quote.handoff`, `checkout.receipt.cancellation_state`, `checkout.reservation.confirmation_consistency` and `ops.payments.workspace.receipt_navigation`. The earlier email-ownership label is a scoped alias of the existing authentication trust feature, not a parallel tracker.
