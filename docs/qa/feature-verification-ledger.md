@@ -1,5 +1,7 @@
 # MLADIS Feature Verification Ledger
 
+**Current owner direction - December 15, 2026 (supersedes earlier approval-gate wording):** Piter is the approval authority. Show him an image of each bounded fix BEFORE applying it to canonical local or production. Viber is kept informed and may give technical advice; Viber's GO is not an additional permission gate. The obsolete Viber-approval polling automation was deleted. Current step: **PITER VISUAL REVIEW** of the existing ratings restoration `d851cfb`, using recovered desktop/mobile before/after browser captures from `0421a1b`, explicitly labelled synthetic fixture evidence. No application or deployment has occurred. Do not rebuild accepted ratings, add another release framework, or mistake old Viber-HOLD text below for the current owner instruction. Preserve actual backup/data/runtime safeguards; after Piter's visual approval, execute only the smallest safe local-first application/release scope he authorizes. [Owner-direction receipt](https://github.com/pzg8794/Viber/issues/3#issuecomment-7728187241).
+
 Status: active quality record
 
 Machine-readable ledger: [`feature-verification-ledger.csv`](feature-verification-ledger.csv)
