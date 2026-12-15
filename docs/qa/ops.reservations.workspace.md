@@ -1,5 +1,22 @@
 # Reservations Workspace Verification
 
+## Booking-entry design follow-up - December 15
+
+Owner identified that New reservation still opens the legacy operational Django
+admin form. The workspace verification below does not establish acceptance of
+that form's visual design. [Responsive booking-entry proposal](../design/reservation-create/README.md)
+is DESIGN REVIEW ONLY, awaiting Piter's visual acceptance. No application route,
+form service, data, bundle, runtime or production change is included. It proposes
+a staff specialization of the existing BookingInquiryForm and shared reservation
+objects, not another booking subsystem. Viber informed through Issue #3.
+
+Browser design checks: 1440/834/approximately 390 CSS px; no horizontal overflow,
+broken logo or console errors; invalid guest count shows retained-value inline
+errors; combined-unit summary and explicitly non-saving preview dialog work.
+These are design checks, not reservation-creation or deployment tests.
+
+---
+
 Feature ID: `ops.reservations.workspace`.
 Classification: operational defect correction, not a redesign.
 Application: `bd219df900c2c8856b8cfc7bc221a048dd338c3a`.

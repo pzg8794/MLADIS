@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New reservation - MLADIS design review</title>
+  <link rel="stylesheet" href="review.css">
+  <script src="icons.js" defer></script>
+  <script src="review.js" defer></script>
+</head>
+<body>
+  <div class="review-notice"><strong>DESIGN REVIEW</strong><span>Synthetic example. No records, payments or messages are created.</span></div>
+  <div class="console">
+    <aside class="rail" aria-label="MLADIS console context">
+      <a class="brand" href="http://127.0.0.1:8000/ops/dashboard/" title="MLADIS dashboard"><img src="../../../airbnb_agent/bookings/static/frontend/modern-dashboard/assets/mladis-connected-intelligence.png" alt="MLADIS"></a>
+      <a class="rail-link" href="http://127.0.0.1:8000/ops/dashboard/" aria-label="Dashboard" title="Dashboard"><span data-icon="House"></span></a>
+      <a class="rail-link active" href="http://127.0.0.1:8000/ops/reservations/" aria-label="Reservations" title="Reservations"><span data-icon="ClipboardList"></span></a>
+      <a class="rail-link" href="http://127.0.0.1:8000/ops/calendar/" aria-label="Calendar" title="Calendar"><span data-icon="CalendarDays"></span></a>
+      <a class="rail-link" href="http://127.0.0.1:8000/ops/guests/" aria-label="Guests" title="Guests"><span data-icon="Users"></span></a>
+      <span class="rail-monogram" aria-label="Operator">OP</span>
+    </aside>
+    <div class="main">
+      <header class="commandbar">
+        <div class="commandbar-title"><span data-icon="ClipboardList"></span><strong>MLADIS</strong><span class="commandbar-context">Command Center</span></div>
+        <div class="operator"><span class="avatar">OP</span><span><strong>Operator</strong><small>Booking operations</small></span></div>
+      </header>
+      <main>
+        <a class="back" href="http://127.0.0.1:8000/ops/reservations/"><span data-icon="ArrowLeft"></span>Reservations</a>
+        <header class="page-heading"><div><h1>New reservation</h1><p>Add the guest and requested stay. Review and confirmation come next.</p></div><span class="badge"><span class="status-dot"></span>New request</span></header>
+        <div class="workspace">
+          <form id="reservation-form" novalidate>
+            <div class="error-summary" id="error-summary" tabindex="-1" role="alert" hidden></div>
+            <fieldset>
+              <legend><span class="section-number">01</span><span>Guest details</span></legend>
+              <div class="fields">
+                <label class="wide" for="guest_name">Guest name <span class="required">*</span><input id="guest_name" name="guest_name" autocomplete="name" value="Taylor Example" required><span class="field-error" id="guest_name-error"></span></label>
+                <label for="email">Email <span class="required">*</span><input id="email" name="email" type="email" autocomplete="email" value="guest@example.test" required><span class="field-error" id="email-error"></span></label>
+                <label for="phone">Phone <span class="optional">Optional</span><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="Include country code"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend><span class="section-number">02</span><span>Stay details</span></legend>
+              <div class="fields">
+                <label class="wide" for="item">Property <span class="required">*</span><select id="item" name="item" required><option value="g101">G-101 - Three-bedroom apartment</option><option value="g102">G-102 - Three-bedroom apartment</option><option value="combined">G-101 + G-102 - Combined stay</option></select></label>
+                <label for="check_in">Check-in <span class="required">*</span><input id="check_in" name="check_in" type="date" value="2027-01-14" required><span class="field-error" id="check_in-error"></span></label>
+                <label for="check_out">Check-out <span class="required">*</span><input id="check_out" name="check_out" type="date" value="2027-01-18" required><span class="field-error" id="check_out-error"></span></label>
+                <label for="guests">Guests <span class="required">*</span><input id="guests" name="guests" type="number" min="1" max="7" value="4" required><span class="hint" id="capacity-hint">Up to 7 guests</span><span class="field-error" id="guests-error"></span></label>
+                <label for="coupon_code">Coupon code <span class="optional">Optional</span><input id="coupon_code" name="coupon_code" autocomplete="off" placeholder="Enter code"></label>
+              </div>
+              <div class="availability"><span data-icon="CalendarDays"></span><div><strong>Availability not checked</strong><span>Dates are not reserved by a new request.</span></div><button type="button" class="secondary compact" disabled title="Live availability is not connected in this design preview">Check dates</button></div>
+            </fieldset>
+            <fieldset class="last-fieldset">
+              <legend><span class="section-number">03</span><span>Request notes</span></legend>
+              <label for="message">Guest request <span class="optional">Optional</span><textarea id="message" name="message" rows="3" placeholder="Arrival plans, questions or details provided by the guest"></textarea><span class="hint">This text belongs to the reservation request.</span></label>
+              <details class="advanced"><summary>Testing options<span data-icon="ChevronDown"></span></summary><label class="checkbox-row"><input type="checkbox" id="is_admin_test" name="is_admin_test"><span>Admin test reservation<small>Excluded from real availability and business reporting.</small></span></label></details>
+            </fieldset>
+            <footer class="form-footer"><a class="secondary" href="http://127.0.0.1:8000/ops/reservations/">Cancel</a><button type="submit" class="primary"><span data-icon="Save"></span>Create request</button></footer>
+          </form>
+          <aside class="summary-column" aria-label="Request summary">
+            <section class="summary-tool">
+              <header><h2>Request summary</h2><span class="small-badge">Not confirmed</span></header>
+              <div class="property-summary"><span class="property-icon" data-icon="House"></span><div><strong id="summary-property">G-101</strong><span id="summary-configuration">3 bedrooms / up to 7 guests</span><small>Santo Domingo Norte</small></div></div>
+              <dl class="stay-summary"><div><dt>Check-in</dt><dd id="summary-in">Thu, Jan 14, 2027</dd></div><div><dt>Check-out</dt><dd id="summary-out">Mon, Jan 18, 2027</dd></div><div><dt>Stay length</dt><dd id="summary-nights">4 nights</dd></div><div><dt>Guests</dt><dd id="summary-guests">4 guests</dd></div></dl>
+              <div class="quote-state"><span data-icon="ClipboardList"></span><div><strong>Quote not issued</strong><p>Reviewed pricing and terms are provided separately. No amount is due at inquiry.</p></div></div>
+              <dl class="payment-summary"><div><dt>Payment</dt><dd>Not initiated</dd></div><div><dt>Deposit hold</dt><dd>Not initiated</dd></div><div><dt>Guest notification</dt><dd>Not sent</dd></div></dl>
+              <div class="summary-footnote"><span data-icon="ShieldCheck"></span><span>Creating a request does not charge, authorize or confirm a booking.</span></div>
+            </section>
+            <div class="next-step"><span data-icon="Info"></span><div><strong>Next: review the request</strong><p>Return to Reservations to review availability and the guest's request before confirming.</p></div></div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <dialog id="preview-result" aria-labelledby="result-title"><div class="dialog-icon" data-icon="ClipboardList"></div><h2 id="result-title">Request preview ready</h2><p>This is a design review. No reservation has been saved and no guest has been contacted.</p><button class="primary" type="button" id="close-result">Back to form</button></dialog>
+</body>
+</html>
