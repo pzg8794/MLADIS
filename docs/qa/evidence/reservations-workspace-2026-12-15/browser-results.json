@@ -1,0 +1,110 @@
+[
+  {
+    "width": 1440,
+    "environment": "isolated actual Django + committed-source bundle",
+    "adminRole": "regular staff, not superuser; explicit model add/change/view permissions",
+    "search": "PASS",
+    "filters": "PASS",
+    "selectionAndTabs": "PASS",
+    "filteredExport": "PASS",
+    "pagination": "PASS",
+    "reviewingConfirmationCancellation": "PASS",
+    "editThroughExistingAdmin": "PASS",
+    "collision409": "PASS",
+    "creationThroughExistingAdmin": "PASS",
+    "authorizedHoldFilter": "PASS",
+    "loadRetry": "PASS",
+    "responsive": "PASS",
+    "geometry": [
+      {
+        "part": "H1",
+        "x": 20,
+        "right": 495.953125
+      },
+      {
+        "part": "ops-res-v4-filters",
+        "x": 21,
+        "right": 1419
+      },
+      {
+        "part": "ops-res-v4-detail",
+        "x": 20,
+        "right": 1420
+      }
+    ],
+    "noPaymentSideEffects": "asserted by Django after browser exits",
+    "errors": []
+  },
+  {
+    "width": 834,
+    "environment": "isolated actual Django + committed-source bundle",
+    "adminRole": "regular staff, not superuser; explicit model add/change/view permissions",
+    "search": "PASS",
+    "filters": "PASS",
+    "selectionAndTabs": "PASS",
+    "filteredExport": "PASS",
+    "pagination": "PASS",
+    "reviewingConfirmationCancellation": "PASS",
+    "editThroughExistingAdmin": "PASS",
+    "collision409": "PASS",
+    "creationThroughExistingAdmin": "PASS",
+    "authorizedHoldFilter": "PASS",
+    "loadRetry": "covered at desktop",
+    "responsive": "PASS",
+    "geometry": [
+      {
+        "part": "H1",
+        "x": 20,
+        "right": 495.953125
+      },
+      {
+        "part": "ops-res-v4-filters",
+        "x": 21,
+        "right": 813
+      },
+      {
+        "part": "ops-res-v4-detail",
+        "x": 20,
+        "right": 814
+      }
+    ],
+    "noPaymentSideEffects": "asserted by Django after browser exits",
+    "errors": []
+  },
+  {
+    "width": 390,
+    "environment": "isolated actual Django + committed-source bundle",
+    "adminRole": "regular staff, not superuser; explicit model add/change/view permissions",
+    "search": "PASS",
+    "filters": "PASS",
+    "selectionAndTabs": "PASS",
+    "filteredExport": "PASS",
+    "pagination": "PASS",
+    "reviewingConfirmationCancellation": "PASS",
+    "editThroughExistingAdmin": "PASS",
+    "collision409": "PASS",
+    "creationThroughExistingAdmin": "PASS",
+    "authorizedHoldFilter": "PASS",
+    "loadRetry": "covered at desktop",
+    "responsive": "PASS",
+    "geometry": [
+      {
+        "part": "H1",
+        "x": 14,
+        "right": 376
+      },
+      {
+        "part": "ops-res-v4-filters",
+        "x": 15,
+        "right": 375
+      },
+      {
+        "part": "ops-res-v4-detail",
+        "x": 14,
+        "right": 376
+      }
+    ],
+    "noPaymentSideEffects": "asserted by Django after browser exits",
+    "errors": []
+  }
+]
