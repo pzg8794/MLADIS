@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - local sign-in return correction
+
+Feature `account.authentication.login_redirect`; exact application `a5bc50af6e8f2ed938ceca41e63ccd089f1575a2` (parent `7073290`). Owner reported Google authentication succeeds but the sign-in form remains. Reproduced authenticated GET `/accounts/login/` showing the form. Existing Django LoginView now redirects authenticated users and the default successful-login target is Home; explicit safe account/reservation return paths and CSRF remain intact. No provider/callback/credential, frontend, account, data, or booking-flow changes.
+
+**Actual canonical-local PASS:** existing Codex tab redirected from the previously stuck login screen to Home with Account/Sign out visible; explicit account return retained the signed-in session. Shared local server gracefully reloaded; both local health URLs and loopback bind passed. **15 sign-in contract + 347 bookings tests PASS**, Django check PASS, migration drift NONE. First full disposable run lacked static manifest; existing assets were collected inside the fixture and the next full run passed without app changes. Google allauth completion used a synthetic account with network disabled; a fresh real Google provider token round trip is NOT TESTED. Production NOT DEPLOYED / NOT TESTED, prior formal release marker and Stripe HOLD unchanged. Owner changes/staging preserved by exact diff fingerprint; task fixture artifacts removed after use. [Exact QA](https://github.com/pzg8794/MLADIS/blob/a5bc50af6e8f2ed938ceca41e63ccd089f1575a2/docs/qa/account.authentication.login_redirect.md). Viber informed only; no new approval gate or admin redesign.
+
 ## December 15 - Drive-only backup clarification
 
 Owner clarified that backups and non-current resources belong in Drive, not in permanent local copies. The existing owner-only recovery archive `MLADIS-RETENTION-20261215-1` was reverified unchanged: 313,040,694 bytes, SHA-256 `673db953456fba138614713f2b4af67600c5bb137179207d5e3636764ab759ac`. Its private manifest was fetched on demand, checked against its recorded SHA and used to verify the remaining exact local sources before removal; the previous full remote readback/member verification remains valid for the unchanged archive. No redundant large archive was uploaded.
