@@ -8,6 +8,14 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - booking-entry form design review
+
+Feature `ops.reservations.workspace`, same booking-entry subtask. Piter identified that **New reservation still opens the legacy Django admin form**. The previous workspace functional tests do not approve that form's design or establish that the modern entry workflow is complete.
+
+[Responsive visual proposal, exact revision `0ddf2f1`](https://github.com/pzg8794/MLADIS/blob/0ddf2f1d8d9e1ec737f197a3957970bb239561dd/docs/design/reservation-create/README.md) is **DESIGN REVIEW ONLY**. It follows the existing console style after checking the Downloads recovery index, verified design export, and existing calendar hold dialog. No dedicated existing guest reservation-entry design was recovered. Guest/stay details, inline retained-value errors, combined-stay summary and clear payment-free NEW-request state are shown. Internal financial, audit, delivery and analytics fields are excluded. Intended implementation: staff specialization of `BookingInquiryForm`, existing domain/service reuse, existing permissions/CSRF and confirmation protection; operator must not be linked as the guest.
+
+**Browser design checks PASS:** 1440/834/~390 CSS px; no horizontal overflow, broken logo or console errors. Invalid guest capacity preserves entries; combined 14-guest summary works; submit opens only a non-saving preview dialog. These are not application/E2E reservation tests. App payload, canonical local, database, bundle, permissions, owner edits and production are unchanged. Existing application baseline remains `6451107` / `bd219df`; Stripe HOLD. Viber informed; **Piter visual acceptance is the next gate before local application DEV**. Downloads recovery cache removed after use; only the review artifact and necessary owner-review page retained.
+
 ## December 15 - Reservations workspace operational correction
 
 Feature `ops.reservations.workspace`. Application `bd219df900c2c8856b8cfc7bc221a048dd338c3a`; visual QA `64511072e863ba6b61911bf956c282be970647a3` on the existing restoration branch. Owner asked to make Reservations operational and open it in the Codex pane. The original layout and shared domain objects remain; no dashboard redesign or new reservation subsystem.
