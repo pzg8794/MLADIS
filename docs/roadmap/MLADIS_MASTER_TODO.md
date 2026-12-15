@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 15 - current reservation tabs verified after owner follow-up
+
+Feature `ops.navigation.sidebar`; no new application change. The selected Reservations tab was still the historical port8001 comparison, while the current new form at port8000 already had the correction. Reused that Reservations tab for the actual current port8000 route and verified hover-open/pointer-leave-close on both Reservations and New reservation in the Codex pane. The current New reservation link resolves to the new operational form. Canonical runtime cwd and served JS/CSS hashes match `fe05bd2`; no new login, record, rebuild, restart or deployment. Both current review pages left open; historical repository/runtime and owner work preserved. Owner acceptance remains pending; production NOT DEPLOYED/NOT TESTED. Stripe HOLD. [Follow-up QA](https://github.com/pzg8794/MLADIS/blob/codex/restore-original-rating-cards/docs/qa/ops.navigation.sidebar.md#owner-tab-follow-up-december-15-at-1235-est).
+
 ## December 15 - shared sidebar hover restored locally
 
 Feature `ops.navigation.sidebar`, restoration / interaction correction. Application `fe05bd2441ed48519698151a451126e19726e417`; [pinned QA and open/closed visuals](https://github.com/pzg8794/MLADIS/blob/ae24a221de84295dfb8d43ba47f51f0617c96102/docs/qa/ops.navigation.sidebar.md). Owner requested hover-open/pointer-leave-close, not a pinned menu or an always-visible mobile header.
