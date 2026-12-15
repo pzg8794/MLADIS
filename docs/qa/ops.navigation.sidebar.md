@@ -104,6 +104,30 @@ or production. Final run captured approximately 12:15 EST. Structured assertions
 
 ## Records and cleanup
 
+### Owner-tab follow-up, December 15 at 12:35 EST
+
+The owner reported that refreshing Reservations and New reservation still
+showed no change. Direct inspection found the selected Reservations tab was
+the deliberately unchanged historical comparison at port 8001 (revision
+`3f15dc4`, synthetic owner, read-only comparison label). The current New
+reservation tab was already at port 8000 and contained the fixed controls.
+The earlier handoff had left both generations open without making the active
+runtime distinction clear enough.
+
+Reused the historical Reservations tab by navigating it to the actual current
+`http://127.0.0.1:8000/ops/reservations/`; no new tab, login, account or record
+was created. Its New reservation link resolves to `/ops/reservations/new/`.
+Direct pointer checks passed on BOTH current routes: left-edge hover opens;
+pointer exit closes and makes the sidebar hidden. The current form had no
+console errors. The actual canonical process cwd and both served asset hashes
+still matched the application above. No additional application repair,
+rebuild, restart, fixture test repetition or deployment was necessary.
+
+Both current review pages remain open in the Codex pane; the historical
+comparison page is no longer occupying that Reservations tab. Its repository,
+runtime, source evidence and all existing owner work remain preserved.
+This follow-up does not claim owner acceptance or production verification.
+
 Same feature identity is recorded in the existing Git master/ledger and protected
 Drive evidence binding. Viber informed, not used as another approval gate.
 No new tracker, accounts, infrastructure, deployment or Stripe activity. Fixture
