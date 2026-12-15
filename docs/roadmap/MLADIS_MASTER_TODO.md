@@ -8,6 +8,17 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 15 - verified local resource retention
+
+Operational support only; no application feature or production release is counted by this cleanup. Owner requested Git/Drive backup and minimal local retention. Backup ID `MLADIS-RETENTION-20261215-1`: **313,040,694 bytes**, SHA-256 `673db953456fba138614713f2b4af67600c5bb137179207d5e3636764ab759ac`. Existing owner-only vault and uploaded file permissions verified; full remote readback and **10,564 archive entries** verified before deletion. Self-contained Git bundle: **198 refs**, including active HEAD/worktree heads; bundle and strict dry-run pack validation passed. Uncommitted staged/unstaged patches and untracked source are private recovery data, not public Git content. Fresh local SQLite Backup API snapshot passed integrity; no production DB backup is claimed.
+
+Removed **9,912 exact files/symlinks**, **335,143,055 logical bytes**: 174 offloaded Downloads files, 19 advertising-review files, 83 zero-byte remnants from a damaged non-Git recovery copy, 9,626 inactive marketing dependency files/links, and 10 superseded runtime archives/receipts. This was an explicit hash-verified list, not age/name-based deletion. No Git repository or Git metadata deleted; all working state/remotes retained. Filesystem free space can differ from logical counts because of APFS and other activity.
+
+Retained: active canonical and historical comparison sources/services/tabs, linked marketing source worktree, current environment dependencies, configured local credentials, 53 active admin-reference/shortcut files, fresh local runtime snapshot and immediate pre-restoration rollback backup. Downloads now has a small private recovery index/README and the active design references. Previous inactive dependency bytes remain recoverable; normal reinstall uses the same Git lockfile.
+
+[Canonical fetch-verify-use-retire procedure](../dev/local-resource-retention.md). Prefer the individual canonical artifact from the existing registry; use a private task cache and verify version/hash, publish/read back authorized outputs, then remove task copies. The protected recovery manifest maps original paths to exact archive members; private URLs/filenames are not published here. Current app remains `7073290`; production/release and Stripe state are unchanged. Existing owner edits were preserved. Viber informed; no extra approval gate.
+
+
 ## December 15 - parallel admin comparison and release preflight
 
 Owner approved deployment of restoration `707329021c7264865d0b3534a5ce27cd3325c2b6`, then requested old/current admin versions in parallel to assess removed accepted designs. **Both now run and are open in the Codex pane:** current http://127.0.0.1:8000/ops/admin/ (existing Piter session preserved), historical http://127.0.0.1:8001/ops/admin/ (`3f15dc4`, separate synthetic account/session, prominent read-only fixture label). The existing clean historical repository was reused without editing it. Isolated migrations/account setup touched only a new disposable fixture DB. Browser observed both admin pages and historical 'Connected to MLADIS' metrics; no conclusion that all admin features are verified or repaired. API/business POST was rejected with HTTP405; backend external sockets/DNS denied, mail in memory, keys absent, data-lake sync disabled. No real customer data or credentials copied. Canonical health/tunnel passed and owner-diff fingerprint remained unchanged.
