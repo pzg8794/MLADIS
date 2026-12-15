@@ -1,5 +1,15 @@
 # MLADIS Feature Verification Ledger
 
+## December 15 - local activation authorized; private backup complete; technical preflight HOLD
+
+Existing features `checkout.quote.handoff`, `notifications.customer.authorization`, `notifications.ops.authorization`, `ops.release.code_only`. Owner authorized canonical-local activation after backup; no further generic owner release confirmation is needed. Production and Stripe remain HOLD. [Exact preflight/backup record](https://github.com/pzg8794/MLADIS/blob/098d7166d5598299673a0264e253c4ea8b33576c/docs/qa/checkout.quote.handoff.customer_release.md#owner-authorized-canonical-local-activation-backup-complete-preflight-hold), docs `098d7166d5598299673a0264e253c4ea8b33576c`; application `32673b0` unchanged.
+
+Private online backup `mladis-runtime-20261215T210439Z.tar.gz`:270661bytes,SHA256`e18f5954fabd02be56c4ce6833019d8e33c26bedc3bbe90025fa6025dd39b3af`; extracted SQLite integrity`ok`, actual last migration0033,0034NOT_APPLIED. Canonical media directory absent,zero media files. Private env/identity copies byte-equal; exact source,owner-work/staged patches and untracked owner files retained0700/0600 locally. No raw backup/secrets in five-user QA storage and no off-machine copy claimed. Online snapshot is NOT a fenced maintenance backup.
+
+**Activation BLOCKED by demonstrated existing technical gates:** canonical checkout has preserved staged/unstaged owner edits and is not the clean pinned release source required by contract; clean tooling42be1b140b2dff8ea6fbc08b2d45877712fd22f4 matches origin but explicitly contains rehearsal-only migration engine and no concrete live writer controller/native-macOS32673b0 activation/recovery binding. Its retained writer fence and schema-compatible fallback requirements cannot be satisfied by an ad-hoc migrate/restart. Runtime-only startup skips migration; ordinary setup provisions accounts. Neither invoked. No new worktree/reset/stash/clean.
+
+Canonical marker remains release/2026.12.12-3/cb1b89e; master7733/worker61586 canonical cwd confirmed, no pending journal/stash. No application/schema/runtime/service/permission change,new tag,production access or provider call. Actual post-activation booking flow NOT_TESTED; prior458/458 and actual SMTP8-message evidence reused. Site kept running. Next bounded prerequisite: exact local migration/recovery compatibility and clean-source resolution under existing architecture; obtain specific permission before any necessary host storage/privilege changes. No generalized infrastructure prototype or additional app development.
+
 ## December 15 - local SMTP and both receipt paths verified; no deployment
 
 Existing features `notifications.customer.authorization`, `notifications.ops.authorization`, `checkout.quote.handoff`. [Exact delivery QA](https://github.com/pzg8794/MLADIS/blob/be6c41fa237074a83cc3b2df88ec189deeafe92e/docs/qa/checkout.quote.handoff.customer_release.md#successful-replacement-credential-and-actual-inbox-verification), docs revision `be6c41fa237074a83cc3b2df88ec189deeafe92e`; application `32673b0` is unchanged.
