@@ -1,0 +1,111 @@
+# Shared Sidebar Hover Verification
+
+Feature: `ops.navigation.sidebar`.
+Classification: restoration / interaction defect correction, not a redesign.
+Application: `fe05bd2441ed48519698151a451126e19726e417`.
+Baseline: `8c5fd4f8f04454667cdaaf71664a22788526d1ab`.
+Date: December 15, 2026, America/New_York.
+State: LOCAL VERIFIED; production NOT DEPLOYED / NOT TESTED.
+
+## Defect and bounded repair
+
+The owner requested the established left-edge hover menu: open while hovering,
+hide when the pointer leaves. The actual owner tab had `is-sidebar-pinned` and
+the Unpin menu control before this fix.
+
+Three causes were corrected in the existing View layer:
+
+1. At <=920px, CSS changed the off-canvas menu into a permanently visible sticky
+   header. It is now the same fixed 248px overlay, without shifting page content.
+2. The edge hover target had no leave reset, and click-pinning/pointer-created
+   focus could keep the menu open. Pointer exit now dismisses it, including rapid
+   exit before the transition reaches the pointer. Explicit controlled visibility
+   prevents CSS hover/focus from overriding a closed state.
+3. Escape only worked when its event originated inside the React tree. A
+   hover-open menu can leave focus on the document body. Document-level Escape
+   dismissal and suppression of immediate hover reopening cover that case.
+
+Both current renderers are covered: the shared React `DashboardLayout` and the
+existing server-rendered `base_ops.html` View adapter. The authoritative
+navigation definitions, routes, booking domain objects, auth, schema, pricing and
+financial behavior remain unchanged. No business model or analytics/learning
+pipeline was added for presentation state.
+
+Keyboard access remains available through the menu button and ArrowDown, with
+normal Tab navigation and Escape returning focus. Genuine keyboard focus is not
+treated as pointer-created sticky focus. Touch users can open by tapping and
+dismiss by tapping outside; the hover edge is disabled on coarse touch devices.
+
+## Executed checks
+
+- Focused navigation contract + browser run: 24 passed before the body-focus
+  Escape addition. Final focused sidebar rerun: 2 passed after that correction.
+- Final full bookings run with all three browser suites explicitly enabled:
+  **382 tests passed, zero skips**, 60.284 seconds.
+- Navigation browser: React reservation-entry and server-rendered Properties
+  pages at **1440, 834 and 390px**, plus React coarse-touch fallback.
+- Verified hover open, pointer leave, fast edge exit, pointer focus not pinning,
+  click-toggle then pointer exit, keyboard/Tab/Escape, Escape while hover-open,
+  fixed positioning, unchanged content bounds, no horizontal overflow, unclipped
+  form inputs, and no browser JavaScript errors.
+- Existing booking-entry and workspace browser suites passed at all three
+  widths in the same final full run; isolated providers denied, synthetic data.
+- Django system check passed. No model/migration changes.
+- `npm run build:django` passed; existing stay-6br/chunk-size warnings unchanged.
+- Owner changes/staging fingerprint and original 0600 modes preserved.
+
+Earlier execution evidence is not hidden: the first browser harness accidentally
+clicked the brand link during its pointer-focus scenario; its target was corrected
+to menu padding. The first full run then exposed the real body-focus Escape
+failure (381 passes, one browser error); that handler was corrected and the full
+382-test run repeated successfully. Neither failed run is counted as a pass.
+
+## Actual canonical local
+
+Existing Gunicorn master PID 7733/canonical checkout and loopback binding were
+verified; workers were gracefully reloaded, not provisioned/reconfigured. The
+existing owner Codex tab was reused and its booking form was confirmed empty
+before reload. No real reservations or financial actions were performed.
+
+Actual pointer open/leave/closed behavior passed at 1440, 834 and ~390 CSS px
+(389 measured under retained browser zoom), fixed overlay, no overflow, no JS
+errors. Temporary viewport override reset and the actual form left open. Health
+and served bundle verification passed. Formal release identity is unchanged;
+this is local development activation, not a production release/parity claim.
+
+```text
+JS   c9df6eba5248947756435006577813596586ad9e2aaf506b4c8c630ca001cdd7
+CSS  e2d970f013857c350314b40a5e02d4fc802a4ed3ee8bbdf2adc3fcbd5f9032e5
+```
+
+## Actual isolated application visuals
+
+Synthetic operator only; built Django-served application, not a standalone mock
+or production. Final run captured approximately 12:15 EST. Structured assertions:
+[sidebar-results.json](evidence/sidebar-hover-2026-12-15/sidebar-results.json).
+
+### Desktop open
+![Desktop open](evidence/sidebar-hover-2026-12-15/react-open-1440.jpg)
+
+### Desktop closed
+![Desktop closed](evidence/sidebar-hover-2026-12-15/react-closed-1440.jpg)
+
+### Tablet server-rendered open
+![Tablet template open](evidence/sidebar-hover-2026-12-15/template-open-834.jpg)
+
+### Tablet server-rendered closed
+![Tablet template closed](evidence/sidebar-hover-2026-12-15/template-closed-834.jpg)
+
+### Mobile open
+![Mobile open](evidence/sidebar-hover-2026-12-15/react-open-390.jpg)
+
+### Mobile closed
+![Mobile closed](evidence/sidebar-hover-2026-12-15/react-closed-390.jpg)
+
+## Records and cleanup
+
+Same feature identity is recorded in the existing Git master/ledger and protected
+Drive evidence binding. Viber informed, not used as another approval gate.
+No new tracker, accounts, infrastructure, deployment or Stripe activity. Fixture
+DB/static/cache and duplicate captures are removed after protected retention;
+required synthetic evidence, canonical runtime and owner review page remain.
