@@ -104,6 +104,38 @@ parent `860585d`, and cumulative packaging `6ea725e` remain frozen. Existing
 [visual evidence](https://github.com/pzg8794/MLADIS/blob/0421a1b267a8c6e60494a44c4d4e62533a839da3/docs/qa/feature-verification-ledger.md#rotation-restoration-candidate)
 uses explicitly synthetic fixture data; it is not proof of local deployment.
 
+**Actual-site before evidence, December 15:** these full-page captures show
+the still-missing ratings. Maps/third-party frames were blocked by the
+read-only audit harness; their blank frame is not an observed map failure.
+
+| Width | Actual canonical local | Actual production |
+| --- | --- | --- |
+| 1440 | [Full page](evidence/guest-ratings-restoration/actual-before-local-1440.webp) | [Full page](evidence/guest-ratings-restoration/actual-before-production-1440.webp) |
+| 834 | [Full page](evidence/guest-ratings-restoration/actual-before-local-834.webp) | [Full page](evidence/guest-ratings-restoration/actual-before-production-834.webp) |
+| 390 | [Full page](evidence/guest-ratings-restoration/actual-before-local-390.webp) | [Full page](evidence/guest-ratings-restoration/actual-before-production-390.webp) |
+
+<details>
+<summary>Actual canonical-local desktop: three cards, both ratings locations empty</summary>
+
+![Actual canonical-local baseline before restoration at 1440px](evidence/guest-ratings-restoration/actual-before-local-1440.webp)
+
+</details>
+
+<details>
+<summary>Actual canonical-local mobile: ratings are not yet restored</summary>
+
+![Actual canonical-local baseline before restoration at 390px](evidence/guest-ratings-restoration/actual-before-local-390.webp)
+
+</details>
+
+[Actual 24-case timestamps and observations](evidence/guest-ratings-restoration/actual-baseline-2026-12-15.json).
+Accepted fixture after-images and timed rotation remain in the
+[restoration candidate section](#rotation-restoration-candidate), explicitly
+not a claim of activation. The baseline regression archive is protected;
+receipt ID `public.stays.guest_ratings-2026-12-15-live-baseline-audit`,
+2,366,438 bytes, SHA-256
+`dfe2902bbba32dc23388f87d381602f8ac39f9ed5fd8aa6da6c35b5d19e94f20`.
+
 ### Removed or Changed Public Functionality
 
 Old reference: `3f15dc44c1379b40d3c0e807006d8fecf246f1ad`.

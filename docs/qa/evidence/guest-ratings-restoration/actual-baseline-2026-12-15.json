@@ -1,0 +1,686 @@
+[
+  {
+    "environment": "local",
+    "width": 1440,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:58:11.808Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 1440,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:58:14.306Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 1440,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:16.499Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 1440,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:18.703Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 834,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:58:21.528Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 834,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:58:23.886Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 834,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:26.053Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 834,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:28.211Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 390,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:58:30.668Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 390,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:58:32.826Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 390,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:34.890Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "local",
+    "width": 390,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:36.949Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.js"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 1440,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:58:40.047Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 1440,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:58:42.678Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 1440,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:45.076Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 1440,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:47.551Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 834,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:58:50.877Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 834,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:58:53.422Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 834,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:55.920Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 834,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:58:58.370Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 390,
+    "route": "/",
+    "capturedAt": "2026-12-15T06:59:01.292Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 3,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 390,
+    "route": "/stays/mladis-santo-domingo-guest-home/",
+    "capturedAt": "2026-12-15T06:59:03.618Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 390,
+    "route": "/stays/mladis-three-bedroom-vacation-home/",
+    "capturedAt": "2026-12-15T06:59:05.936Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  },
+  {
+    "environment": "production",
+    "width": 390,
+    "route": "/stays/mladis-santo-domingo-vacation-home/",
+    "capturedAt": "2026-12-15T06:59:08.250Z",
+    "status": 200,
+    "rootChildren": 1,
+    "horizontalOverflow": false,
+    "rulesSections": 1,
+    "rulesItems": 5,
+    "inquiryForms": 1,
+    "agentSection": true,
+    "guestRatingWidgets": 0,
+    "metricsChildren": 0,
+    "bookingStackFirstChild": null,
+    "scripts": [
+      "/deployments/chatkit/chatkit.js",
+      "/static/frontend/modern-dashboard/assets/app.54e70f04e2f3.js",
+      "/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+    ],
+    "styles": [
+      "/static/frontend/modern-dashboard/assets/app.170bb6d94fc2.css"
+    ],
+    "brokenImages": [],
+    "emptyLinks": [],
+    "errors": [],
+    "consoleErrors": [],
+    "suppressedWrites": []
+  }
+]
