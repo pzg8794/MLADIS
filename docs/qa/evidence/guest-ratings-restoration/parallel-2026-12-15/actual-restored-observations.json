@@ -1,0 +1,113 @@
+{
+  "revision": "d851cfb308b2ddcd492fcdd74147c21e11276236",
+  "origin": "http://127.0.0.1:8002",
+  "deployment": false,
+  "layouts": [
+    {
+      "width": 1440,
+      "capturedAt": "2026-12-15T08:25:40.688Z",
+      "metricsChildren": 4,
+      "loved": 1,
+      "lovedLastInMetrics": true,
+      "spotlight": 1,
+      "spotlightFirstInFormStack": true,
+      "ratingText": "Loved by guestsMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "spotlightText": "Guest ratingMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "inquiryForm": true,
+      "agent": false,
+      "overflow": false,
+      "broken": [],
+      "errors": []
+    },
+    {
+      "width": 834,
+      "capturedAt": "2026-12-15T08:26:04.319Z",
+      "metricsChildren": 4,
+      "loved": 1,
+      "lovedLastInMetrics": true,
+      "spotlight": 1,
+      "spotlightFirstInFormStack": true,
+      "ratingText": "Loved by guestsMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "spotlightText": "Guest ratingMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "inquiryForm": true,
+      "agent": false,
+      "overflow": false,
+      "broken": [],
+      "errors": []
+    },
+    {
+      "width": 390,
+      "capturedAt": "2026-12-15T08:26:06.017Z",
+      "metricsChildren": 4,
+      "loved": 1,
+      "lovedLastInMetrics": true,
+      "spotlight": 1,
+      "spotlightFirstInFormStack": true,
+      "ratingText": "Loved by guestsMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "spotlightText": "Guest ratingMLADIS Santo Domingo Guest Home G-1014.93/542 Airbnb reviews",
+      "inquiryForm": true,
+      "agent": false,
+      "overflow": false,
+      "broken": [],
+      "errors": []
+    }
+  ],
+  "rotation": [
+    {
+      "step": 0,
+      "observedAt": "2026-12-15T08:25:40.821Z",
+      "loved": "Loved by guests\nMLADIS Santo Domingo Guest Home G-101\n4.93/5\n42 Airbnb reviews",
+      "spotlight": "Guest rating\nMLADIS Santo Domingo Guest Home G-101\n4.93/5\n42 Airbnb reviews"
+    },
+    {
+      "step": 1,
+      "observedAt": "2026-12-15T08:25:46.158Z",
+      "loved": "Loved by guests\nMLADIS Three-Beds Vacation Home G-102\n4.88/5\n24 Airbnb reviews",
+      "spotlight": "Guest rating\nMLADIS Three-Beds Vacation Home G-102\n4.88/5\n24 Airbnb reviews"
+    },
+    {
+      "step": 2,
+      "observedAt": "2026-12-15T08:25:51.424Z",
+      "loved": "Loved by guests\nMLADIS Santo Domingo Vacation Home\n4.69/5\n26 Airbnb reviews",
+      "spotlight": "Guest rating\nMLADIS Santo Domingo Vacation Home\n4.69/5\n26 Airbnb reviews"
+    },
+    {
+      "step": 3,
+      "observedAt": "2026-12-15T08:25:56.690Z",
+      "loved": "Loved by guests\nMLADIS Santo Domingo Guest Home G-101\n4.93/5\n42 Airbnb reviews",
+      "spotlight": "Guest rating\nMLADIS Santo Domingo Guest Home G-101\n4.93/5\n42 Airbnb reviews"
+    }
+  ],
+  "controls": {
+    "pause": true,
+    "next": true,
+    "previous": true
+  },
+  "assets": [
+    {
+      "url": "http://127.0.0.1:8002/static/frontend/modern-dashboard/assets/app.css?v=public-agent-discoverability-20261209",
+      "status": 200,
+      "bytes": 451534,
+      "sha256": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7"
+    },
+    {
+      "url": "http://127.0.0.1:8002/static/frontend/modern-dashboard/assets/app.js?v=public-agent-discoverability-20261209",
+      "status": 200,
+      "bytes": 502793,
+      "sha256": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251"
+    },
+    {
+      "url": "http://127.0.0.1:8002/static/frontend/modern-dashboard/assets/app.css?v=public-agent-discoverability-20261209",
+      "status": 200,
+      "bytes": 451534,
+      "sha256": "aa20228388d07731c3fe63a0092329f8e0633639a2397d05c0797ab8d415b1b7"
+    },
+    {
+      "url": "http://127.0.0.1:8002/static/frontend/modern-dashboard/assets/app.js?v=public-agent-discoverability-20261209",
+      "status": 200,
+      "bytes": 502793,
+      "sha256": "502a7a47dee55c7b8011955b99f6d36dc0fd19562aa35d78ea2d5c675385a251"
+    }
+  ],
+  "rotationWraps": true
+}
