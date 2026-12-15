@@ -1,0 +1,35 @@
+{
+  "environment": "ACTUAL CANONICAL LOCAL",
+  "origin": "http://127.0.0.1:8000",
+  "application": "707329021c7264865d0b3534a5ce27cd3325c2b6",
+  "states": [
+    {
+      "index": 0,
+      "capturedAt": "2026-12-15T09:40:45.530Z",
+      "home": "Loved by guests\n4.93\n3 Beds Apt, Vacation Home & Pool, G-101\n\nCleanliness: 4.98/5 · Communication: 5.00/5\n\n42 Airbnb reviews",
+      "booking": "4.93\n3 Beds Apt, Vacation Home & Pool, G-101\n\nCleanliness: 4.98/5 · Communication: 5.00/5\n\n42 Airbnb reviews"
+    },
+    {
+      "index": 1,
+      "capturedAt": "2026-12-15T09:40:50.892Z",
+      "home": "Loved by guests\n4.88\n3 Beds Apt, Vacation Home & Pool, G-102\n\nCleanliness: 4.83/5 · Communication: 5.00/5\n\n24 Airbnb reviews",
+      "booking": "4.88\n3 Beds Apt, Vacation Home & Pool, G-102\n\nCleanliness: 4.83/5 · Communication: 5.00/5\n\n24 Airbnb reviews"
+    },
+    {
+      "index": 2,
+      "capturedAt": "2026-12-15T09:40:56.177Z",
+      "home": "Loved by guests\n4.69\n6 Beds Apt, Vacation Home & Pool\n\nCleanliness: 4.92/5 · Communication: 5.00/5\n\n26 Airbnb reviews",
+      "booking": "4.69\n6 Beds Apt, Vacation Home & Pool\n\nCleanliness: 4.92/5 · Communication: 5.00/5\n\n26 Airbnb reviews"
+    },
+    {
+      "index": 3,
+      "capturedAt": "2026-12-15T09:41:01.461Z",
+      "home": "Loved by guests\n4.93\n3 Beds Apt, Vacation Home & Pool, G-101\n\nCleanliness: 4.98/5 · Communication: 5.00/5\n\n42 Airbnb reviews",
+      "booking": "4.93\n3 Beds Apt, Vacation Home & Pool, G-101\n\nCleanliness: 4.98/5 · Communication: 5.00/5\n\n42 Airbnb reviews"
+    }
+  ],
+  "controls": "pause/next/previous PASS",
+  "wraparound": "both widgets PASS",
+  "errors": [],
+  "applicationMutations": "NONE; GET/HEAD only, DNT and declined consent"
+}

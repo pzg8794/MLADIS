@@ -1,0 +1,23 @@
+{
+  "application": "707329021c7264865d0b3534a5ce27cd3325c2b6",
+  "captureTime": "2026-12-15T09:41:23.754Z",
+  "origin": "http://127.0.0.1:8000",
+  "rootStatus": 200,
+  "formalReleaseMarker": "Preserved original release/2026.12.12-3 marker; active source is local development candidate, not a formal production release",
+  "assets": [
+    {
+      "name": "app.js",
+      "urlPath": "/static/frontend/modern-dashboard/assets/app.js?v=homepage-restoration-shared-stay-20261215-1",
+      "sha256": "798d65a95ce0f0da2bc434d54751fbce27870195501377be4273d0ed3d6850d4",
+      "bytes": 512276,
+      "mode": "600"
+    },
+    {
+      "name": "app.css",
+      "urlPath": "/static/frontend/modern-dashboard/assets/app.css?v=homepage-restoration-shared-stay-20261215-1",
+      "sha256": "a902114986f98ac57665a2ff0182bcf206ccb42215774f67186177c5e845c3d8",
+      "bytes": 455192,
+      "mode": "600"
+    }
+  ]
+}

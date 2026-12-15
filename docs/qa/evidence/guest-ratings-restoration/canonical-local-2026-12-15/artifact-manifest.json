@@ -1,0 +1,72 @@
+[
+  {
+    "path": "README.md",
+    "bytes": 5886,
+    "sha256": "74f58dad5e93a6f67a4e30ed67c0b1fbd01cf441acce18c205cf37b1f510d8a2"
+  },
+  {
+    "path": "artifact-manifest.json",
+    "bytes": 2019,
+    "sha256": "a32a47894509b3e94626558960535fc89d065a26728170635b94a3867520090f"
+  },
+  {
+    "path": "canonical-local-1440-about.jpg",
+    "bytes": 803583,
+    "sha256": "d6dbab9cfcd4e5843f94952ae1cbdff75a668dd5565887e2217bd862fe61d345"
+  },
+  {
+    "path": "canonical-local-1440-area.jpg",
+    "bytes": 184310,
+    "sha256": "1aef11ccca8ce0cc93a178db1675611a165fb287fc0bd9d06b8fa8bfb31d6e00"
+  },
+  {
+    "path": "canonical-local-1440-booking.jpg",
+    "bytes": 171330,
+    "sha256": "5117e55ac98dbebc18eebf1dce75895d159724977c59c9c12938de6df988c631"
+  },
+  {
+    "path": "canonical-local-1440-header.jpg",
+    "bytes": 246931,
+    "sha256": "3a3f0d6f70f4cb1296de401cc425a79df7163d53054e20adc7c3c0f0d9cfeb2b"
+  },
+  {
+    "path": "canonical-local-1440-stays.jpg",
+    "bytes": 189472,
+    "sha256": "cd0a917514bffcd837c7e86191ec95391c91751ce8054aded71c5113978750b2"
+  },
+  {
+    "path": "canonical-local-1440-trust.jpg",
+    "bytes": 229438,
+    "sha256": "5f581fe2b2b359def65fe08ae8d8277f4e5d9f3e12fa67652121fce532256523"
+  },
+  {
+    "path": "canonical-local-390-full.jpg",
+    "bytes": 555300,
+    "sha256": "3d074a450dce89af09bd6ad9275930fac90370277573e020b1f46dbab64174db"
+  },
+  {
+    "path": "canonical-local-834-full.jpg",
+    "bytes": 725344,
+    "sha256": "b0a2ab7babe87ca7ed39e437b566e5edd83bfa97c8472067bf1d6ccf21000eed"
+  },
+  {
+    "path": "canonical-local-layout-observations.json",
+    "bytes": 1438,
+    "sha256": "71116d5e43c605971e5b063109b31aa754fc43567c763b42ae9b7eed1902d751"
+  },
+  {
+    "path": "canonical-local-rotation.gif",
+    "bytes": 38619,
+    "sha256": "9ccb06945cb50cf24529171bd1a4f9cdc09b2b2a6481fbd1993182f382fca8e1"
+  },
+  {
+    "path": "canonical-local-rotation.json",
+    "bytes": 1765,
+    "sha256": "d79ca8f6b8d17dc72eac4cf170871b04ca85131db4ef325d34eb5fe1871505fe"
+  },
+  {
+    "path": "served-bundle-verification.json",
+    "bytes": 897,
+    "sha256": "a010cd10811f870d9cb81c87e533531ab37f69753c5db21d9ac39f9e3b6a316f"
+  }
+]

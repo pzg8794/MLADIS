@@ -1,0 +1,65 @@
+[
+  {
+    "label": "canonical-local",
+    "origin": "http://127.0.0.1:8000",
+    "width": 1440,
+    "capturedAt": "2026-12-15T09:40:22.928Z",
+    "featuredId": 3,
+    "cards": 3,
+    "aboutCards": 3,
+    "rules": 5,
+    "depositPolicy": "$200.00 USD",
+    "mapResponses": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "errors": [],
+    "broken": [],
+    "trustRotation": [
+      "2",
+      "3",
+      "1",
+      "2"
+    ],
+    "transactions": "NOT EXECUTED - application GET/HEAD only; official Maps read-only RPCs permitted"
+  },
+  {
+    "label": "canonical-local",
+    "origin": "http://127.0.0.1:8000",
+    "width": 834,
+    "capturedAt": "2026-12-15T09:40:30.265Z",
+    "featuredId": 3,
+    "cards": 3,
+    "aboutCards": 3,
+    "rules": 5,
+    "depositPolicy": "$200.00 USD",
+    "mapResponses": [
+      200,
+      200
+    ],
+    "errors": [],
+    "broken": [],
+    "transactions": "NOT EXECUTED - application GET/HEAD only; official Maps read-only RPCs permitted"
+  },
+  {
+    "label": "canonical-local",
+    "origin": "http://127.0.0.1:8000",
+    "width": 390,
+    "capturedAt": "2026-12-15T09:40:36.723Z",
+    "featuredId": 3,
+    "cards": 3,
+    "aboutCards": 3,
+    "rules": 5,
+    "depositPolicy": "$200.00 USD",
+    "mapResponses": [
+      200,
+      200
+    ],
+    "errors": [],
+    "broken": [],
+    "transactions": "NOT EXECUTED - application GET/HEAD only; official Maps read-only RPCs permitted"
+  }
+]
