@@ -9,7 +9,7 @@ replace the feature registry, asset index, release procedure or transactional DB
 
 - Git: implementation, pinned versions, schemas, public-safe process and completion records.
 - Protected Drive: canonical assets, private evidence and verified recovery artifacts.
-- Local: active code, configured credentials, current runtime, owner edits, active visual references and immediate rollback.
+- Local: active code, configured credentials, live runtime data, owner edits and the inputs needed by the current task. Backup archives and non-current reference collections are Drive-only by default.
 - Never put private documents, raw customer data, credentials, DB snapshots or unsanitized repository recovery patches in public Git.
 - Repository/worktree identity and all Git metadata are preserved. Cleanup is not permission to delete a checkout, force-reset, stash owner work or rewrite history.
 
@@ -48,16 +48,21 @@ or unknown source material was created inside it. Never empty Trash broadly.
 - Verify the destination parent and uploaded file permissions. Private recovery belongs in the existing owner-only vault, never a legacy broad-link mirror or public QA directory.
 - Fully read back the recovery artifact, compare its entire hash and verify every archived member before deleting any source.
 - Recheck every selected source against its recorded inode/type/bytes/hash immediately before removal. Stop on drift. Delete only the explicit approved list; unexpected files remain untouched.
-- Runtime retention is identity-based: keep the current verified snapshot and immediate required rollback. Older backups/receipts can be offloaded only when independently recoverable and not referenced by a pending transaction. No age-only pruning.
+- Runtime backup archives are local only while an active authorized transaction needs them. After verified remote retention and with no pending journal, remove the local archive and keep a small recovery pointer. A future release must obtain a new fresh backup under its own procedure; do not silently reuse an expired remote snapshot. Never delete live DB/media/configuration or weaken an active release's recovery gate.
 
 ## Current Local Necessities
 
-The active canonical checkout, historical comparison checkout, Git-linked marketing
-worktree and their shared Git history remain. The requested old/current admin
-comparison stays running. Active admin design references remain available during
-the restoration. Inactive dependency copies may be retired after full backup;
-restore from the same lockfile, or from the protected capsule when exact prior
-local bytes are needed. Preserve the active environment's dependencies.
+Owner clarification, December 15: **backup archives and reference collections
+are Drive-only, not permanent local copies.** Keep only the current serving
+environments, configured credentials, live DB/media, protected Git sources,
+owner work and small recovery pointers. Fetch an individual design/reference
+only when the current page or task needs it, verify it, then retire its cache.
+
+The running canonical and historical comparison environments remain available.
+The Git-linked marketing worktree remains under the owner's no-repository-
+deletion policy; its inactive dependency copy is already offloaded. Downloads
+contains only a private README/index, not an asset library. The runtime-backup
+directory contains only its recovery pointer between active transactions.
 
 ## Completion Evidence
 
