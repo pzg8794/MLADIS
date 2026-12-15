@@ -27,10 +27,9 @@ replace the feature registry, asset index, release procedure or transactional DB
 For an existing verified rclone binding, a bounded raw-file fetch can use:
 
 ```bash
-TASK_DIR="$(mktemp -d "\${TMPDIR:-/tmp}/mladis-feature.XXXXXX")"
+TASK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mladis-feature.XXXXXX")"
 chmod 700 "$TASK_DIR"
-rclone copyto "\${VERIFIED_REMOTE}:\${ARTIFACT_NAME}" "$TASK_DIR/input" \\
-  --drive-root-folder-id "$VERIFIED_FOLDER_ID"
+rclone copyto "${VERIFIED_REMOTE}:${ARTIFACT_NAME}" "$TASK_DIR/input" --drive-root-folder-id "$VERIFIED_FOLDER_ID"
 shasum -a 256 "$TASK_DIR/input"
 ```
 
