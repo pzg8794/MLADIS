@@ -25,6 +25,7 @@ async function fixture(browser, origin, width, language, options = {}) {
   const context = await browser.newContext({
     viewport: viewport(width), locale: language === 'es' ? 'es-DO' : 'en-US',
     reducedMotion: options.reducedMotion || 'no-preference', deviceScaleFactor: 1, serviceWorkers: 'block',
+    extraHTTPHeaders: { DNT: '1', 'Sec-GPC': '1' },
   });
   const page = await context.newPage();
   const errors = [];
@@ -104,8 +105,8 @@ async function positions(page, width, present, route) {
     const strip = el('.public-home-metrics--strip');
     return {
       metrics: rect(metrics), strip: rect('.public-home-metrics--strip'),
-      third: rect('.public-home-metrics--strip > .public-home-metric:nth-child(3)'),
-      afterThree: !!el(metrics)?.matches(':nth-child(4)') && strip?.children.length === 4,
+      third: rect('.public-home-metrics--strip > .public-home-metric:nth-child(4)'),
+      afterThree: !!el(metrics)?.matches(':nth-child(5)') && strip?.children.length === 5,
       spotlight: rect(spotlight), agent: rect('#booking .public-agent-card'),
       form: rect('#booking .public-booking__form-stack form'), spotlightFirst: !!el(spotlight)?.matches(':first-child'),
       anchor: !!el('#booking-request-form'), pageWidth: document.documentElement.scrollWidth,
@@ -289,7 +290,7 @@ async function main() {
   const widths = [1440, 834, 390];
   const tasks = widths.flatMap(width => ['en', 'es'].flatMap(language => [
     () => visual(browser, after, 'after', width, language),
-    ...(language === 'en' ? [() => visual(browser, before, 'before', width, language)] : []),
+    ...(language === 'en' && process.env.QA_SKIP_BEFORE !== '1' ? [() => visual(browser, before, 'before', width, language)] : []),
     ...routes.map(route => () => detailAndInquiry(browser, width, language, route,
       process.env.QA_READ_ONLY !== '1' && width === 390 && language === 'en' && route === routes[0])),
   ]));

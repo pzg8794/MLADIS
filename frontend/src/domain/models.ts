@@ -214,6 +214,11 @@ export class PublicStay {
     public readonly highlights: PublicReviewHighlight[],
     public readonly rules: PublicHouseRule[],
   ) {}
+
+  get hasGuestRating(): boolean {
+    const score = Number(this.rating);
+    return score >= 1 && score <= 5 && Number.isInteger(this.reviewCount) && Number(this.reviewCount) > 0;
+  }
 }
 
 export class AreaTile {

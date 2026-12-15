@@ -617,12 +617,15 @@ const reviewCategories: ReadonlyArray<readonly [PublicRatingCategory, string, st
 ];
 
 function hasGuestRating(stay: PublicStay) {
-  const score = Number(stay.rating);
-  const count = stay.reviewCount ?? 0;
-  return score >= 1 && score <= 5 && Number.isInteger(count) && count > 0;
+  return stay.hasGuestRating;
 }
 
-function StayGuestRating({ stay, language }: { stay: PublicStay; language: Language }) {
+function StayGuestRating({ stay, language, presentation = 'inline', showCount = true }: {
+  stay: PublicStay;
+  language: Language;
+  presentation?: 'inline' | 'stars' | 'badge';
+  showCount?: boolean;
+}) {
   const count = stay.reviewCount;
   if (!count || !hasGuestRating(stay)) return null;
   const locale = language === 'es' ? 'es-DO' : 'en-US';
@@ -630,6 +633,13 @@ function StayGuestRating({ stay, language }: { stay: PublicStay; language: Langu
   const reviews = language === 'es'
     ? (count === 1 ? 'rese\u00f1a en Airbnb' : 'rese\u00f1as en Airbnb')
     : (count === 1 ? 'Airbnb review' : 'Airbnb reviews');
+  const label = `${score}/5 · ${count.toLocaleString(locale)} ${reviews}`;
+  if (presentation === 'badge') {
+    return <span className="public-guest-rating public-guest-rating--badge" aria-label={label} title={label}><Star aria-hidden="true" size={14} fill="currentColor" /><b>{score}</b></span>;
+  }
+  if (presentation === 'stars') {
+    return <span className="public-guest-rating public-guest-rating--stars public-home-loved-card__rating" aria-label={label}><HomeStars /><b className="public-rating-highlight__score">{score}</b>{showCount && <span>{language === 'es' ? 'de' : 'from'} {count.toLocaleString(locale)} {reviews}</span>}</span>;
+  }
   return (
     <span className="public-guest-rating">
       <Star aria-hidden="true" size={15} />
@@ -668,7 +678,6 @@ function GuestRatingSpotlight({ stays, language, homeCard = false }: {
     ? (es ? 'Pausar valoraciones' : 'Pause ratings')
     : (es ? 'Reanudar valoraciones' : 'Resume ratings');
   const Card = homeCard ? 'article' : 'section';
-  const score = Number(current.rating).toLocaleString(es ? 'es-DO' : 'en-US', { minimumFractionDigits: 2 });
   const summary = reviewCategories
     .filter(([key]) => key === 'cleanliness' || key === 'communication')
     .filter(([key]) => current.ratingBreakdown[key])
@@ -693,10 +702,7 @@ function GuestRatingSpotlight({ stays, language, homeCard = false }: {
       <div className="public-rotating-rating__content">
         <div aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
           {homeCard && <strong>{title}</strong>}
-          <span className="public-home-loved-card__rating">
-            <HomeStars />
-            <b className="public-rating-highlight__score">{score}</b>
-          </span>
+          <StayGuestRating stay={current} language={language} presentation="stars" showCount={false} />
           <strong className="public-rotating-rating__stay">{formatStayName(current.name)}</strong>
           <p className="public-rating-highlight__summary">{summary || reviewLabel}</p>
         </div>
@@ -750,19 +756,51 @@ function StayRatingBreakdown({ stay, language }: { stay: PublicStay; language: L
   );
 }
 
-function StayCard({ stay, language }: { stay: PublicStay; language: Language }) {
+type StayCardProps = { stay: PublicStay; language: Language } & (
+  | { variant?: 'listing' }
+  | { variant: 'hero'; snapshot: PublicSiteSnapshot; userContext: PublicUserContext }
+  | { variant: 'map'; index: number }
+);
+
+function StayCard(props: StayCardProps) {
+  const { stay, language } = props;
   const t = copy[language];
-  const displayName = stay.name.replace(/^MLADIS\s+/i, '');
+  const displayName = formatStayName(stay.name);
+  if (props.variant === 'map') {
+    return (
+      <a className={`public-home-v5-stay-marker public-home-v5-stay-marker--${props.index + 1}`} data-stay-id={stay.id} data-stay-card="map" href={stay.detailUrl} title={`View ${displayName}`}>
+        <img src={stay.imageUrl} alt="" /><span><strong>{displayName}</strong><small><StayGuestRating stay={stay} language={language} presentation="badge" />{stay.statList.slice(0, 2).map(normaliseStayStatLabel).join(' · ')}</small></span>
+      </a>
+    );
+  }
+  if (props.variant === 'hero') {
+    return (
+      <article className="public-hero__stay public-home-v5-hero-card" data-stay-id={stay.id} data-stay-card="hero">
+        {stay.hasGuestRating && <><span className="public-home-v5-favorite"><HeartHandshake size={15} /> {language === 'es' ? 'Valorado por hu\u00e9spedes' : 'Rated by guests'}</span><b className="public-home-v5-rating-badge"><StayGuestRating stay={stay} language={language} presentation="badge" /></b></>}
+        <StayImageRotator stay={stay} linkUrl={stay.detailUrl} className="public-stay-rotator--hero" defaultRotating showControls={false} />
+        <div className="public-home-v5-hero-card__body">
+          <span>{t.proof}</span>
+          <a className="public-home-v5-hero-card__title-link" href={stay.detailUrl}><h2>{displayName}</h2></a>
+          <p><StayGuestRating stay={stay} language={language} presentation="stars" /></p>
+          <div className="public-hero__stay-metrics">{stay.statList.slice(0, 3).map(stat => <b key={stat}>{normaliseStayStatLabel(stat)}</b>)}</div>
+          <div className="public-home-v5-hero-card__split">
+            <strong><span>{props.snapshot.depositPolicyLabel || (language === 'es' ? 'En la cotizaci\u00f3n' : 'In your quote')}</span>{language === 'es' ? 'Dep\u00f3sito: confirmar en cotizaci\u00f3n' : 'Deposit policy: confirmed in quote'}</strong>
+            <strong><span>{props.userContext.agent.questionLimit > 0 ? `${props.userContext.agent.questionLimit}/user` : (language === 'es' ? 'Sin l\u00edmite' : 'No limit')}</span>{language === 'es' ? 'L\u00edmite del agente' : 'Agent limit'}</strong>
+          </div>
+        </div>
+      </article>
+    );
+  }
   return (
-    <article className="public-stay-card">
+    <article className="public-stay-card" data-stay-id={stay.id} data-stay-card="listing">
       <StayImageRotator stay={stay} linkUrl={stay.detailUrl} className="public-stay-rotator--card" />
       <div className="public-stay-card__body">
         <div>
           <h3>{displayName}</h3>
-          <StayGuestRating stay={stay} language={language} />
           <p>{stay.headline || stay.description}</p>
         </div>
         <div className="public-stay-card__stats">
+          <StayGuestRating stay={stay} language={language} presentation="badge" />
           {stay.statList.slice(0, 3).map((stat) => <span key={stat}>{stat}</span>)}
         </div>
         <div className="public-stay-card__actions">
@@ -1702,7 +1740,7 @@ function HomeRulesSection({ stay, stays, language }: { stay: PublicStay; stays: 
         <div className="public-home-v5-map-card__header"><span><MapPin size={15} /> Sol Oriens V stay area</span><strong>Residential Sol Oriens V, Santo Domingo Norte, Dominican Republic</strong><a className="public-home-v5-map-card__button" href={SOL_ORIENS_DIRECTIONS_URL} target="_blank" rel="noreferrer">View full map <ArrowUpRight size={14} /></a></div>
         <iframe title="Sol Oriens V apartment location map" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" src={mapEmbedWithDistance(7600)} />
         <div className="public-home-v5-stay-markers" aria-label="Explore the stays in this residential area">
-          {stays.slice(0, 3).map((item, index) => <a className={`public-home-v5-stay-marker public-home-v5-stay-marker--${index + 1}`} href={item.detailUrl} key={item.id} title={`View ${formatStayName(item.name)}`}><img src={item.imageUrl} alt="" /><span><strong>{formatStayName(item.name)}</strong><small>{hasGuestRating(item) && <><Star size={13} fill="currentColor" /> {item.rating} · </>}{item.statList.slice(0, 2).map(normaliseStayStatLabel).join(' · ')}</small></span></a>)}
+          {stays.slice(0, 3).map((item, index) => <StayCard stay={item} language={language} variant="map" index={index} key={item.id} />)}
         </div>
       </article>
     </section>
@@ -1725,9 +1763,10 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
   const t = copy[language];
   const heroStay = snapshot.homepageFeaturedStay;
   const heroStats = [
-    { label: 'Stays', value: String(snapshot.stays.length), icon: <Home size={18} />, tone: 'green' },
-    { label: 'Inquiry first', value: 'No payment at inquiry', icon: <FileText size={18} />, tone: 'blue' },
-    { label: 'Host confirmation', value: 'Required', icon: <Bot size={18} />, tone: 'indigo' },
+    { label: 'Stay options', value: String(snapshot.stays.length), icon: <Home size={18} />, tone: 'green' },
+    { label: 'Guest rating', value: heroStay && hasGuestRating(heroStay) ? heroStay.rating : 'Not rated', icon: <Star size={18} />, tone: 'blue' },
+    { label: 'Deposit policy', value: snapshot.depositPolicyLabel || 'In your quote', icon: <CreditCard size={18} />, tone: 'orange' },
+    { label: 'Agent limit', value: userContext.agent.questionLimit > 0 ? `${userContext.agent.questionLimit}/user` : 'No limit', icon: <Bot size={18} />, tone: 'indigo' },
   ];
 
   return (
@@ -1741,26 +1780,7 @@ function HomeExperience({ snapshot, userContext, language }: { snapshot: PublicS
             <a href="#stays">{t.secondary}</a>
           </div>
         </div>
-        {heroStay && (
-          <article className="public-hero__stay public-home-v5-hero-card">
-            {hasGuestRating(heroStay) && <><span className="public-home-v5-favorite"><HeartHandshake size={15} /> {language === 'es' ? 'Valorado por hu\u00e9spedes' : 'Rated by guests'}</span><b className="public-home-v5-rating-badge"><Star size={16} fill="currentColor" /> {heroStay.rating}</b></>}
-            <StayImageRotator stay={heroStay} linkUrl={heroStay.detailUrl} className="public-stay-rotator--hero" defaultRotating showControls={false} />
-            <div className="public-home-v5-hero-card__body">
-              <span>{t.proof}</span>
-              <a className="public-home-v5-hero-card__title-link" href={heroStay.detailUrl}>
-                <h2>{formatStayName(heroStay.name)}</h2>
-              </a>
-              {hasGuestRating(heroStay) && <p><HomeStars /> {heroStay.rating} {language === 'es' ? 'de' : 'from'} {heroStay.reviewCount} Airbnb reviews</p>}
-              <div className="public-hero__stay-metrics">
-                {heroStay.statList.slice(0, 3).map((stat) => <b key={stat}>{normaliseStayStatLabel(stat)}</b>)}
-              </div>
-              <div className="public-home-v5-hero-card__split">
-                <strong><span>{snapshot.depositPolicyLabel || (language === 'es' ? 'En la cotizaci\u00f3n' : 'In your quote')}</span>{language === 'es' ? 'Dep\u00f3sito: confirmar en cotizaci\u00f3n' : 'Deposit policy: confirmed in quote'}</strong>
-                <strong><span>{userContext.agent.questionLimit > 0 ? `${userContext.agent.questionLimit}/user` : (language === 'es' ? 'Sin l\u00edmite' : 'No limit')}</span>{language === 'es' ? 'L\u00edmite del agente' : 'Agent limit'}</strong>
-              </div>
-            </div>
-          </article>
-        )}
+        {heroStay && <StayCard stay={heroStay} language={language} variant="hero" snapshot={snapshot} userContext={userContext} />}
       </section>
 
       <section className="public-home-metrics public-home-metrics--strip" aria-label="Stay highlights">

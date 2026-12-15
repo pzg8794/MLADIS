@@ -3460,6 +3460,15 @@ class PublicMediaRoutingTests(TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class MarketingPageTests(TestCase):
+    def test_public_listing_name_comes_from_the_property_model(self):
+        item = BookableItem.objects.get(slug="mladis-santo-domingo-guest-home")
+        item.name = "Owner-approved G-101 listing name"
+        item.save(update_fields=["name"])
+        response = self.client.get(reverse("bookings:site-summary-api"))
+        listing = next(stay for stay in response.json()["stays"] if stay["id"] == item.pk)
+        self.assertEqual(listing["name"], item.name)
+        self.assertTrue(all(image["alt_text"] == f"{item.name} property photo" for image in listing["gallery"]))
+
     @override_settings(DEPOSIT_AMOUNT_CENTS=18500, DEPOSIT_CURRENCY="usd")
     def test_public_deposit_policy_uses_configuration_without_creating_a_payment(self):
         response = self.client.get(reverse("bookings:site-summary-api"))

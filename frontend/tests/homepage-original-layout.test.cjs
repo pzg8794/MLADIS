@@ -45,8 +45,21 @@ const observations = [];
       assert.equal(await hero.locator('.public-home-v5-rating-badge').innerText(), featured.rating);
       assert.equal(await hero.locator('.public-home-v5-stars svg').count(), 5);
       assert((await hero.locator('.public-home-v5-hero-card__split').innerText()).includes(data.deposit_policy_label));
+      const metrics = page.locator('.public-home-metrics--strip > .public-home-metric');
+      assert.equal(await metrics.count(), 4);
+      assert((await metrics.nth(1).innerText()).includes(featured.rating));
+      assert((await metrics.nth(2).innerText()).includes(data.deposit_policy_label));
       const cards = page.locator('#stays .public-stay-card');
       assert.equal(await cards.count(), data.stays.length);
+      for (const card of await page.locator('[data-stay-card]').all()) {
+        const id = Number(await card.getAttribute('data-stay-id'));
+        const property = data.stays.find(stay => stay.id === id);
+        assert(property, `Unknown card property ${id}`);
+        const rating = card.locator('.public-guest-rating--badge').first();
+        assert(await rating.isVisible(), `Missing rating in ${await card.getAttribute('data-stay-card')} card ${id}`);
+        assert.equal(await rating.innerText(), property.rating);
+        assert((await rating.getAttribute('aria-label')).includes(String(property.review_count)));
+      }
       assert.equal(await page.locator('#stays .public-home-v5-map-card').count(), 0);
       if (width === 1440) {
         const boxes = await cards.evaluateAll(elements => elements.map(element => { const b = element.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width }; }));

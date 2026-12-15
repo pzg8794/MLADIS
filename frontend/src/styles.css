@@ -16172,7 +16172,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .public-home-metrics--strip {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(320px, 3fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(320px, 2fr);
   width: 100%;
 }
 
@@ -17376,6 +17376,48 @@ svg.modern-admin-rail-icon:not([stroke]) {
   font-weight: 750;
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+.public-guest-rating--badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid #fde68a;
+  border-radius: 5px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.public-guest-rating--stars {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.public-guest-rating--stars .public-home-v5-stars {
+  color: #facc15;
+}
+
+.public-home-v5-rating-badge .public-guest-rating--badge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.public-home-v5-stay-marker .public-guest-rating--badge {
+  display: inline-flex;
+  margin-right: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
 }
 
 .public-home-loved-card .public-rotating-rating__controls,

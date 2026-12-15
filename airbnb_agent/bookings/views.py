@@ -306,18 +306,13 @@ class PublicSiteSummaryAPIView(View):
 
     def _stay_payload(self, request, stay):
         gallery = list(stay.gallery_images.all())
-        public_names = {
-            "mladis-santo-domingo-vacation-home": "MLADIS Santo Domingo Vacation Home",
-            "mladis-three-bedroom-vacation-home": "MLADIS Three-Bedroom Vacation Home G-102",
-            "mladis-santo-domingo-guest-home": "MLADIS Santo Domingo Guest Home G-101",
-        }
         image_url = stay.image or (gallery[0].image_url if gallery else "")
         if image_url and image_url.startswith("/"):
             image_url = request.build_absolute_uri(image_url)
         detail_url = request.build_absolute_uri(stay.get_absolute_url())
         return {
             "id": stay.id,
-            "name": public_names.get(stay.slug, stay.name),
+            "name": stay.name,
             "slug": stay.slug,
             "headline": stay.marketing_headline or stay.short_description,
             "description": stay.marketing_description or stay.description or stay.short_description,
@@ -332,7 +327,7 @@ class PublicSiteSummaryAPIView(View):
             "gallery": [
                 {
                     "image_url": image.image_url,
-                    "alt_text": f"{public_names.get(stay.slug, stay.name)} property photo",
+                    "alt_text": f"{stay.name} property photo",
                     "caption": "",
                 }
                 for image in gallery[:8]
