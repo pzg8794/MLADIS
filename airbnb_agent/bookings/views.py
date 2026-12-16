@@ -77,6 +77,7 @@ from .ops_finance import DepositHoldOperationsService, DepositHoldProjection, Pa
 from .reviewed_quotes import ReviewedQuoteService
 from .guest_services import GuestMessageService, GuestService
 from .guest_intake import ReviewedGuestImport
+from .guest_gmail import GuestMailbox
 from .services import (
     AgentAccessContext,
     AgentIntelligenceOperationsService,
@@ -2854,6 +2855,24 @@ class ModernOpsCustomersView(TemplateView):
         context = self.get_context_data()
         intake = ReviewedGuestImport()
         salt = f"ops.guest-intake:{request.user.pk}"
+        if request.POST.get("action") == "gmail":
+            data = None
+            try:
+                data = json.loads(request.POST["scan"])
+                result = GuestMailbox().step(data, request.user.pk)
+                if data["step"] != "finish":
+                    return JsonResponse(result)
+                preview = result["preview"]
+                review = {"digest": preview["digest"], "checkpoint": result["checkpoint"]} if preview else None
+                context.update(gmail_result=result, records=json.dumps(result["rows"]), preview=preview,
+                               review=signing.dumps(review, salt=salt) if review else "")
+                return self.render_to_response(context)
+            except (KeyError, ValueError, TypeError, OSError, ValidationError, OperationalError) as error:
+                message = error.messages[0] if isinstance(error, ValidationError) else "Checkpoint unavailable. No guests loaded."
+                if isinstance(data, dict) and data.get("step") == "finish":
+                    context["import_error"] = message
+                    return self.render_to_response(context, status=422)
+                return JsonResponse({"error": message}, status=409)
         try:
             raw = request.POST.get("records", "")
             upload = request.FILES.get("upload")
@@ -2864,7 +2883,10 @@ class ModernOpsCustomersView(TemplateView):
             context["records"] = raw
             if request.POST.get("action") == "apply":
                 expected = signing.loads(request.POST.get("review", ""), salt=salt, max_age=900)
-                count = intake.apply(raw, expected)
+                if isinstance(expected, dict):
+                    count = GuestMailbox().apply(request.user.pk, raw, expected)
+                else:
+                    count = intake.apply(raw, expected)
                 messages.success(request, f"Loaded {count} Airbnb guest record(s).")
                 return redirect(f"{request.path}?source=airbnb")
             preview = intake.preview(raw)

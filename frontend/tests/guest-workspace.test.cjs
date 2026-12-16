@@ -81,14 +81,17 @@ const output = process.argv[2];
         }}}};`
       }));
       const reads = [];
+      const queries = [];
       let deny = true;
       await context.route('https://gmail.googleapis.com/**', async route => {
         const url = new URL(route.request().url());
         assert.equal(route.request().headers().authorization, 'Bearer fixture');
         assert.equal(route.request().method(), 'GET');
+        if (url.pathname.endsWith('/profile')) return route.fulfill({json:{emailAddress:'host@example.test'}});
         if (url.pathname.endsWith('/messages')) {
           assert.match(url.searchParams.get('q'), /from:airbnb.com/);
           if (deny) return route.fulfill({status:403, json:{error:{errors:[{reason:'insufficientPermissions'}]}}});
+          queries.push(url.searchParams.get('q'));
           return route.fulfill({json: url.searchParams.get('pageToken')
             ? {messages:[{id:'cancel'}]} : {messages:[{id:'en'}, {id:'es'}, {id:'forged'}, {id:'held'}], nextPageToken:'next'}});
         }
@@ -113,12 +116,18 @@ const output = process.argv[2];
       assert.equal(reads.length, 0);
       deny = false;
       await gmail.click();
-      await page.getByText(/Gmail is busy/).waitFor();
+      if (width === 1440) await page.getByText(/Gmail is busy/).waitFor();
       assert.equal(await page.locator('.ops-cx-preview').count(), 0);
-      await page.getByText(/5 notices checked. 3 excluded/).waitFor();
-      assert.deepEqual(reads.map(([id]) => id), ['en','es','es','forged','held','cancel']);
-      assert.ok(reads[2][1] - reads[1][1] >= 980);
-      assert.ok(reads[5][1] - reads[0][1] >= 3400);
+      await page.getByText(/new notices checked/).waitFor();
+      if (width === 1440) {
+        assert.deepEqual(reads.map(([id]) => id), ['en','es','es','forged','held','cancel']);
+        assert.ok(reads[2][1] - reads[1][1] >= 980);
+        assert.ok(reads[5][1] - reads[0][1] >= 3400);
+        assert.ok(queries.every(q => !q.includes('after:')));
+      } else {
+        assert.equal(reads.length, 0);
+        assert.ok(queries.length && queries.every(q => /after:\d+/.test(q)));
+      }
       const rows = page.locator('.ops-cx-preview li');
       assert.equal(await rows.count(), 2);
       assert.match(await rows.first().textContent(), /Review missing or unsupported fields/);

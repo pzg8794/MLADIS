@@ -68,7 +68,7 @@
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     let nextRead = 0;
     async function read(path, params) {
-      const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages' + path);
+      const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/' + path);
       url.search = new URLSearchParams(params);
       for (let attempt = 0; ; attempt++) {
         if (performance.now() < nextRead) await wait(nextRead - performance.now());
@@ -92,30 +92,54 @@
         status.textContent = progress;
       }
     }
-    const ids = new Set();
-    let pageToken = '';
-    do {
-      const page = await read('', {q: query, maxResults: 500, pageToken, fields: 'messages/id,nextPageToken'});
-      for (const m of page.messages || []) ids.add(m.id);
-      pageToken = page.nextPageToken;
-      if (ids.size > 1000) throw new Error('limit');
-    } while (pageToken);
-    const found = [], held = new Set(), queue = [...ids];
-    for (let i = 0; i < queue.length; i++) {
-      status.textContent = 'Checking Airbnb notices: ' + i + ' / ' + queue.length;
-      const m = await read('/' + encodeURIComponent(queue[i]), {format: 'full', fields: 'internalDate,payload'});
-      const result = extract(m.payload, m.internalDate);
-      if (result?.row) found.push(result);
-      for (const code of result?.hold || []) held.add(code);
+    const profile = await read('profile', {fields: 'emailAddress'});
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(profile.emailAddress.toLowerCase()));
+    const mailbox = Array.from(new Uint8Array(hash), v => v.toString(16).padStart(2, '0')).join('');
+    const csrfmiddlewaretoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    let run;
+    const fieldsFor = (step, extra) => ({csrfmiddlewaretoken, action: 'gmail',
+      scan: JSON.stringify({mailbox, run, step, ...extra})});
+    async function checkpoint(step, extra) {
+      const response = await fetch('?editor=airbnb', {method: 'POST', redirect: 'error',
+        body: new URLSearchParams(fieldsFor(step, extra))});
+      const state = await response.json();
+      if (!response.ok) throw new Error('checkpoint', {cause: state.error});
+      return state;
     }
-    const rows = found.filter(r => !held.has(r.code)).map(r => r.row);
-    if (!rows.length) return finish('No eligible Airbnb confirmations in this mailbox. Nothing saved.');
+    let state = await checkpoint('start');
+    run = state.run;
+    try {
+      if (!state.ids) {
+        const ids = new Set();
+        const q = state.after ? query + ' after:' + state.after : query;
+        status.textContent = state.after ? 'Checking recent Airbnb notices…' : 'Indexing Airbnb notices…';
+        let pageToken = '';
+        do {
+          const page = await read('messages', {q, maxResults: 500, pageToken, fields: 'messages/id,nextPageToken'});
+          for (const m of page.messages || []) ids.add(m.id);
+          pageToken = page.nextPageToken;
+          if (ids.size > 1000) throw new Error('limit');
+        } while (pageToken);
+        state = await checkpoint('list', {ids: [...ids]});
+      }
+      while (state.ids.length) {
+        const batch = [];
+        for (const id of state.ids) {
+          status.textContent = 'Checking Airbnb notices: ' + (state.done + batch.length) + ' / ' + state.total;
+          const m = await read('messages/' + encodeURIComponent(id), {format: 'full', fields: 'internalDate,payload'});
+          batch.push({id, result: extract(m.payload, m.internalDate)});
+        }
+        state = await checkpoint('batch', {batch});
+      }
+    } catch (error) {
+      await checkpoint('pause').catch(() => {});
+      throw error;
+    }
+    status.textContent = 'Matching Calendar…';
     const form = document.createElement('form');
     form.method = 'post';
     form.action = '?editor=airbnb';
-    const fields = {csrfmiddlewaretoken: document.querySelector('[name=csrfmiddlewaretoken]').value,
-      records: JSON.stringify(rows), action: 'preview', gmail_scanned: ids.size};
-    for (const [name, value] of Object.entries(fields)) {
+    for (const [name, value] of Object.entries(fieldsFor('finish'))) {
       const input = document.createElement('input');
       input.type = 'hidden';
       input.name = name;
@@ -133,6 +157,7 @@
         if (!result.access_token || !result.scope?.split(' ').includes(scope))
           return finish('Read-only Gmail access was not granted. Nothing saved.');
         scan(result.access_token).catch(error => finish(({
+          checkpoint: error.cause,
           '403': 'Google refused this Gmail request. Check the selected account and read-only permission. Nothing saved.',
           disabled: 'The Gmail API is disabled for this app. Nothing saved.',
           quota: 'Gmail is rate limiting this scan. Try again later. Nothing saved.',

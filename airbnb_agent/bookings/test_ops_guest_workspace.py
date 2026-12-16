@@ -3,6 +3,7 @@ import os
 import subprocess
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import skipUnless
 from unittest.mock import patch
 
@@ -42,6 +43,77 @@ def linked_guest():
 
 @override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class GuestWorkspaceTests(TestCase):
+    def test_gmail_resume_lock_binding_and_incremental_hold(self):
+        def send(step, status=200, **fields):
+            payload = {"step": step, "mailbox": "a" * 64, **fields}
+            response = self.client.post(self.url + "?editor=airbnb", dict(action="gmail", scan=json.dumps(payload)))
+            self.assertEqual(response.status_code, status)
+            return response.context["gmail_result"] if step == "finish" else response.json()
+
+        with TemporaryDirectory() as root, self.settings(MLADIS_GUEST_ROOT=str(Path(root).resolve())):
+            first = send("start")
+            self.assertEqual(first["after"], 0)
+            send("start", 409)
+            send("list", run=first["run"], ids=[str(n) for n in range(11)])
+            batch = [dict(id=str(i), result=None) for i in range(10)]
+            batch[0]["result"] = dict(code="HM12345678", row=dict(confirmation_code="HM12345678",
+                guest_name="Only Local", listing_id="123", arrival_label="Mon, Oct 5",
+                departure_label="Wed, Oct 7", received="2026-10-01"))
+            send("batch", run=first["run"], batch=batch)
+            send("batch", 409, run=first["run"], batch=batch)
+            send("pause", run=first["run"])
+            send("start", 409, mailbox="b"*64)
+            resume = send("start")
+            self.assertEqual(resume["ids"], ["10"])
+            send("list", 409, run=resume["run"], ids=[])
+            send("batch", run=resume["run"], batch=[dict(id="10", result=None)])
+            complete = send("finish", run=resume["run"])
+            self.assertEqual(len(complete["rows"]), 1)
+            update = send("start")
+            self.assertGreater(update["after"], 0)
+            self.assertEqual(send("list", run=update["run"], ids=["0", "11", "11"])["ids"], ["11"])
+            send("batch", run=update["run"], batch=[dict(id="11", result=dict(hold=["HM12345678"]))])
+            self.assertEqual(send("finish", run=update["run"])["rows"], [])
+            path = Path(root) / "prepared"
+            summary = (path / "gmail-progress.json").read_text()
+            self.assertEqual(json.loads(summary)["checked"], 12)
+            self.assertNotIn("HM12345678", summary)
+            self.assertNotIn("Only Local", summary)
+            self.assertFalse(AirbnbGuestRecord.objects.exists())
+            (path / "gmail-private.json").unlink()
+            send("start", 409)
+
+    @patch("bookings.calendar_mirror.CalendarAnalytics.project")
+    def test_gmail_preview_bound_to_last_completed_scan(self, project):
+        item = BookingInquiry.objects.get().item
+        item.airbnb_listing_id = "123"
+        item.save()
+        project.return_value = dict(as_of="2026-12-16", stays=[
+            dict(item_id=item.pk, start="2023-03-01", end="2023-03-03", source="paid")])
+        url = self.url + "?editor=airbnb"
+
+        def step(action, **kwargs):
+            return self.client.post(url, dict(action="gmail", scan=json.dumps(dict(
+                mailbox="a" * 64, step=action, **kwargs))))
+
+        with TemporaryDirectory() as root, self.settings(MLADIS_GUEST_ROOT=str(Path(root).resolve())):
+            run = step("start").json()["run"]
+            step("list", run=run, ids=["a"])
+            row = dict(subject="Reservation confirmed - Example One arrives",
+                       body="airbnb.com/rooms/123 HM11111111 Check-in Wed March 1, 2023 Check-out Fri March 3, 2023")
+            step("batch", run=run, batch=[dict(id="a", result=dict(code="HM11111111", row=row))])
+            page = step("finish", run=run)
+            fields = dict(action="apply", records=page.context["records"], review=page.context["review"])
+            run = step("start").json()["run"]
+            self.assertEqual(self.client.post(url, fields).status_code, 422)
+            self.assertFalse(AirbnbGuestRecord.objects.exists())
+            step("list", run=run, ids=["a"])
+            page = step("finish", run=run)
+            fields["review"] = page.context["review"]
+            self.assertEqual(self.client.post(url, fields).status_code, 302)
+            self.assertEqual(self.client.post(url, fields).status_code, 422)
+            self.assertEqual(AirbnbGuestRecord.objects.count(), 1)
+
     def setUp(self):
         self.staff = manager()
         self.client.force_login(self.staff)
@@ -248,8 +320,9 @@ class GuestBrowser(StaticLiveServerTestCase):
         ])
         linked_guest()
         root = Path(__file__).resolve().parents[2]
-        subprocess.run([os.environ.get("QA_NODE", "/opt/homebrew/bin/node"), str(root / "frontend/tests/guest-workspace.test.cjs"),
-                        os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url}, check=True, timeout=150)
+        with TemporaryDirectory() as tmp, self.settings(MLADIS_GUEST_ROOT=str(Path(tmp).resolve())):
+            subprocess.run([os.environ.get("QA_NODE", "/opt/homebrew/bin/node"), str(root / "frontend/tests/guest-workspace.test.cjs"),
+                            os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url}, check=True, timeout=150)
         for width in (1440, 834, 390):
             guest = CustomerProfile.objects.get(email=f"guest{width}@example.test")
             self.assertEqual(guest.notes, "#return")
