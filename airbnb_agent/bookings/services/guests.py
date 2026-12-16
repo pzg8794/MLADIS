@@ -1,12 +1,21 @@
 from __future__ import annotations
 
 import re
+from hashlib import sha256
+from smtplib import SMTPException
+from urllib.parse import urlencode
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q, Sum
@@ -26,6 +35,7 @@ from bookings.models import (
     CustomerProfile,
     DamageDeposit,
     Invoice,
+    InvoiceStatus,
     MarketingConsentStatus,
     ReservationPaymentHold,
 )
@@ -34,7 +44,7 @@ from bookings.models import (
 def _money_payload(cents: int | Decimal | None, currency: str = "USD") -> dict[str, Any]:
     amount_cents = int(cents or 0)
     currency_code = (currency or "USD").upper()
-    display = f"${amount_cents / 100:,.0f}"
+    display = f"${amount_cents / 100:,.2f}"
     return {
         "amount_cents": amount_cents,
         "currency": currency_code,
@@ -181,6 +191,20 @@ class Guest:
     def past_stay_count(self) -> int:
         return len(self._booking_inquiries()) + AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).count()
 
+    def past_confirmed(self):
+        today = timezone.localdate()
+        return sum(1 for stay in self._booking_inquiries()
+                   if not stay.is_admin_test and stay.status == BookingStatus.CONFIRMED and stay.check_out and stay.check_out <= today)
+
+    def paid_invoices_label(self):
+        totals = defaultdict(int)
+        for profile in self.profiles:
+            if profile.pk:
+                for invoice in profile.invoices.all():
+                    if invoice.status == InvoiceStatus.PAID:
+                        totals[invoice.currency] += invoice.total_cents
+        return " / ".join(_money_payload(v, k)["with_currency"] for k, v in sorted(totals.items())) or "None"
+
     def total_spend_cents(self) -> int:
         invoice_total = Invoice.objects.filter(customer_profile_id__in=self.profile_ids).aggregate(total=Coalesce(Sum("total_cents"), 0))["total"] or 0
         booking_total = sum(int(booking.total_cents or 0) for booking in self._booking_inquiries())
@@ -191,12 +215,10 @@ class Guest:
         for booking in self._booking_inquiries():
             if booking.updated_at:
                 timestamps.append(booking.updated_at)
-        latest_airbnb = AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-updated_at").first()
-        latest_feedback = CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-updated_at").first()
-        latest_invoice = Invoice.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-updated_at").first()
-        for item in (latest_airbnb, latest_feedback, latest_invoice):
-            if item and getattr(item, "updated_at", None):
-                timestamps.append(item.updated_at)
+        for profile in self.profiles:
+            if profile.pk:
+                for related in (profile.airbnb_guest_records, profile.feedback_entries, profile.invoices):
+                    timestamps.extend(item.updated_at for item in related.all() if item.updated_at)
         return max(timestamps) if timestamps else self.profile.updated_at
 
     def segment_value(self) -> str:
@@ -204,14 +226,20 @@ class Guest:
             return "blacklisted"
         if any(profile.segment == ClientSegment.VIP for profile in self.profiles):
             return "vip"
-        if self.past_stay_count() >= 2:
+        if self.past_confirmed() >= 2:
             return "repeat"
-        if self.past_stay_count() == 0:
+        if self.profile.segment == ClientSegment.FAVORITE:
+            return ClientSegment.FAVORITE
+        if self.past_confirmed() == 0:
+            if self.profile.source == ContactSource.AIRBNB:
+                return "imported"
             return "new"
         return self.profile.segment or ClientSegment.AVERAGE
 
     def segment_label(self) -> str:
         value = self.segment_value()
+        if value == "imported":
+            return "Imported"
         if value == "repeat":
             return "Repeat"
         if value == "new":
@@ -228,7 +256,7 @@ class Guest:
             GuestTagProjection(self.segment_label(), slugify(self.segment_label()), self._tag_tone(self.segment_value())),
             GuestTagProjection(self._source_label(), slugify(self._source_label()), "info"),
         ]
-        if self.past_stay_count() >= 2:
+        if self.past_confirmed() >= 2:
             tags.append(GuestTagProjection("Repeat", "repeat", "success"))
         if self._can_receive_promotions():
             tags.append(GuestTagProjection("Marketing OK", "marketing-ok", "success"))
@@ -236,7 +264,9 @@ class Guest:
             tags.append(GuestTagProjection(f"{len(self.profile_ids)} source records", "source-records", "neutral"))
         if self.reservation_aliases:
             tags.append(GuestTagProjection(f"{len(self.reservation_aliases)} reservation source", "reservation-source", "info"))
-        return tags
+        for tag in dict.fromkeys(re.findall(r"(?<!\S)#([\w-]{1,40})(?!\S)", self.profile.notes)):
+            tags.append(GuestTagProjection("#" + tag, slugify(tag), "info"))
+        return list({tag.label: tag for tag in tags}.values())
 
     def preferences(self) -> list[dict[str, str]]:
         return [
@@ -259,6 +289,8 @@ class Guest:
             "source": self._source_label(),
             "source_value": self._source_value(),
             "past_stays": self.past_stay_count(),
+            "past_confirmed": self.past_confirmed(),
+            "paid_invoices": self.paid_invoices_label(),
             "total_spend": _money_payload(self.total_spend_cents()),
             "status": _status_payload(self.status_value(), "Blocked" if self.status_value() == "blocked" else "Active"),
             "segment": _status_payload(self.segment_value(), self.segment_label()),
@@ -280,32 +312,18 @@ class Guest:
         }
 
     def message_projection(self) -> dict[str, Any]:
-        feedback = list(CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-created_at")[:2])
-        messages: list[dict[str, Any]] = []
-        for item in feedback:
-            messages.append(
-                {
-                    "id": f"feedback-{item.pk}",
-                    "sender_label": item.guest_name or self.display_name,
-                    "body": item.feedback_text[:320],
-                    "status": "received",
-                    "timestamp": _datetime_label(item.created_at),
-                    "from_staff": False,
-                }
-            )
-        latest_booking = next(iter(sorted(self._booking_inquiries(), key=lambda booking: booking.created_at or timezone.now(), reverse=True)), None)
-        if latest_booking and latest_booking.message:
-            messages.append(
-                {
-                    "id": f"reservation-message-{latest_booking.pk}",
-                    "sender_label": self.display_name,
-                    "body": latest_booking.message[:320],
-                    "status": "received",
-                    "timestamp": _datetime_label(latest_booking.created_at),
-                    "from_staff": False,
-                }
-            )
-        return {"draft": "", "items": sorted(messages, key=lambda item: item["timestamp"], reverse=True)}
+        messages = []
+        for feedback in CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids):
+            messages.append((feedback.created_at, f"feedback-{feedback.pk}", feedback.feedback_text))
+        for booking in self._booking_inquiries():
+            if booking.message:
+                messages.append((booking.created_at, f"reservation-message-{booking.pk}", booking.message))
+        items = [
+            {"id": key, "sender_label": self.display_name, "body": text,
+             "status": "received", "timestamp": _datetime_label(at), "from_staff": False}
+            for at, key, text in sorted(messages, reverse=True)
+        ]
+        return {"draft": "", "items": items}
 
     def documents_projection(self) -> list[dict[str, Any]]:
         documents = []
@@ -343,7 +361,7 @@ class Guest:
                     "created_at": _date_label(alias.created_at),
                 }
             )
-        for booking in self._booking_inquiries()[:6]:
+        for booking in self._booking_inquiries():
             documents.append(
                 {
                     "id": f"reservation-{booking.pk}",
@@ -354,7 +372,7 @@ class Guest:
                     "created_at": _date_label(booking.created_at),
                 }
             )
-        for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-created_at")[:3]:
+        for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-created_at"):
             documents.append(
                 {
                     "id": f"airbnb-{record.pk}",
@@ -369,7 +387,7 @@ class Guest:
 
     def stays_projection(self) -> list[dict[str, Any]]:
         stays = []
-        for booking in self._booking_inquiries()[:8]:
+        for booking in self._booking_inquiries():
             listing = booking.item.business_display_name if booking.item else "Flexible MLADIS stay"
             stays.append(
                 {
@@ -380,29 +398,37 @@ class Guest:
                     "total": _money_payload(booking.total_cents, booking.currency),
                     "status": booking.get_status_display(),
                     "status_value": booking.status,
-                    "reservation_url": self._absolute_url(reverse("admin:bookings_bookinginquiry_change", args=[booking.pk])),
+                    "reservation_url": reverse("bookings:ops-reservations") + "?" + urlencode(
+                        {"selected": f"direct-{booking.pk}", "search": booking.request_key}
+                    ),
+                    "start": booking.check_in.isoformat() if booking.check_in else "",
+                    "past": bool(booking.status == BookingStatus.CONFIRMED and booking.check_out
+                                 and booking.check_out <= timezone.localdate()),
+                    "upcoming": bool(booking.status == BookingStatus.CONFIRMED and booking.check_in
+                                     and booking.check_in >= timezone.localdate()),
                     "guests": booking.guests,
                 }
             )
-        for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).select_related("item").order_by("-check_in", "-updated_at")[:4]:
+        for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).select_related("item").order_by("-check_in", "-updated_at"):
             listing = record.listing_title or (record.item.business_display_name if record.item else "Airbnb stay")
             stays.append(
                 {
                     "id": f"airbnb-{record.pk}",
-                    "reservation_key": record.source_message_id or f"AIRBNB-{record.pk}",
+                    "reservation_key": f"AIRBNB-{record.pk}",
                     "listing_name": listing,
                     "date_range": record.stay_dates,
                     "total": _money_payload(0),
                     "status": "Imported",
                     "status_value": "imported",
-                    "reservation_url": record.airbnb_thread_url,
+                    "reservation_url": reverse("bookings:ops-reservations") + f"?selected=airbnb-{record.pk}",
+                    "start": record.check_in.isoformat() if record.check_in else "",
                     "guests": record.guests or 0,
                 }
             )
-        return sorted(stays, key=lambda stay: stay["date_range"], reverse=True)
+        return sorted(stays, key=lambda stay: stay["start"], reverse=True)
 
     def payments_projection(self) -> dict[str, Any]:
-        invoices = list(Invoice.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-issue_date", "-created_at")[:8])
+        invoices = list(Invoice.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-issue_date", "-created_at"))
         items = [
             {
                 "id": f"invoice-{invoice.pk}",
@@ -424,7 +450,7 @@ class Guest:
         for email in self._contact_emails():
             hold_query |= Q(email__iexact=email)
         holds = (
-            ReservationPaymentHold.objects.filter(hold_query).select_related("inquiry").distinct().order_by("-created_at")[:4]
+            ReservationPaymentHold.objects.filter(hold_query).select_related("inquiry").distinct().order_by("-created_at")
             if hold_query.children
             else []
         )
@@ -461,7 +487,7 @@ class Guest:
                 DamageDeposit.objects.filter(deposit_query)
                 .select_related("inquiry", "item")
                 .distinct()
-                .order_by("-created_at")[:8]
+                .order_by("-created_at")
             )
             if deposit_query.children
             else []
@@ -491,6 +517,7 @@ class Guest:
         events = [
             {
                 "type": "guest_created",
+                "_at": self._first_seen_at(),
                 "label": "Guest profile created",
                 "actor": "MLADIS",
                 "timestamp": _datetime_label(self._first_seen_at()),
@@ -503,33 +530,50 @@ class Guest:
             events.append(
                 {
                     "type": "guest_profile_linked",
+                    "_at": alias.updated_at,
                     "label": f"Linked source profile #{alias.pk}",
                     "actor": "MLADIS",
                     "timestamp": _datetime_label(alias.updated_at),
                     "note": alias.name or alias.email or "Additional real guest record",
                 }
             )
-        for booking in self._booking_inquiries()[:4]:
+        for booking in self._booking_inquiries():
             events.append(
                 {
                     "type": "reservation_linked",
+                    "_at": booking.created_at,
                     "label": f"Reservation {booking.request_key}",
                     "actor": booking.guest_name or self.display_name,
                     "timestamp": _datetime_label(booking.created_at),
                     "note": booking.get_status_display(),
                 }
             )
-        for feedback in CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-created_at")[:3]:
+        for feedback in CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids).order_by("-created_at"):
             events.append(
                 {
                     "type": "feedback_recorded",
+                    "_at": feedback.created_at,
                     "label": "Feedback recorded",
                     "actor": feedback.guest_name or self.display_name,
                     "timestamp": _datetime_label(feedback.created_at),
                     "note": feedback.feedback_summary or feedback.feedback_text[:120],
                 }
             )
-        return sorted(events, key=lambda item: item["timestamp"], reverse=True)
+        for profile in self.profiles:
+            if profile.pk:
+                for record in profile.airbnb_guest_records.all():
+                    events.append({"label": "Airbnb record linked", "type": "airbnb_linked", "note": record.stay_dates,
+                                   "timestamp": _datetime_label(record.created_at), "_at": record.created_at, "actor": "Staff"})
+        for entry in LogEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(CustomerProfile), object_id__in=list(map(str, self.profile_ids)),
+            change_message__startswith="Guest ",
+        ):
+            events.append({"label": entry.change_message, "type": "staff_action", "note": "",
+                           "timestamp": _datetime_label(entry.action_time), "_at": entry.action_time, "actor": "Staff"})
+        events.sort(key=lambda item: item["_at"], reverse=True)
+        for event in events:
+            del event["_at"]
+        return events
 
     def to_payload(self) -> dict[str, Any]:
         country, country_code = self.country()
@@ -611,7 +655,11 @@ class Guest:
 
     def _booking_inquiries(self) -> list[BookingInquiry]:
         booking_by_id: dict[int, BookingInquiry] = {}
-        if self.profile_ids:
+        if all(not p.pk or "booking_inquiries" in getattr(p, "_prefetched_objects_cache", {}) for p in self.profiles):
+            for profile in self.profiles:
+                if profile.pk:
+                    booking_by_id.update((b.pk, b) for b in profile.booking_inquiries.all())
+        elif self.profile_ids:
             for booking in (
                 BookingInquiry.objects.filter(customer_profile_id__in=self.profile_ids)
                 .select_related("item")
@@ -702,9 +750,10 @@ class Guest:
                     profile.name,
                     profile.email,
                     profile.phone,
+                    profile.notes,
                 ]
             )
-        for booking in self._booking_inquiries()[:20]:
+        for booking in self._booking_inquiries():
             terms.extend(
                 [
                     booking.guest_name,
@@ -714,7 +763,7 @@ class Guest:
                     booking.item.business_display_name if booking.item else "",
                 ]
             )
-        for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).select_related("item")[:20]:
+        for record in (r for p in self.profiles if p.pk for r in p.airbnb_guest_records.all()):
             terms.extend(
                 [
                     record.guest_name,
@@ -722,6 +771,7 @@ class Guest:
                     record.phone,
                     record.listing_title,
                     record.source_email_subject,
+                    f"AIRBNB-{record.pk}",
                     record.item.business_display_name if record.item else "",
                 ]
             )
@@ -746,7 +796,7 @@ class GuestAnalyticsService:
 
     def workspace_metrics(self, guests: list[Guest]) -> list[dict[str, Any]]:
         total = len(guests)
-        repeat = sum(1 for guest in guests if guest.past_stay_count() >= 2)
+        repeat = sum(1 for guest in guests if guest.past_confirmed() >= 2)
         vip = sum(1 for guest in guests if guest.segment_value() == "vip")
         blocked = sum(1 for guest in guests if guest.status_value() == "blocked")
         promo = sum(1 for guest in guests if guest._can_receive_promotions())
@@ -763,7 +813,7 @@ class GuestAnalyticsService:
     def segment_tabs(self, guests: list[Guest]) -> list[dict[str, Any]]:
         return [
             {"value": "all", "label": "All", "count": len(guests)},
-            {"value": "repeat", "label": "Repeat Guests", "count": sum(1 for guest in guests if guest.past_stay_count() >= 2)},
+            {"value": "repeat", "label": "Repeat Guests", "count": sum(1 for guest in guests if guest.past_confirmed() >= 2)},
             {"value": "vip", "label": "VIP", "count": sum(1 for guest in guests if guest.segment_value() == "vip")},
             {"value": "new", "label": "New", "count": sum(1 for guest in guests if guest.segment_value() == "new")},
             {"value": "blocked", "label": "Blocked", "count": sum(1 for guest in guests if guest.status_value() == "blocked")},
@@ -1059,7 +1109,7 @@ class GuestProjectionService:
         if segment in {"", "all"}:
             return guests
         if segment == "repeat":
-            return [guest for guest in guests if guest.past_stay_count() >= 2]
+            return [guest for guest in guests if guest.past_confirmed() >= 2]
         if segment == "blocked":
             return [guest for guest in guests if guest.status_value() == "blocked"]
         return [guest for guest in guests if guest.segment_value() == segment]
@@ -1070,11 +1120,70 @@ class GuestMessageService:
         self.timeline_service = timeline_service or GuestTimelineService()
         self.data_lake_service = data_lake_service or GuestDataLakeService()
 
+    @staticmethod
+    def audit(profile, actor, label):
+        if actor and actor.pk:
+            LogEntry.objects.create(
+                user=actor, content_type=ContentType.objects.get_for_model(profile),
+                object_id=str(profile.pk), object_repr=f"Guest #{profile.pk}",
+                action_flag=CHANGE, change_message=label,
+            )
+
+    @staticmethod
+    def unavailable_reason(guest):
+        if not guest.profile.pk:
+            return "Create a guest profile to contact this guest."
+        if guest.status_value() == "blocked":
+            return "Messaging is disabled for blocked guests."
+        if len(guest.profile_ids) != 1:
+            return "Review the linked profiles before contacting this guest."
+        if guest.profile.source == ContactSource.AIRBNB or guest.profile.airbnb_guest_records.exists():
+            return "Use Airbnb for this conversation."
+        try:
+            validate_email(guest.profile.email)
+        except ValidationError:
+            return "A valid profile email is required."
+        return ""
+
     def send_message(self, profile: CustomerProfile, payload: dict[str, Any], actor=None, request=None) -> dict[str, Any]:
-        body = (payload.get("body") or payload.get("message") or "").strip()
-        if not body:
-            raise ValidationError("Message body is required.")
-        confirmed = bool(payload.get("confirmed"))
+        body = payload.get("body") or payload.get("message") or ""
+        if not isinstance(body, str) or not body.strip() or len(body) > 4000:
+            raise ValidationError("Enter a message of up to 4,000 characters.")
+        body = body.strip()
+        if payload.get("channel", "email") != "email" or not isinstance(payload.get("confirmed", False), bool):
+            raise ValidationError("Only email with explicit confirmation is supported.")
+        if "version" in payload and payload["version"] != profile.updated_at.isoformat():
+            raise ValidationError("The guest record changed. Reopen the profile before continuing.")
+        confirmed = payload.get("confirmed") is True
+        draft_key = f"guest-draft:{profile.pk}"
+        if confirmed:
+            guest = GuestService().get_guest(profile.pk)
+            reason = self.unavailable_reason(guest)
+            if reason:
+                raise ValidationError(reason)
+            if profile.email != guest.profile.email or profile.updated_at != guest.profile.updated_at:
+                raise ValidationError("The recipient changed. Review the profile again.")
+            if settings.EMAIL_BACKEND in {
+                "django.core.mail.backends.console.EmailBackend",
+                "django.core.mail.backends.dummy.EmailBackend",
+                "django.core.mail.backends.filebased.EmailBackend",
+            }:
+                raise ValidationError("Email delivery is not configured.")
+            key = sha256(f"{profile.pk}:{profile.email}:{body}".encode()).hexdigest()
+            if not cache.add(f"guest-mail:{key}", True, timeout=120):
+                raise ValidationError("A matching message was just submitted. Check delivery before retrying.")
+            try:
+                accepted = send_mail("Your MLADIS stay", body, settings.DEFAULT_FROM_EMAIL, [profile.email])
+            except (SMTPException, OSError) as exc:
+                raise ValidationError("Delivery could not be confirmed. Check before retrying.") from exc
+            if accepted != 1:
+                raise ValidationError("Email was not accepted by the mail service.")
+        if request is not None and hasattr(request, "session"):
+            if confirmed:
+                request.session.pop(draft_key, None)
+            else:
+                request.session[draft_key] = body
+        self.audit(profile, actor, "Guest email accepted by mail service" if confirmed else "Guest draft saved in session")
         event_name = "guest_message_sent" if confirmed else "guest_message_drafted"
         self.data_lake_service.emit_event(
             event_name,
@@ -1114,10 +1223,20 @@ class GuestService:
     def queryset(self):
         return self.query_service.queryset()
 
+    def directory(self, request, filters):
+        # Project details only for the selected guest, not every row on every page.
+        guests = self.query_service.unique_guests(request=request)
+        matches = [g for g in guests if self.query_service._matches_filters(g, filters)]
+        return (
+            self.filtered_guests(matches, filters.get("tab", "all")),
+            self.analytics_service.segment_tabs(matches),
+            self.projection_service.filter_options(guests),
+        )
+
     def workspace_payload(self, request=None, filters: dict[str, str] | None = None) -> dict[str, Any]:
         filters = filters or {}
         all_guests = self.query_service.unique_guests(request=request)
-        guests = self.query_service.guests(request=request, filters=filters)
+        guests = [g for g in all_guests if self.query_service._matches_filters(g, filters)]
         segment = filters.get("segment") or filters.get("tab") or "all"
         filtered = self.projection_service.filter_by_segment(guests, segment=segment)
         return self.projection_service.workspace_payload(filtered, all_guests, request=request, filters=filters)
@@ -1133,6 +1252,28 @@ class GuestService:
                 return guest
         return Guest(profile, request=request)
 
+    @staticmethod
+    def _validate_profile(profile, payload):
+        email = _normalized_email(payload.get("email", profile.email))
+        phone = (payload.get("phone", profile.phone) or "").strip()
+        if not email and not phone and not (
+            profile.pk and profile.source == ContactSource.AIRBNB and not profile.email and not profile.phone
+        ):
+            raise ValidationError("Enter an email address or phone number.")
+        if phone and not _normalized_phone(phone) and phone != profile.phone:
+            raise ValidationError("Enter a phone number with at least seven digits.")
+        if _normalized_phone(phone) and _normalized_phone(phone) != _normalized_phone(profile.phone):
+            others = CustomerProfile.objects.exclude(pk=profile.pk).exclude(phone="").values_list("phone", flat=True)
+            if any(_normalized_phone(other) == _normalized_phone(phone) for other in others):
+                raise ValidationError("This phone already belongs to a guest. Review that profile first.")
+        if profile.pk:
+            if email != _normalized_email(profile.email) and (
+                profile.user_id or profile.marketing_consent_status != MarketingConsentStatus.UNKNOWN
+            ):
+                raise ValidationError("Account and consent email addresses cannot be changed here.")
+            if payload.get("source", profile.source) != profile.source:
+                raise ValidationError("The original channel cannot be changed.")
+
     @transaction.atomic
     def create_guest(self, payload: dict[str, Any], actor=None, request=None) -> Guest:
         email = self.normalize_email(payload.get("email"))
@@ -1142,7 +1283,9 @@ class GuestService:
             raise ValidationError("Guest requires at least email or phone.")
         if email and CustomerProfile.objects.filter(email__iexact=email).exists():
             raise ValidationError("A guest with that email already exists.")
-        profile = CustomerProfile.objects.create(
+        if not allow_anonymous or phone or email:
+            self._validate_profile(CustomerProfile(), payload)
+        profile = CustomerProfile(
             name=(payload.get("name") or "").strip(),
             email=email,
             phone=phone,
@@ -1152,11 +1295,15 @@ class GuestService:
             notes=payload.get("notes") or "",
             marketing_consent_status=MarketingConsentStatus.UNKNOWN,
         )
+        profile.full_clean()
+        profile.save()
+        self.message_service.audit(profile, actor, "Guest profile added")
         self.data_lake_service.emit_event("guest_created", profile, actor=actor, request=request, metadata={"source": profile.source})
         return Guest(profile, request=request)
 
     @transaction.atomic
     def update_guest(self, profile: CustomerProfile, payload: dict[str, Any], actor=None, request=None) -> Guest:
+        self._validate_profile(profile, payload)
         allowed = {"name", "phone", "segment", "source", "preferred_language", "notes"}
         update_fields = []
         if "email" in payload:
@@ -1170,7 +1317,9 @@ class GuestService:
                 setattr(profile, field, (payload.get(field) or "").strip() if isinstance(payload.get(field), str) else payload.get(field))
                 update_fields.append(field)
         if update_fields:
+            profile.full_clean()
             profile.save(update_fields=sorted(set(update_fields + ["updated_at"])))
+            self.message_service.audit(profile, actor, "Guest profile updated")
             self.data_lake_service.emit_event("guest_updated", profile, actor=actor, request=request, metadata={"fields": sorted(set(update_fields))})
         return Guest(profile, request=request)
 
@@ -1232,10 +1381,18 @@ class GuestService:
         return Guest(primary_profile, request=request)
 
     def add_tag(self, profile: CustomerProfile, tag: str, actor=None, request=None) -> Guest:
+        tag = slugify(tag)
+        if not tag or len(tag) > 40:
+            raise ValidationError("Use a tag of 1 to 40 characters.")
+        if "#" + tag not in profile.notes.split():
+            self.update_guest(profile, {"notes": (profile.notes + " #" + tag).strip()}, actor, request)
         self.data_lake_service.emit_event("guest_tag_added", profile, actor=actor, request=request, metadata={"tag": tag})
         return Guest(profile, request=request)
 
     def remove_tag(self, profile: CustomerProfile, tag_slug: str, actor=None, request=None) -> Guest:
+        notes = re.sub(r"(?<!\S)#" + re.escape(tag_slug) + r"(?!\S)", "", profile.notes).strip()
+        if notes != profile.notes:
+            self.update_guest(profile, {"notes": notes}, actor, request)
         self.data_lake_service.emit_event("guest_tag_removed", profile, actor=actor, request=request, metadata={"tag_slug": tag_slug})
         return Guest(profile, request=request)
 

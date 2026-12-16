@@ -12,12 +12,45 @@ from .models import (
     BookingCategory,
     BookingInquiry,
     Coupon,
+    CustomerProfile,
     DailyPriceOverride,
     DamageDeposit,
     DepositProvider,
     Donation,
     MissionCause,
 )
+
+
+class OpsGuestForm(forms.ModelForm):
+    name = forms.CharField(max_length=160, label="Full name")
+    version = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    class Meta:
+        model = CustomerProfile
+        fields = ("name", "email", "phone", "preferred_language", "source", "segment", "notes")
+        labels = {"source": "Channel", "notes": "Internal notes", "preferred_language": "Language code"}
+        widgets = {"notes": forms.Textarea(attrs={"rows": 4, "placeholder": "Notes and #tags"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial["version"] = self.instance.updated_at.isoformat()
+            self.fields["source"].disabled = True
+            self.fields["email"].disabled = bool(self.instance.user_id or self.instance.marketing_consent_status != "unknown")
+
+    def clean_version(self):
+        value = self.cleaned_data["version"]
+        if self.instance.pk and value != self.initial["version"]:
+            raise forms.ValidationError("This guest changed. Reopen the profile before saving.")
+        return value
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("email") and not data.get("phone") and not (
+            self.instance.pk and self.instance.source == "airbnb" and not self.instance.phone and not self.instance.email
+        ):
+            raise forms.ValidationError("Enter an email address or phone number.")
+        return data
 
 
 class MLADISAuthenticationForm(AuthenticationForm):

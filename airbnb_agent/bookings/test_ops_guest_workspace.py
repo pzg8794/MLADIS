@@ -1,0 +1,190 @@
+import json
+import os
+import subprocess
+from datetime import date
+from pathlib import Path
+from unittest import skipUnless
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core import mail
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .models import AirbnbGuestRecord, BookingInquiry, CustomerProfile, DamageDeposit, Invoice
+from .test_reservation_entry import entry_stay
+from .test_signin_contracts import TEST_STORAGES
+
+
+def manager():
+    staff = get_user_model().objects.create_user(
+        "guest-manager", password="Synthetic-Guest-Only-749!", email="staff@example.test", is_staff=True,
+    )
+    staff.user_permissions.add(*Permission.objects.filter(codename__in=["add_customerprofile", "change_customerprofile", "add_airbnbguestrecord"]))
+    return staff
+
+
+def linked_guest():
+    profile = CustomerProfile.objects.create(name="Sample Visitor", email="visitor@example.test")
+    stay = entry_stay()
+    inquiry = BookingInquiry.objects.create(
+        guest_name=profile.name, email=profile.email, customer_profile=profile, item=stay,
+        check_in=date(2037, 2, 1), check_out=date(2037, 2, 4), message="Arrival question",
+    )
+    DamageDeposit.objects.create(inquiry=inquiry, item=stay, email=profile.email, guest_name=profile.name)
+    for status in ("draft", "paid"):
+        Invoice.objects.create(customer_profile=profile, recipient_email=profile.email, recipient_name=profile.name,
+                               status=status, total_cents=12345, invoice_number="QA-" + status)
+    return profile
+
+
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class GuestWorkspaceTests(TestCase):
+    def setUp(self):
+        self.staff = manager()
+        self.client.force_login(self.staff)
+        self.url = reverse("bookings:ops-customers")
+        self.profile = linked_guest()
+        self.api = reverse("bookings:ops-guest-messages-api", args=[self.profile.pk])
+        self.fields = dict(name="Sample Editor", email="edited@example.test", preferred_language="en",
+                           segment="vip", source="manual", notes="Late arrival #return")
+        self.edit = f"{self.url}?editor=edit&customer={self.profile.pk}"
+
+    @patch("bookings.calendar_mirror.CalendarAnalytics.project")
+    def test_review_import_no_implicit_merge_or_contact(self, project):
+        item = BookingInquiry.objects.get().item
+        item.airbnb_listing_id = "123"
+        item.save()
+        spans = [dict(item_id=item.pk, start=f"2026-03-0{n}", end=f"2026-03-0{n+1}", source="paid")
+                 for n in (1, 3)]
+        project.return_value = dict(as_of="2026-12-01", stays=spans)
+        url = self.url + "?editor=airbnb"
+        row = dict(confirmation_code="HM12345678", guest_name="Guest One", listing_id="123",
+                   check_in="2026-03-01", check_out="2026-03-02", marketing_consent_status="opted_in")
+        row2 = row | dict(confirmation_code="HM33333333", check_in="2026-03-03", check_out="2026-03-04")
+        fields = {"records": json.dumps([row, row, row2, {}, row | {"status": "canceled"}])}
+        preview = self.client.post(url, fields)
+        self.assertEqual(preview.context["preview"]["ready"], 2)
+        self.assertFalse(AirbnbGuestRecord.objects.exists())
+        apply = fields | dict(review=preview.context["review"], action="apply")
+        self.assertEqual(self.client.post(url, apply | {"review": "wrong"}).status_code, 422)
+        project.return_value["stays"] = []
+        self.assertEqual(self.client.post(url, apply).status_code, 422)
+        project.return_value["stays"] = spans
+        self.assertEqual(self.client.post(url, apply).status_code, 302)
+        self.assertEqual(self.client.post(url, apply).status_code, 422)
+        self.assertEqual(AirbnbGuestRecord.objects.count(), 2)
+        self.assertEqual(CustomerProfile.objects.filter(source="airbnb", marketing_consent_status="unknown").count(), 2)
+        self.assertEqual(BookingInquiry.objects.count(), 1)
+        self.assertFalse(mail.outbox)
+        profile = CustomerProfile.objects.filter(source="airbnb").first()
+        self.assertContains(self.client.get(self.url, {"customer": profile.pk}), "Use Airbnb")
+        self.client.force_login(get_user_model().objects.create_user("viewer", is_staff=True))
+        self.assertEqual(self.client.post(url, apply).status_code, 403)
+
+    def test_conflicting_rows_are_held(self):
+        raw = ("Confirmation code,Guest,Listing ID,Check-in,Check-out\n"
+               "HM11111111,Guest A,111,2026-01-01,2026-01-03\n"
+               "HM11111111,Guest B,111,2026-01-01,2026-01-03")
+        page = self.client.post(self.url + "?editor=airbnb", {"records": raw})
+        self.assertEqual(page.context["preview"]["counts"], {"Conflicting source rows": 2})
+
+    def test_permissions_and_csrf(self):
+        anonymous = Client()
+        self.assertEqual(anonymous.get(self.url).status_code, 302)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.staff)
+        self.assertEqual(csrf.post(self.edit, self.fields).status_code, 403)
+        self.staff.user_permissions.clear()
+        self.assertEqual(self.client.post(self.url + "?editor=add", self.fields).status_code, 403)
+        self.assertEqual(self.client.post(self.edit, self.fields).status_code, 403)
+        self.assertEqual(self.client.post(reverse("bookings:ops-guests-api"), self.fields).status_code, 403)
+
+    def test_validation_and_identity(self):
+        url = self.url + "?editor=add"
+        for extra in ({"email": "VISITOR@example.test"}, {"email": ""}, {"phone": "12"}):
+            response = self.client.post(url, self.fields | extra)
+            self.assertContains(response, "Sample Editor", status_code=422)
+        self.client.post(url, self.fields | {"marketing_consent_status": "opted_in", "user": self.staff.pk})
+        guest = CustomerProfile.objects.get(email="edited@example.test")
+        self.assertIsNone(guest.user)
+        self.assertFalse(guest.can_receive_promotions)
+        self.assertEqual(self.client.get(self.url, {"search": "#return", "tab": "vip"}).context["total_results"], 1)
+
+    def test_version_guard(self):
+        data = self.fields | {"version": self.profile.updated_at.isoformat()}
+        self.assertEqual(self.client.post(self.edit, data).status_code, 302)
+        self.assertEqual(self.client.post(self.edit, data | {"name": "Stale"}).status_code, 422)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.name, "Sample Editor")
+        self.assertEqual(self.profile.source, "direct")
+
+    def test_selected_export_and_formula_guard(self):
+        other = CustomerProfile.objects.create(name="=1+2", phone="+15550001111")
+        csv = self.client.get(self.url, {"export": "csv", "selected": other.pk}).content.decode()
+        self.assertIn("'=1+2", csv)
+        self.assertIn("'+15550001111", csv)
+        self.assertNotIn("Sample Visitor", csv)
+
+    def test_unconfirmed_is_not_a_stay_or_payment(self):
+        page = self.client.get(self.url, {"customer": self.profile.pk})
+        self.assertEqual(page.context["rows"][0]["past_stays"], 0)
+        self.assertEqual(page.context["rows"][0]["total_spend"], "$123.45 USD")
+        self.assertIsNone(page.context["detail"]["upcoming_stay"])
+        self.assertContains(page, "Arrival question")
+        self.assertContains(page, "selected=direct-")
+        self.assertEqual(len(page.context["detail"]["deposits"]), 1)
+
+    def message(self, **extra):
+        return self.client.post(self.api, {"body": "Example reply", **extra}, content_type="application/json")
+
+    def test_draft_send_and_repeat(self):
+        self.assertEqual(self.message().json()["message"]["status"], "drafted")
+        self.assertContains(self.client.get(self.url, {"customer": self.profile.pk}), "Example reply")
+        self.assertFalse(mail.outbox)
+        self.assertEqual(self.message(confirmed=True, to="ignored@example.test").status_code, 200)
+        self.assertEqual(self.message(confirmed=True).status_code, 400)
+        self.assertEqual([m.to for m in mail.outbox], [[self.profile.email]])
+        self.assertContains(self.client.get(self.url, {"customer": self.profile.pk}), "Guest email accepted")
+
+    def test_blocked_stale_or_ambiguous_recipient(self):
+        self.assertEqual(self.message(confirmed="false").status_code, 400)
+        self.assertEqual(self.message(confirmed=True, version="old").status_code, 400)
+        self.profile.segment = "blacklisted"
+        self.profile.save()
+        self.assertEqual(self.message(confirmed=True).status_code, 400)
+        self.profile.segment = "average"
+        self.profile.save()
+        CustomerProfile.objects.create(email=self.profile.email)
+        self.assertEqual(self.message(confirmed=True).status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_backend_failure_is_not_sent(self):
+        with patch("bookings_guest_services_impl.send_mail", return_value=0):
+            self.assertEqual(self.message(confirmed=True, body="Refused").status_code, 400)
+        self.assertNotContains(self.client.get(self.url, {"customer": self.profile.pk}), "Guest email accepted")
+
+
+@skipUnless(os.environ.get("MLADIS_GUEST_BROWSER") == "1", "Isolated browser only")
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class GuestBrowser(StaticLiveServerTestCase):
+    host = "127.0.0.1"
+
+    def test_workspace(self):
+        # Migration seeds can include real names. Only synthetic rows belong in visual evidence.
+        CustomerProfile.objects.all().delete()
+        manager()
+        linked_guest()
+        root = Path(__file__).resolve().parents[2]
+        subprocess.run([os.environ.get("QA_NODE", "/opt/homebrew/bin/node"), str(root / "frontend/tests/guest-workspace.test.cjs"),
+                        os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url}, check=True, timeout=150)
+        for width in (1440, 834, 390):
+            guest = CustomerProfile.objects.get(email=f"guest{width}@example.test")
+            self.assertEqual(guest.notes, "#return")
+            self.assertEqual(guest.segment, "vip")
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(BookingInquiry.objects.count(), 1)
+        self.assertEqual(Invoice.objects.count(), 2)
+        self.assertEqual(DamageDeposit.objects.count(), 1)

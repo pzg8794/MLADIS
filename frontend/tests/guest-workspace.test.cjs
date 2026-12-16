@@ -1,0 +1,107 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.QA_PLAYWRIGHT || 'playwright');
+
+const origin = process.env.QA_ORIGIN;
+assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+assert(!['8000', '8001'].includes(new URL(origin).port), 'No mutations of serving environments');
+const output = process.argv[2];
+
+(async () => {
+  fs.mkdirSync(output, { recursive: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROME });
+  const results = [];
+  try {
+    for (const width of [1440, 834, 390]) {
+      const context = await browser.newContext({ viewport: { width, height: 1000 }, extraHTTPHeaders: { DNT: '1' } });
+      await context.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(origin + '/ops/customers/');
+      await page.locator('input[name="username"]').fill('guest-manager');
+      await page.locator('input[name="password"]').fill('Synthetic-Guest-Only-749!');
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+      const fit = async label => {
+        const overflow = await page.evaluate(() => [...document.querySelectorAll('html,.ops-cx-page,.ops-cx-card,.ops-cx-editor')]
+          .filter(el => el.scrollWidth > el.clientWidth + 2).map(el => [el.className, el.scrollWidth, el.clientWidth]));
+        assert.deepEqual(overflow, [], width + ' ' + label + ': ' + JSON.stringify(overflow));
+      };
+      const shot = label => page.screenshot({path: path.join(output, width + '-' + label + '.png')});
+      const click = selector => page.locator(selector).first().click();
+      await page.locator('#guest-search').waitFor();
+      await fit('directory');
+      await page.getByRole('link', {name:'Load Airbnb guests'}).click();
+      await page.fill('#guest-records', 'Confirmation code,Guest,Listing ID,Check-in,Check-out\nHM11111111,Example Guest,123,2025-01-01,2025-01-04');
+      await click('button[value=preview]');
+      await page.locator('.ops-cx-preview').waitFor();
+      assert.equal(await page.locator('button[value=apply]').count(), 0);
+      await fit('import');
+      await page.getByRole('link', {name:'Cancel'}).click();
+      await click('.ops-cx-check');
+      assert.match(await page.locator('#guest-export').getAttribute('href'), /selected=/);
+      await page.getByRole('link', {name:'Sample Visitor', exact:true}).click();
+      await page.locator('#guest-details').waitFor();
+      await fit('details');
+      for (const size of [1240, 980, 739, 390, 320, width]) {
+        await page.setViewportSize({width:size, height:900});
+        await fit('resized ' + size);
+      }
+      await page.locator('.ops-cx-agent').focus();
+      await click('[data-suggest]');
+      assert.match(await page.inputValue('#guest-body'), /^Hi Sample/);
+      await page.fill('#guest-body', '');
+      await click('[data-tab="documents"]');
+      for (const [tab, text] of Object.entries({documents:'Marketing consent', payments:'QA-paid', deposits:'Synthetic G-101', activity:'Reservation', messages:'Arrival question'})) {
+        await click('[data-tab="' + tab + '"]');
+        const panel = page.locator('#guest-' + tab);
+        assert.ok(await panel.isVisible());
+        assert.ok((await panel.innerText()).includes(text), tab);
+      }
+      await click('.ops-cx-linked-row a');
+      await page.locator('.reservations-workspace, .reservations-v4, [class*="reservation"]').first().waitFor();
+      assert.match(page.url(), /ops\/reservations\//);
+      await page.goBack();
+      await page.getByRole('link', {name:/Add Guest/}).click();
+      await page.fill('#id_name', 'Sample ' + width);
+      await click('.ops-cx-editor button');
+      await page.locator('.errorlist').first().waitFor();
+      assert.equal(await page.inputValue('#id_name'), 'Sample ' + width);
+      await page.fill('#id_email', 'guest' + width + '@example.test');
+      await fit('editor');
+      await shot('editor');
+      await click('.ops-cx-editor button');
+      await click('.ops-cx-profile-link');
+      await page.selectOption('#id_segment', 'vip');
+      await page.fill('#id_notes', '#return');
+      await click('.ops-cx-editor button');
+      await page.locator('#guest-body').fill('Synthetic reply ' + width);
+      await click('[data-draft]');
+      await page.getByText('Draft saved for this session.', {exact: true}).first().waitFor();
+      await page.reload();
+      assert.equal(await page.inputValue('#guest-body'), 'Synthetic reply ' + width);
+      await click('.ops-cx-compose-actions .ops-cx-btn--primary');
+      await click('[data-cancel]');
+      await click('.ops-cx-compose-actions .ops-cx-btn--primary');
+      await click('[data-send]');
+      await page.getByText('Email accepted by the mail service.', {exact: true}).first().waitFor();
+      await page.locator('#guest-details').scrollIntoViewIfNeeded();
+      await fit('saved');
+      await shot('saved');
+      await page.fill('#guest-search', 'Sample ' + width);
+      await click('#guest-filters button');
+      await page.locator('.ops-cx-guest-name').first().waitFor();
+      await page.getByRole('link', {name:/^VIP /}).click();
+      assert.equal(await page.locator('.ops-cx-row').count(), 1);
+      assert.deepEqual(errors, []);
+      results.push({width, create:true, edit:true, tabs:5, draft:true, outbox:true, errors});
+      console.log(JSON.stringify(results.at(-1)));
+      await context.close();
+    }
+    fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify(results));
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

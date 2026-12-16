@@ -14,7 +14,7 @@ from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import OperationalError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
@@ -32,6 +32,7 @@ import stripe
 from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
 from .forms import (
+    OpsGuestForm,
     AvailabilityBlockForm,
     BookingInquiryForm,
     OpsReservationCreateForm,
@@ -73,7 +74,8 @@ from .models import (
 )
 from .ops_finance import DepositHoldOperationsService, DepositHoldProjection, PaymentsTransactionsService
 from .reviewed_quotes import ReviewedQuoteService
-from .guest_services import GuestService
+from .guest_services import GuestMessageService, GuestService
+from .guest_intake import ReviewedGuestImport
 from .services import (
     AgentAccessContext,
     AgentIntelligenceOperationsService,
@@ -2729,6 +2731,7 @@ class OpsReservationStatusAPIView(View):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class ModernOpsCustomersView(TemplateView):
     template_name = "bookings/modern_ops_customers.html"
 
@@ -2755,7 +2758,29 @@ class ModernOpsCustomersView(TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        payload = GuestService().workspace_payload(request=self.request, filters=self.request.GET)
+        ctx["can_import"] = self.request.user.has_perms(ReviewedGuestImport.required)
+        if self.request.GET.get("editor") == "airbnb":
+            if not ctx["can_import"]:
+                raise PermissionDenied
+            ctx.update(importing=True, page_title="Load Airbnb guests", cancel_url=self._url_with(editor=""))
+            return ctx
+        if self.request.GET.get("editor") in {"add", "edit"}:
+            if "editor" not in ctx:
+                instance = self._editable_profile()
+                initial = {}
+                if not instance:
+                    initial["source"] = "manual"
+                    ref = self.request.GET.get("from_stay")
+                    if ref:
+                        virtual = next((g for g in GuestService().query_service.unique_guests()
+                                        if not g.profile.pk and g.id == ref), None)
+                        if not virtual:
+                            raise Http404
+                        initial.update(name=virtual.display_name, email=virtual.profile.email, phone=virtual.profile.phone)
+                ctx["editor"] = OpsGuestForm(instance=instance, initial=initial)
+            ctx.update(cancel_url=self._url_with(editor="", from_stay=""), page_title="Guest profile")
+            return ctx
+        guests, segments, options = GuestService().directory(self.request, self.request.GET)
         tab = self.request.GET.get("tab", "all")
         search = self.request.GET.get("search", "").strip()
         source = self.request.GET.get("source", "").strip()
@@ -2763,18 +2788,29 @@ class ModernOpsCustomersView(TemplateView):
         selected_id = (self.request.GET.get("customer") or self.request.GET.get("guest") or "").strip()
         page_size = self._positive_int(self.request.GET.get("page_size"), default=10, minimum=1, maximum=50)
         requested_page = self._positive_int(self.request.GET.get("page"), default=1, minimum=1, maximum=9999)
-        total_results = len(payload["rows"])
+        total_results = len(guests)
+        if selected_id:
+            for index, guest in enumerate(guests):
+                if selected_id == guest.id or selected_id in map(str, guest.profile_ids):
+                    requested_page = index // page_size + 1
+                    selected_id = guest.id
+                    break
         page_count = max((total_results + page_size - 1) // page_size, 1)
         page = min(requested_page, page_count)
         start_index = (page - 1) * page_size
-        visible_payloads = payload["rows"][start_index : start_index + page_size]
-        visible_ids = {str(row["id"]) for row in visible_payloads}
-        selected_payload = next((row for row in visible_payloads if str(row["id"]) == selected_id), None) if selected_id in visible_ids else None
-        selected_customer_id = str(selected_payload["id"]) if selected_payload else ""
-        rows = [self._table_row(row, page=page, selected_id=selected_customer_id) for row in visible_payloads]
-        detail = self._detail_payload(selected_payload) if selected_payload else None
-        tab_counts = {option["value"]: option["count"] for option in payload["segment_options"]}
-        tab_counts_display = {key: f"{value:,}" for key, value in tab_counts.items()}
+        visible = guests[start_index : start_index + page_size]
+        selected = next((guest for guest in visible if guest.id == selected_id), None)
+        selected_customer_id = selected.id if selected else ""
+        rows = [self._table_row(guest.row_projection(), page, selected_customer_id) for guest in visible]
+        detail = self._detail_payload(selected.to_payload()) if selected else None
+        if selected:
+            detail.update(
+                edit_url=self._url_with(editor="edit", customer=selected.id, guest="") if selected.profile.pk else "",
+                create_url=self._url_with(editor="add", from_stay=selected.id),
+                message_block=GuestMessageService.unavailable_reason(selected),
+                draft=self.request.session.get(f"guest-draft:{selected.id}", ""),
+                version=selected.profile.updated_at.isoformat() if selected.profile.pk else "",
+            )
         pagination = self._pagination(page, page_size, total_results, selected_id="")
         ctx.update(
             {
@@ -2786,8 +2822,6 @@ class ModernOpsCustomersView(TemplateView):
                 "source": source,
                 "status": status,
                 "rows": rows,
-                "tab_counts": tab_counts,
-                "tab_counts_display": tab_counts_display,
                 "detail": detail,
                 "selected_customer_id": selected_customer_id,
                 "total_results": total_results,
@@ -2795,41 +2829,96 @@ class ModernOpsCustomersView(TemplateView):
                 "page_count": page_count,
                 "page_count_display": f"{page_count:,}",
                 "pagination": pagination,
-                "filter_options": payload["filter_options"],
-                "export_url": self._url_with(export="csv", page=""),
-                "filters_url": "#guest-filters",
+                "filter_options": options,
+                "guest_tabs": [dict(option, url=self._url_with(tab=option["value"], page="", customer="", guest=""))
+                               for option in segments],
+                "export_url": self._url_with(export="csv", page="", customer="", guest="", selected=""),
                 "site_settings": SiteSettings.current(),
             }
         )
         return ctx
 
+    def _import_guests(self, request):
+        context = self.get_context_data()
+        intake = ReviewedGuestImport()
+        salt = f"ops.guest-intake:{request.user.pk}"
+        try:
+            raw = request.POST.get("records", "")
+            upload = request.FILES.get("upload")
+            if upload:
+                if raw.strip() or upload.size > intake.max_bytes:
+                    raise ValidationError("Use one file up to 1 MB or paste rows, not both.")
+                raw = upload.read().decode("utf-8-sig")
+            context["records"] = raw
+            if request.POST.get("action") == "apply":
+                expected = signing.loads(request.POST.get("review", ""), salt=salt, max_age=900)
+                count = intake.apply(raw, expected)
+                messages.success(request, f"Loaded {count} Airbnb guest record(s).")
+                return redirect(f"{request.path}?source=airbnb")
+            preview = intake.preview(raw)
+            context.update(preview=preview, review=signing.dumps(preview["digest"], salt=salt))
+        except ValidationError as error:
+            context["import_error"] = "; ".join(error.messages)
+        except (UnicodeError, signing.BadSignature, IntegrityError, OperationalError):
+            context["import_error"] = "Check the file and refresh the preview. No rows were applied."
+        return self.render_to_response(context, status=422 if "import_error" in context else 200)
+
+    def _editable_profile(self):
+        adding = self.request.GET.get("editor") == "add"
+        if not self.request.user.has_perm("bookings.add_customerprofile" if adding else "bookings.change_customerprofile"):
+            raise PermissionDenied
+        if adding:
+            return None
+        pk = self.request.GET.get("customer", "")
+        if not pk.isdecimal():
+            raise Http404
+        return get_object_or_404(CustomerProfile, pk=pk)
+
+    def post(self, request):
+        if request.GET.get("editor") == "airbnb":
+            return self._import_guests(request)
+        if request.GET.get("editor") not in {"add", "edit"}:
+            raise Http404
+        instance = self._editable_profile()
+        form = OpsGuestForm(request.POST, instance=instance)
+        if form.is_valid():
+            service = GuestService()
+            try:
+                with transaction.atomic():
+                    if instance:
+                        current = get_object_or_404(CustomerProfile.objects.select_for_update(), pk=instance.pk)
+                        if current.updated_at.isoformat() != form.cleaned_data["version"]:
+                            raise ValidationError("This guest changed. Reopen the profile before saving.")
+                        guest = service.update_guest(current, form.cleaned_data, request.user, request)
+                    else:
+                        guest = service.create_guest(form.cleaned_data, request.user, request)
+            except ValidationError as error:
+                form.add_error(None, "; ".join(error.messages))
+            else:
+                messages.success(request, "Guest updated." if instance else "Guest added.")
+                return redirect(f"{request.path}?customer={guest.id}#guest-details")
+        return self.render_to_response(self.get_context_data(editor=form), status=422)
+
     def _export_csv(self, request):
-        payload = GuestService().workspace_payload(request=request, filters=request.GET)
+        guests, _, _ = GuestService().directory(request, request.GET)
+        selection = set(request.GET.getlist("selected"))
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="mladis-guests.csv"'
         writer = csv.writer(response)
-        writer.writerow(["Guest", "Email", "Phone", "Source", "Past stays", "Total spend", "Status", "Last contact"])
-        for guest in payload["rows"]:
-            row = guest["row"]
-            writer.writerow(
-                [
-                    row["name"],
-                    row["email"],
-                    row["phone"],
-                    row["source"],
-                    row["past_stays"],
-                    row["total_spend"]["with_currency"],
-                    row["segment"]["label"],
-                    row["last_contact_label"],
-                ]
-            )
+        writer.writerow(["Guest", "Email", "Phone", "Source", "Past confirmed", "Paid invoices", "Status", "Updated"])
+        for guest in guests:
+            if selection and guest.id not in selection:
+                continue
+            row = guest.row_projection()
+            cells = [row["name"], row["email"], row["phone"], row["source"], row["past_confirmed"],
+                     row["paid_invoices"], row["segment"]["label"], row["last_contact_label"]]
+            writer.writerow("'" + str(v) if str(v).lstrip().startswith(("=", "+", "-", "@")) else v for v in cells)
         return response
 
-    def _table_row(self, guest_payload, page: int, selected_id: str) -> dict:
-        row = guest_payload["row"]
+    def _table_row(self, row, page: int, selected_id: str) -> dict:
         country_code = (row.get("country_code") or "").upper()
         status = row["segment"]
-        row_id = str(guest_payload["id"])
+        row_id = str(row["id"])
         return {
             "id": row_id,
             "name": row["name"],
@@ -2841,8 +2930,8 @@ class ModernOpsCustomersView(TemplateView):
             "country_flag": self.COUNTRY_FLAGS.get(country_code, ""),
             "channel": row["source"],
             "channel_cls": row["source_value"],
-            "past_stays": row["past_stays"],
-            "total_spend": row["total_spend"]["display"],
+            "past_stays": row["past_confirmed"],
+            "total_spend": row["paid_invoices"],
             "status": status["label"],
             "status_cls": status["value"],
             "last_contact_label": row["last_contact_label"],
@@ -2859,7 +2948,8 @@ class ModernOpsCustomersView(TemplateView):
         messages_payload = guest_payload["messages"]["items"]
         stays = guest_payload["stays"]
         linked_reservations = [self._stay_detail_payload(stay) for stay in stays]
-        upcoming = next((item for item in linked_reservations if item["status_cls"] in {"new", "reviewing", "quoted", "confirmed"}), None)
+        upcoming = next((item for item in reversed(stays) if item.get("upcoming")), None)
+        upcoming = self._stay_detail_payload(upcoming) if upcoming else None
         missing_rows = [
             {"label": self._missing_label(field), "button": "Review", "tone": "warning"}
             for field in guest_payload["missing_fields"]
@@ -2883,10 +2973,13 @@ class ModernOpsCustomersView(TemplateView):
             "guest_since": profile["guest_since"] or "Not captured",
             "tags": [tag["label"] for tag in guest_payload["tags"]],
             "notes": profile["notes"],
-            "profile_url": contact.get("profile_admin_url") or contact.get("full_profile_url") or "",
-            "all_reservations_url": f"{reverse('bookings:ops-reservations')}?search={row['email'] or row['phone'] or row['name']}",
+            "documents": guest_payload["documents"],
+            "payments": guest_payload["payments"]["items"],
+            "deposits": guest_payload["deposits"]["items"],
+            "activity": guest_payload["timeline"],
+            "consent": row["marketing_consent"],
             "messages": [self._message_detail_payload(message, identity["initials"]) for message in messages_payload],
-            "last_stays": linked_reservations,
+            "last_stays": [self._stay_detail_payload(stay) for stay in stays if stay.get("past")],
             "upcoming_stay": upcoming,
             "linked_reservations": linked_reservations,
             "missing_information_rows": missing_rows,
@@ -2895,10 +2988,6 @@ class ModernOpsCustomersView(TemplateView):
                 {"label": "Real guest source records only", "level": "success"},
                 {"label": f"{row['past_stays']} linked reservation/stay record(s)", "level": "success"},
                 {"label": "No synthetic guest rows in this workspace", "level": "success"},
-            ],
-            "recommended_action_rows": [
-                {"label": "Review linked reservations", "icon": "▣"},
-                {"label": "Confirm contact details", "icon": "✉"},
             ],
             "suggested_reply": self._suggested_reply(first_name, upcoming),
         }
@@ -2921,7 +3010,7 @@ class ModernOpsCustomersView(TemplateView):
             "request_key": stay["reservation_key"],
             "label": stay["listing_name"],
             "date_range": stay["date_range"],
-            "amount": stay["total"]["with_currency"],
+            "amount": stay["total"]["with_currency"] if stay["total"]["amount_cents"] else "Not recorded",
             "status": stay["status"],
             "status_cls": status_value,
             "url": stay.get("reservation_url") or "",
@@ -3407,6 +3496,8 @@ class OpsGuestsAPIView(View):
 
     def post(self, request):
         try:
+            if not request.user.has_perm("bookings.add_customerprofile"):
+                raise PermissionDenied
             guest = self.service_class().create_guest(_guest_json_payload(request), actor=request.user, request=request)
         except ValidationError as error:
             return _guest_validation_response(error)
@@ -3425,6 +3516,8 @@ class OpsGuestDetailAPIView(View):
     def patch(self, request, pk):
         profile = get_object_or_404(CustomerProfile, pk=pk)
         try:
+            if not request.user.has_perm("bookings.change_customerprofile"):
+                raise PermissionDenied
             guest = self.service_class().update_guest(profile, _guest_json_payload(request), actor=request.user, request=request)
         except ValidationError as error:
             return _guest_validation_response(error)
@@ -3451,6 +3544,8 @@ class OpsGuestTagsAPIView(View):
     service_class = GuestService
 
     def post(self, request, pk):
+        if not request.user.has_perm("bookings.change_customerprofile"):
+            raise PermissionDenied
         profile = get_object_or_404(CustomerProfile, pk=pk)
         try:
             payload = _guest_json_payload(request)
@@ -3465,6 +3560,8 @@ class OpsGuestTagDetailAPIView(View):
     service_class = GuestService
 
     def delete(self, request, pk, slug):
+        if not request.user.has_perm("bookings.change_customerprofile"):
+            raise PermissionDenied
         profile = get_object_or_404(CustomerProfile, pk=pk)
         guest = self.service_class().remove_tag(profile, slug, actor=request.user, request=request)
         return JsonResponse({"ok": True, "guest": guest.to_payload()})
