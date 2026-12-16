@@ -22126,6 +22126,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   overflow-wrap: anywhere;
 }
 @container work-order (max-width: 625px) {
+  .dashboard-main .ops-mnt-detail-grid { display: contents; }
   .dashboard-main .ops-mnt-detail-card {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
@@ -22152,6 +22153,8 @@ svg.modern-admin-rail-icon:not([stroke]) {
   overflow-wrap: anywhere;
 }
 .dashboard-main .deposit-v4-note p { overflow-wrap: anywhere; }
+.dashboard-main .deposit-v4-expiring { height: auto; }
+.dashboard-main .deposit-v4-expiring :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
 .dashboard-main .ops-cx-guest-email,
 .dashboard-main .ops-stay-info :is(strong, small),
 .dashboard-main .ops-rpt-hero p,
