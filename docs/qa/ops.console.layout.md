@@ -1,0 +1,38 @@
+# MLADIS operations console: responsive workspace verification
+
+2026-12-16 | Canonical local only | Application `cdf9b47d31f5252ed31bc603ac7bca0bbf10e7a1` on `fc469f587b6704f45869d51824f1e7fd9a073816`. No production deployment or data migration.
+
+## Existing feature bindings
+
+`ops.dashboard.load`, `ops.guests.workspace`, `ops.maintenance.workspace`, `ops.payments.workspace`, `ops.deposits.workspace`, `ops.reports.workspace`, `ops.fairagent.workspace`, `ops.properties.workspace`, `ops.settings.workspace`, `ops.admin.workspace`, `ops.tasks.workspace`, `ops.reservations.workspace`, `ops.calendar.navigation`. This is a presentation correction across existing workspaces, not new feature acceptance.
+
+## Reproduce
+
+1. Sign in locally as an authorized operator. On each route below resize the same tab without reloading: 1440x900 -> 834x1112 -> 390x844 -> 320x680 -> 1140x730 -> 1280x620 -> 1440x900. Wait for the real page content. Compare document width/height with the viewport and the main pane's scrollWidth with clientWidth.
+2. At 390x844 focus the main landmark and press End; repeat inside each populated records region. Expect the active region to reach the bottom within one CSS pixel and the browser to remain at Y=0. Tabs can scroll independently. Calendar and Reservations keep their existing specialized panes.
+3. Select one existing record (no edits) in Guests, Maintenance, Payments, Deposits and Properties. Repeat at 390, 320, 834 and 1440px. Check the profile/messages, work-order timeline, status, payment details and listing panel. Visit the four Settings sections at 1440, 834, 390, 320 and 1140 without saving.
+4. From frontend: `npm run build:django`; `node --experimental-transform-types --test tests/calendar-domain.test.cjs tests/calendar-layout.test.cjs tests/reservations-layout.test.cjs tests/reservations-domain.test.mjs tests/ops-layout.test.cjs`.
+
+## Browser evidence
+
+Before: browser-level vertical overflow at 390px included 380px on Guests, 1,871px on Payments and 2,860px on Admin. Record widths, hidden headers and selected details were also checked separately. A nested three-column work-order grid initially clipped the timeline even after the outer card fit; the narrow grid now stacks.
+
+| Workspace under /ops/ | Resize sequence | End / scroll range at 390px | Nested table End / range |
+|---|---|---|---|
+| dashboard | PASS | 1813 / 1813 | - |
+| customers | PASS | 38 / 38 | 1889 / 1889 |
+| maintenance | PASS | 326 / 327 | 1961 / 1961 |
+| payments | PASS | 539 / 539 | 2464 / 2464 |
+| deposits | PASS | 474 / 474 | 1605 / 1605 |
+| reports | PASS | 1750 / 1750 | 253 / 253 |
+| agent | PASS | 1698 / 1698 | - |
+| properties | PASS | 9 / 10 | - |
+| settings | PASS | 759 / 759 | - |
+| admin | PASS | 3420 / 3420 | - |
+| workboard | PASS | 965 / 965 | - |
+
+Reservations, New reservation and Calendar (default, List, Rooms, Analytics) passed the same resize sequence. Alternate routes guests, legacy-dashboard, legacy-reservations, legacy-reports, stays and listings resolved to the expected views. Across 23 paths and seven sizes including return to desktop: 161/161 with zero document overflow on either axis and zero main horizontal overflow. Selected panels 20/20, Settings 20/20. No browser console errors in the final QA tab. The original Guests tab was refreshed and checked at 817px. These are layout and keyboard checks, not certification of write actions, financial operations, individual receipt documents, separate OAuth diagnostics or Django administration.
+
+35 tests passed, 0 skipped. TypeScript and Vite passed with existing runtime stay image and chunk-size warnings. Served SHA-256 JS `84f78ee088a92050cabf0c32360e6f1c4a38e952c0f547ebce835a4c23ec100b`, CSS `cb7de6171af81d8f70b06b79d67553fc1d448088341f5887cc9f23696c88098d`. Private local backup and receipt verified before local updates; checkout edits and modes preserved. To revert use the established local restore procedure with pre-change revision `f52f0a621038254c07db6475d391abf0b782bbe7`, verifying the owner diff and served assets; no data restore is needed for a presentation rollback.
+
+[Restricted browser metrics](https://drive.google.com/file/d/1jC5mMtT3p9IcNtEBqu0nGzNvZx7eSeSG/view) | 3541 bytes | SHA-256 `3dffc6f4eed729ca93f7292cf7db027e4c5f88d0657f59672e0485c3303503e3` | five named users, no link grant. No guest, payment or session data in this evidence.
