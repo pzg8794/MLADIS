@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.11",
+  "version": "2026.12.16.12",
   "application": "f52f0a621038254c07db6475d391abf0b782bbe7",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -28,6 +28,14 @@
   },
   "qa": "docs/qa/ops.calendar.workspace.md",
   "server": {
+    "paid_source_check": {
+      "as_of": "2026-12-16",
+      "status": "DASHBOARD_TOTAL_AND_THREE_ANCHORS_MATCH_MANUAL_SOURCE_ONLY",
+      "id": "1hAAFvJmnbhIofxRKJ9WD5TGqRxwYgX-l",
+      "sha256": "27681b937a3151b1c832cb529282d392696d8b3fa1fc3c04dc210f7ca6e610b3",
+      "bytes": 984,
+      "name": "ops.calendar-20261216-v12.json"
+    },
     "scheduled_paid_candidate": {
       "revision": "de23af71de2614345e22703d81f82a14c78f01e4",
       "verification": "34a27c93bea1a3397876e0d7625d0777b655b6ed",

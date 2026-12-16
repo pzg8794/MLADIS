@@ -1,5 +1,32 @@
 # Calendar Workspace Restoration
 
+## December 16 - v12: Paid source and shared admin workflow
+
+[Restricted receipt](https://drive.google.com/file/d/1hAAFvJmnbhIofxRKJ9WD5TGqRxwYgX-l/view), 984 bytes,
+SHA-256 `27681b937a3151b1c832cb529282d392696d8b3fa1fc3c04dc210f7ca6e610b3`.
+
+Read-only host check: Paid, all dates, all four listings and all payout
+methods in USD matched the sum of 205 existing ledger rows. Three newest
+sent dates and amounts matched. Not a new import or line-by-line audit.
+Two targeted Workspace notices passed sender authentication and each
+matched one reference and amount. Notice dates preceded Paid by one or
+two days. Never assign sent dates from Gmail or compare the all-account
+dashboard header to a three-product filtered total.
+
+The [Airbnb export controls](https://www.airbnb.com/help/article/3632)
+inspected support PDF reports and manual Paid CSV. No scheduled delivery
+of the required daily Paid controls was available there. Preserve the
+existing ledger, pinned date and fallback until an approved source
+supplies the input below. No browser-session transfer to the VM.
+
+Admin readback: Settings > Providers & Access is not a Paid connector.
+Use shared listing IDs and a single Calendar pull for inventory and
+Reservations, then [Guests](ops.guests.workspace.md) for reviewed links.
+Calendar > Analytics consumes sent-date earnings, not projected payouts
+from reservation ingestion. Reports measures requests; Command Center
+shows queues and performance. Do not count these again as revenue or
+mix them with direct payments and deposits.
+
 ## December 16 - v11: daily Paid input for Calendar Analytics, not live
 
 [Restricted evidence](https://drive.google.com/file/d/1kIMkZMU1Aso-QJSLxTJAQi8M1R4VNRzY/view), 1803 bytes, SHA-256 `97c12f45c1b4a7c48dd4e6bcde618b06f38ed0662b262df70b9476d93c1ed68a`.
