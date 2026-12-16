@@ -1,5 +1,12 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - ops.calendar v2: local pricing and Drive verified; Airbnb links pending
+
+Supersedes the v1 rate and mirroring gaps below. [ee53327](https://github.com/pzg8794/MLADIS/commit/ee5332738b526f43946d7d4a1992ef81269d972b) on canonical local only. G-101/G-102/G-All defaults $50/$50/$100; explicit pricing and daily overrides retained. Update calendars refreshes connected Airbnb listings in one action; per-listing connect, refresh and change in Settings. Simulated import PASS, actual link missing on all three: NOT TESTED against Airbnb. Connect privately, compare dates and repeat. Scoped automatic post-commit Drive mirror verified with a reversible override; collected/prepared checksums matched and mined remains references only. 47 focused, 486 passed/5 skipped bookings, 15 frontend tests; 1440/834/390 local. No production, migration or Stripe activity.
+
+[Operator guide](https://github.com/pzg8794/MLADIS/blob/0a27b49d5fa9a5ffb13593b514155f9e02e7ad95/docs/admin-business-calendar.md) | [QA](https://github.com/pzg8794/MLADIS/blob/0a27b49d5fa9a5ffb13593b514155f9e02e7ad95/docs/qa/ops.calendar.workspace.md) | [Git dictionary](https://github.com/pzg8794/MLADIS/blob/0a27b49d5fa9a5ffb13593b514155f9e02e7ad95/docs/architecture/booking-neuron/ops.calendar/index.json) | [Protected receipt](https://drive.google.com/file/d/1fcwzPklOwmh9BAqh45nvgyQ9aYvtAprb/view)
+
+
 ## December 16 - Calendar restored on canonical local only
 
 Supersedes the local incident HOLD below. **ops.calendar.navigation**, **ops.calendar.block** and **ops.calendar.price_override**: local PASS on [ffb00ef](https://github.com/pzg8794/MLADIS/commit/ffb00efde7221329350a3297f1c090eb53bc9113) with 0034. Signed-in API 200 and four workspace routes; 1440/834/390; mobile prefill. Local test block and override each created 201, removed 200, zero test records left. 14 isolated API tests passed. Verified both health URLs, served JS/CSS, preservation of previous rows and owner edits. 8001 already uses separate synthetic 0027 via runtime settings, not the checkout's default symlink; it stayed running. One-time owner-authorized non-root copy-first recovery, not native exclusion qualification. No production release or Stripe work.
