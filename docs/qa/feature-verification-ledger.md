@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.calendar, ops.reservations.workspace and ops.guests.workspace | Linux partial cutover
+
+Linux Calendar worker 1767d2c1299f238f89aec2b966758ad7ce031ec5 active hourly at :05 and 07:42 Eastern. Real :05 systemd run (feed-only), then combined service and transient timer verified: 3 feeds, 9 distinct availability ranges, 2 Reserved references matched, 0 corresponding server guest links. 50 focused tests passed. Private reference projection only, no web release, no direct or guest inserts. First 07:42 not witnessed. Device fallback still required: offline read-only grants for both owners, agent IMAP, server Paid source/anchors/control, restricted Drive and compatible reviewed guest intake/checkpoint pending. No rescan. Stripe HOLD.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/1a447c2594577bed98773031deb0cac0cae96de0/docs/qa/ops.calendar.workspace.md) | [Protected Calendar](https://drive.google.com/file/d/1gDbC4nca6Ob47uScNzaG5LODBbTAuEqP/view) SHA-256 c16498691cf1aa94576d6008c27ede0b5721edcfc559ae1c312e21cc5a71ea78 | [Guests](https://drive.google.com/file/d/1dPSn1ah98vR5uA2HDehmzCwCVTBsWA_K/view) SHA-256 54d43052dd40437ede7b4b41fae03a95a9b8977795092a15d5b636d5c821b702
+
 ### December 16 | ops.guests.workspace | Roster resolved; Linux cutover blocked
 
 Exact host roster and authenticated notice agreed; updated only the corresponding linked Airbnb names locally after backup. Replay Already loaded, 199 links, zero gaps, duplicates or name holds. No full scan. Linux candidate c7023ba5652a73d067703ffb9de9be5d6a78cb53: 26 tests passed; VM unit verification passed, no installation. VM lacks deployed Guests/Calendar, current Paid/feeds and Drive binding; owner Gmail offline grants missing, agent IMAP rejected. Existing Mac jobs remain fallback. First unattended check scheduled Dec 17; no success claimed. Please review this bounded cutover and the required server source bindings.
