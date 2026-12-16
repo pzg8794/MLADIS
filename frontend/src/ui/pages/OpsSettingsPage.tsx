@@ -73,7 +73,7 @@ export function OpsSettingsPage() {
   const selected = snapshot?.sections.find((section) => section.id === activeSection);
 
   return (
-    <main className="dashboard-content settings-v4-page">
+    <main tabIndex={0} aria-label="Settings" className="dashboard-content settings-v4-page">
       <section className="settings-v4-titlebar">
         <div>
           <h1>Settings</h1>

@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="ops-agent-page" aria-label="FairAgent and agent intelligence">
+<main tabindex="0" class="ops-agent-page" aria-label="FairAgent and agent intelligence">
   <header class="ops-agent-header">
     <div class="ops-agent-title">
       <h1>FairAgent / Agent Intelligence <span>Beta</span></h1>
@@ -104,13 +104,13 @@
         <tbody>
           {% for row in intent_rows %}
             <tr>
-              <td>
+              <td data-label="Intent / Question">
                 <span class="ops-agent-doc-icon ops-agent-doc-icon--{{ row.tone }}" aria-hidden="true"></span>
                 <div><strong>{{ row.question }}</strong><small>{{ row.detail }}</small></div>
               </td>
-              <td>{{ row.category }}</td>
-              <td>{{ row.total }}</td>
-              <td><span class="ops-agent-trend ops-agent-trend--{{ row.tone }}">{{ row.trend }}</span></td>
+              <td data-label="Category">{{ row.category }}</td>
+              <td data-label="Conversations">{{ row.total }}</td>
+              <td data-label="Trend"><span class="ops-agent-trend ops-agent-trend--{{ row.tone }}">{{ row.trend }}</span></td>
             </tr>
           {% empty %}
             <tr><td colspan="4">No intent records have been captured.</td></tr>
@@ -168,9 +168,9 @@
         <tbody>
           {% for row in topic_rows %}
             <tr>
-              <td>{{ row.topic }}</td>
-              <td><span style="--bar: {{ row.bar }}%;"></span>{{ row.total }}</td>
-              <td>{{ row.percent }}%</td>
+              <td data-label="Topic">{{ row.topic }}</td>
+              <td data-label="Conversations"><span style="--bar: {{ row.bar }}%;"></span>{{ row.total }}</td>
+              <td data-label="%">{{ row.percent }}%</td>
             </tr>
           {% endfor %}
         </tbody>

@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="ops-mnt-page" aria-label="Maintenance and work orders">
+<main tabindex="0" class="ops-mnt-page" aria-label="Maintenance and work orders">
   <header class="ops-mnt-header">
     <div>
       <h1>Maintenance &amp; Work Orders</h1>
@@ -66,7 +66,7 @@
           </div>
         {% endfor %}
       </nav>
-      <div class="ops-mnt-table-shell">
+      <div class="ops-mnt-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Work orders table">
         <table class="ops-mnt-table">
           <colgroup>
             <col class="ops-mnt-col-title">
@@ -93,22 +93,22 @@
           <tbody>
             {% for row in rows %}
               <tr class="{% if row.id == selected_work_order_id %}is-selected{% endif %}" data-work-order-url="{{ row.toggle_url }}">
-                <td>
+                <td data-label="Title">
                   <a class="ops-mnt-cell-link ops-mnt-row-open" href="{{ row.toggle_url }}">
                     <strong>{{ row.title }}</strong>
                   </a>
                 </td>
-                <td><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.property }}</a></td>
-                <td><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.reservation }}</a></td>
-                <td><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.assigned_to }}</a></td>
-                <td>
+                <td data-label="Property"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.property }}</a></td>
+                <td data-label="Reservation"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.reservation }}</a></td>
+                <td data-label="Assigned To"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.assigned_to }}</a></td>
+                <td data-label="Priority">
                   <a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">
                     <span class="ops-mnt-pill ops-mnt-pill--priority-{{ row.priority_cls }}">{{ row.priority }}</span>
                   </a>
                 </td>
-                <td><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.cost }}</a></td>
-                <td><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.date_label }}</a></td>
-                <td>
+                <td data-label="Cost"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.cost }}</a></td>
+                <td data-label="Date"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.date_label }}</a></td>
+                <td data-label="Status">
                   <a class="ops-mnt-cell-link ops-mnt-status-open" href="{{ row.toggle_url }}">
                     <span class="ops-mnt-pill ops-mnt-pill--status-{{ row.status_cls }}">{{ row.status }}</span>
                   </a>

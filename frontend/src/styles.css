@@ -21985,9 +21985,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 @media (prefers-reduced-motion: reduce) {
   .calendar-nights-scroll { scroll-behavior: auto; }
 }
-/* The top bar and calendar navigation size themselves. The workspace gets
-   the remaining height, even when actions wrap or a panel is resized. */
-.dashboard-main:has(> :is(.calendar-product-shell--right-context, .ops-res-v4-page, .ops-entry-page)) {
+.dashboard-main:has(> main) {
   height: 100dvh;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -22064,3 +22062,153 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 .calendar-grid-scroll .calendar-booking-grid__date { scroll-snap-align: none start; }
 .calendar-product-main .calendar-grid-scroll { scroll-snap-type: x proximity; }
+
+/* Use the available space below the measured top bar. Calendar and
+   Reservations already manage their own nested scroll regions. */
+.dashboard-main > main:not(.calendar-product-shell, .ops-res-v4-page, .ops-entry-page) {
+  container: console / inline-size;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7086a1 #e7edf5;
+}
+.dashboard-main > main:focus-visible,
+.dashboard-main .ops-data-pane:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+.dashboard-main .ops-sl-page > * { flex: none; min-width: 0; }
+.dashboard-main :is(.ops-cx-main-column, .ops-pay-left, .ops-cx-grid-top) {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.dashboard-main :is(.ops-cx-header, .ops-cx-header-actions, .ops-mnt-header-actions,
+    .ops-sl-header, .ops-sl-filters, .ops-pay-toolbar, .ops-pay-toolbar-left,
+    .ops-pay-footer, .deposit-v4-table-footer, .ops-mnt-list-head, .ops-agent-actions) {
+  flex-wrap: wrap;
+}
+.dashboard-main :is(.ops-cx-tabs, .ops-mnt-tabs, .ops-sl-tabs, .settings-v4-tabs,
+    .ops-cx-pagination, .ops-pay-pagination, .ops-mnt-pagination) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.dashboard-main :is(.ops-cx-tabs, .ops-mnt-tabs, .ops-sl-tabs, .settings-v4-tabs) > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.dashboard-main :is(.ops-agent-midgrid, .ops-agent-bottomgrid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+}
+.dashboard-main :is(.ops-agent-midgrid, .ops-agent-bottomgrid) > .ops-agent-panel {
+  height: auto;
+  max-height: max(320px, 52dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dashboard-main :is(.ops-agent-intents, .ops-agent-topics) { container: records / inline-size; }
+.dashboard-main .ops-mnt-list-card { min-height: 0; }
+.dashboard-main .ops-sl-card__name { white-space: normal; overflow-wrap: anywhere; }
+.dashboard-main :is(.settings-v4-metric-row, .tasks-v4-metrics) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+}
+.dashboard-main .tasks-v4-column { min-height: 0; }
+.dashboard-main .ops-data-pane {
+  container: records / inline-size;
+  width: 100%;
+  min-width: 0;
+  max-height: clamp(220px, 48dvh, 640px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7086a1 #e7edf5;
+}
+.dashboard-main .ops-data-pane thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f8fc;
+}
+@container console (max-width: 980px) {
+  .dashboard-main :is(.ops-cx-main-column, .ops-pay-left) { width: 100%; }
+  .dashboard-main .ops-cx-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-main .ops-cx-search { grid-column: 1 / -1; }
+  .dashboard-main :is(.ops-cx-filters, .ops-pay-toolbar, .ops-pay-search, .ops-sl-filters) :is(input, select, label, div) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .dashboard-main :is(.ops-pay-summary, .ops-mnt-summary, .ops-agent-summary, .deposit-v4-metric-grid) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  }
+}
+@container console (max-width: 680px) {
+  .dashboard-main :is(.ops-cx-grid-bottom, .tasks-v4-columns, .ops-sl-workspace) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-main .ops-sl-search { min-width: 0; width: 100%; }
+  .dashboard-main .ops-cx-agent--sidebar.agent-open { max-width: 100%; }
+  .dashboard-main .ops-pay-toolbar-left { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep one row and one set of controls. Reflow against the table's own
+   width so opening a details panel also switches to the compact view. */
+@container records (max-width: 960px) {
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) table {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .dashboard-main .ops-data-pane colgroup { display: none; }
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) thead:not(:has(input)),
+  .dashboard-main .ops-data-pane thead:has(input) th:not(:has(input)) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .dashboard-main .ops-data-pane thead:has(input) {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f5f8fc;
+  }
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) tbody { display: block; }
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    align-items: start;
+    gap: 12px;
+    height: auto;
+    padding: 12px;
+    border-bottom: 1px solid #dce6f2;
+  }
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) table tbody tr td {
+    display: block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-main .ops-data-pane td[colspan] { grid-column: 1 / -1; }
+  .dashboard-main :is(.ops-data-pane, .ops-agent-panel) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: #52647a;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+}

@@ -265,7 +265,7 @@ function StaysCard({
       <header>
         <h3>{title}</h3>
       </header>
-      <div className="ops-stays-scroll">
+      <div className="ops-stays-scroll ops-data-pane" tabIndex={0} role="region" aria-label="Reports table">
         <table className="ops-stays">
           <colgroup>
             <col className="ops-stays-col-listing" />
@@ -283,7 +283,7 @@ function StaysCard({
           <tbody>
             {stays.map((s) => (
               <tr key={s.listing}>
-                <td>
+                <td data-label={columnLabels[0]}>
                   <div className="ops-stay-cell">
                     {s.imgSrc
                       ? <img src={s.imgSrc} className="ops-thumb" alt="" referrerPolicy="no-referrer" />
@@ -294,11 +294,11 @@ function StaysCard({
                     </div>
                   </div>
                 </td>
-                <td>{s.revenue}</td>
-                <td>{s.occ}</td>
-                <td>{s.adr}</td>
-                <td>{s.rating}</td>
-                <td><span className={s.delta === '-' ? 'td-flat' : s.delta.startsWith('-') ? 'td-down' : 'td-up'}>{s.delta}</span></td>
+                <td data-label={columnLabels[1]}>{s.revenue}</td>
+                <td data-label={columnLabels[2]}>{s.occ}</td>
+                <td data-label={columnLabels[3]}>{s.adr}</td>
+                <td data-label={columnLabels[4]}>{s.rating}</td>
+                <td data-label={columnLabels[5]}><span className={s.delta === '-' ? 'td-flat' : s.delta.startsWith('-') ? 'td-down' : 'td-up'}>{s.delta}</span></td>
               </tr>
             ))}
           </tbody>
@@ -359,7 +359,7 @@ export function OpsReportsPage() {
   }, [service]);
 
   return (
-    <main className="dashboard-content ops-page ops-rpt">
+    <main tabIndex={0} aria-label="Reports" className="dashboard-content ops-page ops-rpt">
 
       {/* ── Hero ── */}
       <div className="ops-rpt-hero">

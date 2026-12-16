@@ -175,7 +175,7 @@ function DepositsTable({
         </label>
       </div>
 
-      <div className="deposit-v4-table-scroll">
+      <div className="deposit-v4-table-scroll ops-data-pane" tabIndex={0} role="region" aria-label="Deposits table">
         <table>
           <colgroup>
             <col style={{ width: '34px' }} />
@@ -209,19 +209,19 @@ function DepositsTable({
                     {row.id === selectedId && <CheckCircle2 size={13} />}
                   </button>
                 </td>
-                <td>
+                <td data-label="Guest">
                   <div className="deposit-v4-guest-cell">
                     <Avatar initials={row.initials} tone={avatarTone(row)} />
                     <span><strong>{row.guestName}</strong><small>{row.email}</small></span>
                   </div>
                 </td>
-                <td><strong title={row.fullHoldLabel}>{row.holdDisplayNumber}</strong><small>{row.reservation.number}</small></td>
-                <td>{row.reservation.listing}</td>
-                <td><strong>{row.money.display}</strong><small>{row.money.currency}</small></td>
-                <td>{row.requestedDate}<small>{row.requestedTime}</small></td>
-                <td>{row.expirationDate}<small>{row.expirationTime}</small>{row.hasWarning && <i className="deposit-v4-warning">!</i>}</td>
-                <td><RiskBadge label={row.risk} tone={row.riskTone} /></td>
-                <td><StatusBadge label={row.statusLabel} tone={row.statusTone} /></td>
+                <td data-label="Reservation"><strong title={row.fullHoldLabel}>{row.holdDisplayNumber}</strong><small>{row.reservation.number}</small></td>
+                <td data-label="Listing">{row.reservation.listing}</td>
+                <td data-label="Hold Amount"><strong>{row.money.display}</strong><small>{row.money.currency}</small></td>
+                <td data-label="Requested Date">{row.requestedDate}<small>{row.requestedTime}</small></td>
+                <td data-label="Expiration">{row.expirationDate}<small>{row.expirationTime}</small>{row.hasWarning && <i className="deposit-v4-warning">!</i>}</td>
+                <td data-label="Risk"><RiskBadge label={row.risk} tone={row.riskTone} /></td>
+                <td data-label="Status"><StatusBadge label={row.statusLabel} tone={row.statusTone} /></td>
               </tr>
             ))}
           </tbody>
@@ -507,7 +507,7 @@ export function OpsDepositsPage() {
 
   if (error && !snapshot) {
     return (
-      <main className="dashboard-content deposit-v4-page">
+      <main tabIndex={0} aria-label="Deposits" className="dashboard-content deposit-v4-page">
         <section className="dashboard-error">{error}</section>
       </main>
     );
@@ -515,14 +515,14 @@ export function OpsDepositsPage() {
 
   if (!snapshot) {
     return (
-      <main className="dashboard-content deposit-v4-page">
+      <main tabIndex={0} aria-label="Deposits" className="dashboard-content deposit-v4-page">
         <section className="deposit-v4-person-card">Loading deposits...</section>
       </main>
     );
   }
 
   return (
-    <main className="dashboard-content deposit-v4-page">
+    <main tabIndex={0} aria-label="Deposits" className="dashboard-content deposit-v4-page">
       <section className="deposit-v4-titlebar">
         <div>
           <h1>Deposits &amp; Holds</h1>

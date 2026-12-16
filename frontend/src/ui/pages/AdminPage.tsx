@@ -41,7 +41,7 @@ export function AdminPage() {
   }, [service]);
 
   return (
-    <main className="dashboard-content admin-page">
+    <main tabIndex={0} aria-label="Administration" className="dashboard-content admin-page">
       <section className="admin-hero">
         <div>
           <h1>Admin command center <Sparkles size={28} /></h1>

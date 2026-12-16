@@ -211,7 +211,7 @@ export function OpsWorkboardPage() {
   };
 
   return (
-    <main className="dashboard-content tasks-v4-page">
+    <main tabIndex={0} aria-label="Workboard" className="dashboard-content tasks-v4-page">
       <section className="tasks-v4-header">
         <div>
           <h1>Tasks &amp; Workboard</h1>

@@ -159,7 +159,7 @@ export function DashboardPage() {
   const generatedLabel = Number.isNaN(generatedAt.getTime()) ? 'Live database snapshot' : `Updated ${generatedAt.toLocaleString()}`;
 
   return (
-    <main className="dashboard-content ops-command-center">
+    <main tabIndex={0} aria-label="Dashboard" className="dashboard-content ops-command-center">
       <header className="ops-command-header">
         <div><span>Live operations</span><h1>Command Center</h1><p>Real reservation, guest, deposit, property, and calendar records in one workspace.</p></div>
         <button type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'is-spinning' : ''} /> Refresh</button>

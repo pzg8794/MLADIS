@@ -14,7 +14,7 @@ test('compact results retain all reservation column labels and the selection con
   const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
   const labelsRendered = [];
   css.walkDecls('content', decl => {
-    if (decl.parent.selector.includes('td[data-label]')) labelsRendered.push(decl.value);
+    if (decl.parent.selector.includes('.ops-res-v4-table td[data-label]')) labelsRendered.push(decl.value);
   });
   assert.deepEqual(labelsRendered, ['attr(data-label)']);
 });

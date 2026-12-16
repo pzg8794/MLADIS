@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="ops-cx-page" aria-label="{{ page_title|default:'Guests' }} CRM">
+<main tabindex="0" class="ops-cx-page" aria-label="{{ page_title|default:'Guests' }} CRM">
   <header class="ops-cx-header">
     <div>
       <h1>{{ page_heading|default:'Guests' }}</h1>
@@ -63,7 +63,7 @@
   <section class="ops-cx-layout" aria-label="Customers CRM content">
     <div class="ops-cx-main-column">
       <section class="ops-cx-grid-top" aria-label="Customer table">
-        <div class="ops-cx-table-shell">
+        <div class="ops-cx-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Guests table">
       <table class="ops-cx-table">
         <colgroup>
           <col class="ops-cx-col-check">
@@ -91,7 +91,7 @@
           {% for row in rows %}
             <tr class="ops-cx-row{% if row.id|stringformat:'s' == selected_customer_id %} is-selected{% endif %}" onclick="window.location='{{ row.toggle_url }}'">
               <td class="ops-cx-td-check"><input type="checkbox" class="ops-cx-check" aria-label="Select {{ row.name }}"></td>
-              <td>
+              <td data-label="Guest">
                 <div class="ops-cx-guest">
                   <span class="ops-cx-avatar ops-cx-avatar--{{ row.avatar_cls }}">{{ row.avatar }}</span>
                   <div>
@@ -100,18 +100,18 @@
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Country">
                 <span class="ops-cx-country">{{ row.country_flag }} {{ row.country }}</span>
               </td>
-              <td>
+              <td data-label="Channel">
                 <span class="ops-cx-pill ops-cx-pill--channel-{{ row.channel_cls }}">{{ row.channel }}</span>
               </td>
-              <td>{{ row.past_stays }}</td>
-              <td>{{ row.total_spend }}</td>
-              <td>
+              <td data-label="Past stays">{{ row.past_stays }}</td>
+              <td data-label="Total spend">{{ row.total_spend }}</td>
+              <td data-label="Status">
                 <span class="ops-cx-pill ops-cx-pill--status-{{ row.status_cls }}">{{ row.status }}</span>
               </td>
-              <td>
+              <td data-label="Last contact">
                 <div class="ops-cx-lc-cell">
                   <span class="ops-cx-lc-date">{{ row.last_contact_label }}</span>
                   <span class="ops-cx-lc-icon">{{ row.contact_icon }}</span>

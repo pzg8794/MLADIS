@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="ops-pay-page" aria-label="Payments and transactions">
+<main tabindex="0" class="ops-pay-page" aria-label="Payments and transactions">
   <header class="ops-pay-header">
     <div>
       <h1>Payments &amp; Transactions</h1>
@@ -88,7 +88,7 @@
         </label>
       </form>
 
-      <div class="ops-pay-table-shell">
+      <div class="ops-pay-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Payments table">
         <table class="ops-pay-table">
           <colgroup>
             <col class="ops-pay-col-check">
@@ -125,11 +125,11 @@
                 data-payment-toggle-url="{{ row.toggle_url }}"
               >
                 <td><input type="checkbox" aria-label="Select {{ row.transaction_id }}"{% if row.id == selected_transaction_id %} checked{% endif %}></td>
-                <td class="ops-pay-txn">{{ row.transaction_id }}</td>
-                <td>{{ row.guest }}</td>
-                <td>{{ row.reservation }}</td>
-                <td>{{ row.listing }}</td>
-                <td>
+                <td data-label="Transaction ID" class="ops-pay-txn">{{ row.transaction_id }}</td>
+                <td data-label="Guest">{{ row.guest }}</td>
+                <td data-label="Reservation">{{ row.reservation }}</td>
+                <td data-label="Listing">{{ row.listing }}</td>
+                <td data-label="Channel">
                   <span class="ops-pay-channel">
                     {% if row.channel == 'Airbnb' %}
                       <i class="ops-pay-channel-mark ops-pay-channel-mark--airbnb" aria-hidden="true"></i>
@@ -141,7 +141,7 @@
                     {{ row.channel }}
                   </span>
                 </td>
-                <td>
+                <td data-label="Method">
                   <span class="ops-pay-method">
                     {% if 'VISA' in row.method or 'Visa' in row.method %}
                       <i class="ops-pay-card-logo ops-pay-card-logo--visa" aria-hidden="true">VISA</i>
@@ -155,18 +155,18 @@
                     {{ row.method }}
                   </span>
                 </td>
-                <td>
+                <td data-label="Date">
                   <div class="ops-pay-date">
                     <span>{{ row.date_label }}</span>
                     <small>{{ row.time_label }}</small>
                   </div>
                 </td>
-                <td class="ops-pay-amount">{{ row.amount }}</td>
-                <td>
+                <td data-label="Amount" class="ops-pay-amount">{{ row.amount }}</td>
+                <td data-label="Status">
                   <span class="ops-pay-pill ops-pay-pill--{{ row.status_cls }}">{{ row.status }}</span>
                   {% if row.status_context %}<p class="ops-pay-subtext">{{ row.status_context }}</p>{% endif %}
                 </td>
-                <td class="ops-pay-invoice-cell">
+                <td data-label="Invoice" class="ops-pay-invoice-cell">
                   {% if row.invoice_url %}
                     <a class="ops-pay-invoice-link" href="{{ row.invoice_url }}" onclick="event.stopPropagation()" aria-label="Open invoice {{ row.transaction_id }}">↗</a>
                   {% else %}
