@@ -22113,7 +22113,21 @@ svg.modern-admin-rail-icon:not([stroke]) {
   overflow: auto;
   scrollbar-width: thin;
 }
-.dashboard-main :is(.ops-agent-intents, .ops-agent-topics) { container: records / inline-size; }
+.dashboard-main :is(.ops-agent-intents, .ops-agent-topics, .ops-data-pane) {
+  position: relative;
+  container: records / inline-size;
+}
+.dashboard-main .ops-cx-guest { grid-template-columns: 28px minmax(0, 1fr); }
+.dashboard-main .ops-cx-guest-email,
+.dashboard-main .ops-stay-info :is(strong, small),
+.dashboard-main .ops-rpt-hero p,
+.dashboard-main .ops-rpt-hero__subtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dashboard-main :is(.ops-rpt-hero, .ops-rpt-hero__btns, .ops-sl-card__stats) { flex-wrap: wrap; }
+.dashboard-main .ops-rpt-hero__btns { max-width: 100%; }
+.dashboard-main .ops-pay-kpi-body { min-width: 0; overflow-wrap: anywhere; }
 .dashboard-main .ops-mnt-list-card { min-height: 0; }
 .dashboard-main .ops-sl-card__name { white-space: normal; overflow-wrap: anywhere; }
 .dashboard-main :is(.settings-v4-metric-row, .tasks-v4-metrics) {
@@ -22121,7 +22135,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 .dashboard-main .tasks-v4-column { min-height: 0; }
 .dashboard-main .ops-data-pane {
-  container: records / inline-size;
   width: 100%;
   min-width: 0;
   max-height: clamp(220px, 48dvh, 640px);
@@ -22148,6 +22161,14 @@ svg.modern-admin-rail-icon:not([stroke]) {
   }
 }
 @container console (max-width: 680px) {
+  .dashboard-main .admin-document-list article {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .dashboard-main .admin-document-list article > span { flex: 1 1 calc(100% - 40px); }
+  .dashboard-main .admin-document-list :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
+  .dashboard-main .ops-rpt .ops-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  .dashboard-main .ops-rpt .ops-bottom-row { grid-template-columns: minmax(0, 1fr); }
   .dashboard-main :is(.ops-cx-grid-bottom, .tasks-v4-columns, .ops-sl-workspace) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -22168,6 +22189,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .dashboard-main :is(.ops-data-pane, .ops-agent-panel) thead:not(:has(input)),
   .dashboard-main .ops-data-pane thead:has(input) th:not(:has(input)) {
     position: absolute;
+    inset: 0 auto auto 0;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
@@ -22202,6 +22224,18 @@ svg.modern-admin-rail-icon:not([stroke]) {
     overflow-wrap: anywhere;
   }
   .dashboard-main .ops-data-pane td[colspan] { grid-column: 1 / -1; }
+  .dashboard-main .ops-data-pane table tbody tr:has(td:first-child:not([data-label], [colspan])) {
+    padding-left: 40px;
+    position: relative;
+  }
+  .dashboard-main .ops-data-pane table tbody tr td:first-child:not([data-label], [colspan]) {
+    position: absolute;
+    top: 12px;
+    left: 10px;
+  }
+  .dashboard-main .ops-data-pane :is(td:has(.ops-cx-guest), td:has(.ops-stay-cell)) {
+    grid-column: 1 / -1;
+  }
   .dashboard-main :is(.ops-data-pane, .ops-agent-panel) td[data-label]::before {
     content: attr(data-label);
     display: block;
