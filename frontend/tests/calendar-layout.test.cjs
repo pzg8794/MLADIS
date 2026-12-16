@@ -3,6 +3,24 @@ const test = require('node:test');
 const fs = require('node:fs');
 const postcss = require('postcss');
 
+test('list records and analytics are keyboard-accessible scroll regions', () => {
+  const views = fs.readFileSync('src/ui/pages/calendar/CalendarWorkspaceViews.tsx', 'utf8');
+  for (const label of ['Calendar records', 'Calendar analytics']) {
+    assert(views.includes(`aria-label="${label}" tabIndex={0}`));
+  }
+  const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
+  const panels = new Set();
+  css.walkRules(rule => {
+    if (rule.nodes.some(d => d.prop === 'overflow' && d.value === 'auto') &&
+        rule.nodes.some(d => d.prop === 'min-height' && d.value === '0')) {
+      rule.selectors.forEach(selector => panels.add(selector));
+    }
+  });
+  for (const panel of ['.calendar-list-body', '.calendar-analytics-view', '.calendar-rooms-view']) {
+    assert(panels.has(panel), panel);
+  }
+});
+
 test('Rooms keeps the Nights heading outside a focusable, bounded scroll region', () => {
   const view = fs.readFileSync('src/ui/pages/calendar/CalendarWorkspaceViews.tsx', 'utf8');
   const list = view.indexOf('id="calendar-nights" role="region"');

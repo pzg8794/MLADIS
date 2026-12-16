@@ -19198,6 +19198,11 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .v4-command-sidebar .modern-admin-brand { padding-right: 30px; }
 
 .ops-res-v4-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  container: reservations / inline-size;
   gap: 12px;
   padding: 18px 20px 24px;
   color: #101828;
@@ -19273,11 +19278,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   gap: 2px;
   overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.ops-res-v4-tabs::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
 }
 
 .ops-res-v4-tabs button {
@@ -19337,14 +19338,20 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .ops-res-v4-workspace {
+  flex: 1 0 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .ops-res-v4-primary {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
   gap: 12px;
   min-width: 0;
 }
@@ -19454,7 +19461,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .ops-res-v4-table-wrap {
-  overflow-x: auto;
+  flex: 1 0 146px;
 }
 
 .ops-res-v4-table {
@@ -19475,6 +19482,9 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .ops-res-v4-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   color: #475467;
   background: #fbfdff;
   font-size: 0.68rem;
@@ -19656,11 +19666,15 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 
 .ops-res-v4-detail.is-empty {
-  place-items: center;
-  min-height: 260px;
-  padding: 28px;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  font-size: 12px;
 }
+.ops-res-v4-detail.is-empty :is(h3, p) { margin: 0; }
 
 .ops-res-v4-guest-card,
 .ops-res-v4-message-panel,
@@ -20145,6 +20159,81 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .ops-res-v4-message-card time {
     grid-column: 2;
   }
+}
+
+/* Keep filters and pagination outside the independently scrollable results. */
+.ops-res-v4-page > :not(.ops-res-v4-workspace) { flex: none; }
+.ops-res-v4-table-card { display: flex; flex-direction: column; overflow: auto; }
+.ops-res-v4-table-card > :not(.ops-res-v4-table-wrap) { flex: none; }
+.ops-res-v4-select select { min-width: 0; width: 100%; }
+.ops-res-v4-table-footer div { flex-wrap: wrap; }
+.ops-res-v4-detail:not(.is-empty) { max-height: clamp(160px, 31dvh, 390px); }
+.ops-res-v4-workspace:has(.ops-res-v4-detail:not(.is-empty)) { min-height: 460px; }
+.ops-res-v4-workspace:has(.ops-res-v4-detail.is-empty) { min-height: 292px; }
+.ops-res-v4-detail .ops-res-v4-message-panel { grid-template-columns: minmax(0, 1fr); }
+@container reservations (max-width: 1080px) {
+  .ops-res-v4-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+  }
+  .ops-res-v4-search { grid-column: 1 / 4; }
+  .ops-res-v4-filters > button { grid-column: 4; grid-row: 1; }
+  .ops-res-v4-detail { grid-template-columns: minmax(0, 1fr); }
+  .ops-res-v4-table { display: block; min-width: 0; }
+  .ops-res-v4-table colgroup { display: none; }
+  .ops-res-v4-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .ops-res-v4-table tbody { display: block; }
+  .ops-res-v4-table tbody tr {
+    display: grid;
+    grid-template-columns: 26px repeat(4, minmax(0, 1fr));
+    gap: 9px 12px;
+    padding: 12px;
+    border-bottom: 1px solid #dbe3ee;
+  }
+  .ops-res-v4-table tr.is-selected { background: #eff6ff; box-shadow: inset 3px 0 #2563eb; }
+  .ops-res-v4-table td { padding: 0; border: 0; min-width: 0; }
+  .ops-res-v4-table td:first-child { grid-row: 1 / span 2; }
+  .ops-res-v4-table td[colspan] { grid-column: 1 / -1; }
+  .ops-res-v4-table td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 11px;
+    color: #52647b;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+}
+@container reservations (max-width: 730px) {
+  .ops-res-v4-titlebar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ops-res-v4-titlebar h1 { font-size: 20px; }
+  .ops-res-v4-titlebar p { margin-top: 3px; font-size: 12px; }
+  .ops-res-v4-title-actions { width: auto; display: grid; grid-template-columns: auto 1fr 1fr; }
+  .ops-res-v4-title-actions button { min-width: 0; }
+  .ops-res-v4-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-res-v4-search, .ops-res-v4-filters > button { grid-column: auto; grid-row: auto; }
+  .ops-res-v4-select select { padding-inline: 6px; min-height: 32px; }
+  .ops-res-v4-table-footer { padding: 7px 9px; gap: 5px; flex-wrap: wrap; flex-direction: row; align-items: center; }
+  .ops-res-v4-table tbody tr { grid-template-columns: 20px repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
+  .ops-res-v4-table td:first-child { grid-row: 1 / span 4; }
+  .ops-res-v4-guest .ops-res-v4-avatar { display: none; }
+  .ops-res-v4-detail.is-empty { text-align: center; }
+  .ops-res-v4-detail.is-empty p { display: none; }
+  .ops-res-v4-workspace:has(.ops-res-v4-detail:not(.is-empty)) { min-height: 540px; }
+}
+.dashboard-main .ops-entry-page {
+  display: grid;
+  grid-template-rows: auto auto minmax(160px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.ops-entry-page .ops-entry-workspace { align-content: start; padding: 3px; }
+.ops-entry-page .ops-entry-summary-column { max-height: 100%; overflow-y: auto; top: 0; }
+@media (max-width: 760px) {
+  .ops-entry-page .ops-entry-workspace { grid-auto-rows: max-content; }
+  .ops-entry-page .ops-entry-summary-column { max-height: none; overflow: visible; }
 }
 
 .public-deposit-modal.public-payment-modal {
@@ -21891,14 +21980,75 @@ svg.modern-admin-rail-icon:not([stroke]) {
 @media (prefers-reduced-motion: reduce) {
   .calendar-nights-scroll { scroll-behavior: auto; }
 }
-@media (min-width: 622px) and (max-width: 1180px) and (min-height: 720px) {
-  .dashboard-main:has(.calendar-rooms-view) {
-    height: 100dvh;
+/* The top bar and calendar navigation size themselves. The workspace gets
+   the remaining height, even when actions wrap or a panel is resized. */
+.dashboard-main:has(> :is(.calendar-product-shell--right-context, .ops-res-v4-page, .ops-entry-page)) {
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.dashboard-main .calendar-product-shell.calendar-product-shell--right-context {
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.dashboard-main .calendar-product-shell--right-context .calendar-product-main {
+  min-height: 0;
+  max-height: none;
+  grid-template-rows: auto auto minmax(156px, 1fr) auto;
+  overflow: auto;
+}
+@media (max-width: 1180px) {
+  .dashboard-main .calendar-product-shell.calendar-product-shell--right-context {
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .dashboard-main .calendar-product-shell--right-context:has(.calendar-rooms-view) {
-    grid-template-rows: auto minmax(0, 1fr);
+}
+.calendar-product-main .calendar-grid-scroll { min-height: 0; }
+.calendar-product-main .calendar-list-view {
+  grid-template-rows: auto minmax(140px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.calendar-list-body, .calendar-analytics-view, .calendar-rooms-view,
+.ops-res-v4-table-wrap, .ops-res-v4-detail:not(.is-empty), .ops-entry-workspace {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7086a1 #e7edf5;
+}
+:is(.calendar-list-body, .calendar-analytics-view, .calendar-grid-scroll,
+    .ops-res-v4-table-wrap, .ops-res-v4-detail, .ops-entry-workspace):focus-visible {
+  outline: 2px solid #08697b;
+  outline-offset: -2px;
+}
+.calendar-analytics-view { grid-template-columns: minmax(0, 1fr); }
+.calendar-analytics-view .calendar-analytics-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+}
+.calendar-history label, .calendar-list-filterbar .calendar-select-wrap { min-width: 0; max-width: 100%; }
+@container calendar (max-width: 760px) {
+  .calendar-product-main .calendar-list-filterbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
   }
+  .calendar-list-filterbar > strong { grid-column: 1 / -1; }
+  .calendar-list-filterbar .calendar-filter-toggles { gap: 3px; }
+  .calendar-product-main .calendar-product-footer { flex-wrap: wrap; padding: 6px 10px; gap: 5px; }
+  .calendar-product-footer .calendar-product-legend { flex-wrap: wrap; gap: 6px; }
+}
+@container calendar (max-width: 565px) {
+  .calendar-list-filterbar .calendar-filter-toggles { grid-column: 1 / -1; }
+  .calendar-list-filterbar .calendar-filter-toggles button { flex: 1; padding-inline: 3px; }
+  .calendar-product-main .calendar-list-body { padding: 8px; }
+  .calendar-product-main .calendar-analytics-view { padding: 9px; gap: 8px; }
+  .calendar-analytics-view .calendar-analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .calendar-analytics-kpis .calendar-metric-tile { min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+  .calendar-analytics-kpis .calendar-metric-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container calendar (max-width: 619px) {
   .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }

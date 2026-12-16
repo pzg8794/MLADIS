@@ -82,7 +82,7 @@ export function OpsReservationCreatePage() {
   return <main className="dashboard-content ops-entry-page">
     <a className="ops-entry-back" href={draft.payload.cancel_url}><ArrowLeft size={16} />Reservations</a>
     <header className="ops-entry-heading"><div><h1>New reservation</h1><p>Add the guest and requested stay. Review and confirmation come next.</p></div><span className="ops-entry-badge">New request</span></header>
-    <div className="ops-entry-workspace">
+    <div className="ops-entry-workspace" role="region" aria-label="New reservation form and summary" tabIndex={0}>
       <form method="post" action={draft.payload.submit_url} className="ops-entry-form" noValidate onSubmit={(event) => {
         if (submitting) { event.preventDefault(); return; }
         setSubmitting(true);

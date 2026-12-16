@@ -243,7 +243,7 @@ function ReservationDetailPanel({
   const paymentsUrl = `/ops/payments/?search=${encodeURIComponent(selected.requestKey)}`;
 
   return (
-    <section className="ops-res-v4-detail">
+    <section className="ops-res-v4-detail" aria-label="Reservation details" tabIndex={0} key={selected.key}>
       <aside className="ops-res-v4-guest-card">
         <div className="ops-res-v4-avatar">{selected.initials}</div>
         <div>
@@ -529,7 +529,7 @@ export function OpsReservationsPage() {
               </div>
             )}
 
-            <div className="ops-res-v4-table-wrap">
+            <div className="ops-res-v4-table-wrap" role="region" aria-label="Reservation results" tabIndex={0} key={safePage}>
               <table className="ops-res-v4-table">
                 <colgroup>
                   {[5, 18, 18, 12, 5, 10, 10, 15, 7].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}
@@ -564,7 +564,7 @@ export function OpsReservationsPage() {
                           aria-label={`View ${reservation.requestKey}`}
                         />
                       </td>
-                      <td>
+                      <td data-label="Guest">
                         <div className="ops-res-v4-guest">
                           <span className="ops-res-v4-avatar">{reservation.initials}</span>
                           <span>
@@ -574,34 +574,34 @@ export function OpsReservationsPage() {
                           </span>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Stay / Listing">
                         <strong>{reservation.stay.name}</strong>
                         <small>#{reservation.stay.displayId}</small>
                       </td>
-                      <td>
+                      <td data-label="Dates">
                         <span>{reservation.dates.displayRange}</span>
                         <small>{reservation.dates.nightsLabel}</small>
                       </td>
-                      <td><strong>{reservation.guestsLabel}</strong> <Users size={13} /></td>
-                      <td>
+                      <td data-label="Guests"><strong>{reservation.guestsLabel}</strong> <Users size={13} /></td>
+                      <td data-label="Deposit">
                         <MoneyBadge
                           tone={reservation.depositHold.tone}
                           label={reservation.depositHold.label}
                           amount={reservation.depositHold.amount.withCurrencySuffix()}
                         />
                       </td>
-                      <td>
+                      <td data-label="Payment">
                         <MoneyBadge
                           tone={reservation.paymentPlan.tone}
                           label={reservation.paymentPlan.label}
                           amount={reservation.paymentPlan.total.withCurrencySuffix()}
                         />
                       </td>
-                      <td>
+                      <td data-label="Channel / Source">
                         <span>{reservation.channel}</span>
                         <small>{reservation.guest.country}</small>
                       </td>
-                      <td><span className={`ops-res-v4-risk ops-res-v4-risk--${reservation.risk.level}`}>{reservation.risk.label}</span></td>
+                      <td data-label="Risk"><span className={`ops-res-v4-risk ops-res-v4-risk--${reservation.risk.level}`}>{reservation.risk.label}</span></td>
                     </tr>
                   ))}
                   {!visibleRows.length && <tr><td colSpan={9}>No reservations match these filters.</td></tr>}

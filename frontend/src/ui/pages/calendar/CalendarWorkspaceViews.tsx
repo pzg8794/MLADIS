@@ -103,7 +103,7 @@ export function CalendarListView({
         <strong>{filteredEvents.length} {filteredEvents.length === 1 ? 'record' : 'records'} · {periodLabel(view, focusDate, periodDays)}</strong>
       </div>
 
-      <div className="calendar-list-body">
+      <div className="calendar-list-body" role="region" aria-label="Calendar records" tabIndex={0}>
         {grouped.length === 0 ? (
           <EmptyCalendarState title="No bookings found" body="Change the search or filters to widen the list." />
         ) : grouped.map(({ date, events, roomDots }) => {
@@ -347,7 +347,7 @@ export function CalendarAnalyticsView({
   } = projection;
 
   return (
-    <section className="calendar-subview calendar-analytics-view">
+    <section className="calendar-subview calendar-analytics-view" aria-label="Calendar analytics" tabIndex={0}>
       <div className="calendar-history">
         <label>Arrivals by month
           <select value="" onChange={e => onMonth(e.target.value)} disabled={!arrivals.length}>
