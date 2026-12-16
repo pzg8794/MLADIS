@@ -279,6 +279,7 @@ class LocalBookingRuntime(SQLiteMigrationState):
             # fchdir is portable to macOS; /dev/fd/N/child traversal is not.
             result = subprocess.run(["/bin/bash", str(helper), '.'],
                                     env={"PATH": "/usr/bin:/bin", "PYTHON_BIN": self.python,
+                                         "PYTHONDONTWRITEBYTECODE": "1",
                                          "TMPDIR": str(tx.state), "COPYFILE_DISABLE": "1"},
                                     capture_output=True, timeout=60, umask=0o077, pass_fds=(directory_fd,),
                                     preexec_fn=lambda: os.fchdir(directory_fd))
