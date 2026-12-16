@@ -7,6 +7,7 @@ Source trees must be quiescent and controller-validated before preparation.
 """
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -35,6 +36,12 @@ class FrozenPythonRuntime:
             raise ValueError("target must have a physical absolute parent")
         if self.packages.resolve(strict=True) != self.packages or not self.packages.is_dir():
             raise ValueError("packages must be a physical directory")
+        self._layout()
+        for source in (self.framework, self.packages):
+            if self._inside(self.target, source) or self._inside(source, self.target):
+                raise ValueError("source/target overlap")
+
+    def _layout(self):
         frameworks = [p for p in self.source_python.parents if p.name == "Python.framework"]
         if len(frameworks) != 1:
             raise ValueError("interpreter is not in a physical Python.framework")
@@ -43,9 +50,7 @@ class FrozenPythonRuntime:
         if rel.parts[:2] != ("Versions", "3.13") or not self.source_python.is_file():
             raise ValueError("requires installed Python 3.13 framework")
         self.python_relative = Path("Python.framework") / rel
-        for source in (self.framework, self.packages):
-            if self._inside(self.target, source) or self._inside(source, self.target):
-                raise ValueError("source/target overlap")
+        self.runtime_folder = Path("Python.framework")
 
     @staticmethod
     def _inside(path, root):
@@ -133,10 +138,10 @@ class FrozenPythonRuntime:
         # -L includes a dylib's install identity, not just its load commands.
         return [name for name in dependencies if name not in identities], rpaths
 
-    def _resolve(self, name, owner, rpaths):
+    def _resolve(self, name, owner, rpaths, executable=None):
         def expand(value):
             for token, base in (("@loader_path", owner.parent),
-                                ("@executable_path", self.source_python.parent)):
+                                ("@executable_path", (executable or self.source_python).parent)):
                 if value == token:
                     return base
                 if value.startswith(token + "/"):
@@ -156,6 +161,15 @@ class FrozenPythonRuntime:
     def _system(name):
         return name.startswith(("/usr/lib/", "/System/Library/")) and ".." not in Path(name).parts
 
+    def _check_input(self, relative, records):
+        pass  # The framework profile pins its inventory in the resulting receipt.
+
+    def _check_rpaths(self, relative, rpaths):
+        pass  # Framework relocation uses overrides, unlike the standalone profile.
+
+    def _check_link(self, relative, name, rpaths, frozen):
+        pass  # Framework dependencies can be copied from outside the two roots.
+
     def prepare(self):
         """Return pinned entries, source provenance, dependency edges and launch spec.
 
@@ -166,9 +180,10 @@ class FrozenPythonRuntime:
         try:
             origins = {}
             queue = []
-            for source, relative in ((self.framework, Path("Python.framework")),
+            for source, relative in ((self.framework, self.runtime_folder),
                                      (self.packages, Path("site-packages"))):
                 before = self._inventory(source)
+                self._check_input(relative, before)
                 destination = self.target / relative
                 shutil.copytree(str(source), str(destination), symlinks=True)
                 if before != self._inventory(source) or before != self._inventory(destination):
@@ -188,6 +203,7 @@ class FrozenPythonRuntime:
                     continue
                 visited.add(source)
                 dependencies, rpaths = self._dependencies(source)
+                self._check_rpaths(relative, rpaths)
                 for name in dependencies:
                     if self._system(name):
                         edges.append([str(relative), name, "system"])
@@ -203,6 +219,7 @@ class FrozenPythonRuntime:
                             raise ValueError("colliding library basename: " + basename)
                         basenames[basename] = digest
                     frozen = mapped.get(str(resolved))
+                    self._check_link(relative, name, rpaths, frozen)
                     if frozen is None:
                         if name.startswith("@"):
                             raise ValueError("external relative linkage cannot be relocated safely")
@@ -265,3 +282,55 @@ class FrozenPythonRuntime:
         if self.description() != receipt["launch"]:
             raise ValueError("snapshot launch mismatch")
         return True
+
+
+class RelocatablePythonRuntime(FrozenPythonRuntime):
+    """Opt-in only: a pinned standalone distribution and unchanged venv packages.
+
+    No framework fallback, external library copies, site hooks or loader overrides.
+    The pins come from the reviewed inventory, not from the runtime under test.
+    """
+
+    def __init__(self, source_python, site_packages, target, *, distribution_sha256, packages_sha256):
+        self.pins = {"runtime": distribution_sha256, "site-packages": packages_sha256}
+        if any(not isinstance(v, str) or not re.fullmatch("[a-f0-9]{64}", v) for v in self.pins.values()):
+            raise ValueError("both reviewed tree digests are required")
+        super().__init__(source_python, site_packages, target)
+        if Path(source_python) != self.source_python:
+            raise ValueError("standalone launcher must be physical")
+
+    def _layout(self):
+        self.framework = self.source_python.parents[1]
+        self.runtime_folder = Path("runtime")
+        self.python_relative = self.runtime_folder / "bin/python3.13"
+        if (self.source_python != self.framework / "bin/python3.13"
+                or not self._macho(self.source_python) or not os.access(self.source_python, os.X_OK)
+                or not (self.framework / "lib/python3.13/os.py").is_file()
+                or self._inside(self.packages, self.framework) or self._inside(self.framework, self.packages)):
+            raise ValueError("independent standalone CPython 3.13 distribution required")
+
+    def _check_input(self, relative, records):
+        encoded = json.dumps(records, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(encoded).hexdigest() != self.pins[str(relative)]:
+            raise ValueError("unreviewed runtime input: " + str(relative))
+
+    def _check_rpaths(self, relative, rpaths):
+        for path in rpaths:
+            if not path.startswith(("@loader_path/", "@executable_path/")):
+                raise ValueError("unbound standalone rpath")
+            relocated = self._resolve(path, self.target / relative, [], self.target / self.python_relative)
+            if not self._inside(relocated, self.target) or not relocated.is_dir():
+                raise ValueError("unbound standalone rpath")
+
+    def _check_link(self, relative, name, rpaths, frozen):
+        if frozen is None or not name.startswith(("@rpath/", "@loader_path/", "@executable_path/")):
+            raise ValueError("standalone dependency outside frozen layout: " + name)
+        relocated = self._resolve(name, self.target / relative, rpaths, self.target / self.python_relative)
+        if relocated != self.target / frozen or not self._macho(relocated):
+            raise ValueError("standalone dependency relocation mismatch")
+
+    def description(self):
+        # Isolated mode omits CWD and ignores inherited Python configuration.
+        bootstrap = "import sys; sys.path.append(%r)\n" % str(self.target / "site-packages")
+        return {"argv": [str(self.target / self.python_relative), "-I", "-S", "-B"],
+                "bootstrap": bootstrap, "env": {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}}
