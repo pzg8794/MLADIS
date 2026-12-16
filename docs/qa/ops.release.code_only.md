@@ -1,5 +1,137 @@
 # ops.release.code_only
 
+## December 16 - native local maintenance primitives; actual activation remains blocked
+
+Active feature: `ops.release.code_only`, enabling existing calendar features
+`ops.calendar.navigation`, `ops.calendar.block`, `ops.calendar.price_override`.
+Owner authorized local implementation, recovery tests, backup and activation;
+production is excluded. No additional generic owner GO is requested.
+
+The exact calendar application `ffb00efde7221329350a3297f1c090eb53bc9113`
+and previous profile `76984325dfe1a47b4b25be2f444ae07c41282a0f` are unchanged.
+Work reuses the existing tooling worktree on
+`codex/local-native-maintenance-20261216`. No new checkout, application model,
+SQL migration, account, service framework or deployment tag.
+
+### Implemented and tested scope (partial, not a live native binding)
+
+`native_local_maintenance.py` adds stdlib-only retained-evidence and native
+controller primitives. It authenticates the original plan, boot, lease,
+credentials and existing transaction-journal bytes. Retained proofs and storage
+move identities are immutable. Storage transitions use Darwin's kernel
+no-overwrite rename, retain device/inode, sync both parents before completion,
+and recover a persisted intent without restoring a historical data copy.
+Completed outbound moves cannot replay after return. Return collisions preserve
+both objects and fail closed. The transient credential executor requires root,
+three distinct unoccupied identifiers, an independent complete identity
+inventory, reviewed protected child files/CWD and a single-threaded controller.
+It clears supplementary groups, drops GID/UID, and rejects regained root. No
+editable project module is imported as root. There is no live CLI/installer.
+
+These are **primitives**, not a complete or independently qualified operational
+authority. No PF/admission or serving-host process-control fallback is supplied.
+They are not wired into actual `LocalBookingBinding`, and may not be relabeled as
+the missing native proof. Existing transaction/backup/forward-recovery behavior
+and all serving entrypoints remain unchanged.
+
+**Executed verification:** 26 primitive cases plus 17 frozen-runtime fixture
+cases, 43/43 PASS, serial native macOS network/write-denial sandbox, Apple Python
+3.9.6. Final run 0.582s; repeated initial 38-case run is not counted as additional
+distinct coverage. Both new modules and tests parse as Python 3.9. Actual kernel
+rename tests executed, including destination rejection and same-inode return;
+credential assignment tests are mocked/unprivileged, not OS privilege proof.
+Fresh-process HMAC readback, interrupted intent/rename recovery, preservation of
+newer synthetic rows, altered proof/lease/plan/boot/mode/alias rejection pass.
+
+Independent source reviewer found four defects in the first primitive draft:
+retained-proof erasure, replay after return, incomplete parent fsync on recovery,
+and lexical-only CWD containment. Main corrected all four and added five focused
+regressions. Reviewer read back the corrections and independently ran 26/26
+primitive cases; no remaining material issue found in that changed scope. This
+is source/test review, not Viber acceptance or actual native qualification.
+Unchanged accepted application and release suites were not needlessly repeated.
+
+### Actual execution boundary and preservation
+
+CUA refused access to macOS Terminal with a safety restriction before opening a
+window. Existing `sudo -n -l` still requires a password. No alternate privileged
+access or app-restriction bypass was attempted. Viber explicitly acknowledged
+**native execution HOLD** in the actual successor conversation: tool capability,
+not missing owner authorization. Unprivileged DEV/TEST remains authorized;
+administrator authentication, privileged qualification and activation are not
+claimed. Viber-owned continuity files were not changed.
+
+Canonical HEAD remains `e19ed844a9a997e73755dc3f5c3a8acc731ed1f3`; unchanged
+master7733/worker61586 own the existing loopback8000 socket. Owner edit/index
+fingerprint remains
+`e42a7c2865f51dc1201a030671638882d252d45b9e18555190098cbd57b18580`.
+No source staging, SQLite connection/migration, configuration/permission change,
+worker reload or serving identity advancement was performed by this job.
+The existing 270742-byte private archival backup was rehashed to
+`1006b879bf3053a59502473982e8c8f06f1006fe4f8ff01e7fa490dbea84bb4f`,
+directory0700/archive0600. It is retained, not substituted for a fresh fenced
+maintenance backup. No raw database, environment, owner patch or credential is
+admitted to shared QA or Git.
+
+Actual full calendar activation and post-activation 1440/834/390 checks remain
+**BLOCKED**, not PASS. Canonical CSS repair stays active; accepted functional
+backend/JS is not activated. Production, providers and Stripe untouched.
+
+### Remaining execution requirements
+
+Provide a supported human-controlled native administrator authentication route;
+do not ask for another generic owner GO or route around the blocked app. Complete
+the bounded protected runtime binding, then native admission/storage/credential
+qualification, the existing LocalBookingBinding connection and actual serving
+finalization under the accepted design. Only after revision-matched independent
+acceptance: fresh fenced backup, exact0034 migration/fix-forward recovery,
+canonical-local activation, actual browser verification and guarded reopening.
+No test fixture or private readiness token substitutes for these host results.
+
+The kernel rename contract is documented by
+[Apple's exclusive-renaming capability](https://developer.apple.com/documentation/foundation/urlresourcekey/volumesupportsexclusiverenamingkey)
+and the installed Darwin SDK `sys/stdio.h`; unsupported filesystems or flags
+remain errors rather than falling back to an overwriting rename.
+
+## December 16 - recovered supervisor and implementation gate
+
+Tooling base: `76984325dfe1a47b4b25be2f444ae07c41282a0f`. Application
+`ffb00ef` remains frozen. Main readback verified canonical
+`e19ed844a9a997e73755dc3f5c3a8acc731ed1f3` / schema
+`0033` and the existing owner fingerprint unchanged.
+
+Main created a same-project Viber successor after predecessor
+`6b1a8ed8-fc84-83e9-bae4-d22ca8ad5cc1` filled:
+https://chatgpt.com/g/g-p-681680c305b48191bcad8d160a6cf13c-mladis/c/6b22172c-8cdc-83ea-9d7c-51e42e73b00d
+Actual Viber recovery receipt: private Git main
+`4da3a0b9536941be1f8422d0dea679d2f00b3112`, master
+`5be8155fd2e3119fdd250bf62d65ae983defdd30`, handoff
+`7759341270`. Main acknowledged receipt in the actual chat.
+
+**Status: PARTIAL / native execution HOLD.** Viber accepted the bounded native
+design and later the process-only transient credential choice (no directory
+accounts). The complete disposition was read and acknowledged in the actual
+successor. It requires protected administrator authority, exact existing release
+seams, independent ingress closure, complete writer/descriptor drain, same-inode
+data relocation, fixed unprivileged Django0034, private write-denied readiness,
+retained recovery and actual-source/worker verification before reopening.
+Root is trusted; the credential lease is not a kernel-global UID reservation.
+The earliest gate is actual binding implementation/qualification, not another
+calendar application DEV cycle. Partial primitives/results are recorded above.
+
+Viber attempted an empty continuity-index replacement; main denied it before
+mutation and corrected attribution. The index was not updated: recovery
+conversation verified, private index remains stale. Main did not edit
+Viber-owned files. Low-cost passive relay `gpt6luna/low` could not access
+IAB browser 2/tab 12 (only browser 1 was available); relay was not delivered
+or claimed and agent closed. Main owns the actual CUA route.
+
+Allocation: main bounded R3 native design; R1/Luna source updater (this entry);
+R0 deterministic tests planned; independent review reserved. Actual main model
+and effort are not selectable or claimed. GUI Viber review GPT-6 High was
+confirmed. No model-dollar-cost estimates. No serving mutation, production,
+provider or Stripe activity. Main owns task temporary/retention cleanup.
+
 ## December 15 - exact calendar profile compatibility; native authority absent
 
 Owner authorized resolving the local migration/recovery blocker, backing up and
