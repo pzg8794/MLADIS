@@ -1,0 +1,20 @@
+[Unit]
+Description=MLADIS private guest and Calendar comparison (not Gmail or payout ingestion)
+After=mladis-calendar.service
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/airbnb_agent
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/guest-history.conf
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -I -B /home/pitergarcia/.mladis-jobs/reconcile_guest_history.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/prepared
+TimeoutStartSec=60

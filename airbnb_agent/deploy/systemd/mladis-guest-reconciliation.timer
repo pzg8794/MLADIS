@@ -1,0 +1,12 @@
+[Unit]
+Description=Compare reviewed Guests after Calendar and before daily mailbox processing
+
+[Timer]
+OnCalendar=*-*-* *:15:00 America/New_York
+OnCalendar=*-*-* 07:44:00 America/New_York
+AccuracySec=15s
+Persistent=true
+Unit=mladis-guest-reconciliation.service
+
+[Install]
+WantedBy=timers.target
