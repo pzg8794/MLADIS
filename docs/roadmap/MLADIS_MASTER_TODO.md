@@ -8,6 +8,14 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - Calendar restored on canonical local only
+
+Supersedes the local incident HOLD below. **ops.calendar.navigation**, **ops.calendar.block** and **ops.calendar.price_override**: local PASS on [ffb00ef](https://github.com/pzg8794/MLADIS/commit/ffb00efde7221329350a3297f1c090eb53bc9113) with 0034. Signed-in API 200 and four workspace routes; 1440/834/390; mobile prefill. Local test block and override each created 201, removed 200, zero test records left. 14 isolated API tests passed. Verified both health URLs, served JS/CSS, preservation of previous rows and owner edits. 8001 already uses separate synthetic 0027 via runtime settings, not the checkout's default symlink; it stayed running. One-time owner-authorized non-root copy-first recovery, not native exclusion qualification. No production release or Stripe work.
+
+[Calendar Git directory](https://github.com/pzg8794/MLADIS/tree/f5d41ed43db51f0e3400f153fe6c6ba448e79deb/docs/architecture/booking-neuron/ops.calendar) | [QA](https://github.com/pzg8794/MLADIS/blob/f5d41ed43db51f0e3400f153fe6c6ba448e79deb/docs/qa/ops.calendar.workspace.md) | [Protected Calendar](https://drive.google.com/drive/folders/11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf) | [Drive receipt](https://drive.google.com/file/d/1t_ffk3Wf38nz0YFYI1ejLxOpRni6DSgp/view?usp=drivesdk). Version 2026.12.16.1: collected source references, prepared restricted December snapshot, mined references only. Default nightly prices missing locally; no rollback over newer data. Shared exports historical, automatic mirroring off. Next: verify prices and authorize any refresh policy separately.
+
+[Feature ledger](https://github.com/pzg8794/MLADIS/blob/58383449e9fc2997a82739e20cafb9197ecf9a6a/docs/qa/feature-verification-ledger.csv)
+
 ## December 16 - preserve both local sites; canonical recovery HOLD
 
 **ops.release.code_only**: macOS granted an administrator right, then discarded it. Neither scoped probe returned a child UID. No reviewed native controller or continuous writer exclusion was established. Viber declined a process-only exception. No new maintenance backup, live migration, deployment, identity change or restart. Prior private archive rehashed.
