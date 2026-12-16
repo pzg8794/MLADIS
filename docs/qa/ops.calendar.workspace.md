@@ -1,5 +1,33 @@
 # Calendar Workspace Restoration
 
+## December 16 - v6: ops.calendar paid and filter reconciliation
+
+[Local implementation](https://github.com/pzg8794/MLADIS/commit/2aaf8b241daf555eb826aeeb7047e74d5ff59f6c) |
+[Restricted receipt](https://drive.google.com/file/d/14YPBiNdnXwh31yivb_2Cy5td57Uo5PcL/view)
+SHA-256 b4ab284002945898fec72a31cf9b31d01553f6907fcb1d654a285f4080e91d37, 4150 bytes.
+[Refresh and recovery](../admin-business-calendar.md#paid-refresh-and-recovery-opscalendar).
+
+- CHECK: compared disputed Paid ranges to archived Airbnb Messages and the
+  original host Gmail. One short stay relied on dated email correspondence
+  and Paid, not an independently located archived thread. No remaining
+  conflicting spans at capture. Not proof of check-in. No guest text in Git.
+- TEST: new fixture initially included seeded listings; isolated the test.
+  Final Django Calendar 59 passed, bookings 498 passed / 5 skipped. Check
+  clean, no migration drift. Calendar frontend 22 passed; Django bundle built
+  (existing Vite size and stay-6br warnings). Owner-only projection, controls,
+  checksum failure, stale/duplicate data and no-change replay covered.
+- LOCAL: verified private backup, applied scoped checkout with unchanged
+  owner diff and modes. JS 0347745d36967dae4dfcff13729cbb53060cec138c33b17cb64a99f8f0f2abfc,
+  CSS unchanged. Local and tunnel health passed; hourly job resumed exit 0.
+  In Codex, compared May/June/July 2022 and December 2026 to Paid by sent
+  date. Both quick rows selected one property; G-101 to G-102, combined
+  and All reset worked at 1440/834/391 CSS px. No page overflow or console
+  errors. Filter drawer retains multiple selection.
+- SYNC: all-dates total balanced. Read three newest details again; dry run
+  validated and apply unchanged. Verified three restricted Drive hashes and
+  access. Device schedule active, first unattended tick not observed. No
+  production changes, guest contact, financial operations or Stripe work.
+
 ## December 16 - v5: Analytics reconciliation
 
 CHECK: The existing availability projection has no channel status or past stays.

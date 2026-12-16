@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.5",
-  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
+  "version": "2026.12.16.6",
+  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
   "environment": "canonical-local",
   "stage": "mined",
   "drive_folder_id": "1PkLYexDTe-frpHAsLxcJaFV0C0LWNw82",
@@ -27,5 +27,6 @@
   "interpretation": "Recorded reservation spans overlapping selected dates by booked product, not physical occupancy or revenue. Picker: arrivals by start month. Daily chart: bookings active on each night.",
   "materialized": false,
   "ml_training": false,
-  "history_limit": "Manual paid cutoff; iCal refresh covers active channel entries, not archival completeness or proof of check-in."
+  "history_limit": "Last successful Paid refresh; not proof of check-in. Keep iCal and recorded arrivals distinct from payout dates.",
+  "earnings": "Local superuser only; USD by sent date, including adjustments. No shared transfers allocated to a partial filter. No income estimates from nightly prices."
 }

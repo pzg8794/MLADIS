@@ -86,33 +86,66 @@ Direct guest names come only from existing direct records.
    Reserved events on authenticated imports. Generic unavailability, including
    related-product closures, is not a reservation. Deletions or changes in
    a valid feed replace this evidence. Google Calendar is not a second sale.
-3. Airbnb history: a dated snapshot of Earnings > Paid > All dates, not an
-   automatic earnings sync. A payout may have several stays and a stay may
-   have several adjustments. Paid date ranges are evidence of a reservation,
-   not proof of occupancy. Canceled stays can have payouts. Status-unclear
-   guest records, inbox snippets and inquiries are not additional stays.
-   Evidence can be incomplete between the last Paid check and iCal turnover.
+3. Airbnb history: signed-in Earnings > Paid > All dates, All listings. This
+   is separate from iCal. A transfer may include adjustments and canceled
+   stays. A stay may span multiple transfers. Neither proves physical occupancy.
+   Aggregate identical listing/date pairs once; omit reviewed cancellations
+   without reversing a payout. Only superusers receive payout amounts. Earnings
+   use USD sent date, not nights, prices, expected earnings or net profit.
+   Shared transfers count once for the whole selection; never split amounts
+   among an incomplete subset. Guest searches hide earnings.
 
-To refresh or recover: use the restricted [collected binding](architecture/booking-neuron/ops.calendar/collected/index.json).
-For a new extract, compare all distinct payout rows against the account's
-displayed total privately. Expand all lines, retain only target listings
-(the six-bedroom listing is combined despite its historical G-102 suffix).
-Store UTF-8 JSON with object ops.calendar, source airbnb.paid, schema_version 1,
-as_of YYYY-MM-DD, and stays with listing_id (string), check_in and exclusive
-check_out ISO dates. Include only past stays. Deduplicate listing/date pairs;
-keep conflicts for reconciliation, not as occupied nights. Never include
-names, threads, codes, payout IDs, money, URLs or message text. Compare with
-protected guest records by listing ID and both dates, not by guest name.
-Upload under a new dated name in collected, check named-only access, bytes and
-SHA-256, and revise the Git binding. Do not put the extract in Git.
+### Paid refresh and recovery (ops.calendar)
 
-Download the verified version into private staging. Check bytes and SHA-256
-against Git, then atomically replace collected/airbnb-paid.json and its
-airbnb-paid.sha256 (hex digest) under MLADIS_CALENDAR_ROOT, private directories
-0700 and files 0600. A missing or mismatched pair disables paid history only.
-Use Update calendars to refresh the prepared mirror, verify its receipt and
-the Analytics date and totals. Remove private staging. Roll back by restoring
-the prior verified pair; never overwrite the booking database to fix a report.
+Use the [collected dictionary](architecture/booking-neuron/ops.calendar/collected/index.json).
+Device schedule **Refresh MLADIS Airbnb Paid history**, 07:15 local time daily,
+requires the Mac, Codex and the existing signed-in host browser. The hourly
+iCal job and Update calendars do not open the host mailbox or fetch earnings.
+A successful manual replay is not proof of unattended browser availability.
+
+1. From canonical-local airbnb_agent run
+   `.venv/bin/python -B manage.py refresh_calendar_paid --anchor` privately.
+   Verify the restricted Calendar folder and named grants before processing.
+   The first three rows identify the previous checkpoint, not three new stays.
+2. In Airbnb host Earnings > Paid verify All dates, All listings, USD and
+   read the displayed all-account Paid control, not upcoming or month totals.
+   Expand Show details, newest first through all three consecutive checkpoint
+   rows inclusive. Use every detail line, including repeated ranges. Match
+   G-101 and G-102 to active BookableItem.airbnb_listing_id via existing
+   listing records (G-101: 582161420407543691; G-102: 587194328968598250;
+   six-bedroom: 588632365342578374 even with a G-102 suffix). Only the
+   separately identified Vacation Day Apartment with Pool maps to "other".
+   Stop if scope, year, order, cancellation, currency or listing is unclear.
+3. Use an owner-private temporary JSON object only:
+   `{"as_of":"YYYY-MM-DD","usd_cents":0,"rows":[["YYYY-MM-DD",1234,[["listing_id","YYYY-MM-DD","YYYY-MM-DD"]]]]}`.
+   Format only: replace the zero with the complete control. Each row is sent
+   date, integer cents, lines [listing, check-in, exclusive checkout]. No
+   names, message text, guest or transfer identifiers, links or bank fields.
+   Run `.venv/bin/python -B manage.py refresh_calendar_paid < "$batch"`,
+   then only on success repeat with `--apply` before the redirection.
+   Remove the temporary batch. Do not commit or upload it.
+4. Reject mismatched control, duplicate, unexpected scope or mixed outside
+   transfers. Do not retry with altered values. If signed out, resume after
+   owner login. If the prefix changed, compare all Paid detail again before
+   any manual rebase. A balanced prefix cannot detect offsetting historical
+   edits: revisit new conflicts against Airbnb Messages and original host
+   Gmail confirmations, never infer a completed stay from a payout.
+5. Local 0700 root and collected folder, 0600 data files. paid-head.json
+   points at ledger-<sha>.json, retaining prior versions locally. The
+   restricted Drive copy is immutable airbnb-paid-<sha>.json with the
+   reviewed canceled flag, not the financial ledger. Require status.json
+   sent; match collected/current.json paid_history, SHA and bytes with the
+   prepared projection and its analytics.source_sha256. Verify Drive readback.
+   If the final projection transfer failed after local advancement, re-read
+   the anchor; use mirror_calendar to resync, never append the same prefix.
+6. Pause the device schedule for recovery. Verify a prior owner-only ledger
+   against its SHA, private head and corresponding collected hash. With
+   paid.lock held, atomically restore the prior pointer using CalendarMirror
+   _write, or move the pointer to protected recovery storage to revert to
+   the original verified v5 airbnb-paid.json and airbnb-paid.sha256 pair
+   (dates only). Mirror, verify UI, then resume. If private cash history is
+   lost, rebuild from complete signed-in Paid detail, never from Drive dates.
+   Do not restore the booking DB to repair analytics.
 
 ## Manage Availability
 

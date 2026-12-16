@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.5",
-  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
+  "version": "2026.12.16.6",
+  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -22,17 +22,19 @@
     "import_api": "/api/ops/calendar/airbnb/",
     "operator_guide": "docs/admin-business-calendar.md",
     "refresh_command": "sync_calendar_feeds",
-    "local_interval_seconds": 3600
+    "local_interval_seconds": 3600,
+    "paid_refresh_command": "refresh_calendar_paid",
+    "paid_refresh": "Codex device schedule: Refresh MLADIS Airbnb Paid history, daily 07:15 local; requires host session"
   },
   "qa": "docs/qa/ops.calendar.workspace.md",
   "drive": {
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "name": "ops.calendar-20261216-v5.json",
-      "id": "1eTGOHxk7IFSKISzXKZ4-vyQOOGuT5FGw",
-      "sha256": "b05a8aab65feafdfca3377441420bbc0d7aefb5007e6cb4a1cb8539ff8ebef47",
-      "bytes": 2965
+      "name": "ops.calendar-20261216-v6.json",
+      "id": "14YPBiNdnXwh31yivb_2Cy5td57Uo5PcL",
+      "sha256": "b4ab284002945898fec72a31cf9b31d01553f6907fcb1d654a285f4080e91d37",
+      "bytes": 4150
     }
   },
   "stages": [
@@ -53,16 +55,11 @@
     "calendar_controls": "PASS_LOCAL_AND_ISOLATED_SEE_QA",
     "viewport_css_px": [
       1440,
-      1182,
-      1025,
       834,
-      766,
-      621,
-      480,
-      391,
-      361
+      391
     ],
-    "analytics": "PASS_LOCAL_HISTORICAL_AND_CURRENT_WITH_DISCLOSED_EXCLUSIONS"
+    "analytics": "PASS_CANONICAL_LOCAL_RECONCILED",
+    "paid_refresh": "ACTIVE_BROWSER_CHECK_AND_CLI_REPLAY_PASS_FIRST_SCHEDULED_TICK_PENDING"
   },
-  "next": "Reconcile excluded ranges from channel status evidence. Refresh paid history separately from live iCal."
+  "next": "Check next scheduled receipt; investigate only new excluded ranges, expired session or mismatched controls."
 }

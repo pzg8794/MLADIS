@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.5",
-  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
+  "version": "2026.12.16.6",
+  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
   "environment": "canonical-local",
   "stage": "prepared",
   "drive_folder_id": "1UPXMknSQMmOezf1_GuWS7pcNwrwNOOfF",
@@ -73,5 +73,6 @@
       "stays"
     ],
     "notes": "No guest, transaction, message or contact fields; no write-back to inventory."
-  }
+  },
+  "reconciliation": "Drop only matching reviewed canceled spans; never apply a paid-history change to booking or availability objects. Keep unrelated physical overlaps excluded."
 }

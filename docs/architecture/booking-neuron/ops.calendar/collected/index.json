@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.5",
-  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
+  "version": "2026.12.16.6",
+  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
   "environment": "canonical-local",
   "stage": "collected",
   "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
@@ -72,6 +72,17 @@
     "rule": "Only signed, active imports with explicit Reserved status become reporting observations. Google Calendar is a second reader."
   },
   "paid_history": {
+    "name": "airbnb-paid-8646da5b793eb39824dd826cb84ee2e9bdb3f3ed841d55cd7b1341ace09239e3.json",
+    "id": "1WCKE7ViAQpYDE3KuEqH0mwb2SqZOVzEV",
+    "sha256": "8646da5b793eb39824dd826cb84ee2e9bdb3f3ed841d55cd7b1341ace09239e3",
+    "bytes": 20546,
+    "as_of": "2026-12-16",
+    "refresh": "daily_anchor_and_all_dates_control",
+    "latest": "collected/current.json#paid_history",
+    "integrity": "Verify named grants, hash in filename, prepared.analytics.source_sha256 and prepared bytes/hash against collected/current.json",
+    "private_source": "Owner-local ledger only. No amounts or guest data mirrored. Retain review classifications across refreshes."
+  },
+  "paid_history_v5": {
     "name": "airbnb-paid-20261216.json",
     "id": "17xslj1A1zJeP2IGPr0QEMcLPQPzl9aZi",
     "sha256": "d32428a04b003bd8d4a3181a677f2240dff381034ed9fd8763bdf85bff1355dd",
