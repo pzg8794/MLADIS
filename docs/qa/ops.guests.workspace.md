@@ -2,6 +2,73 @@
 
 2026-12-16 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | v11: Linux Calendar-to-Guests comparison running
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/4f1c1ec03fe6517540e7832feb055417da2b0942) |
+[Restricted receipt](https://drive.google.com/file/d/1pNYbwn36fsAOkScHobGz5cumP-1y6RXx/view), 2313 bytes,
+SHA-256 `6ca8f049552babf00504d79b19bacb790048af83ca012a2bd876fc9d6bdefe3b`.
+
+Calendar at 22:05 UTC (three feeds, nine ranges, two reviewed reservations)
+fed a successful manual comparison and then a distinct **timer** invocation
+at 22:15 UTC. Exit 0, receipt at 22:15:11 matched Calendar's invocation.
+Both persistent timers active. The 07:44 New York slot after 07:42 Calendar
+has not been observed yet. No web release, mail scan or payout advance.
+The 63 focused tests passed locally and on isolated Linux (guest history,
+Calendar sync/Paid, Linux Guests, guest refresh and GuestWorkspaceTests).
+Systemd unit verification, local Django check and migration drift passed.
+
+All 52 legacy rows were already linked to 49 profiles. Against 197 reviewed
+historical stays plus two reviewed current reservations: 38 same listing and
+dates, three partial overlaps, 11 unmatched. A one-time privacy-preserving
+comparison found 36 first-token agreements and two differences among the
+38; no independent confirmation or full-name evidence sufficient for a
+merge. No profiles changed. Require an authenticated booking reference and
+consistent identity before approving a link. A Paid match is not a release
+of a Gmail hold: all 55 intersections remain marked in the private projection.
+
+### Operations and recovery
+
+- Run `systemctl list-timers mladis-calendar.timer mladis-guest-reconciliation.timer`.
+  Compare last successful service run to `prepared/guest-comparison.json`
+  and its upstream invocation to `prepared/reservations.json` under the
+  private jobs directory. Check the date of the historical input separately.
+  Check both unresolved counts and row states; success means comparison only.
+  Never copy the row map, private IDs, or email into Git.
+- Hourly :15 and 07:44 Eastern. The job has no network, query-only SQLite,
+  shared release/Calendar locks and a two-hour Calendar freshness limit.
+  A stale receipt, failed read or release mismatch requires investigation.
+  The previous output is not proof of current success.
+- To withdraw, disable and stop just `mladis-guest-reconciliation.timer`,
+  let the oneshot finish and retain the previous private pair. No DB restore.
+  To refresh the pinned history after review, pipe `export_guest_history.py`
+  directly to private staging; verify digest and overlap holds. With the timer
+  paused, replace the owner-only history and its matching guest-history.conf
+  digest together. Verify a manual run and readback before re-enabling the
+  timer. On mismatch restore both prior files, not the guest database.
+
+### Gmail review preparation (not submitted)
+
+Google shows published branding, not verified restricted access. The
+verification form requires the missing demo video. The browser's interactive
+access token is not a server grant. No change to sign-in scopes.
+
+Draft disclosure for owner review, not published: "When an authorized
+operator connects Gmail, MLADIS uses read-only access to find Airbnb
+reservation and cancellation notices, check their source and match guest
+and stay details. We store extracted reservation information and restricted
+sync checkpoints to avoid duplicates. This access cannot send or delete
+mail. Disconnecting Google access stops future access but does not erase
+existing reservation records." Confirm retention, deletion contact,
+sharing and server use before publishing in the active privacy view.
+
+For the [review](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification),
+use a dedicated authorized account with noncustomer fixtures. Record the
+actual app, privacy link, Guests > Load from Gmail, English OAuth consent
+and exact scope, incremental result and its use. Exclude tokens, codes and
+real guest data. Include the unattended grant flow if requested; do not
+depict it as active. Supply the reviewable video to Google. Require separate
+mailbox grants, verified Paid input and mirror before switching off fallback.
+
 ## December 16 | Google publication and Linux job integration
 
 [Restricted evidence](https://drive.google.com/file/d/18bfzDn_cIpqin_JiA0NlQqhMAdiBQ2Vy/view), 1736 bytes, SHA-256 `8eb77b5827bf95a4cfbb7dced3a9112deabb70100d3b541bc8b02eea39bd8d67`.
