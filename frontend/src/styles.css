@@ -22128,6 +22128,16 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .dashboard-main :is(.ops-rpt-hero, .ops-rpt-hero__btns, .ops-sl-card__stats) { flex-wrap: wrap; }
 .dashboard-main .ops-rpt-hero__btns { max-width: 100%; }
 .dashboard-main .ops-pay-kpi-body { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-main .ops-pay-row .ops-pay-pill {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.dashboard-main .ops-rpt .ops-chart-card > header { flex-wrap: wrap; }
+@container console (max-width: 1120px) {
+  .dashboard-main .admin-page .admin-hero { grid-template-columns: minmax(0, 1fr); }
+}
 .dashboard-main .ops-mnt-list-card { min-height: 0; }
 .dashboard-main .ops-sl-card__name { white-space: normal; overflow-wrap: anywhere; }
 .dashboard-main :is(.settings-v4-metric-row, .tasks-v4-metrics) {
