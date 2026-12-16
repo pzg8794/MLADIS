@@ -32,6 +32,7 @@ class DailyGuestsTests(TestCase):
         self.before = self.box.file.read_bytes()
         self.box._save(self.box.folder / "gmail-progress.json", dict(sha256=hashlib.sha256(self.before).hexdigest()))
         self.agent = self.enterContext(patch.object(daily, "agent_mail", return_value={}))
+        self.real_calendar = daily.calendar
         self.coverage = self.enterContext(patch.object(daily, "calendar", return_value=dict(gaps=0, duplicates=0)))
         self.notice = dict(text="HM12345678 airbnb.com/rooms/123 Check-in Check-out sáb, 26 dic lun, 28 dic",
                            subject="Reservación confirmada: Example Guest llega",
@@ -109,6 +110,76 @@ class DailyGuestsTests(TestCase):
         with self.assertRaises(ValueError):
             daily.run("record", self.batch, True)
         self.assertFalse(self.cursor.exists())
+
+    @patch.dict(os.environ, MLADIS_WORKER_RELEASE="a"*40, INVOCATION_ID="1"*32, MLADIS_LISTINGS="123")
+    def test_paid_then_private_feed_then_incremental_mail(self):
+        from django.utils import timezone
+        from .calendar_import import AirbnbICalSyncService
+        from .calendar_mirror import CalendarMirror
+        from .calendar_paid import PaidHistory
+        from .calendar_reservations import ReservationRefresh
+        from .data_lake import DataLakeDriveMirror
+        from .management.commands.refresh_calendar_paid import Command as Paid
+        from .models import BookableItem, CalendarFeed
+        from .test_calendar_sync import EVENT, LINK, ics
+        from .test_calendar_workspace import calendar_stay
+
+        self.assertTrue(daily.run("record", self.batch, True)["advanced"])
+        self.time.time.return_value += 300
+        BookableItem.objects.update(is_active=False)
+        item = calendar_stay("chain", bedrooms=3, airbnb_listing_id="123")
+        CalendarFeed.objects.create(item=item)
+        root = self.box.root / "calendar"
+        root.mkdir(mode=0o700)
+        self.enterContext(override_settings(MLADIS_CALENDAR_ROOT=str(root), MLADIS_CALENDAR_DRIVE_FOLDER_ID="fake"))
+        mirror = CalendarMirror()
+        rows = [[f"2022-01-0{i}", 100, [["123", "2022-01-01", "2022-01-02"]]] for i in (5, 4, 3)]
+        batch = dict(as_of=timezone.localdate().isoformat(), usd_cents=300, rows=rows)
+        with patch.object(DataLakeDriveMirror, "copy_path", side_effect=lambda p, calendar: str(p.relative_to(root))):
+            PaidHistory(root).commit(dict(batch, listings=["123"], as_of="2022-01-05",
+                                          canceled=[rows[0][2][0]]), mirror)
+            mirror._write(f"incoming/paid-{batch['as_of']}.json", batch)
+            Paid().refresh(dict(anchor=False, scheduled=True, apply=True))
+        key = "host-" + daily.digest("HM12345678")
+        self.box._save(self.box.folder / "reviewed.json", {key: ["123", "2026-12-26", "2026-12-28"]})
+        event = EVENT.replace("20380610", "20261226").replace("20380612", "20261228")
+        with patch.object(AirbnbICalSyncService, "fetch", return_value=ics(event.replace("DO NOT EXPORT", "HM12345678"))):
+            ReservationRefresh(self.box.root).run({"123": LINK}, "a"*40)
+        ids = linux.verified_feeds(self.box.root)
+        addresses = dict(personal="owner@example.test", workspace="host@example.test", agent="agent@example.test")
+        readers = {role: Mock() for role in addresses}
+        for role in ("personal", "workspace"):
+            readers[role].search.side_effect = lambda query, addr: dict(email=addr, query=query, complete=True,
+                                                                         ids=[], notices={})
+        readers["agent"].agent_mail.return_value = {"new": self.notice | dict(delivered=addresses["agent"])}
+        before = self.cursor.read_bytes()
+        # Use real Paid and Calendar validation rather than the default test stub.
+        with patch.object(daily, "calendar", self.real_calendar):
+            result = linux.collect(readers, addresses, ids)
+            self.assertEqual((result["payouts"], result["ical"], result["gaps"]), (3, 1, 1))
+            self.assertEqual(result["outcomes"], {"Ready": 1})
+            self.assertFalse(result["advanced"])
+            self.assertEqual(self.cursor.read_bytes(), before)
+            self.assertFalse(AirbnbGuestRecord.objects.filter(source_message_id=key).exists())
+            # Simulate a separately reviewed profile arriving, never create it in the job.
+            from .models import CustomerProfile
+            AirbnbGuestRecord.objects.create(
+                customer_profile=CustomerProfile.objects.create(name="Example Guest"),
+                source_message_id=key, airbnb_listing_id="123", item=item, guest_name="Example Guest",
+                check_in="2026-12-26", check_out="2026-12-28")
+            result = linux.collect(readers, addresses, ids)
+            self.assertEqual(result["outcomes"], {"Already loaded": 1})
+            self.assertTrue(result["advanced"])
+            self.time.time.return_value += 60
+            replay = linux.collect(readers, addresses, ids)
+            self.assertEqual(replay["agent"]["new"], 0)
+            self.assertTrue(replay["advanced"])
+            self.time.time.return_value += 60
+            before = self.cursor.read_bytes()
+            (root / "paid-refresh.json").unlink()
+            with self.assertRaises(FileNotFoundError):
+                linux.collect(readers, addresses, ids)
+            self.assertEqual(self.cursor.read_bytes(), before)
 
     def test_no_reseed_on_loss(self):
         with self.assertRaises(FileNotFoundError):
