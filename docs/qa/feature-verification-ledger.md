@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace | Roster resolved; Linux cutover blocked
+
+Exact host roster and authenticated notice agreed; updated only the corresponding linked Airbnb names locally after backup. Replay Already loaded, 199 links, zero gaps, duplicates or name holds. No full scan. Linux candidate c7023ba5652a73d067703ffb9de9be5d6a78cb53: 26 tests passed; VM unit verification passed, no installation. VM lacks deployed Guests/Calendar, current Paid/feeds and Drive binding; owner Gmail offline grants missing, agent IMAP rejected. Existing Mac jobs remain fallback. First unattended check scheduled Dec 17; no success claimed. Please review this bounded cutover and the required server source bindings.
+
+[QA and handoff](https://github.com/pzg8794/MLADIS/blob/a3a21c38ab33f5e981cc6c2b0cd4954797189232/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1lojvIfXCYz2GqLz_IVE_N9oNF-pTza6e/view) SHA-256 `a45bb1788f17de76fc22f0c67cc01f80a215e3030c04f2c91c663ad6c983a631`
+
 ### December 16 | ops.guests.workspace | Three-mailbox daily refresh
 
 Local only: a4ca65dcb03fea360e20cb564ae3f9a9a7d28ad6 on application 35a44f8619a2447c758fd9c26d41911a6692f697. Updated existing 07:45 New York heartbeat. Manual real-source verification and two incremental replays: three business confirmations matched existing stays; one name difference held, no identity changes. Personal and agent zero new. Three fresh feeds, 197 Paid + 2 iCal links, zero gaps or duplicates. No full rescan, deployment or real insert. 21 tests passed. First unattended receipt pending Dec 17.
