@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.7",
-  "application": "790e41a754a5de1b09f1d995d3063adaaeec335c",
+  "version": "2026.12.16.8",
+  "application": "0d89e2add5664a3496a5339ca646edd4cbcce66c",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -31,10 +31,10 @@
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "id": "1b-Cg-pPKnCoHlQCUNHcbsw5w2JKcgmD1",
-      "sha256": "53018c703af2babf184f6be471c7d665122a235e33047e75d9a1a256a752cd7e",
-      "bytes": 3204,
-      "name": "ops.calendar-20261216-v7.json"
+      "id": "1vCBbsHrq5hFqvH6Niw90o-GpPXFwiKkV",
+      "sha256": "c70b5bd09a78175b0182beb9cf738d4040c1522119193fd9d9105b8167921f3b",
+      "bytes": 1327,
+      "name": "ops.calendar-20261216-v8.json"
     }
   },
   "stages": [
@@ -56,11 +56,15 @@
     "viewport_css_px": [
       1440,
       834,
-      391
+      739,
+      622,
+      390,
+      320
     ],
     "analytics": "PASS_CANONICAL_LOCAL_RECONCILED",
     "paid_refresh": "MANUAL_E2E_AND_DRIVE_PASS_SCHEDULED_PENDING",
-    "payout_access": "VERIFIED_NAMED_OWNER_API_TESTED"
+    "payout_access": "VERIFIED_NAMED_OWNER_API_TESTED",
+    "rooms_nights": "PASS_LOCAL_RESIZE_SCROLL_RESET"
   },
   "next": "Verify scheduled invocation with fresh paid-refresh.json and remote checks. Track both daily Paid and hourly iCal for maintenance."
 }

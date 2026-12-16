@@ -161,6 +161,13 @@ or the ACTIVE badge cannot establish unattended success.
    lost, rebuild from complete signed-in Paid detail, never from Drive dates.
    Do not restore the booking DB to repair analytics.
 
+## Rooms: Nights (December 16, v8)
+
+Select a stay in Rooms. Scroll inside Nights, use the earlier/later arrows,
+or focus the list and use Page Up/Down, Home or End. Changing stay, date
+or period resets the list. Narrow panes switch to unit labels; phones place
+stays above the details. On short screens scroll to the Nights panel first.
+
 ## Manage Availability
 
 Use `Block dates` in day/range details to close a date range manually.

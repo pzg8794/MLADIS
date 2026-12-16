@@ -1,5 +1,21 @@
 # Calendar Workspace Restoration
 
+## December 16 - v8: Rooms and Nights
+
+[Canonical local](https://github.com/pzg8794/MLADIS/commit/0d89e2add5664a3496a5339ca646edd4cbcce66c) |
+[Restricted verification](https://drive.google.com/file/d/1vCBbsHrq5hFqvH6Niw90o-GpPXFwiKkV/view)
+SHA-256 c70b5bd09a78175b0182beb9cf738d4040c1522119193fd9d9105b8167921f3b, 1327 bytes.
+
+Calendar navigation only. Built the Django bundle, passed 24/24 Calendar
+frontend tests and verified served assets, health and preserved owner changes.
+March 2026, Rooms: resized the same tab from desktop to phone and back
+(1440, 834, 739, 622, 390, 320 CSS px). No page or Nights horizontal overflow.
+At 739x882 the page height fell from 1464 to 882. Later advanced the rows;
+End reached March 31, disabled Later and left page scroll at zero. At 390px
+G-102 reset the inner list to the start. Phones and short panes may still
+scroll to reach the panel. Test viewport cleared and QA tab removed.
+No data changes, production deployment or changes to v7 Paid follow-up.
+
 ## December 16 - v7: owner boundary and Paid end-to-end verification
 
 [Local revision](https://github.com/pzg8794/MLADIS/commit/790e41a754a5de1b09f1d995d3063adaaeec335c) |
