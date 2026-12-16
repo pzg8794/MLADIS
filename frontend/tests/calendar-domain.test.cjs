@@ -20,6 +20,24 @@ const event = (id, itemId, type, start, end) => ({ id, itemId, type, start, end,
 const row = (id, events, days) => ({ stay: { id, name: `Synthetic G-${id}`, subtitle: '' }, events, weeks: [days], weekDays: days });
 const workspace = rows => new CalendarWorkspace({ stayRows: rows });
 
+test('Update calendars pulls each connected feed once and continues after a failed stay', async () => {
+  const source = fs.readFileSync(path.resolve('src/application/CalendarWorkspaceService.ts'), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });
+  fs.writeFileSync(path.join(scratch, 'service.js'), compiled.outputText);
+  const { CalendarWorkspaceService } = require(path.join(scratch, 'service.js'));
+  const calls = [];
+  const service = new CalendarWorkspaceService({ importAirbnb: async (id, link) => {
+    calls.push([id, link]);
+    if (id === 101) throw Error('offline');
+    return { count: 2 };
+  } });
+  const results = await service.updateCalendars([101, 102, 101, 999].map(id => ({ id, isConfigured: id !== 999 })));
+  assert.deepEqual(calls, [[101, ''], [102, '']]);
+  assert.match(results.get(101), /not confirmed/);
+  assert.match(results.get(102), /Updated: 2/);
+  assert.equal(results.size, 2);
+});
+
 test('reservation checkout is exclusive; blocks and nightly overrides include the last night', () => {
   for (const type of ['reservation', 'block', 'price']) {
     const record = event('record', 101, type, '2038-12-30', '2039-01-01');

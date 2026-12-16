@@ -126,6 +126,8 @@ export function OpsCalendarPage() {
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(() => params.get('panel') === 'settings');
+  const [updating, setUpdating] = useState(false);
+  const [updates, setUpdates] = useState(new Map<number, string>());
   const [showWeekends, setShowWeekends] = useState(true);
   const [selectedRange, setSelectedRange] = useState<RangeState>(() => emptyRange(params.get('date') || calendarTodayIso()));
   const [dragStart, setDragStart] = useState<GridCellPosition | null>(null);
@@ -374,6 +376,21 @@ export function OpsCalendarPage() {
     setSelectionModal({ rows: [targetRow], dates: selectedDates.length ? selectedDates : [targetDay] });
   }
 
+  async function updateCalendars() {
+    if (updating) return;
+    setNotificationsOpen(false);
+    setSettingsOpen(true);
+    setUpdates(new Map());
+    setUpdating(true);
+    try {
+      const results = await service.updateCalendars(rowsWithMeta.map(({ row }) => row.stay));
+      setUpdates(results);
+      await loadSnapshot();
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   if (error) {
     return <section className="dashboard-error" role="alert"><AlertCircle /> {error}<button type="button" onClick={() => void loadSnapshot()}>Retry calendar</button></section>;
   }
@@ -604,8 +621,8 @@ export function OpsCalendarPage() {
         </nav>
 
         <div className="calendar-product-context__actions">
-          {snapshot.canImportAirbnb && <button type="button" title="Import Airbnb calendar" aria-label="Import Airbnb calendar" onClick={() => { setNotificationsOpen(false); setSettingsOpen(true); }}>
-            <RefreshCw size={16} /><span>Airbnb</span>
+          {snapshot.canImportAirbnb && <button type="button" title="Update calendars from Airbnb" aria-label="Update calendars" disabled={loading || updating} onClick={updateCalendars}>
+            <RefreshCw size={16} /><span>{updating ? 'Updating…' : 'Update calendars'}</span>
           </button>}
           <button
             type="button"
@@ -662,7 +679,10 @@ export function OpsCalendarPage() {
       />
 
       <CalendarSettingsPanel
+        updating={updating}
+        updates={updates}
         importFeed={snapshot.canImportAirbnb ? async (id, link) => {
+          setUpdates(previous => { const next = new Map(previous); next.delete(id); return next; });
           const result = await service.importAirbnb(id, link);
           await loadSnapshot();
           return result.count;
@@ -800,7 +820,9 @@ function AirbnbCalendarControl({ row, meta, importFeed }: StayRowWithMeta & { im
   </article>;
 }
 
-function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilterSummary, onClose, onShowWeekendsChange, importFeed }: {
+function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilterSummary, onClose, onShowWeekendsChange, importFeed, updating, updates }: {
+  updating: boolean;
+  updates: Map<number, string>;
   importFeed?: ImportFeed;
   isOpen: boolean; rows: StayRowWithMeta[]; view: OpsCalendarViewMode; showWeekends: boolean;
   selectedFilterSummary: string; onClose: () => void; onShowWeekendsChange: (value: boolean) => void;
@@ -815,7 +837,11 @@ function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilte
         <a className="calendar-settings-link" href="/ops/settings/">Open operational settings</a>
         <h4>Airbnb calendars</h4>
         {importFeed && <a href="https://www.airbnb.com/help/article/99" target="_blank" rel="noreferrer">Find your Airbnb export link</a>}
-        {rows.map(item => <AirbnbCalendarControl key={item.row.stay.id} {...item} importFeed={importFeed} />)}
+        {updating && <p role="status">Updating connected calendars…</p>}
+        {rows.map(item => <div key={item.row.stay.id}>
+          <AirbnbCalendarControl {...item} importFeed={updating ? undefined : importFeed} />
+          {updates.has(item.row.stay.id) && <p role="status">{updates.get(item.row.stay.id)}</p>}
+        </div>)}
       </div>
       <footer className="calendar-settings-panel__footer"><button type="button" onClick={onClose}>Done</button></footer>
     </aside>

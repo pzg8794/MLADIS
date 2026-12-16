@@ -17,6 +17,21 @@ export class CalendarWorkspaceService {
     return this.repository.importAirbnb(id, link);
   }
 
+  async updateCalendars(stays: readonly { id: number; isConfigured: boolean }[]) {
+    const result = new Map<number, string>();
+    // Separate requests keep one unavailable feed from rolling back another stay.
+    for (const stay of stays) {
+      if (!stay.isConfigured || result.has(stay.id)) continue;
+      try {
+        const { count } = await this.importAirbnb(stay.id, '');
+        result.set(stay.id, `Updated: ${count} unavailable date ${count === 1 ? 'range' : 'ranges'}.`);
+      } catch {
+        result.set(stay.id, 'Update not confirmed. Check the calendar and retry.');
+      }
+    }
+    return result;
+  }
+
   async createCalendarBlock(input: CalendarBlockInput): Promise<void> {
     return this.repository.createBlock(input);
   }
