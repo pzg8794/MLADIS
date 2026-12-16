@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.11",
+  "version": "2026.12.16.12",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,7 +23,7 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Verify restricted Gmail access and three grants, secure the scheduled Paid source and mirror, and reconcile legacy identities by authoritative identifiers only.",
+  "next": "Finish actual Google consent demo and disclosures. Authorize the mailboxes, independent Paid feed and private mirror before scheduling the full chain.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat: incremental mail plus fresh Paid and iCal",
@@ -46,6 +46,11 @@
       "timer": "airbnb_agent/deploy/systemd/mladis-guest-reconciliation.timer",
       "status": "Unattended PASS, comparison only; not mail, payouts or CRM write",
       "schedule": "Hourly :15 and 07:44 America/New_York"
+    },
+    "interactiveQuota": {
+      "revision": "06a64720c73e16c33325ee572c501592a84688ce",
+      "status": "Candidate only, not serving",
+      "policy": "Private checkpoint always saved. One aggregate per UTC hour for unchanged state, changes and failed uploads retry on next scan."
     }
   },
   "reconciliation": {
@@ -107,5 +112,11 @@
     "sha": "6ca8f049552babf00504d79b19bacb790048af83ca012a2bd876fc9d6bdefe3b",
     "size": 2313,
     "name": "ops.guests.workspace-20261216-compare.json"
+  },
+  "oauthDemo": {
+    "id": "1fR0nqV8Ldan0ltZ3e7VMC0vaQAHFMYAf",
+    "sha": "ceaed367ced05538452876979cb5049138116697b29a60e90f5d6a4ed000e56f",
+    "size": 1924,
+    "name": "ops.guests.workspace-20261216-oauth-v12.json"
   }
 }

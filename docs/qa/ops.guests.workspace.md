@@ -2,6 +2,41 @@
 
 2026-12-16 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | v12: Gmail grant demonstration and Drive quota
+
+[Candidate](https://github.com/pzg8794/MLADIS/commit/06a64720c73e16c33325ee572c501592a84688ce) |
+[Restricted QA](https://drive.google.com/file/d/1fR0nqV8Ldan0ltZ3e7VMC0vaQAHFMYAf/view), 1924 bytes,
+SHA-256 `ceaed367ced05538452876979cb5049138116697b29a60e90f5d6a4ed000e56f`. The QA receipt binds the private draft by ID and hash.
+
+Existing local app 35a44f8, Guests > Load from Gmail: prior personal
+checkpoint and owner verified, two incremental previews, no new notices,
+no guest changes. First aggregate upload pending during rate limiting.
+Repaired the existing progress object after checking cursor order, private
+digest and grants. On next scan automatic Drive sync matched local bytes.
+No account reset. The repeat grant skipped full permissions even when
+prompted for consent for one local request. No permanent client change.
+An agent-account identity challenge intervened before the permission screen.
+
+**Not submitted.** Restricted 28-second draft captures real UI, account
+chooser heading and successful incremental result. No guest rows or personal
+accounts in the cut. [Google requires](https://support.google.com/cloud/answer/13804565?hl=en)
+the full English permission screen and functionality, not only an account
+picker. Record first consent without revoking the host's grant. Do not
+represent a different account as the bound personal update. Demonstrate
+the account check and use an authorized incremental path for the result.
+Complete the [privacy requirements](https://support.google.com/cloud/answer/13464321?hl=en)
+before submitting. No video made public, production changes or new grant.
+
+The Git prepared dictionary binds the file and folder. The candidate keeps
+the complete local cursor and defers time-only repeats within a UTC hour
+after successful delivery. Real changes bypass coalescing. A timeout cannot
+mark delivery. Next eligible check retries. The local receipt is not proof
+of remote durability; verify SHA against the bound ID for cutover. Do not
+put mutable private state into Git or transfer personal browser tokens.
+Candidate not activated. Local and isolated Linux: 64/64 each with provider
+substitutes; Django system check and drift clean. First new fixture omitted
+transient queue fields, corrected before both passing suites.
+
 ## December 16 | v11: Linux Calendar-to-Guests comparison running
 
 [Worker](https://github.com/pzg8794/MLADIS/commit/4f1c1ec03fe6517540e7832feb055417da2b0942) |
