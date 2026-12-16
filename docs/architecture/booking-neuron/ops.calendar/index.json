@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.12",
+  "version": "2026.12.16.13",
   "application": "f52f0a621038254c07db6475d391abf0b782bbe7",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -37,6 +37,14 @@
       "name": "ops.calendar-20261216-v12.json"
     },
     "scheduled_paid_candidate": {
+      "recovery": {
+        "revision": "aeecc08354fd58a7c1f6fa30ee35946ef0f65d35",
+        "status": "ISOLATED_MAC_LINUX_PASS_NOT_ACTIVE",
+        "id": "1zEjMGUcAjBfkwGpb_joZMKZ-F_YE9Rqh",
+        "sha256": "f6e748f3cb33a5677ef2fed48ffa42b8e3c5127887392fe0b45a881d9649cfdb",
+        "bytes": 1524,
+        "name": "ops.calendar-20261216-v13.json"
+      },
       "revision": "de23af71de2614345e22703d81f82a14c78f01e4",
       "verification": "34a27c93bea1a3397876e0d7625d0777b655b6ed",
       "timer": "airbnb_agent/deploy/systemd/mladis-paid.timer",

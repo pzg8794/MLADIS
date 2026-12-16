@@ -1,5 +1,36 @@
 # Calendar Workspace Restoration
 
+## December 16 | v13: interrupted Paid delivery
+
+[Candidate](https://github.com/pzg8794/MLADIS/commit/aeecc08354fd58a7c1f6fa30ee35946ef0f65d35) |
+[Private receipt](https://drive.google.com/file/d/1zEjMGUcAjBfkwGpb_joZMKZ-F_YE9Rqh/view), 1524 bytes,
+SHA-256 `f6e748f3cb33a5677ef2fed48ffa42b8e3c5127887392fe0b45a881d9649cfdb`.
+
+Supersedes v11 manual recovery **only for scheduled work begun with this
+revision**. Reproduced the stale-anchor failure after a successful head
+swap but failed Drive projection. Under the existing lock, keep only the
+prior ledger hash and input hash in owner-only collected/paid-inflight.json.
+For identical input reconstruct the expected ledger with the prior three
+anchors and total. Only the original or exact computed head is acceptable.
+Finish missing projections, verify their hashes, write the receipt with
+the successful invocation, then clear the marker. A changed file must
+validate normally against the current head. Never advance on a stale
+anchor, guess sent dates or substitute pending deposits for Paid data.
+
+Systemd retries at 90 seconds with three starts per hour. On exhaustion
+stop downstream imports, retain the marker and prior versions, and inspect
+the input date, ledger and mirror status. No manual pointer rollback.
+Retry with the same validated input that day or request a fresh anchored
+export. Match the receipt to the successful invocation and verify Drive.
+
+Mac and isolated Linux: 66/66 each (v11 labels plus bookings.test_guest_history).
+The first Linux run lacked the Calendar Python library path and Guests
+prepared dictionary (11 errors, one failure). Restoring those test inputs
+was sufficient; same code passed. systemd-analyze verify passed. Provider
+and Drive calls simulated. Not installed: the 23:05/23:15 UTC timers run
+Calendar and comparison only, not Paid or Gmail. The v12 feed and private
+runtime requirements still apply. No production financial writes.
+
 ## December 16 | Daily delivery and Linux readback
 
 See [Guests v12](ops.guests.workspace.md) for the shared protected receipt;
