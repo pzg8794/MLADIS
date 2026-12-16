@@ -367,6 +367,10 @@ export function CalendarAnalyticsView({
             <span>Airbnb · paid history <strong>{sources.paid}</strong></span>
             <span>Airbnb · reserved <strong>{sources.ical}</strong></span>
             <span>MLADIS · confirmed <strong>{sources.direct}</strong></span>
+            {projection.payout && <>
+              <span>Airbnb paid · sent in period <strong>{(projection.payout.cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong></span>
+              <small>Includes adjustments, not just stays in this period.{projection.payout.shared ? ` Excludes ${projection.payout.shared} shared payout(s).` : ''}</small>
+            </>}
           </div>
           {recordMix.reservations === 0 && <p>No matching reservations on record.</p>}
           {topGuests.length > 0 && <>

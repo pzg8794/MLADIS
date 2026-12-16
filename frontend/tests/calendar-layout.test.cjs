@@ -3,6 +3,13 @@ const test = require('node:test');
 const fs = require('node:fs');
 const postcss = require('postcss');
 
+test('both property rows replace selection; only the drawer toggles multiple stays', () => {
+  const page = fs.readFileSync('src/ui/pages/OpsCalendarPage.tsx', 'utf8');
+  assert.equal(page.split('onClick={() => chooseFilter(row.stay.id)}').length - 1, 2);
+  assert.equal(page.split('aria-pressed={activeStayFilters.has(row.stay.id)}').length - 1, 2);
+  assert.equal(page.split('onClick={() => toggleStayFilter(row.stay.id)}').length - 1, 1);
+});
+
 test('all record mix chart paints use data boundaries rather than fixed shares', () => {
   const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
   const paints = [];

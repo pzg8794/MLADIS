@@ -226,9 +226,9 @@ export function OpsCalendarPage() {
     setActiveStayFilters(new Set([nextFilter]));
   }
 
-  function toggleStayFilter(id: number, checkbox = false) {
+  function toggleStayFilter(id: number) {
     const next = activeStayFilters.has('all')
-      ? new Set<StayFilterId>(checkbox ? rowsWithMeta.map(item => item.row.stay.id) : [])
+      ? new Set<StayFilterId>(rowsWithMeta.map(item => item.row.stay.id))
       : new Set(activeStayFilters);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -429,7 +429,8 @@ export function OpsCalendarPage() {
                 : row.events.filter((event) => event.type === 'reservation' && event.itemId === row.stay.id && visibleDays.some((day) => eventCoversDay(event, day.date))).length;
               return (
                 <button
-                  className={activeStayFilter === row.stay.id ? 'is-active' : ''}
+                  className={activeStayFilters.has(row.stay.id) ? 'is-active' : ''}
+                  aria-pressed={activeStayFilters.has(row.stay.id)}
                   key={row.stay.id}
                   type="button"
                   onClick={() => chooseFilter(row.stay.id)}
@@ -509,7 +510,7 @@ export function OpsCalendarPage() {
                 aria-pressed={activeStayFilters.has(row.stay.id)}
                 key={row.stay.id}
                 type="button"
-                onClick={() => toggleStayFilter(row.stay.id)}
+                onClick={() => chooseFilter(row.stay.id)}
                 style={{ '--room-color': meta.color, '--room-bg': meta.bgColor } as CSSProperties}
               >
                 <span /> {meta.unitLabel}
@@ -559,7 +560,7 @@ export function OpsCalendarPage() {
                         key={row.stay.id}
                         type="button"
                         aria-pressed={checked}
-                        onClick={() => toggleStayFilter(row.stay.id, true)}
+                        onClick={() => toggleStayFilter(row.stay.id)}
                         style={{ '--room-color': meta.color, '--room-bg': meta.bgColor } as CSSProperties}
                       >
                         {checked ? <CheckSquare size={18} /> : <Square size={18} />}

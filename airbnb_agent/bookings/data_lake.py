@@ -355,7 +355,10 @@ class DataLakeDriveMirror:
             "--stats-one-line",
         ]
         if calendar and relative_path not in {"collected/current.json", "prepared/current.json"}:
-            return None
+            if (source.parent != self.root / "collected" or not source.name.startswith("airbnb-paid-")
+                    or source.name != f"airbnb-paid-{hashlib.sha256(source.read_bytes()).hexdigest()}.json"):
+                return None
+            command.append("--immutable")
         if calendar:
             command.append("--checksum")
         if not calendar and getattr(settings, "MLADIS_DATASTORE_LIVE_SYNC_ASYNC", True):

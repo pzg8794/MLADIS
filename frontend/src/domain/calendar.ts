@@ -131,6 +131,7 @@ export type CalendarTopGuestProjection = {
 };
 
 export type CalendarAnalyticsProjection = {
+  payout?: { cents: number; shared: number };
   arrivals: [string, number][];
   sources: { direct: number; paid: number; ical: number };
   events: OpsCalendarEvent[];
@@ -702,6 +703,17 @@ export class CalendarWorkspace {
     reservationEvents.forEach(({ status }) => {
       sources[status === 'paid' || status === 'ical' ? status : 'direct']++;
     });
+    const selected = new Set(rows.map(r => r.row.stay.id));
+    const coverage = this.snapshot.analytics;
+    const payout = globalQuery || !coverage?.as_of || !periodDates.some(d => d <= coverage.as_of!)
+      || !coverage.payouts?.some(row => row.sent <= periodDates[periodDates.length - 1])
+      ? undefined : coverage.payouts.reduce((total, row) => {
+      if (periodDates.includes(row.sent) && row.items.some(id => selected.has(id))) {
+        if (row.items.every(id => selected.has(id))) total.cents += row.cents;
+        else total.shared += 1;
+      }
+      return total;
+    }, { cents: 0, shared: 0 });
     const months = new Map<string, number>();
     for (const stay of this.snapshot.analytics?.stays || []) {
       if (!rows.some(r => r.row.stay.id === stay.item_id)) continue;
@@ -733,6 +745,7 @@ export class CalendarWorkspace {
       selectedDay,
       monthReservationCount: countReservationsForDays(events, monthDays),
       arrivals: Array.from(months.entries()).sort(([a], [b]) => b.localeCompare(a)),
+      payout,
       sources,
       weekReservationCount: countReservationsForDays(events, weekDays),
       selectedDayReservationCount: countReservationsForDays(events, selectedDay),

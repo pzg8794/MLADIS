@@ -906,6 +906,7 @@ export type OpsCalendarPermissions = {
 };
 
 export type CalendarEvidence = {
+  payouts?: { sent: string; cents: number; items: number[] }[];
   as_of: string | null;
   excluded: number;
   reserved_blocks: number[];

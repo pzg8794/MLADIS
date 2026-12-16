@@ -1869,7 +1869,7 @@ class OpsCalendarAPIView(View):
                 "weeks": [[self._day_payload(cell) for cell in week] for week in calendar_data["weeks"]],
                 "week_days": [self._day_payload(cell) for cell in week_days],
                 "stay_rows": calendar_rows,
-                "analytics": CalendarAnalytics.project(stays),
+                "analytics": CalendarAnalytics.project(stays, owner=request.user.is_superuser),
                 "can_import_airbnb": AirbnbICalSyncService.allowed(request.user),
                 "events": self._events_payload(request, calendar_data),
                 "agenda": self._agenda_payload(request, calendar_data),

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from .data_lake import DataLakeDriveMirror
 from .calendar_import import AirbnbICalSyncService
+from .calendar_paid import PaidHistory, encoded, private_bytes
 from .models import AvailabilityBlock, BookableItem, BookingCategory, BookingInquiry
 from .services import BookingCalendarService
 
@@ -22,18 +23,21 @@ class CalendarAnalytics:
     """Read-only channel evidence, never a source of sellable inventory."""
 
     @staticmethod
-    def history():
+    def history(ledger=None):
         root = Path(settings.MLADIS_CALENDAR_ROOT).expanduser()
         if not root.is_absolute() or root.resolve() != root:
             raise ValueError
         source = root / "collected" / "airbnb-paid.json"
         checksum = source.with_suffix(".sha256")
-        for path in (root, source.parent, source, checksum):
-            if path.is_symlink() or path.stat().st_mode & 0o077 or path.stat().st_uid != os.getuid():
-                raise ValueError
-        data = source.read_bytes()
+        ledger = ledger or PaidHistory(root).current()
+        if ledger:
+            expected = hashlib.sha256(encoded(PaidHistory.sanitized(ledger))).hexdigest()
+            source = source.with_name(f"airbnb-paid-{expected}.json")
+        else:
+            expected = private_bytes(checksum).decode().strip()
+        data = private_bytes(source)
         sha = hashlib.sha256(data).hexdigest()
-        if sha != checksum.read_text().strip():
+        if sha != expected:
             raise ValueError
         doc = json.loads(data)
         if (doc["object"], doc["source"], doc["schema_version"]) != ("ops.calendar", "airbnb.paid", 1):
@@ -47,11 +51,12 @@ class CalendarAnalytics:
             start, end = date.fromisoformat(row["check_in"]), date.fromisoformat(row["check_out"])
             if not listing.isdecimal() or not start < end <= cutoff:
                 raise ValueError
-            spans.add((listing, start, end))
+            if row.get("canceled") is not True:
+                spans.add((listing, start, end))
         return cutoff.isoformat(), sha, spans
 
     @classmethod
-    def project(cls, stays):
+    def project(cls, stays, *, owner=False):
         units = {s.pk: {c.pk for c in s.physical_components.all()} or {s.pk} for s in stays}
         listings = {}
         for stay in stays:
@@ -63,8 +68,12 @@ class CalendarAnalytics:
         ).values_list("item_id", "check_in", "check_out")
         spans = {key: "direct" for key in direct if key[1] < key[2]}
         excluded = 0
+        extra = {}
         try:
-            as_of, sha, paid = cls.history()
+            ledger = PaidHistory(settings.MLADIS_CALENDAR_ROOT).current() if owner else None
+            as_of, sha, paid = cls.history(ledger)
+            if ledger:
+                extra["payouts"] = PaidHistory.for_owner(ledger, listings)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             as_of, sha, paid = None, None, set()
         for listing, start, end in paid:
@@ -93,6 +102,7 @@ class CalendarAnalytics:
                     conflicts.update(k for k in (key, other) if spans[k] != "direct")
             active.append(key)
         return {
+            **extra,
             "as_of": as_of, "source_sha256": sha, "excluded": excluded + len(conflicts),
             "reserved_blocks": sorted(pk for pk, key in blocks.items() if key not in conflicts),
             "stays": [
@@ -197,6 +207,8 @@ class CalendarMirror:
         source = {**context, "stage": "collected", "models": sorted(self.watched),
                   "source": "BookingCalendarService.build_month", "prepared": "prepared/current.json",
                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
+        if analytics["source_sha256"] and (self.root / "collected/paid-head.json").exists():
+            source["paid_history"] = f"airbnb-paid-{analytics['source_sha256']}.json"
         # The reference is the commit point. Readers must reject a hash mismatch.
         for dest in (path, self._write("collected/current.json", source)):
             if not mirror.copy_path(dest, calendar=True):

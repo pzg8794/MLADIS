@@ -20,6 +20,23 @@ const event = (id, itemId, type, start, end) => ({ id, itemId, type, start, end,
 const row = (id, events, days) => ({ stay: { id, name: `Synthetic G-${id}`, subtitle: '' }, events, weeks: [days], weekDays: days });
 const workspace = rows => new CalendarWorkspace({ stayRows: rows });
 
+test('sent-date earnings never allocate shared transfers to one property or guest', () => {
+  const days = [day('2022-06-03')];
+  const w = workspace([row(101, [], days), row(102, [], days)]);
+  w.snapshot.analytics = { as_of: '2022-06-05', stays: [], reserved_blocks: [], payouts: [
+    {sent: '2022-06-03', cents: 2500, items: [102]},
+    {sent: '2022-06-03', cents: 4800, items: [101, 102]},
+    {sent: '2022-05-30', cents: 1500, items: [102]},
+  ] };
+  const sum = (rows, search) => w.analyticsProjection(rows, days[0].date, 'list', days, search).payout;
+  const rows = w.rowProjections();
+  assert.deepEqual(sum(rows), {cents: 7300, shared: 0});
+  assert.deepEqual(sum(rows.slice(1)), {cents: 2500, shared: 1});
+  assert.equal(sum(rows, 'guest'), undefined);
+  w.snapshot.analytics.as_of = '2022-05-29';
+  assert.equal(sum(rows), undefined);
+});
+
 test('channel evidence stays out of inventory, counts only the booked listing and excludes checkout', () => {
   const days = ['01', '02', '03', '04'].map(d => day('2038-01-' + d));
   const imported = { ...event('block-1', 101, 'block', days[0].date, days[1].date), recordId: 1 };
