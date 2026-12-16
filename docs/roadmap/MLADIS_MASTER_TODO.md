@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.guests.workspace and ops.calendar | Linux cutover not active
+
+Existing OAuth app In production; branding verified; Gmail read-only declaration saved, data access unverified. No mailbox grants issued. Paid de23af7, Guests b36f95d, integrated checks 34a27c9: 58/58 isolated on Mac and VM; both unit pairs validated. Live read-only: three current Calendar feeds and two reviewed reservations but zero linked host profiles. Admin Calendar Analytics consumes Paid, not a source. Next: accurate Gmail disclosure and demo, three server grants, supported daily Paid feed/control, restricted mirror, compatible runtime and reviewed links/checkpoint. Retain fallback until unattended receipts pass. No full scan, site release or Stripe work.
+
+[Guest QA](https://github.com/pzg8794/MLADIS/blob/108311a18b10cfcb0422fb186ba60b8998214eb5/docs/qa/ops.guests.workspace.md) | [Calendar QA](https://github.com/pzg8794/MLADIS/blob/codex/calendar-operational-20261215/docs/qa/ops.calendar.workspace.md) | [Guest receipt](https://drive.google.com/file/d/18bfzDn_cIpqin_JiA0NlQqhMAdiBQ2Vy/view) SHA-256 8eb77b5827bf95a4cfbb7dced3a9112deabb70100d3b541bc8b02eea39bd8d67 | [Calendar receipt](https://drive.google.com/file/d/1kIMkZMU1Aso-QJSLxTJAQi8M1R4VNRzY/view) SHA-256 97c12f45c1b4a7c48dd4e6bcde618b06f38ed0662b262df70b9476d93c1ed68a
+
 ### December 16 | ops.calendar, ops.reservations.workspace and ops.guests.workspace | Linux partial cutover
 
 Linux Calendar worker 1767d2c1299f238f89aec2b966758ad7ce031ec5 active hourly at :05 and 07:42 Eastern. Real :05 systemd run (feed-only), then combined service and transient timer verified: 3 feeds, 9 distinct availability ranges, 2 Reserved references matched, 0 corresponding server guest links. 50 focused tests passed. Private reference projection only, no web release, no direct or guest inserts. First 07:42 not witnessed. Device fallback still required: offline read-only grants for both owners, agent IMAP, server Paid source/anchors/control, restricted Drive and compatible reviewed guest intake/checkpoint pending. No rescan. Stripe HOLD.
