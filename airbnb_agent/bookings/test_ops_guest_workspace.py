@@ -43,6 +43,37 @@ def linked_guest():
 
 @override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class GuestWorkspaceTests(TestCase):
+    @patch("bookings.guest_gmail.subprocess.run")
+    def test_gmail_quota_coalesces_only_confirmed_timestamp_changes(self, copy):
+        from .guest_gmail import GuestMailbox
+
+        with TemporaryDirectory() as root, self.settings(MLADIS_GUEST_ROOT=str(Path(root).resolve()),
+                                                         RUNNING_TESTS=False):
+            box = GuestMailbox()
+
+            def finish(start, ids):
+                return box._finish(dict(user=1, mailbox="a"*64, started=start, through=start-1,
+                                        queue=[], run="test", expires=start+180,
+                                        total=0, seen=ids, pending={}, held=[]))
+
+            first = finish(7201, ["private"])
+            self.assertTrue(first["mirrored"])
+            self.assertEqual(Path(copy.call_args.args[0][2]).name, "gmail-progress.json")
+            self.assertNotIn("private", (box.folder / "gmail-progress.json").read_text())
+            self.assertTrue(finish(7201, ["private"])["mirrored"])
+            later = finish(7202, ["private"])
+            self.assertFalse(later["mirrored"])
+            self.assertTrue(later["deferred"])
+            self.assertNotEqual(first["checkpoint"], later["checkpoint"])
+            self.assertEqual(json.loads(box.file.read_bytes())["through"], 7202)
+            self.assertEqual(copy.call_count, 1)
+            copy.side_effect = subprocess.TimeoutExpired("rclone", 15)
+            self.assertFalse(finish(7203, ["changed"])["mirrored"])
+            copy.side_effect = None
+            self.assertTrue(finish(7204, ["changed"])["mirrored"])
+            self.assertTrue(finish(10800, ["changed"])["mirrored"])
+            self.assertEqual(copy.call_count, 4)
+
     def test_gmail_resume_lock_binding_and_incremental_hold(self):
         def send(step, status=200, **fields):
             payload = {"step": step, "mailbox": "a" * 64, **fields}

@@ -55,13 +55,31 @@ class GuestMailbox:
             return False
         try:
             index = settings.BASE_DIR.parent / "docs/architecture/booking-neuron/ops.guests/prepared/index.json"
-            folder = json.loads(index.read_text())["drive_folder_id"]
+            binding = json.loads(index.read_text())
+            folder = binding["drive_folder_id"]
+            cursor = binding["gmail_cursor"]
+            self._check(binding["feature_id"] == summary["feature_id"] and
+                        cursor["progress_file"] == path.name and folder and cursor["progress_id"])
             remote = settings.MLADIS_DATASTORE_DRIVE_REMOTE
+            # The local cursor always advances. Coalesce only timestamp-only
+            # changes within one UTC hour, never unacknowledged data changes.
+            state = json.loads(private_bytes(self.file))
+            self._check(hashlib.sha256(encoded(state)).hexdigest() == summary["sha256"])
+            window = state.pop("through") // 3600
+            receipt = self.folder / "gmail-mirror.json"
+            key = hashlib.sha256(encoded([remote, folder, cursor["progress_id"], window, state])).hexdigest()
+            if receipt.exists():
+                last = json.loads(private_bytes(receipt))
+                if last["key"] == key:
+                    return True if last["sha256"] == summary["sha256"] else None
             subprocess.run(["rclone", "copyto", str(path), f"{remote}:{path.name}",
-                            "--drive-root-folder-id", folder, "--checksum", "--retries", "1"],
+                            "--drive-root-folder-id", folder, "--checksum", "--retries", "1",
+                            "--low-level-retries", "2", "--drive-pacer-min-sleep", "350ms",
+                            "--drive-pacer-burst", "1", "--tpslimit", "2"],
                            check=True, timeout=15, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._save(receipt, {"key": key, "sha256": summary["sha256"]})
             return True
-        except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+        except (KeyError, TypeError, ValueError, ValidationError, OSError, subprocess.SubprocessError):
             return False
 
     @staticmethod
@@ -172,5 +190,6 @@ class GuestMailbox:
         summary = dict(feature_id="ops.guests.workspace", version=1, through=state["through"],
                        checked=len(state["seen"]), pending=len(state["pending"]), held=len(state["held"]),
                        sha256=hashlib.sha256(encoded(state)).hexdigest())
-        return dict(first=first, scanned=total, rows=rows, preview=preview, mirrored=self._mirror(summary),
-                    checkpoint=summary["sha256"])
+        mirrored = self._mirror(summary)
+        return dict(first=first, scanned=total, rows=rows, preview=preview, mirrored=mirrored is True,
+                    deferred=mirrored is None, checkpoint=summary["sha256"])
