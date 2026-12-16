@@ -21781,10 +21781,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .calendar-product-main .calendar-product-filter-wrap { order: 1; }
   .calendar-product-main .calendar-product-filter-chips { order: 2; }
   .calendar-product-main .calendar-product-hint { order: 3; }
-  .calendar-product-main .calendar-rooms-view, .calendar-product-main .calendar-analytics-grid { grid-template-columns: minmax(0,1fr); }
-  .calendar-product-main .calendar-room-hero { display: flex; flex-wrap: wrap; }
-  .calendar-rooms-list { overflow: visible; }
-  .calendar-room-detail { overflow: visible; }
+  .calendar-product-main .calendar-analytics-grid { grid-template-columns: minmax(0,1fr); }
 }
 @container calendar (max-width: 520px) {
   .calendar-product-main .calendar-product-header, .calendar-product-main .calendar-product-toolbar { padding: 10px; gap: 8px; }
@@ -21795,8 +21792,6 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .calendar-product-main .calendar-grid-scroll { --stay-column: 90px; --night-width: max(72px, calc((100cqi - 90px) / 4)); }
   .calendar-grid-scroll .calendar-booking-grid__corner svg { display: none; }
   .calendar-grid-scroll .calendar-booking-grid__stay svg { display: none; }
-  .calendar-product-main .calendar-room-schedule article { grid-template-columns: auto 60px auto minmax(0, 1fr); gap: 5px; padding: 7px; }
-  .calendar-room-schedule article em { grid-column: 4; justify-self: start; }
   .calendar-product-main .calendar-list-filterbar { padding: 10px; }
   .calendar-product-main .calendar-filter-toggles button { padding-inline: 6px; }
 }
@@ -21804,17 +21799,62 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .calendar-product-main .calendar-room-amenities span { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Keep room context and the period label outside the scrolling night rows. */
+.calendar-product-main .calendar-rooms-view {
+  grid-template-columns: clamp(162px, 23cqi, 244px) minmax(0, 1fr);
+}
 .calendar-product-main .calendar-room-detail {
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(min(190px, 36dvh), 1fr);
   min-height: 0;
+  container: room / inline-size;
 }
 .calendar-product-main .calendar-room-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .calendar-product-main .calendar-room-schedule {
   grid-template-rows: auto minmax(0, 1fr);
-  min-height: min(190px, 36dvh);
+  min-height: 0;
   min-width: 0;
+}
+.calendar-nights-rows article :is(span, em) { grid-column: auto; }
+@container calendar (max-width: 935px) {
+  .calendar-rooms-list > button { padding: 6px; gap: 5px; }
+  .calendar-rooms-list > button > span { width: 25px; height: 28px; }
+  .calendar-rooms-list > button small { white-space: normal; }
+  .calendar-product-main .calendar-room-detail { padding: 10px; gap: 8px; }
+}
+@container calendar (max-width: 619px) {
+  .calendar-product-main .calendar-rooms-view { grid-template-columns: minmax(0, 1fr); }
+  .calendar-rooms-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(90px, 100%), 1fr));
+    gap: 5px;
+    padding: 8px;
+  }
+  .calendar-rooms-list > div:first-child, .calendar-rooms-list footer { grid-column: 1 / -1; padding: 0; }
+  .calendar-rooms-list footer { align-items: center; border: none; }
+  .calendar-rooms-list footer p { width: auto; margin: 0; }
+  .calendar-rooms-list > button { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .calendar-rooms-list > button > span { display: none; }
+  .calendar-rooms-list > button > div { grid-column: 1 / -1; grid-row: 1; }
+  .calendar-rooms-list > button em { grid-column: 2; grid-row: 1; }
+  .calendar-rooms-list > button strong { padding-right: 33px; }
+}
+@container room (max-width: 600px) {
+  .calendar-room-hero { padding: 10px; gap: 8px; flex-wrap: wrap; }
+  .calendar-room-hero > div { flex: 1 1 275px; }
+  .calendar-room-hero h2 { font-size: 1rem; }
+  .calendar-room-metrics .calendar-metric-tile { padding: 7px; }
+  .calendar-metric-tile > div { flex-wrap: wrap; gap: 3px; margin-bottom: 4px; }
+  .calendar-nights-rows article {
+    grid-template-columns: auto 58px auto minmax(0, 1fr) auto;
+    padding: 6px;
+    gap: 5px;
+  }
+}
+@container room (max-width: 400px) {
+  .calendar-room-metrics .calendar-metric-tile svg { display: none; }
+  .calendar-nights-rows article { grid-template-columns: auto 58px auto minmax(0, 1fr); }
+  .calendar-nights-rows article em { grid-column: 4; justify-self: start; }
 }
 .calendar-nights-header {
   display: flex;
@@ -21851,7 +21891,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 @media (prefers-reduced-motion: reduce) {
   .calendar-nights-scroll { scroll-behavior: auto; }
 }
-@media (min-width: 761px) and (max-width: 1180px) and (min-height: 720px) {
+@media (min-width: 622px) and (max-width: 1180px) and (min-height: 720px) {
   .dashboard-main:has(.calendar-rooms-view) {
     height: 100dvh;
     grid-template-rows: auto minmax(0, 1fr);
@@ -21860,7 +21900,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
     grid-template-rows: auto minmax(0, 1fr);
   }
 }
-@container calendar (max-width: 760px) {
+@container calendar (max-width: 619px) {
   .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }
 }
 @media (max-height: 719px) {

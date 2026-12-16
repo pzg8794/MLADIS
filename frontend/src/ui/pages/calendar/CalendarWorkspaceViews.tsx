@@ -221,7 +221,10 @@ export function CalendarRoomsView({
             >
               <span><Building2 size={18} /></span>
               <div>
-                <strong>{meta.displayName}</strong>
+                <strong title={meta.displayName}>
+                  <span className="calendar-stay-name">{meta.displayName}</span>
+                  <span className="calendar-stay-unit">{meta.unitLabel}</span>
+                </strong>
                 <small>{meta.capacityLabel} · {roomReservations} bookings</small>
                 <i><b style={{ width: `${occupiedPercent}%` }} /></i>
               </div>

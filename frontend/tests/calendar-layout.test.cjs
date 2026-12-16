@@ -17,6 +17,19 @@ test('Rooms keeps the Nights heading outside a focusable, bounded scroll region'
   assert.match(styles['max-height'], /dvh/);
 });
 
+test('Rooms adapts stay navigation and night rows to their individual pane widths', () => {
+  const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
+  const containers = new Set();
+  css.walkAtRules('container', query => {
+    query.walkRules(rule => {
+      if (rule.selector.endsWith('.calendar-rooms-view') || rule.selector === '.calendar-nights-rows article') {
+        containers.add(query.params.split(' ')[0]);
+      }
+    });
+  });
+  assert.deepEqual(containers, new Set(['calendar', 'room']));
+});
+
 test('both property rows replace selection; only the drawer toggles multiple stays', () => {
   const page = fs.readFileSync('src/ui/pages/OpsCalendarPage.tsx', 'utf8');
   assert.equal(page.split('onClick={() => chooseFilter(row.stay.id)}').length - 1, 2);
