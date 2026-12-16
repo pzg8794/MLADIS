@@ -1,0 +1,11 @@
+[Unit]
+Description=Validate daily Airbnb Paid input before guest reconciliation
+
+[Timer]
+OnCalendar=*-*-* 07:15:00 America/New_York
+Persistent=true
+AccuracySec=30s
+Unit=mladis-paid.service
+
+[Install]
+WantedBy=timers.target

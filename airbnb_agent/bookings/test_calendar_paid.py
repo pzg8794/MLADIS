@@ -1,4 +1,6 @@
+import hashlib
 import json
+import os
 from io import StringIO
 import tempfile
 from unittest.mock import patch
@@ -13,6 +15,7 @@ from django.utils import timezone
 from .calendar_mirror import CalendarAnalytics, CalendarMirror
 from .calendar_paid import PaidHistory
 from .data_lake import DataLakeDriveMirror
+from .management.commands.refresh_calendar_paid import Command as PaidCommand
 from .models import BookableItem
 from .test_calendar_workspace import calendar_stay
 
@@ -95,6 +98,53 @@ class PaidHistoryTests(TestCase):
                        dict(rows=[[self.new[0], 200, self.new[2] + self.anchor[-1][2]], *self.anchor])]:
             with self.assertRaises(ValueError):
                 self.store.advance(self.old, {**self.batch, **change}, {"123"})
+
+    def test_scheduled_input_requires_today_private_regular_file_and_control(self):
+        self.commit()
+        command = PaidCommand()
+        opts = dict(anchor=False, scheduled=True, apply=True)
+        name = f"incoming/paid-{self.batch['as_of']}.json"
+        with self.assertRaises(ValueError):
+            command.refresh(opts)
+        for changes in [dict(as_of="2022-05-10"), dict(usd_cents=1)]:
+            self.mirror._write(name, {**self.batch, **changes})
+            with self.assertRaises(ValueError):
+                command.refresh(opts)
+        path = self.mirror._write(name, self.batch)
+        path.chmod(0o644)
+        with self.assertRaises(ValueError):
+            command.refresh(opts)
+        path.unlink()
+        path.symlink_to(self.store.pointer)
+        with self.assertRaises(ValueError):
+            command.refresh(opts)
+        self.assertEqual(self.store.current(), self.old)
+        self.assertFalse((self.mirror.root / "paid-refresh.json").exists())
+
+    @patch.dict(os.environ, INVOCATION_ID="a" * 32)
+    def test_scheduled_to_owner_analytics_and_receipt(self):
+        self.commit()
+        command = PaidCommand()
+        opts = dict(anchor=False, scheduled=True, apply=True)
+        name = f"incoming/paid-{self.batch['as_of']}.json"
+        path = self.mirror._write(name, self.batch)
+        with patch.object(DataLakeDriveMirror, "copy_path",
+                          side_effect=lambda p, calendar: str(p.relative_to(self.mirror.root))):
+            self.assertIn("updated", command.refresh(opts))
+            receipt = json.loads((self.mirror.root / "paid-refresh.json").read_bytes())
+            self.assertEqual(receipt["invocation"], "a" * 32)
+            self.assertEqual(receipt["input_sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+            with self.assertRaises(ValueError):  # stale anchor after successful pointer swap
+                command.refresh(opts)
+            self.mirror._write(name, dict(self.batch, rows=self.batch["rows"][:3]))
+            self.assertIn("unchanged", command.refresh(opts))
+        report = CalendarAnalytics.project([self.item], owner=True)
+        self.assertEqual(sum(p["cents"] for p in report["payouts"]), 1900)
+        self.assertNotIn("payouts", CalendarAnalytics.project([self.item]))
+
+    def test_scheduled_rejects_missing_invocation_before_refresh(self):
+        with patch.dict(os.environ, INVOCATION_ID=""), self.assertRaises(CommandError):
+            call_command("refresh_calendar_paid", "--scheduled", "--apply", stdout=StringIO())
 
     def test_failed_drive_keeps_last_known_good(self):
         self.commit()

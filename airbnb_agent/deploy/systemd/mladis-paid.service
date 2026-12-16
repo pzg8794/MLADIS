@@ -1,0 +1,19 @@
+[Unit]
+Description=Reconcile a private Airbnb Paid delta with MLADIS Calendar Analytics
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/airbnb_agent
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -B manage.py refresh_calendar_paid --scheduled --apply
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pitergarcia/.mladis-calendar
+TimeoutStartSec=10min
