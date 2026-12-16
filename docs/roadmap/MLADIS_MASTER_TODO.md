@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - ops.calendar v7: verified owner and Paid refresh
+
+[Canonical local 790e41a](https://github.com/pzg8794/MLADIS/commit/790e41a754a5de1b09f1d995d3063adaaeec335c). Viber returned v6 payout visibility: superuser alone was too broad. Calendar API now requires the verified named owner. Counts preserved for staff. Manual Paid replay, isolated historical addition and recovery, actual Drive refresh and 57-month Analytics comparison passed. Calendar 61 passed, bookings 500 passed/5 skipped. First unattended 07:15 run pending; require fresh paid-refresh.json, Scheduled invocation and Drive hashes. Account for daily Paid and hourly iCal at maintenance. No production or Stripe changes.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/d19d51fb0783e50f1fcc802c2be67d359bdb041c/docs/qa/ops.calendar.workspace.md) | [Calendar dictionary](https://github.com/pzg8794/MLADIS/blob/d19d51fb0783e50f1fcc802c2be67d359bdb041c/docs/architecture/booking-neuron/ops.calendar/index.json) | [Restricted receipt](https://drive.google.com/file/d/1b-Cg-pPKnCoHlQCUNHcbsw5w2JKcgmD1/view), SHA-256 53018c703af2babf184f6be471c7d665122a235e33047e75d9a1a256a752cd7e, 3204 bytes.
+
 ## December 16 - ops.calendar v6: reviewed history and property filters
 
 [Canonical local 2aaf8b2](https://github.com/pzg8794/MLADIS/commit/2aaf8b241daf555eb826aeeb7047e74d5ff59f6c). Reconciled historical overlaps against Airbnb Messages and original-host Gmail. Canceled ranges no longer count as stays. Owner-only Paid by sent date, not gross revenue or proof of occupancy. Both quick rows select one stay, drawer retains multi-select. Local browser 1440/834/391 passed. Focused Django 59, frontend 22, bookings 498 passed/5 skipped. Daily 07:15 local device schedule ACTIVE; signed-in host required. Browser checkpoint replay unchanged; first scheduled tick pending. Production unchanged, Stripe HOLD.
