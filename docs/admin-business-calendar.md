@@ -106,7 +106,8 @@ That means the calendar is the visual scheduling surface, while the `BookingInqu
    Check each result, last import time and affected dates. A failure does not
    undo another listing. Settings also supports **Refresh Airbnb** per stay
    and **Change link**. This is an operator-triggered pull, not a timed poll
-   or a push back to Airbnb. Refresh before relying on external availability.
+   or a push back to Airbnb. A separate hourly job runs locally (below).
+   Refresh before relying on external availability.
 4. If unavailable, check staff access plus change_calendarfeed and
    add/change/delete_availabilityblock, session and CSRF. Do not bypass them.
    A failed response may mean the browser lost confirmation; reload and check
@@ -122,6 +123,55 @@ oversized or stale input does not replace dates. Keep the signing key stable;
 on identity validation failure investigate before touching any blocks.
 No guest identity, event description, quote, payment or reservation is imported.
 Unavailable dates can represent host closures, not necessarily bookings.
+
+## Local automatic refresh and Agent calendar
+
+Use the host multicalendar listing ID against BookableItem.airbnb_listing_id,
+not the title: the six-bedroom listing also mentions G-102. Under Availability
+choose Connect another calendar, then Connect to another website. Use only
+the Airbnb export. Current /calendar/ical/t/ links have opaque tokens; validate
+the host listing page before pasting. Legacy numeric links still require an ID
+match. Never paste a guest link, never reuse one URL for multiple properties.
+Replacing a link in MLADIS does not change Google.
+
+In the MLADIS Agent account only, use Other calendars > From URL. Keep public
+access OFF. Name each subscription with CalendarFeed.google_calendar_name;
+verify all three after reload. For a changed URL, check the replacement and
+unsubscribe only the superseded feed. Do not edit Airbnb's linked listings.
+Both readers pull Airbnb independently. Google is not an additional inventory
+source; neither Google edits nor local manual blocks push back to Airbnb.
+No monthly file download or import. Google controls its own refresh timing.
+
+Local macOS job: ~/Library/LaunchAgents/com.mladis.calendar-refresh.plist
+(user GUI domain, RunAtLoad, StartInterval 3600). Requires a logged-in Mac,
+network, access to the canonical checkout, venv and local database. Sleep and
+outages can delay updates. The job selects three explicit listing IDs from
+the authorized setup, never reads URLs from arguments and refuses an unknown
+database or incomplete binding. A failed stay keeps prior dates; check all
+three timestamps and retry with Update calendars. Reload an already open
+grid to see changes made in the background.
+
+From the canonical airbnb_agent directory, the equivalent invocation is
+`.venv/bin/python -B manage.py sync_calendar_feeds --local-db "$PWD/db.sqlite3" --listing <G101-ID> --listing <G102-ID> --listing <combined-ID>`
+(substitute verified numeric IDs, not links). The plist pins absolute paths.
+Check ~/.mladis-calendar/refresh.log and refresh-error.log for counts and
+failures. Keep them private. Before code or database maintenance verify
+the job is idle, then pause it; after verifying the three bindings resume it:
+
+```sh
+job=com.mladis.calendar-refresh
+launchctl print "gui/$(id -u)/$job"
+# Pause before maintenance. Also drain manual web actions and pending mirrors.
+launchctl bootout "gui/$(id -u)/$job"
+# Only after maintenance and rechecking local DB identity:
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$job.plist"
+```
+
+For code rollback to ee53327, leave the job unloaded and move its plist
+out of LaunchAgents to private recovery storage. That version cannot
+read token-only exports. Do not restore an old DB over newer bookings.
+Subscription changes are independent of code rollback. The Darwin download
+uses a fresh interpreter to avoid unsafe DNS after fork; keep TLS on.
 
 ## Automatic Calendar Drive mirror
 

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.2",
-  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
+  "version": "2026.12.16.3",
+  "application": "29b00f9b8f1175dd81877ed4a7de8aa6b9cef934",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -13,24 +13,26 @@
   "implementation": {
     "repository": "pzg8794/MLADIS",
     "branch": "codex/calendar-operational-20261215",
-    "base": "ffb00efde7221329350a3297f1c090eb53bc9113",
+    "base": "ee5332738b526f43946d7d4a1992ef81269d972b",
     "migration": "0034_reviewed_quote",
     "controller": "airbnb_agent/bookings/views.py#OpsCalendarAPIView",
     "view": "frontend/src/ui/pages/OpsCalendarPage.tsx",
     "route": "/ops/calendar/",
     "api": "/api/ops/calendar/",
     "import_api": "/api/ops/calendar/airbnb/",
-    "operator_guide": "docs/admin-business-calendar.md"
+    "operator_guide": "docs/admin-business-calendar.md",
+    "refresh_command": "sync_calendar_feeds",
+    "local_interval_seconds": 3600
   },
   "qa": "docs/qa/ops.calendar.workspace.md",
   "drive": {
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "name": "ops.calendar-20261216-v2.json",
-      "id": "1fcwzPklOwmh9BAqh45nvgyQ9aYvtAprb",
-      "sha256": "f57f8bc4fe39a43b39cb786df2921a514d73e75dc347efd6abc34a3f2f1e74bb",
-      "bytes": 2164
+      "name": "ops.calendar-20261216-v3.json",
+      "id": "1o2PtZ86ALk29yjYmwqaKpbtniHWGB5Dc",
+      "sha256": "09552a42544256c5bb7ce701fbaa4141c6d9fb3d8ae483df5c2e2431842113ea",
+      "bytes": 2302
     }
   },
   "stages": [
@@ -45,7 +47,9 @@
     "historical_reference": "isolated_synthetic_0027",
     "live_lake_sync": false,
     "calendar_post_commit_mirror": "PASS",
-    "airbnb_import": "FIXTURES_PASS_LIVE_NOT_CONNECTED"
+    "airbnb_import": "PASS_THREE_ACTUAL_EXPORTS",
+    "google_calendar": "PASS_THREE_AGENT_SUBSCRIPTIONS",
+    "automatic_refresh": "PASS_LAUNCHD_INITIAL_RUN"
   },
-  "next": "Connect private listing exports in Calendar settings. Verify one-click update against Airbnb. Global datastore mirror stays off."
+  "next": "Monitor local freshness. Pause calendar-refresh before maintenance. Production not enabled."
 }

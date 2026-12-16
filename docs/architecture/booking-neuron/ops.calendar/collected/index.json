@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.2",
-  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
+  "version": "2026.12.16.3",
+  "application": "29b00f9b8f1175dd81877ed4a7de8aa6b9cef934",
   "environment": "canonical-local",
   "stage": "collected",
   "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
@@ -63,5 +63,11 @@
     "name": "current.json",
     "refresh": "after_commit",
     "mutable": true
+  },
+  "feed_contract": {
+    "source": "Airbnb iCal",
+    "consumer": "AirbnbICalSyncService",
+    "second_consumer": "Agent Google Calendar subscription (independent)",
+    "storage": "CalendarFeed in local Django only; no export URLs or event text in evidence"
   }
 }

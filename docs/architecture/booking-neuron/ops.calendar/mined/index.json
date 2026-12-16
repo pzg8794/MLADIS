@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.2",
-  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
+  "version": "2026.12.16.3",
+  "application": "29b00f9b8f1175dd81877ed4a7de8aa6b9cef934",
   "environment": "canonical-local",
   "stage": "mined",
   "drive_folder_id": "1PkLYexDTe-frpHAsLxcJaFV0C0LWNw82",

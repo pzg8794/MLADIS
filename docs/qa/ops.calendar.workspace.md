@@ -1,5 +1,34 @@
 # Calendar Workspace Restoration
 
+## December 16 - v3: real Airbnb feeds and hourly local update
+
+Supersedes the v2 missing-link status. [Code](https://github.com/pzg8794/MLADIS/commit/29b00f9b8f1175dd81877ed4a7de8aa6b9cef934)
+and [operations](../admin-business-calendar.md). Protected [v3 receipt](https://drive.google.com/file/d/1o2PtZ86ALk29yjYmwqaKpbtniHWGB5Dc/view)
+09552a42544256c5bb7ce701fbaa4141c6d9fb3d8ae483df5c2e2431842113ea
+(2302 bytes; owner and four named writers). No feed links in Git or Drive records.
+
+- Actual host page IDs matched all three stays; fourth listing excluded.
+  Older URL validator missed token-only exports. First two local attempts
+  crashed the forked process before committing. Disabling ambient proxy use
+  alone was insufficient. Darwin getaddrinfo crash resolved by isolated exec
+  with private stdin. Existing block identity, permissions and CSRF retained.
+- Codex pane: connected each export and clicked Update calendars. Each
+  imported timestamp advanced. Independent iCal reread matched all active
+  local ranges including the empty feed; a combined closure blocked both
+  apartments. These are unavailability signals, not confirmed revenue.
+  Google Calendar: three named subscriptions still checked after navigating
+  back to the Agent's week. Current-week events visible for populated feeds.
+- Local launchd RunAtLoad exited 0 on all three; 3600-second interval read
+  back. Timestamps advanced with identical IDs, ranges and update times.
+  Initial run verified, not a guarantee of future uptime. No reverse sync.
+  Collected and prepared Drive hashes matched. Mined references unchanged.
+- 50 focused Django tests and 15 frontend tests passed; build:django passed
+  with existing stay-6br and chunk warnings. Week grid: 21 cells at measured
+  1439/834/390 CSS pixels; no document or cell overflow. Improved price
+  hierarchy, today marker and distinct closed nights. Both local health
+  paths and served JS/CSS verified. Prior owner changes preserved; private
+  receipts retained. No production change, migration or Stripe activity.
+
 ## December 16 - rates, Airbnb and Drive, v2 (canonical local)
 
 Supersedes the unconfigured rates and mirror status below. [Runbook](../admin-business-calendar.md)
