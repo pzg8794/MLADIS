@@ -1,5 +1,180 @@
 # ops.release.code_only
 
+## December 16 - calendar API incident and isolated runtime qualification
+
+**Canonical local FAIL, recovery HOLD.** Supersedes the previous healthy-worker
+observation below. The existing signed-in calendar shell loads, but the month
+calendar GET returned **500**. Sanitized local Django diagnostic:
+`OperationalError: no such column: bookings_bookinginquiry.reviewed_quote`.
+Gunicorn logged a worker timeout and replacement at 00:46:51 ET. No operator
+restart was initiated in this cycle. The replacement exposed a checkout/schema
+mismatch; it does not explain what caused the timeout. Do not rely on local
+calendar data, create bookings here, or restart the ordinary launcher as a fix.
+
+| Source | Database | Health / calendar shell / calendar API |
+| --- | --- | --- |
+| Historical `cb1b89edb48a25a9213c45cd818cd1e5ad619a4d` | disposable 0033 | 200 / 200 / 200 |
+| Checkout `e19ed844a9a997e73755dc3f5c3a8acc731ed1f3` | same disposable 0033 | 200 / 200 / 500, exact column error |
+| Candidate `ffb00efde7221329350a3297f1c090eb53bc9113` | separate disposable 0034 | 200 / 200 / 200 |
+
+Historical and current commits ran in fresh Django processes on the same
+synthetic SQLite inode. Authenticated, non-superuser staff GETs; requests rolled
+back, tracked rows identical, FK and integrity checks clean. The first two
+tests used the same month/date. Target tests used selected-stay context.
+Historical compatibility is **not** authorization to roll back owner work.
+Only the existing local pane/log and prior host inventory attest to the actual
+incident. No real data were copied into the fixtures or QA evidence.
+
+### Accepted isolated prerequisite, not a deployment
+
+Viber reviewed source `bfe82514e6333b17ffd0a7a99f2f8fa42cd0d708`
+and accepted its opt-in standalone runtime scope. Execution is worker-attested.
+Original framework refusal remains intact. The new path uses pinned existing
+standalone CPython 3.13.16 and unchanged venv packages with the same arm64
+cp313 ABI as reference 3.13.3. SQLite 3.53.1 vs 3.50.4 and OpenSSL 3.5.9 vs
+3.6.1 differ; this is not a replacement for the serving interpreter.
+The unprivileged macOS sandbox denied network and writes outside private scratch
+(except /dev/null) and denied reading the real DB family, media and environment.
+
+- **59/59** serial tests (28 native primitives, 20 previous runtime tests, 11
+  additions). Source reviewer closed stage provenance, preservation and relative
+  reference issues and verified the existing negative readiness DDL assertion.
+- First opt-in attempt rejected legitimate dyld move diagnostics. Restricting
+  those to previously seen PID/image names let attempt two pass. Attempt three
+  after review is authoritative: 21,258 entries, 109 dependency edges, 29 imports,
+  419 loaded images / 572 trace records. Nine fresh Django processes, 402 images
+  / 555 records each; verified origins and hashes. No loader fallback.
+- Exact `df10f09cfde26e081f7cce156f10b4b275bd594b` synthetic 0033 to
+  `ffb00ef`: only `bookings.0034_reviewed_quote`, SHA-256
+  `8035129ad707e7f7247b8189f815e9fa5a685d553c79d635f9491fbac9943495`.
+  Empty remaining plan, checks/drift, collected bundle, SQLite integrity/FKs,
+  all seven tracked rows in five tables and a later reviewed quote verified.
+- Ordinary synthetic staff: blocks and price overrides each denied 403, then
+  created 201 and deleted 200 with explicit permissions. Database assertions
+  verified, test transaction rolled back. Read-only Django health/home/login
+  passed with DDL rejected and DB hash unchanged. This is SQLite mode=ro,
+  not proof of system-wide exclusion.
+- Per-stage private evidence records input pins, runtime and module origins.
+  Application JS `1e21f7daa0c857fad82c4fddc8845798eaca9cddab6e46d9418893f0c0d60895`;
+  CSS `3d01b4087775d4cf61ee26dcd2215c2c0afad3d4a3b34c93a43f2ea69a610359`.
+  Previously observed local JS `8989cd68f0cfbc9f7a8434ead0fb9e11590bca1f6fd7a7e2c914f64a25cade8e`
+  is not the candidate. No post-activation 1440/834/390 result is claimed.
+
+### Incident-specific integration with LocalBookingBinding
+
+An isolated trial reproduced a backup subprocess defect. Its sanitized
+environment omitted `PYTHONDONTWRITEBYTECODE`. The helper's bare Python
+imports created **28 paths, including 23 .pyc files**. Inventory verification
+correctly rejected the changed snapshot. The same run exposed an unrelated
+test-marker lifetime error: a live synthetic marker counted as an owner edit
+during teardown. First attempt: five cases, three failures, one error, one
+pass. The review authorized a one-entry backup child correction, not changes
+to backup content, permissions or transaction semantics. The fixture now
+removes precisely its own active marker after checking denial.
+
+The only non-test change from `bfe8251` adds
+`PYTHONDONTWRITEBYTECODE=1` to the existing backup subprocess. The pristine
+copy comparison found **zero added paths** with it. This is cache suppression,
+not filesystem enforcement. The second integration run passed six tests.
+Independent source review flagged missing verification immediately before
+recovery migration and forced exit, and missing post-recovery row assertions.
+Those checks were added and reviewed again. Final fixture source SHA-256
+`85fcba4cbd6b25a90edba6518d77d9ee5c827703e71ce0a6cddd00c03a5e2880`;
+binding `8a493db08d63eb8081dbf568fcb7f4934336dd5ca64dfad4a31748446c84f030`.
+
+The fixture composes the original transaction, backup verifier, journal,
+authenticated evidence and retained lease. Full file/mode/alias inventory
+is checked before backup, before either migration, at injected exit and at
+normal return. Real Django children use the opt-in runtime. The coordinator,
+seed and later synthetic data challenge use the reference environment. These
+are **not** real operator exclusion or a complete privileged controller test.
+The mode is non-root, same UID, offline. No fixture path grants native rights.
+
+### Final incident integration: 6f361ec1d5bebfdd6d3b4482e4d801cdeee748bf
+
+**6/6 PASS, 123.169s, no skips**. Forward, forced process exit before and
+after migration with fresh-process recovery, pristine Python import A/B,
+actual non-root authentication rejection and active writer refusal. Original
+journal byte digest and lease preserved. Missing fence and changed journal
+rejected. Recovery preserved original fields plus the empty quote default;
+a later reviewed quote survived and all tracked rows matched. Integrity and
+foreign keys clean. Each of the three modeled writer paths refused new work
+while fenced. Reopening denied, journal retained, release identity and owner
+state unchanged. Outcome: `PRIVATE_READY_SERVING_NOT_VERIFIED`.
+
+The six cases are additional to the 59 focused verifier cases. Earlier trial
+counts are not additive. An independent static reviewer closed both integration
+findings against the final hash. Native credential rejection is an actual
+unprivileged test, **not** evidence of successful privileged execution.
+
+### Native execution handoff: local administrator boundary, not a run command
+
+1. **STOP before credentials.** No supported authenticated administrator
+   channel is available to this worker. The fixture cannot grant rights. Do
+   not transmit a password, start the normal launcher, reload the current
+   checkout, run a bare migrate or switch to the historical source as a shortcut.
+   Obtain a supported human-controlled native path and independent review of the
+   actual protected binding first. No directory accounts or permissions changed.
+2. Under separately verified authority, protect the controller, reviewed tools,
+   frozen runtime, binding, key, receipts and stage under the existing root
+   `/Library/Application Support/MLADIS/LocalMaintenance/<32-hex-id>`; verify
+   root ownership, private modes, non-writable ancestry, dependency and launch
+   identities. Preserve source, config, media, staging, owner index, paths and
+   modes. Record the real boot and process identities, not fixture constants.
+   Pin the original SQLite device/inode, full checkout/plan and journal; reject
+   ambiguous sidecars. Do not conflate release marker `cb1b89e`, on-disk
+   `e19ed84`, and required staged `ffb00ef`. Exact staging still outstanding.
+3. Verify complete distinct transient identity inventory. Independently close
+   ingress and admission for web, scheduled payments and manual/external
+   writers. Drain processes and open writable descriptors, prevent late writers
+   and replacement through writable ancestors; retain the original authenticated
+   lease. Qualify protected same-inode storage with the existing binding in
+   isolation before any real transition. No live authority adapter is supplied
+   by these tests. Deny if any writer, protected path or identity is unknown.
+4. Under continuous exclusion obtain a **fresh** verified private SQLite/media
+   backup using the existing helper and receipt verifier. Existing archival
+   receipt below was rehashed, not a release-window backup. Require exact
+   schema/plan, authenticate pending journal, and verify frozen runtime before
+   schema change. After interruption retain the fence. On authenticated 0033,
+   proceed only with the single approved step; on 0034 with no pending step,
+   verify and prepare the target without replay. Never overwrite current data
+   with the historical archive. Lost evidence, mismatched boot, unexpected
+   media or incompatible schema requires separate reconciliation with admission
+   closed, not automatic recovery.
+5. Check data preservation, private Django read-only readiness, committed
+   JS/CSS, actual worker source, identity, modes and authenticated calendar API
+   against the correct schema. No identity advancement, journal disposal or
+   reopening on an unverified result. Only a separately verified actual
+   controller may finalize and safely admit writers. Verify actual 1440/834/390
+   layouts and staff permissions before declaring service restored. Production,
+   financial providers and Stripe remain outside this local incident.
+
+**Reproduction (unprivileged disposable sandbox only):** use the existing
+network/write-confined environment above with private physical scratch and the
+reviewed inputs. From `airbnb_agent/scripts`, run the venv Python 3.13 with
+`-B -s test_native_calendar_binding.py SOURCE PACKAGES SCRATCH` (physical
+standalone executable, unchanged site-packages and private scratch parent).
+No serving path as scratch, no elevated execution. The test verifies exact
+upstream hashes, builds disposable working copies and exercises a cooperative
+test fence only. Runtime and package inventory SHA-256:
+`c146eb25e1d98fb82a6f289fab185aaaf4056e04f2dbfceb79a6568334fd5877`,
+`3b01d367111741d1205be158011d7e1b0c81c8d48628fd11b529cb233d9ff083`.
+Original standalone binary: `df68fc75042c7153b9214c2bc9f8d14756a08a3ca04ab479ec9410fefbba7dc0`.
+Reference: `b466cd87f0ecc035de0bb2d6d0addd867ff69508668f84e95b019d40850a73b8`.
+
+### Independent disposition and evidence
+
+Viber read back `6f361ec1d5bebfdd6d3b4482e4d801cdeee748bf` and
+**accepted the bounded local tooling correction only**. Test execution was
+worker-attested. No further application work before local recovery. Protected
+archive `native-calendar-runtime-20261216.tar.gz` (378550 bytes, SHA-256
+`5530809137593fc0c82685cdb05d00909152d59a5802ff78028bddef99218968`) retained in the existing
+Drive evidence collection, same five named principals, no broad share.
+The first transport hit quota before creating the file; checked absence before
+connector upload. Verified file ID, parent, access, checksum, gzip integrity
+and downloaded bytes by ID. See the existing Drive binding for the reference.
+No live recovery, admin access, new live backup, deployment or provider calls.
+
 ## December 16 - native local maintenance primitives; actual activation remains blocked
 
 Active feature: `ops.release.code_only`, enabling existing calendar features
