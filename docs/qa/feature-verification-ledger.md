@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - ops.calendar v5: channel reconciliation and Analytics
+
+[Canonical local 74e387f](https://github.com/pzg8794/MLADIS/commit/74e387fc91977613c0604c30626ee2b3a517e430) includes [channel projection](https://github.com/pzg8794/MLADIS/commit/85f90aac7a022bd9c4452ca5f5011d26855cd454). Calendar > Analytics combines dated Airbnb Paid evidence, explicit current Reserved imports and confirmed non-test direct bookings. No inventory write from history. Conflicts withheld; generic availability blocks and guest correspondence do not prove stays. Historical cutoff is manual, separate from hourly iCal. Verified month picker, filters, real refresh and data-driven record mix at nine widths. Django 53 focused, bookings 492 passed/5 skipped; frontend 20 passed. Production unchanged, Stripe HOLD.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/7624fdd1bdf76ebfdb4e2d18ce42c6d663f87016/docs/qa/ops.calendar.workspace.md) | [Calendar object](https://github.com/pzg8794/MLADIS/blob/7624fdd1bdf76ebfdb4e2d18ce42c6d663f87016/docs/architecture/booking-neuron/ops.calendar/index.json) | [Restricted receipt](https://drive.google.com/file/d/1eTGOHxk7IFSKISzXKZ4-vyQOOGuT5FGw/view), SHA-256 b05a8aab65feafdfca3377441420bbc0d7aefb5007e6cb4a1cb8539ff8ebef47, 2965 bytes.
+
 ## December 16 - ops.calendar v4: responsive controls and booking handoff
 
 [Canonical local f139315](https://github.com/pzg8794/MLADIS/commit/f139315f1db606ce3e5893f43f3c85391fd6a5c9) includes [workspace corrections](https://github.com/pzg8794/MLADIS/commit/eb48a779e8301a20ee10a0b972ed78f088131f3c). Calendar, List, Rooms and Analytics checked at nine pane widths. Property choices, period and filter retention, room defaults, record navigation, distinct drafts, visible controls and accurate chart sizing. 18 frontend and 50 focused Django passes; broader bookings 489 passed/5 skipped. Disposable writes only for blocks and rates. Actual Update calendars 7/0/2 unavailable ranges, hourly job exit 0. Private captures verified before local updates; owner edits preserved. Production unchanged; Stripe HOLD.
