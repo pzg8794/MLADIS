@@ -1,5 +1,41 @@
 # Calendar Workspace Restoration
 
+## Local activation follow-up - December 15, 2026
+
+The owner expressly authorized backup and canonical-local activation; no
+additional generic owner GO is needed. Application remains exact `ffb00ef`.
+Existing tooling was extended narrowly at
+[`76984325dfe1a47b4b25be2f444ae07c41282a0f`](https://github.com/pzg8794/MLADIS/blob/76984325dfe1a47b4b25be2f444ae07c41282a0f/docs/qa/ops.release.code_only.md#december-15---exact-calendar-profile-compatibility-native-authority-absent)
+to accept the exact calendar source, while retaining the original32673 profile,
+private-readiness boundary, backup, identity, native-control and recovery gates.
+24 distinct isolated cases passed (23-case wrapper178.598s plus final3-case
+focused33.492s, two repeated). Actual calendar controller interruption/recovery
+preserved newer synthetic data. Independent source review found no material
+issue; execution remains worker-attested, not Viber acceptance.
+
+Actual starting HEAD remains `e19ed84`, worker7733/61586 and serving marker
+`release/2026.12.12-3` unchanged. A new authorized private online backup
+`mladis-runtime-20261216T042308Z.tar.gz` is270742bytes, SHA256
+`1006b879bf3053a59502473982e8c8f06f1006fe4f8ff01e7fa490dbea84bb4f`.
+Extracted integrity_check passed, schema0033 and absent reviewed_quote confirmed.
+Owner/staged/untracked recovery and byte-equal private configuration/identity
+were retained0700/0600. Raw backup stays outside shared QA. This is not a fenced
+maintenance receipt. Existing owner fingerprint and all checked600 modes match.
+
+**Actual activation remains BLOCKED, not completed.** The existing native
+adapter supplies only an abstract maintenance authority and same-UID disposable
+fixture, not a real installed host controller. `sudo -n -l` requires a password.
+No authority-backed storage/admission/runtime binding exists to inject into the
+existing migration gate. A cooperative lock or stopping Gunicorn cannot be
+silently promoted to the previously required native host exclusion.
+No migrate, source staging, worker reload, account/ACL/storage change, release
+tag, provider call or production contact occurred. Post-activation desktop,
+tablet and mobile tests were not possible and are not claimed from prior
+isolated screenshots. Both local health URLs remained healthy.
+
+Viber receives the exact missing native-administrator binding decision, rather
+than another application rewrite or generalized infrastructure prototype.
+
 Classification: RESTORATION / DEFECT CORRECTION. Date: 2026-12-15.
 Existing feature identities: `ops.calendar.navigation`, `ops.calendar.block`,
 `ops.calendar.price_override`. Branch: `codex/calendar-operational-20261215`.
