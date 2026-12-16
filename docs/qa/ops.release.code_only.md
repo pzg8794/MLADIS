@@ -1,5 +1,78 @@
 # ops.release.code_only
 
+## December 16 - local calendar authentication and second writer inventory
+
+**Local incident open.** Preserve the historical comparison instance: the
+owner confirmed it is intentional, not an orphan. Its default SQLite path
+is a symlink to the same device and inode as the canonical site. A listener
+drain covering only the primary site is insufficient. No open DB descriptor
+was visible at the sampling instant; that does not exclude a later open.
+No live write was attributed to the historical site. The preexisting local
+calendar API 500 is still unresolved, not a new production result.
+
+**Scope**: `ops.release.code_only`, approved existing tooling branch
+`codex/local-native-maintenance-20261216`. QA, existing master/ledger and
+private evidence only. No checkout edits on either serving tree, no auth
+code, launcher, payment, schema, credential, ACL, service or deployment change.
+31 existing worktrees and zero stashes; normal owner work preserved.
+
+**Native gate.** Owner requested an OS dialog. macOS returned success for the
+administrator right with destruction on completion. Two command-scoped
+`id -u` probes (noninteractive and PTY) returned authorization status only,
+not an attributable child UID. Never interpret that status as identity proof.
+[Apple's command implementation](https://github.com/apple-oss-distributions/SecurityTool/blob/main/authz.c#L634-L684)
+writes status and forwards stdin, not child stdout. No password was requested
+in chat, no credential exported and no helper installed. Both **real and
+effective** UID 0 are required for the existing controller. No reviewed
+launcher or operational `verify_native_closed` binding was found. Viber
+declined a process-only exception and directed STOP at the identity gate.
+
+**Read-only inventory**: verified loopback listeners, cwd, process parents,
+start times, DB path stat/realpath, file and ancestor modes, named ingress,
+visible launch items, current-user schedule and targeted open descriptors.
+No active matching launchd label was found; a malformed historical plist is
+not proof of restart control. Root/other users, external automation and
+future admissions remain unverified. The ordinary owner retains replacement
+rights. No actual SQL, HTTP, restart or live migration probe was needed here.
+
+### Isolated compatibility: reference versus operational checkout
+
+Real Django test client, authenticated synthetic staff, network denied,
+private scratch only, clean Git exports and no serving DB or media. Tested
+calendar page and API GET, existing BookingInquiry read and a model insert
+rolled back inside the fixture, not the entire booking workflow. All tracked
+rows compared after rollback; integrity and FK checks passed.
+
+| Git revision | Synthetic schema | Page / API | Read / insert |
+| --- | --- | --- | --- |
+| Historical `3f15dc4` | 0027 | 200 / 200 | PASS / PASS |
+| Historical `3f15dc4` | 0033 | 500 / 200 | PASS / rejected |
+| Historical `3f15dc4` | 0034 | 500 / 200 | PASS / rejected |
+| Compatible baseline `df10f09` | 0033 | 200 / 200 | PASS / PASS |
+| Accepted calendar `ffb00ef` | 0034 | 200 / 200 | PASS / PASS |
+
+The older page attempts a visit insert without required `event_name`; the
+inquiry insert omits required `marketing_attribution`. Both failures predate
+0034. The first disposable test stopped before 0034 for a missing fixture
+lock; supplied its expected private lock and completed the comparison. No
+fixture test is evidence of an actual host mutation or successful activation.
+
+**Next**: preserve the original UI, but do not resume it as a writer against
+the shared operational database. Review a distinct synthetic 0027 snapshot
+for that comparison instance, without copying private records. No link was
+changed. Require independently verifiable native execution, protected storage
+and durable exclusion of both process families and all other writers before
+fresh fenced backup, exact 0034, verified private readiness and real worker
+checks. No speculative historical rollback or ordinary launcher restart.
+The earlier private archive remains historical, not a new backup. Actual
+1440/834/390 verification remains blocked. Production and Stripe untouched.
+
+Protected evidence: `calendar-native-writer-inventory-20261216.tar.gz`;
+SHA-256 `b54320e98d9b9c1ad007fc34e44211f358a8e49c421ad138e4bb820ab669011b`.
+Existing restricted collection, five named principals. Contains methods,
+fixture probe, results and incident-specific inventory; no real data copies.
+The operational decision remains HOLD, not lack of owner consent.
+
 ## December 16 - calendar API incident and isolated runtime qualification
 
 **Canonical local FAIL, recovery HOLD.** Supersedes the previous healthy-worker
