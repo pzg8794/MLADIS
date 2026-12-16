@@ -3,9 +3,13 @@ Description=Reconcile a private Airbnb Paid delta with MLADIS Calendar Analytics
 Wants=network-online.target
 After=network-online.target
 ConditionPathExists=!/run/mladis-maintenance
+StartLimitIntervalSec=1h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
+Restart=on-failure
+RestartSec=90s
 User=pitergarcia
 WorkingDirectory=/home/pitergarcia/airbnb_agent
 EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf

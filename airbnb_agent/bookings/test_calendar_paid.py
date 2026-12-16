@@ -142,6 +142,57 @@ class PaidHistoryTests(TestCase):
         self.assertEqual(sum(p["cents"] for p in report["payouts"]), 1900)
         self.assertNotIn("payouts", CalendarAnalytics.project([self.item]))
 
+    @patch.dict(os.environ, INVOCATION_ID="b" * 32)
+    def test_resume_after_remote_projection_failure_only_for_exact_input(self):
+        self.commit()
+        opts = dict(anchor=False, scheduled=True, apply=True)
+        name = f"incoming/paid-{self.batch['as_of']}.json"
+        path = self.mirror._write(name, self.batch)
+        with patch.object(DataLakeDriveMirror, "copy_path",
+                          side_effect=lambda p, calendar: None if p.name == "current.json" else "collected/" + p.name):
+            with self.assertRaises(RuntimeError):
+                PaidCommand().refresh(opts)
+        head = self.store.current()
+        self.assertEqual(len(head["rows"]), 4)
+        receipt = self.mirror.root / "paid-refresh.json"
+        self.assertFalse(receipt.exists())
+        marker = self.store.folder / "paid-inflight.json"
+        self.assertFalse(marker.stat().st_mode & 0o077)
+        self.assertEqual(set(json.loads(marker.read_bytes())), {"before", "input"})
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaises(ValueError):
+            PaidCommand().refresh(opts)
+        self.mirror._write(name, self.batch)
+        with patch.object(DataLakeDriveMirror, "copy_path",
+                          side_effect=lambda p, calendar: str(p.relative_to(self.mirror.root))) as copy:
+            with patch.dict(os.environ, INVOCATION_ID="c" * 32):
+                self.assertIn("updated", PaidCommand().refresh(opts))
+            self.assertEqual(copy.call_count, 2)
+            with self.assertRaises(ValueError):
+                PaidCommand().refresh(opts)
+        result = json.loads(receipt.read_bytes())
+        self.assertEqual((result["invocation"], result["added"]), ("c" * 32, 1))
+        self.assertEqual(self.store.current(), head)
+        self.assertFalse(marker.exists())
+
+    @patch.dict(os.environ, INVOCATION_ID="d" * 32)
+    def test_interrupted_receipt_requires_intact_prior_ledger(self):
+        self.commit()
+        opts = dict(anchor=False, scheduled=True, apply=True)
+        self.mirror._write(f"incoming/paid-{self.batch['as_of']}.json", self.batch)
+        prior = self.store.folder / f"ledger-{json.loads(self.store.pointer.read_bytes())}.json"
+        with patch.object(DataLakeDriveMirror, "copy_path",
+                          side_effect=lambda p, calendar: str(p.relative_to(self.mirror.root))), \
+                patch.object(CalendarMirror, "drain", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+            PaidCommand().refresh(opts)
+        head = self.store.current()
+        prior.write_bytes(prior.read_bytes() + b" ")
+        with patch.object(DataLakeDriveMirror, "copy_path") as copy, self.assertRaises(ValueError):
+            PaidCommand().refresh(opts)
+        copy.assert_not_called()
+        self.assertEqual(self.store.current(), head)
+        self.assertFalse((self.mirror.root / "paid-refresh.json").exists())
+
     def test_scheduled_rejects_missing_invocation_before_refresh(self):
         with patch.dict(os.environ, INVOCATION_ID=""), self.assertRaises(CommandError):
             call_command("refresh_calendar_paid", "--scheduled", "--apply", stdout=StringIO())

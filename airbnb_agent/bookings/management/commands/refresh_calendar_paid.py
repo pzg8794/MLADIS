@@ -13,7 +13,7 @@ from django.db import connection
 from django.utils import timezone
 
 from bookings.calendar_mirror import CalendarAnalytics, CalendarMirror
-from bookings.calendar_paid import PaidHistory, private_bytes, require
+from bookings.calendar_paid import PaidHistory, encoded, private_bytes, require
 from bookings.models import BookableItem, BookingCategory
 
 
@@ -90,14 +90,38 @@ class Command(BaseCommand):
             raw = self.incoming(mirror.root) if options["scheduled"] else sys.stdin.read(256_001)
             require(len(raw) <= 256_000)
             batch = json.loads(raw)
+            scheduled = options["scheduled"] and options["apply"]
+            pending = store.folder / "paid-inflight.json"
+            current = old
+            if scheduled:
+                digest = hashlib.sha256(raw).hexdigest()
+                if pending.exists() or pending.is_symlink():
+                    marker = json.loads(private_bytes(pending))
+                    if marker["input"] == digest:
+                        # Revalidate against the original three anchors if the head
+                        # advanced but the projection or receipt did not finish.
+                        before = marker["before"]
+                        require(re.fullmatch("[0-9a-f]{64}", before))
+                        prior = private_bytes(store.folder / f"ledger-{before}.json")
+                        require(hashlib.sha256(prior).hexdigest() == before)
+                        old = json.loads(prior)
+                        require(sorted(old["listings"]) == sorted(listings))
+                        receipt = mirror.root / "paid-refresh.json"
+                        if receipt.exists():
+                            require(json.loads(receipt.read_bytes()).get("input_sha256") != digest)
             new = store.advance(old, batch, listings)
+            require(current == old or current == new)
             status = "validated"
             if options["apply"]:
-                if new != old:
+                if new != current:
+                    if scheduled:
+                        mirror._write("collected/paid-inflight.json", {
+                            "before": hashlib.sha256(encoded(current)).hexdigest(), "input": digest,
+                        })
                     store.commit(new, mirror)
                 require(store.current() == new)
                 sha = CalendarAnalytics.history(new)[1]
-                if old != new or mirror.pending.exists() or not self.projection_hash(mirror, sha):
+                if current != new or mirror.pending.exists() or not self.projection_hash(mirror, sha):
                     mirror.drain(False)
                 prepared = self.projection_hash(mirror, sha)
                 require(prepared)
@@ -108,6 +132,8 @@ class Command(BaseCommand):
                     "added": len(new["rows"]) - len(old["rows"]),
                     "source_sha256": sha, "prepared_sha256": prepared,
                     **({"invocation": os.environ["INVOCATION_ID"],
-                        "input_sha256": hashlib.sha256(raw).hexdigest()} if options["scheduled"] else {}),
+                        "input_sha256": digest} if scheduled else {}),
                 })
+                if scheduled:
+                    pending.unlink(missing_ok=True)
             return f"{status}: {len(new['rows'])} payouts checked through {new['as_of']}"
