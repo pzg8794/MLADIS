@@ -52,6 +52,9 @@ const observations = [];
       assert((await page.locator('tbody').innerText()).includes('Synthetic authorized hold'));
       await page.getByRole('tab', { name: /^All / }).click();
 
+      const filters = page.getByRole('button', { name: 'Filters', exact: true });
+      const compact = !(await page.getByLabel('Channel', { exact: true }).isVisible());
+      if (compact) await filters.click();
       await page.getByLabel('Channel', { exact: true }).selectOption('Airbnb');
       assert((await page.locator('tbody').innerText()).includes('Synthetic Imported'));
       assert(!(await page.locator('tbody').innerText()).includes('Synthetic Guest 00'));
@@ -59,6 +62,7 @@ const observations = [];
       await page.getByLabel('Listing', { exact: true }).selectOption('Synthetic alternate stay');
       assert((await page.locator('tbody').innerText()).includes('Synthetic Imported'));
       await page.getByLabel('Listing', { exact: true }).selectOption('All listings');
+      if (compact) await filters.click();
       await search.fill('no-synthetic-match');
       await page.getByText('No reservations match these filters.', { exact: true }).waitFor();
 

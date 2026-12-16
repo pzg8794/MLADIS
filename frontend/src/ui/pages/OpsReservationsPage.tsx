@@ -477,7 +477,8 @@ export function OpsReservationsPage() {
         </div>
         <div className="ops-res-v4-title-actions">
           <button type="button" onClick={loadSnapshot} disabled={refreshing || updating} title="Refresh reservations" aria-label="Refresh reservations"><RefreshCw size={15} /></button>
-          <button type="button" onClick={() => setShowAdvancedFilters((value) => !value)}>
+          <button type="button" aria-expanded={showAdvancedFilters} aria-controls="reservation-filters"
+            onClick={() => setShowAdvancedFilters((value) => !value)}>
             <SlidersHorizontal size={15} /> Filters
           </button>
           <button type="button" onClick={exportRows}><Download size={15} /> Export</button>
@@ -500,7 +501,7 @@ export function OpsReservationsPage() {
       <section className="ops-res-v4-workspace">
         <div className="ops-res-v4-primary">
           <section className="ops-res-v4-table-card">
-            <header className="ops-res-v4-filters">
+            <header className="ops-res-v4-filters" id="reservation-filters" data-expanded={showAdvancedFilters}>
               <label className="ops-res-v4-search">
                 <Search size={15} />
                 <input
@@ -514,7 +515,7 @@ export function OpsReservationsPage() {
               <WorkspaceSelect label="Channel" value={channelFilter} options={options.channels} onChange={setChannelFilter} />
               <WorkspaceSelect label="Source Country" value={countryFilter} options={options.countries} onChange={setCountryFilter} />
               <WorkspaceSelect label="Risk Level" value={riskFilter} options={['All levels', 'Low Risk', 'Medium Risk', 'High Risk']} onChange={setRiskFilter} />
-              <button type="button" onClick={() => setShowAdvancedFilters((value) => !value)}>
+              <button type="button" aria-expanded={showAdvancedFilters} onClick={() => setShowAdvancedFilters((value) => !value)}>
                 {showAdvancedFilters ? 'Hide filters' : 'More filters'}
               </button>
             </header>

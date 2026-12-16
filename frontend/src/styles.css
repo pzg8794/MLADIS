@@ -19283,6 +19283,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
 
 .ops-res-v4-tabs button {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-height: 36px;
@@ -20211,7 +20212,9 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .ops-res-v4-title-actions { width: auto; display: grid; grid-template-columns: auto 1fr 1fr; }
   .ops-res-v4-title-actions button { min-width: 0; }
   .ops-res-v4-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ops-res-v4-search, .ops-res-v4-filters > button { grid-column: auto; grid-row: auto; }
+  .ops-res-v4-search { grid-column: 1 / -1; }
+  .ops-res-v4-filters > button, .ops-res-v4-filters[data-expanded="false"] .ops-res-v4-select { display: none; }
+  .ops-res-v4-title-actions [aria-expanded="true"] { background: #e0f2fe; border-color: #3b82f6; }
   .ops-res-v4-select select { padding-inline: 6px; min-height: 32px; }
   .ops-res-v4-table-footer { padding: 7px 9px; gap: 5px; flex-wrap: wrap; flex-direction: row; align-items: center; }
   .ops-res-v4-table tbody tr { grid-template-columns: 20px repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
@@ -20219,7 +20222,9 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .ops-res-v4-guest .ops-res-v4-avatar { display: none; }
   .ops-res-v4-detail.is-empty { text-align: center; }
   .ops-res-v4-detail.is-empty p { display: none; }
-  .ops-res-v4-workspace:has(.ops-res-v4-detail:not(.is-empty)) { min-height: 540px; }
+  .ops-res-v4-workspace:has(.ops-res-v4-detail:not(.is-empty)) { min-height: 452px; }
+  .ops-res-v4-detail:not(.is-empty) { max-height: clamp(150px, 25dvh, 280px); }
+  .ops-res-v4-workspace:has(.ops-res-v4-filters[data-expanded="true"]) { min-height: 650px; }
 }
 .dashboard-main .ops-entry-page {
   display: grid;
@@ -22051,7 +22056,8 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .calendar-analytics-kpis .calendar-metric-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container calendar (max-width: 619px) {
-  .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }
+  .calendar-product-main .calendar-rooms-view { grid-template-rows: auto minmax(0, 1fr); }
+  .calendar-product-main .calendar-room-detail { grid-template-rows: auto auto auto minmax(220px, 1fr); }
 }
 @media (max-height: 719px) {
   .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }
