@@ -124,12 +124,16 @@ class CalendarSyncTests(TestCase):
         with self.assertRaises(ValidationError):
             Sync.sync(self.feed, LINK)
 
-    @patch("bookings.calendar_import.requests.get")
-    def test_redirect_denied(self, get):
+    @patch("bookings.calendar_import.requests.Session")
+    def test_redirect_denied(self, session):
+        client = session.return_value.__enter__.return_value
+        get = client.get
         get.return_value.__enter__.return_value.status_code=302
         with self.assertRaises(ValidationError):
             Sync.fetch(LINK)
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
+        self.assertFalse(client.trust_env)
+        self.assertTrue(get.call_args.kwargs.get("verify", True))
 
     def test_mirror_commit_rollback_and_privacy(self):
         with tempfile.TemporaryDirectory() as root, self.settings(

@@ -45,8 +45,16 @@ class AirbnbICalSyncService:
 
     @classmethod
     def fetch(cls, url):
+        # macOS SystemConfiguration proxy discovery is unsafe after Gunicorn
+        # forks. Do not attach ambient proxy or netrc credentials to a feed.
+        with requests.Session() as client:
+            client.trust_env = False
+            return cls._download(client, url)
+
+    @classmethod
+    def _download(cls, client, url):
         try:
-            with requests.get(url, timeout=(3, 8), allow_redirects=False, stream=True) as response:
+            with client.get(url, timeout=(3, 8), allow_redirects=False, stream=True) as response:
                 if response.status_code != 200:
                     raise ValidationError("Airbnb did not return a calendar. Check the export link.")
                 body = bytearray()
