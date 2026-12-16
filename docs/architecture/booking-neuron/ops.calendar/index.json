@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.1",
-  "application": "ffb00efde7221329350a3297f1c090eb53bc9113",
+  "version": "2026.12.16.2",
+  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -13,22 +13,24 @@
   "implementation": {
     "repository": "pzg8794/MLADIS",
     "branch": "codex/calendar-operational-20261215",
-    "base": "e19ed844a9a997e73755dc3f5c3a8acc731ed1f3",
+    "base": "ffb00efde7221329350a3297f1c090eb53bc9113",
     "migration": "0034_reviewed_quote",
     "controller": "airbnb_agent/bookings/views.py#OpsCalendarAPIView",
     "view": "frontend/src/ui/pages/OpsCalendarPage.tsx",
     "route": "/ops/calendar/",
-    "api": "/api/ops/calendar/"
+    "api": "/api/ops/calendar/",
+    "import_api": "/api/ops/calendar/airbnb/",
+    "operator_guide": "docs/admin-business-calendar.md"
   },
   "qa": "docs/qa/ops.calendar.workspace.md",
   "drive": {
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "name": "ops.calendar-20261216-v1.json",
-      "id": "1t_ffk3Wf38nz0YFYI1ejLxOpRni6DSgp",
-      "sha256": "f962aadc946eebdfbb0508dc86abf89281e1200589bdc8ca73c39633d82e0cfe",
-      "bytes": 4558
+      "name": "ops.calendar-20261216-v2.json",
+      "id": "1fcwzPklOwmh9BAqh45nvgyQ9aYvtAprb",
+      "sha256": "f57f8bc4fe39a43b39cb786df2921a514d73e75dc347efd6abc34a3f2f1e74bb",
+      "bytes": 2164
     }
   },
   "stages": [
@@ -41,7 +43,9 @@
     "production": "NOT_TESTED",
     "stripe": "HOLD",
     "historical_reference": "isolated_synthetic_0027",
-    "live_lake_sync": false
+    "live_lake_sync": false,
+    "calendar_post_commit_mirror": "PASS",
+    "airbnb_import": "FIXTURES_PASS_LIVE_NOT_CONNECTED"
   },
-  "next": "Confirm default prices and authorized refresh policy. Never use snapshots for live availability."
+  "next": "Connect private listing exports in Calendar settings. Verify one-click update against Airbnb. Global datastore mirror stays off."
 }

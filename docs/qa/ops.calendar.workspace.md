@@ -1,5 +1,49 @@
 # Calendar Workspace Restoration
 
+## December 16 - rates, Airbnb and Drive, v2 (canonical local)
+
+Supersedes the unconfigured rates and mirror status below. [Runbook](../admin-business-calendar.md)
+and [object](../architecture/booking-neuron/ops.calendar/index.json).
+Implementation [0c2ac12](https://github.com/pzg8794/MLADIS/commit/0c2ac1204bb7218a365a4f069da9328a6fec5166)
+plus [ee53327](https://github.com/pzg8794/MLADIS/commit/ee5332738b526f43946d7d4a1992ef81269d972b) for one-click Update calendars.
+No production, Stripe, migration, historical server or checkout price changes.
+
+- Backup before activation: existing archive verifier, SQLite quick_check and
+  receipt recheck passed. Restricted [receipt](https://drive.google.com/file/d/1fcwzPklOwmh9BAqh45nvgyQ9aYvtAprb/view)
+  SHA-256 f57f8bc4fe39a43b39cb786df2921a514d73e75dc347efd6abc34a3f2f1e74bb,
+  2164 bytes, owner and four named writers. Private local recovery directory
+  under ~/.mladis-private-backups identified in receipt; includes before.env,
+  checkout.json, runtime archive and verification receipt. Never publish it.
+- Port 8000: exact 26-path delta including prior v1 docs from ffb00ef.
+  LocalCheckout checked index, prior bytes and owner changes, preserved
+  existing modes, staged edits and untracked state. Runtime-only launcher
+  reused the tunnel. Both health checks passed; served JS/CSS hashes matched
+  the committed assets in the receipt. Historical 8001 workers untouched.
+- Isolated Django 47 focused passed. First broader runs exposed sandbox
+  runtime_datastore write denial and missing static manifest. Used temporary
+  data directory and collectstatic in scratch; final bookings run 491 total,
+  486 passed, 5 skipped, 0 failures. System checks clean; no migration drift.
+  Frontend calendar domain/layout 15 passed; build:django passed (existing
+  stay-6br and chunk size warnings). Run bookings.test_calendar_sync plus
+  bookings.test_calendar_workspace and the calendar tests in bookings.tests.
+- Existing signed-in Codex pane: 1440/834/390 week grid and settings, 21
+  cells, no document overflow. G-101/G-102/G-All $50/$50/$100 defaults.
+  Update calendars opened three disconnected controls. Invalid non-Airbnb
+  URL rejected. No stored export links; live retrieval NOT TESTED.
+  Synthetic tests: scoped URL/redirect, malformed calendars, CSRF, permissions,
+  stale update, idempotent refresh/removal, manual preservation, exclusive
+  checkout, shared inventory, privacy, skip unchanged and rollback suppression.
+  Batch test: one failure did not prevent another update, duplicate and
+  disconnected entries skipped.
+- Mirror: forced initial upload, then genuine local one-night G-101 override
+  on an empty 2027-06-23. Observed changed protected prepared SHA-256 before
+  deleting only that override. No repeat command needed. Verified zero test
+  rows, restored base rate, initial fingerprint, both Drive IDs/bytes/hashes,
+  one owner and four named writers, sent state and no pending work. Drive
+  quota errors on readback resolved with bounded retries. 1,095 nightly
+  rows across three products, not independent inventory. See v2 receipt.
+  Next: link actual Airbnb exports privately, compare dates and refresh twice.
+
 ## December 16, 2026 - canonical local PASS, production NOT TESTED
 
 Supersedes the local HOLD below for this incident only. [Calendar index](../architecture/booking-neuron/ops.calendar/index.json)

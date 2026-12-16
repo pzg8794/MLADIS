@@ -1,17 +1,11 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.1",
-  "application": "ffb00efde7221329350a3297f1c090eb53bc9113",
+  "version": "2026.12.16.2",
+  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
   "environment": "canonical-local",
   "stage": "collected",
   "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
-  "verified_artifact": {
-    "name": "collected-20261216-v1.json",
-    "id": "1XN6lFjk7OqACXWu8x1xMZVb5j_Sqqk-A",
-    "sha256": "8e6bba7669dca094b9ca6d5201aa953fec9f28121b2922b42d3bf419c8a7c39e",
-    "bytes": 2586
-  },
   "crisp_dm": [
     "business_understanding",
     "data_understanding"
@@ -49,9 +43,25 @@
       "collections": [
         "daily_price_overrides"
       ]
+    },
+    {
+      "model": "bookings.CalendarFeed",
+      "scope": "model reference only; exclude export URLs"
     }
   ],
   "format": "JSONL collections; object history in each folder's _history.jsonl when enabled",
-  "freshness": "historical_metadata_only",
-  "source_of_truth": "Django ORM, not snapshot files"
+  "freshness": "current.json references prepared bytes. v1 exports are historical only.",
+  "source_of_truth": "Django ORM, not snapshot files",
+  "historical_sample_v1": {
+    "name": "collected-20261216-v1.json",
+    "id": "1XN6lFjk7OqACXWu8x1xMZVb5j_Sqqk-A",
+    "sha256": "8e6bba7669dca094b9ca6d5201aa953fec9f28121b2922b42d3bf419c8a7c39e",
+    "bytes": 2586
+  },
+  "current": {
+    "id": "1eas1_NX8fxyytZlyOz80ViWrEwO0mqLy",
+    "name": "current.json",
+    "refresh": "after_commit",
+    "mutable": true
+  }
 }

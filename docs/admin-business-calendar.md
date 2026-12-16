@@ -1,6 +1,6 @@
 # Business Calendar
 
-This document covers the modern business calendar for stays, availability, manual holds, nightly pricing, and future Airbnb feed sync.
+Operator and recovery guide for ops.calendar: availability, rates, Airbnb imports and scoped Drive mirroring.
 
 ## Where It Lives
 
@@ -23,7 +23,9 @@ For the selected stay and month, the calendar shows each day as one of these sta
 
 Each day cell also shows pricing:
 
-- Default nightly price comes from `BookableItem.starting_price`.
+- Use explicit `BookableItem.starting_price` first (including zero). When absent,
+  use ReservationPricingService.policy_for_item for the three- and six-bedroom stays.
+  Current bases: $50 for G-101 or G-102 and $100 for G-All. This is not a final quote.
 - If an active `DailyPriceOverride` covers that day, the override price is shown instead.
 
 Single-unit and combined products share physical inventory through the existing
@@ -89,32 +91,80 @@ That means the calendar is the visual scheduling surface, while the `BookingInqu
 - `DailyPriceOverride`: temporary nightly pricing for selected date ranges.
 - `CalendarFeed`: Airbnb iCal and Google Calendar feed metadata for each stay.
 
-## Airbnb iCal Sync Roadmap
+## Update calendars (Airbnb to MLADIS)
 
-MLADIS already stores Airbnb iCal URLs on `CalendarFeed.airbnb_ical_url`. The calendar UI must not pretend a stay is synced just because a URL exists. Treat these as separate states:
+1. Sign in to the current local `/ops/calendar/` as authorized staff. Use the
+   refresh icon **Update calendars** in Calendar tools. Without connected stays
+   this opens setup and reloads the grid, not a successful Airbnb pull.
+2. Once per stay, use [Airbnb's export instructions](https://www.airbnb.com/help/article/99)
+   and paste the private Airbnb .ics export URL into the matching G-101, G-102
+   or G-All field. Click **Connect and import**. Never put links in Git, Drive
+   documents, chat, screenshots or logs. A listing page is not an export URL.
+   The existing CalendarFeed must be active and match the stay's Airbnb ID.
+3. Subsequently click **Update calendars** once. CalendarWorkspaceService uses
+   every connected stay, regardless of filters, in separate serial requests.
+   Check each result, last import time and affected dates. A failure does not
+   undo another listing. Settings also supports **Refresh Airbnb** per stay
+   and **Change link**. This is an operator-triggered pull, not a timed poll
+   or a push back to Airbnb. Refresh before relying on external availability.
+4. If unavailable, check staff access plus change_calendarfeed and
+   add/change/delete_availabilityblock, session and CSRF. Do not bypass them.
+   A failed response may mean the browser lost confirmation; reload and check
+   last import before retrying. Re-importing an identical feed is idempotent.
 
-- `feed configured`: `CalendarFeed.airbnb_ical_url` exists and the feed record is active.
-- `feed synced`: a backend sync job successfully imported or updated events from that feed.
-- `calendar rendered`: imported reservations, manual blocks, and price overrides are shown through the existing calendar API.
+The controller POST /api/ops/calendar/airbnb/ accepts a stay id and optional
+link. AirbnbICalSyncService checks HTTPS host, listing and path, rejects
+redirects, limits input to 1 MB and validates the entire all-day calendar
+before an atomic replacement. Checkout is exclusive: June 10 to June 12
+blocks June 10 and 11. Signed per-stay UID keys reconcile only owned blocks.
+A valid empty calendar removes imported blocks. Invalid, duplicate, recurring,
+oversized or stale input does not replace dates. Keep the signing key stable;
+on identity validation failure investigate before touching any blocks.
+No guest identity, event description, quote, payment or reservation is imported.
+Unavailable dates can represent host closures, not necessarily bookings.
 
-Recommended implementation:
+## Automatic Calendar Drive mirror
 
-1. Add a backend service named `AirbnbICalSyncService`.
-2. Add a management command named `sync_calendar_feeds`.
-3. For each active `CalendarFeed` with an `airbnb_ical_url`, fetch the iCal feed, parse `VEVENT` records, and persist them through the booking domain.
-4. Preserve external identity using Airbnb/iCal fields such as `UID`, `DTSTART`, `DTEND`, `SUMMARY`, and `LAST-MODIFIED`. Add explicit external-source fields or an `ExternalCalendarEvent` model before mutating reservations if the current `BookingInquiry` schema cannot safely store that identity.
-5. Upsert records instead of blindly creating duplicates.
-6. Store sync metadata on `CalendarFeed`: last sync time, last status, last error, and imported count.
-7. Show sync warnings in `/ops/calendar/` notifications when a feed is missing, stale, or failed.
+[Git object dictionary](architecture/booking-neuron/ops.calendar/index.json)
+binds the existing restricted Calendar folder. Django is authoritative. Use
+the installed rclone remote from MLADIS_DATASTORE_DRIVE_REMOTE. Set only
+MLADIS_CALENDAR_ROOT to an absolute owner-only local directory outside Git
+and MLADIS_CALENDAR_DRIVE_FOLDER_ID to that protected folder ID. Both are
+required. Never enable the broad datastore switch for this. Check parent
+and child grants before binding. No cron or new user account is required.
 
-The source of truth for the rendered calendar remains:
+CalendarMirror runs after committed saves/deletes of stays, feeds, inquiries,
+blocks and rates or inventory membership changes. It coalesces work into a
+locked subprocess. Identical queued projections skip transfers. Rolled-back
+transactions do not publish. Direct SQL/bulk updates without Django signals
+and an idle month rollover require an explicit refresh. This mirror is not
+a database backup, an Airbnb fetch or a customer data export.
 
-- `BookingInquiry` for reservations.
-- `AvailabilityBlock` for manual blocks.
-- `DailyPriceOverride` for price overrides.
-- `CalendarFeed` for external-feed configuration and health.
+- prepared/current.json: 12 months beginning with the current local month;
+  stay slug, physical component references and date/state/rate/source only.
+- collected/current.json: source model references and the prepared SHA-256
+  and byte length. Published last. Reject a mismatch or stale timestamp;
+  the two Drive writes are not atomic. Mined stays reference-only.
+- Inspect status.json in the private Calendar root. Require sent, matching
+  prepared checksum and no active/pending work. On retry, check Drive access,
+  quota and rclone PATH first. A later commit retries pending work. To force
+  a refresh or repair deleted remote files without rewriting a booking, run
+  `.venv/bin/python -B manage.py mirror_calendar` from airbnb_agent on the
+  designated local writer. Compare both Drive IDs and checksums again.
+  Do not replay an old snapshot into SQLite.
 
-Do not fake imported Airbnb reservations in the UI. If a feed is not synced, the UI should say the feed is configured but awaiting sync.
+## Local recovery
+
+Use the private backup receipt referenced in the QA entry. Verify archive
+length, SHA-256 and SQLite integrity before a recovery. Preserve newer data.
+To disable mirroring, stop new edits, wait for the uploader to finish, remove
+only the two Calendar settings and restart the origin through the existing
+runtime-only launcher. For code rollback use LocalCheckout with the recorded
+checkout.json path list, prior modes and ffb00ef baseline; compare the owner
+diff and reject drift. Keep the existing database, media and unrelated edits.
+No schema rollback is needed. Imported blocks remain active; removing code
+does not undo them. Verify the origin and named tunnel health, served assets,
+staff grid and permissions before resuming edits. Port 8001 is historical.
 
 ## Validation Commands
 

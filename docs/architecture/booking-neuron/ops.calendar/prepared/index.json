@@ -1,31 +1,25 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.1",
-  "application": "ffb00efde7221329350a3297f1c090eb53bc9113",
+  "version": "2026.12.16.2",
+  "application": "ee5332738b526f43946d7d4a1992ef81269d972b",
   "environment": "canonical-local",
   "stage": "prepared",
   "drive_folder_id": "1UPXMknSQMmOezf1_GuWS7pcNwrwNOOfF",
-  "verified_artifact": {
-    "name": "prepared-20261216-v1.json",
-    "id": "1ARuOMamctXScSSqBGF4zekasJA_J0na8",
-    "sha256": "aefbbf53468e450bdfe9e939fa9fb54ddf06ad41cd9894f373c7dccf90662566",
-    "bytes": 14099
-  },
   "crisp_dm": [
     "data_preparation"
   ],
   "depends_on": [
     "../collected/index.json"
   ],
-  "input": "read-only canonical local Django; shared June exports were not used as current data",
+  "input": "Canonical-local ORM. Verify against collected/current.json.",
   "service": "airbnb_agent/bookings/services.py#BookingCalendarService.build_month",
   "inventory": "airbnb_agent/bookings/services.py#StayAvailabilityService.physical_items",
   "grain": [
     "stay.slug",
     "night.date"
   ],
-  "period": "2026-12",
+  "period": "current local month plus 11",
   "fields": {
     "date": "ISO 8601",
     "state": [
@@ -45,5 +39,17 @@
     "Confirmed non-test reservations exclude checkout; active blocks include both endpoints",
     "Physical overlap for blocks; overrides by product only",
     "No guest, payment, session, notes or contact fields"
-  ]
+  ],
+  "historical_sample_v1": {
+    "name": "prepared-20261216-v1.json",
+    "id": "1ARuOMamctXScSSqBGF4zekasJA_J0na8",
+    "sha256": "aefbbf53468e450bdfe9e939fa9fb54ddf06ad41cd9894f373c7dccf90662566",
+    "bytes": 14099
+  },
+  "current": {
+    "id": "1AuHsjv4y61tU2Ge2ZqV3E1g3NI1wWLay",
+    "name": "current.json",
+    "refresh": "after_commit",
+    "mutable": true
+  }
 }
