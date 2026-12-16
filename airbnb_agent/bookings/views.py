@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 from datetime import date, timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
@@ -2759,6 +2760,10 @@ class ModernOpsCustomersView(TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["can_import"] = self.request.user.has_perms(ReviewedGuestImport.required)
+        if ctx["can_import"]:
+            # Only the public browser client ID. Mail access is not a login scope.
+            ctx["guest_google_client"] = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+            ctx["guest_google_icon"] = {"id": "google"}
         if self.request.GET.get("editor") == "airbnb":
             if not ctx["can_import"]:
                 raise PermissionDenied
@@ -2856,6 +2861,9 @@ class ModernOpsCustomersView(TemplateView):
                 messages.success(request, f"Loaded {count} Airbnb guest record(s).")
                 return redirect(f"{request.path}?source=airbnb")
             preview = intake.preview(raw)
+            scanned = request.POST.get("gmail_scanned", "")
+            if scanned.isdecimal() and len(scanned) <= 4 and len(preview["rows"]) <= int(scanned) <= 1000:
+                context.update(gmail_scanned=int(scanned), gmail_skipped=int(scanned) - len(preview["rows"]))
             context.update(preview=preview, review=signing.dumps(preview["digest"], salt=salt))
         except ValidationError as error:
             context["import_error"] = "; ".join(error.messages)

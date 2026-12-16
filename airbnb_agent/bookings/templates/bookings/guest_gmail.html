@@ -1,0 +1,12 @@
+{% load static %}
+<div>
+  <button type="button" class="ops-cx-btn" id="guest-gmail"
+          data-client="{{ guest_google_client }}" aria-describedby="guest-gmail-status"
+          title="Choose a Google account to preview Airbnb confirmations. Read-only.">
+    <span style="display: inline-grid; width: 17px">{% include "registration/_social_icon.html" with provider=guest_google_icon only %}</span>
+    Load from Gmail
+  </button>
+  <div role="status" id="guest-gmail-status" style="max-width: 28ch; font-size: 13px"></div>
+  {% if not importing %}{% csrf_token %}{% endif %}
+</div>
+<script defer src="{% static 'bookings/guest-gmail.js' %}"></script>
