@@ -1,10 +1,11 @@
-import { CSSProperties, ReactNode, useMemo, useState } from 'react';
+import { CSSProperties, ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Building2,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   Clock3,
   DollarSign,
   Search,
@@ -172,6 +173,33 @@ export function CalendarRoomsView({
     [focusDate, globalSearch, rows, selectedStayId, view, visibleDays, workspace],
   );
   const { active, periodDays, reservations, blocks, prices, rowSummaries, scheduleSlots } = projection;
+  const nights = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ earlier: false, later: false });
+  const stayId = active?.row.stay.id;
+
+  function measureNights() {
+    const list = nights.current;
+    if (!list) return;
+    const earlier = list.scrollTop > 1;
+    const later = list.scrollHeight - list.clientHeight - list.scrollTop > 1;
+    setEdges(prev => prev.earlier === earlier && prev.later === later ? prev : { earlier, later });
+  }
+
+  useLayoutEffect(() => {
+    const list = nights.current;
+    if (!list) return;
+    list.scrollTop = 0;
+    measureNights();
+    const observer = new ResizeObserver(measureNights);
+    observer.observe(list);
+    observer.observe(list.firstElementChild!);
+    return () => observer.disconnect();
+  }, [stayId, focusDate, view]);
+
+  function scrollNights(direction: number) {
+    const list = nights.current;
+    if (list) list.scrollBy({ top: direction * Math.max(1, list.clientHeight - 42) });
+  }
 
   if (!active) return <EmptyCalendarState title="No stays match" body="Change search or reset filters to view stay details." />;
 
@@ -234,28 +262,47 @@ export function CalendarRoomsView({
         </section>
 
         <section className="calendar-room-schedule">
-          <h3>Nights <span>{periodLabel(view, focusDate, periodDays)}</span></h3>
-          {scheduleSlots.map(({ slot, event: unavailable, isAvailable }) => {
-            return (
-              <article className={!isAvailable ? 'is-booked' : 'is-free'} key={slot}>
-                <Clock3 size={17} />
-                <strong>{slot}</strong>
-                {!isAvailable && unavailable ? (
-                  <>
-                    <AlertCircle size={17} />
-                    <span>{unavailable.title}</span>
-                    <em>{unavailable.type}</em>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 size={17} />
-                    <span>No blocking record</span>
-                    <em>{unavailable?.type === 'price' ? unavailable.amount : 'MLADIS records'}</em>
-                  </>
-                )}
-              </article>
-            );
-          })}
+          <div className="calendar-nights-header">
+            <h3 id="calendar-nights-title">Nights <span>{periodLabel(view, focusDate, periodDays)}</span></h3>
+            {(edges.earlier || edges.later) && (
+              <>
+                <button type="button" aria-controls="calendar-nights" aria-label="Earlier nights"
+                  title="Earlier nights" disabled={!edges.earlier} onClick={() => scrollNights(-1)}>
+                  <ChevronUp size={17} />
+                </button>
+                <button type="button" aria-controls="calendar-nights" aria-label="Later nights"
+                  title="Later nights" disabled={!edges.later} onClick={() => scrollNights(1)}>
+                  <ChevronDown size={17} />
+                </button>
+              </>
+            )}
+          </div>
+          <div className="calendar-nights-scroll" id="calendar-nights" role="region"
+            aria-labelledby="calendar-nights-title" tabIndex={0} ref={nights} onScroll={measureNights}>
+            <div className="calendar-nights-rows">
+              {scheduleSlots.map(({ slot, event: unavailable, isAvailable }) => {
+                return (
+                  <article className={!isAvailable ? 'is-booked' : 'is-free'} key={slot}>
+                    <Clock3 size={17} />
+                    <strong>{slot}</strong>
+                    {!isAvailable && unavailable ? (
+                      <>
+                        <AlertCircle size={17} />
+                        <span>{unavailable.title}</span>
+                        <em>{unavailable.type}</em>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={17} />
+                        <span>No blocking record</span>
+                        <em>{unavailable?.type === 'price' ? unavailable.amount : 'MLADIS records'}</em>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </section>
       </div>
     </section>

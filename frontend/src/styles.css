@@ -21802,5 +21802,69 @@ svg.modern-admin-rail-icon:not([stroke]) {
 }
 .calendar-product-main .calendar-room-amenities { display: flex; flex-wrap: wrap; white-space: normal; }
 .calendar-product-main .calendar-room-amenities span { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Keep room context and the period label outside the scrolling night rows. */
+.calendar-product-main .calendar-room-detail {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.calendar-product-main .calendar-room-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+}
+.calendar-product-main .calendar-room-schedule {
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: min(190px, 36dvh);
+  min-width: 0;
+}
+.calendar-nights-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.calendar-nights-header h3 { margin: 0 auto 0 0; }
+.calendar-nights-header button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--calendar-line);
+  border-radius: 6px;
+  background: #fff;
+  color: #075985;
+  cursor: pointer;
+}
+.calendar-nights-header button:enabled:hover { background: #e0f2fe; }
+.calendar-nights-header button:disabled { color: #94a3b8; cursor: default; }
+.calendar-nights-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: #7086a1 #e7edf5;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+.calendar-nights-scroll:focus-visible { outline: 2px solid #08697b; outline-offset: -2px; }
+.calendar-nights-rows { display: grid; gap: 7px; padding-right: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  .calendar-nights-scroll { scroll-behavior: auto; }
+}
+@media (min-width: 761px) and (max-width: 1180px) and (min-height: 720px) {
+  .dashboard-main:has(.calendar-rooms-view) {
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dashboard-main .calendar-product-shell--right-context:has(.calendar-rooms-view) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+@container calendar (max-width: 760px) {
+  .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }
+}
+@media (max-height: 719px) {
+  .calendar-nights-scroll { max-height: clamp(160px, 50dvh, 460px); }
+}
 .calendar-grid-scroll .calendar-booking-grid__date { scroll-snap-align: none start; }
 .calendar-product-main .calendar-grid-scroll { scroll-snap-type: x proximity; }

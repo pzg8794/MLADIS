@@ -3,6 +3,20 @@ const test = require('node:test');
 const fs = require('node:fs');
 const postcss = require('postcss');
 
+test('Rooms keeps the Nights heading outside a focusable, bounded scroll region', () => {
+  const view = fs.readFileSync('src/ui/pages/calendar/CalendarWorkspaceViews.tsx', 'utf8');
+  const list = view.indexOf('id="calendar-nights" role="region"');
+  assert(view.indexOf('id="calendar-nights-title"') >= 0 && list > view.indexOf('id="calendar-nights-title"'));
+  assert(list < view.indexOf('scheduleSlots.map'));
+  assert.match(view, /aria-labelledby="calendar-nights-title" tabIndex=\{0\}/);
+  const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
+  const styles = {};
+  css.walkRules('.calendar-nights-scroll', rule => rule.walkDecls(d => { styles[d.prop] = d.value; }));
+  assert.equal(styles['overflow-y'], 'auto');
+  assert.equal(styles['overscroll-behavior-y'], 'contain');
+  assert.match(styles['max-height'], /dvh/);
+});
+
 test('both property rows replace selection; only the drawer toggles multiple stays', () => {
   const page = fs.readFileSync('src/ui/pages/OpsCalendarPage.tsx', 'utf8');
   assert.equal(page.split('onClick={() => chooseFilter(row.stay.id)}').length - 1, 2);
