@@ -905,6 +905,13 @@ export type OpsCalendarPermissions = {
   delete_price: boolean;
 };
 
+export type CalendarEvidence = {
+  as_of: string | null;
+  excluded: number;
+  reserved_blocks: number[];
+  stays: { item_id: number; start: string; end: string; source: 'direct' | 'paid' | 'ical' }[];
+};
+
 export class OpsCalendarSnapshot {
   constructor(
     public readonly view: OpsCalendarViewMode,
@@ -929,6 +936,7 @@ export class OpsCalendarSnapshot {
       add_price: false, delete_price: false,
     },
     public readonly canImportAirbnb = false,
+    public readonly analytics?: CalendarEvidence,
   ) {}
 }
 

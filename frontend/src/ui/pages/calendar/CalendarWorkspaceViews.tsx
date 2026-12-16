@@ -26,6 +26,8 @@ import {
   periodTitle,
 } from '../../../domain/calendar';
 import { OpsCalendarDay, OpsCalendarEvent, OpsCalendarViewMode } from '../../../domain/models';
+import type { CalendarEvidence } from '../../../domain/models';
+import type { CalendarAnalyticsProjection } from '../../../domain/calendar';
 
 type StayRowWithMeta = CalendarWorkspaceRowProjection;
 
@@ -261,26 +263,21 @@ export function CalendarRoomsView({
 }
 
 export function CalendarAnalyticsView({
-  workspace,
-  rows,
+  projection,
+  evidence,
+  onMonth,
   focusDate,
   view,
-  globalSearch,
-  visibleDays,
 }: {
-  workspace: CalendarWorkspace;
-  rows: StayRowWithMeta[];
+  projection: CalendarAnalyticsProjection;
+  evidence?: CalendarEvidence;
+  onMonth: (month: string) => void;
   focusDate: string;
   view: OpsCalendarViewMode;
-  globalSearch: string;
-  visibleDays: OpsCalendarDay[];
 }) {
-  const projection = useMemo(
-    () => workspace.analyticsProjection(rows, focusDate, view, visibleDays, globalSearch),
-    [focusDate, globalSearch, rows, view, visibleDays, workspace],
-  );
   const {
-    events,
+    sources,
+    arrivals,
     periodDays,
     periodEvents,
     monthDays,
@@ -301,21 +298,33 @@ export function CalendarAnalyticsView({
 
   return (
     <section className="calendar-subview calendar-analytics-view">
+      <div className="calendar-history">
+        <label>Arrivals by month
+          <select value="" onChange={e => onMonth(e.target.value)} disabled={!arrivals.length}>
+            <option value="" disabled>{arrivals.reduce((n, [, count]) => n + count, 0)} recorded arrivals</option>
+            {arrivals.map(([month, count]) => <option key={month} value={month}>
+              {dateFromIso(month + '-01').toLocaleDateString('en-US', {month: 'long', year: 'numeric'})} ({count})
+            </option>)}
+          </select>
+        </label>
+        <span>{evidence?.as_of ? `Airbnb paid history checked ${evidence.as_of}` : 'Airbnb paid history unavailable'}
+          {evidence?.excluded ? ` · ${evidence.excluded} ranges excluded pending review` : ''}</span>
+      </div>
       <div className="calendar-analytics-kpis">
         <MetricTile color="#0d7fa1" icon={<CalendarDays size={18} />} label="This Month" value={monthReservationCount} caption={periodLabel('month', focusDate, monthDays)} />
         <MetricTile color="#2563eb" icon={<TrendingUp size={18} />} label="This Week" value={weekReservationCount} caption={periodLabel('week', focusDate, weekDays)} />
         <MetricTile color="#475569" icon={<Clock3 size={18} />} label="Selected Day" value={selectedDayReservationCount} caption={periodLabel('list', focusDate, selectedDay)} />
         <MetricTile color="#ea580c" icon={<Building2 size={18} />} label="Most Booked" value={hasMostBooked && mostBooked ? mostBooked.shortLabel : '-'} caption={hasMostBooked && mostBooked ? `${mostBooked.count} bookings` : 'No bookings'} />
-        <MetricTile color="#16a34a" icon={<Users size={18} />} label="Total Stays" value={rows.length} caption={`${events.length} calendar records`} />
+        <MetricTile color="#16a34a" icon={<Users size={18} />} label="Reservations" value={recordMix.reservations} caption={`${sources.paid + sources.ical} Airbnb · ${sources.direct} direct`} />
       </div>
 
       <div className="calendar-analytics-grid">
         <article className="calendar-analytics-card calendar-analytics-card--wide">
-          <h3>Daily Bookings — {periodLabel(view, focusDate, periodDays)}</h3>
+          <h3>Booked nights by date · {periodLabel(view, focusDate, periodDays)}</h3>
           <div className="calendar-line-chart" style={{ '--analytics-day-count': Math.max(dailyCounts.length, 1), '--max-count': maxDailyCount } as CSSProperties}>
             {dailyCounts.map(({ day, count }) => (
-              <span className={day.isToday ? 'is-today' : ''} key={day.date} style={{ '--bar-height': `${Math.max((count / maxDailyCount) * 100, count ? 8 : 2)}%` } as CSSProperties}>
-                <i />
+              <span className={day.isToday ? 'is-today' : ''} key={day.date} title={`${day.date}: ${count}`} style={{ '--bar-height': `${(count / maxDailyCount) * 100}%` } as CSSProperties}>
+                <i aria-label={`${day.date}: ${count} bookings`} style={{visibility: count ? 'visible' : 'hidden'}}>{count}</i>
                 <small>{day.day}</small>
               </span>
             ))}
@@ -353,8 +362,15 @@ export function CalendarAnalyticsView({
         </article>
 
         <article className="calendar-analytics-card">
-          <h3>Top Guests</h3>
-          {topGuests.length === 0 ? <p>No guest reservations in this period.</p> : (
+          <h3>Reservation sources</h3>
+          <div className="calendar-source-counts">
+            <span>Airbnb · paid history <strong>{sources.paid}</strong></span>
+            <span>Airbnb · reserved <strong>{sources.ical}</strong></span>
+            <span>MLADIS · confirmed <strong>{sources.direct}</strong></span>
+          </div>
+          {recordMix.reservations === 0 && <p>No matching reservations on record.</p>}
+          {topGuests.length > 0 && <>
+            <h3>Top direct guests</h3>
             <div className="calendar-top-guests">
               {topGuests.map(({ name, count }, index) => (
                 <div key={name}>
@@ -364,7 +380,7 @@ export function CalendarAnalyticsView({
                 </div>
               ))}
             </div>
-          )}
+          </>}
         </article>
       </div>
     </section>

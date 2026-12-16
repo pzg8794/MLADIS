@@ -131,6 +131,8 @@ export type CalendarTopGuestProjection = {
 };
 
 export type CalendarAnalyticsProjection = {
+  arrivals: [string, number][];
+  sources: { direct: number; paid: number; ical: number };
   events: OpsCalendarEvent[];
   periodDays: OpsCalendarDay[];
   periodDates: string[];
@@ -646,6 +648,26 @@ export class CalendarWorkspace {
     };
   }
 
+  // Channel observations belong to reports, never to editable inventory rows.
+  private reportEvents(rows: CalendarWorkspaceRowProjection[], query: string) {
+    const evidence = this.snapshot.analytics;
+    const blocks = new Set(evidence?.reserved_blocks);
+    const products = new Map(rows.map(({ row }) => [row.stay.id, row.stay]));
+    const records = uniqueEvents(rows).filter(event => products.has(event.itemId)
+      && !(event.type === 'block' && blocks.has(event.recordId)));
+    for (const { item_id, start, end, source } of evidence?.stays || []) {
+      const product = products.get(item_id);
+      if (!product || source === 'direct') continue;
+      const title = source === 'paid' ? 'Airbnb paid' : 'Airbnb reserved';
+      records.push({
+        id: `airbnb-${item_id}-${start}-${end}`, recordId: 0, type: 'reservation',
+        itemId: item_id, itemName: product.name, title, subtitle: 'Airbnb', status: source,
+        start, end, rangeLabel: `${start} - ${end}`, guestLabel: '', amount: '', adminUrl: '',
+      });
+    }
+    return records.filter(event => eventMatchesQuery(event, query, stayMeta(rows, event.itemId)));
+  }
+
   analyticsProjection(
     rows: CalendarWorkspaceRowProjection[],
     focusDate: string,
@@ -654,7 +676,7 @@ export class CalendarWorkspace {
     globalSearch = '',
   ): CalendarAnalyticsProjection {
     const globalQuery = globalSearch.trim().toLowerCase();
-    const events = uniqueEvents(rows).filter((event) => eventMatchesQuery(event, globalQuery, stayMeta(rows, event.itemId)));
+    const events = this.reportEvents(rows, globalQuery);
     const periodDays = fallbackVisibleDays(rows, view, focusDate, visibleDays);
     const periodDates = periodDays.map((day) => day.date);
     const periodEvents = events.filter((event) => eventOverlapsDates(event, periodDates));
@@ -668,20 +690,26 @@ export class CalendarWorkspace {
       shortLabel: meta.shortLabel,
       color: meta.color,
       bgColor: meta.bgColor,
-      count: row.events.filter((event) => (
-        event.type === 'reservation'
-        && event.itemId === row.stay.id
-        && eventOverlapsDates(event, periodDates)
-        && eventMatchesQuery(event, globalQuery, meta)
-      )).length,
+      count: reservationEvents.filter(event => event.itemId === row.stay.id).length,
     }));
     const maxStayCount = Math.max(...stayCounts.map((stay) => stay.count), 1);
     const dailyCounts = periodDays.map((day) => ({
       day,
-      count: reservationEvents.filter((event) => listEntryDate(event, periodDates) === day.date).length,
+      count: reservationEvents.filter(event => eventCoversDay(event, day.date)).length,
     }));
     const maxDailyCount = Math.max(...dailyCounts.map((day) => day.count), 1);
+    const sources = { direct: 0, paid: 0, ical: 0 };
+    reservationEvents.forEach(({ status }) => {
+      sources[status === 'paid' || status === 'ical' ? status : 'direct']++;
+    });
+    const months = new Map<string, number>();
+    for (const stay of this.snapshot.analytics?.stays || []) {
+      if (!rows.some(r => r.row.stay.id === stay.item_id)) continue;
+      const month = stay.start.slice(0, 7);
+      months.set(month, (months.get(month) || 0) + 1);
+    }
     const topGuests = Object.entries(reservationEvents.reduce<Record<string, number>>((acc, event) => {
+      if (event.id.startsWith('airbnb-')) return acc;
       const name = event.title || 'Guest reservation';
       acc[name] = (acc[name] || 0) + 1;
       return acc;
@@ -704,6 +732,8 @@ export class CalendarWorkspace {
       weekDays,
       selectedDay,
       monthReservationCount: countReservationsForDays(events, monthDays),
+      arrivals: Array.from(months.entries()).sort(([a], [b]) => b.localeCompare(a)),
+      sources,
       weekReservationCount: countReservationsForDays(events, weekDays),
       selectedDayReservationCount: countReservationsForDays(events, selectedDay),
       stayCounts,

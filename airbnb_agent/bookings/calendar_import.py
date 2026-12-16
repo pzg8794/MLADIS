@@ -17,6 +17,7 @@ import requests
 
 class AirbnbICalSyncService:
     label = "Airbnb unavailable"
+    reserved_label = "Airbnb reserved"
     max_bytes = 1_000_000
 
     @staticmethod
@@ -85,7 +86,7 @@ class AirbnbICalSyncService:
             raise ValidationError("Airbnb could not be reached. Try again.") from None
 
     @staticmethod
-    def parse(content):
+    def parse(content, *, with_kind=False):
         from icalendar import Calendar
 
         try:
@@ -111,7 +112,11 @@ class AirbnbICalSyncService:
                 start, stop = event.decoded("DTSTART"), event.decoded("DTEND")
                 if type(start) is not date or type(stop) is not date or not 0 < (stop - start).days <= 3660:
                     raise ValueError
-                spans[hashlib.sha256(uid.encode()).hexdigest()] = (start, stop - timedelta(days=1))
+                # Preserve only the explicit channel classification, never guest text.
+                reserved = (str(event.get("SUMMARY", "")).strip().casefold() == "reserved"
+                            and event.get("STATUS", "CONFIRMED") == "CONFIRMED")
+                dates = (start, stop - timedelta(days=1))
+                spans[hashlib.sha256(uid.encode()).hexdigest()] = (*dates, reserved) if with_kind else dates
             return spans
         except Exception:
             raise ValidationError("Invalid or unsupported Airbnb calendar. Existing dates kept.") from None
@@ -136,7 +141,7 @@ class AirbnbICalSyncService:
             raise ValidationError("This feed is inactive.")
         url = link.strip() or feed.airbnb_ical_url
         cls.validate_url(feed.item, url)
-        spans = cls.parse(cls.fetch(url))
+        spans = cls.parse(cls.fetch(url), with_kind=True)
         desired = {cls.marker(feed.item_id, key): span for key, span in spans.items()}
         now = timezone.now()
         with transaction.atomic():
@@ -153,16 +158,19 @@ class AirbnbICalSyncService:
             for block in existing:
                 if not cls.managed(block):
                     raise ValidationError("Unverified import identity. Existing dates kept.")
-                dates = desired.pop(block.notes, None)
-                if dates is None:
+                span = desired.pop(block.notes, None)
+                if span is None:
                     block.delete()
-                elif not block.is_active or dates != (block.start_date, block.end_date):
-                    block.start_date, block.end_date = dates
+                    continue
+                start, end, reserved = span
+                reason = cls.reserved_label if reserved else cls.label
+                if not block.is_active or (start, end, reason) != (block.start_date, block.end_date, block.reason):
+                    block.start_date, block.end_date, block.reason = start, end, reason
                     block.is_active = True
                     block.save()
-            for marker, (start, end) in desired.items():
+            for marker, (start, end, reserved) in desired.items():
                 AvailabilityBlock.objects.create(item_id=feed.item_id, start_date=start, end_date=end,
-                                                 reason=cls.label, notes=marker)
+                                                 reason=cls.reserved_label if reserved else cls.label, notes=marker)
             feed.refresh_from_db()
             feed.save(update_fields=["last_checked_at"])
         return len(spans)

@@ -300,6 +300,7 @@ interface ApiOpsCalendarEvent {
 
 interface ApiOpsCalendarSnapshot {
   can_import_airbnb?: boolean;
+  analytics?: OpsCalendarSnapshot['analytics'];
   view: OpsCalendarViewMode;
   focus_date: string;
   month_label: string;
@@ -782,6 +783,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
       data.generated_at,
       data.permissions,
       data.can_import_airbnb,
+      data.analytics,
     );
   }
 

@@ -1,5 +1,5 @@
 """Calendar-only projection. The broad object-lake switch stays independent."""
-from datetime import timedelta
+from datetime import date, timedelta
 import hashlib
 import json
 import os
@@ -13,8 +13,95 @@ from django.db import transaction
 from django.utils import timezone
 
 from .data_lake import DataLakeDriveMirror
-from .models import BookableItem, BookingCategory
+from .calendar_import import AirbnbICalSyncService
+from .models import AvailabilityBlock, BookableItem, BookingCategory, BookingInquiry
 from .services import BookingCalendarService
+
+
+class CalendarAnalytics:
+    """Read-only channel evidence, never a source of sellable inventory."""
+
+    @staticmethod
+    def history():
+        root = Path(settings.MLADIS_CALENDAR_ROOT).expanduser()
+        if not root.is_absolute() or root.resolve() != root:
+            raise ValueError
+        source = root / "collected" / "airbnb-paid.json"
+        checksum = source.with_suffix(".sha256")
+        for path in (root, source.parent, source, checksum):
+            if path.is_symlink() or path.stat().st_mode & 0o077 or path.stat().st_uid != os.getuid():
+                raise ValueError
+        data = source.read_bytes()
+        sha = hashlib.sha256(data).hexdigest()
+        if sha != checksum.read_text().strip():
+            raise ValueError
+        doc = json.loads(data)
+        if (doc["object"], doc["source"], doc["schema_version"]) != ("ops.calendar", "airbnb.paid", 1):
+            raise ValueError
+        cutoff = date.fromisoformat(doc["as_of"])
+        if cutoff > timezone.localdate():
+            raise ValueError
+        spans = set()
+        for row in doc["stays"]:
+            listing = row["listing_id"]
+            start, end = date.fromisoformat(row["check_in"]), date.fromisoformat(row["check_out"])
+            if not listing.isdecimal() or not start < end <= cutoff:
+                raise ValueError
+            spans.add((listing, start, end))
+        return cutoff.isoformat(), sha, spans
+
+    @classmethod
+    def project(cls, stays):
+        units = {s.pk: {c.pk for c in s.physical_components.all()} or {s.pk} for s in stays}
+        listings = {}
+        for stay in stays:
+            if stay.airbnb_listing_id:
+                listings.setdefault(stay.airbnb_listing_id, []).append(stay.pk)
+        direct = BookingInquiry.objects.filter(
+            item_id__in=units, status__in=BookingCalendarService.ACTIVE_BOOKING_STATUSES,
+            is_admin_test=False, check_in__isnull=False, check_out__isnull=False,
+        ).values_list("item_id", "check_in", "check_out")
+        spans = {key: "direct" for key in direct if key[1] < key[2]}
+        excluded = 0
+        try:
+            as_of, sha, paid = cls.history()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            as_of, sha, paid = None, None, set()
+        for listing, start, end in paid:
+            ids = listings.get(listing, [])
+            if len(ids) != 1:
+                excluded += 1
+                continue
+            spans.setdefault((ids[0], start, end), "paid")
+        blocks = {}
+        for block in AvailabilityBlock.objects.filter(
+            item_id__in=units, is_active=True, reason=AirbnbICalSyncService.reserved_label,
+            item__calendar_feed__is_active=True,
+        ).exclude(item__calendar_feed__airbnb_ical_url=""):
+            if AirbnbICalSyncService.managed(block):
+                key = block.item_id, block.start_date, block.end_date + timedelta(days=1)
+                blocks[block.pk] = key
+                spans.setdefault(key, "ical")
+
+        # Payout adjustments can leave incompatible old and new date ranges.
+        # Keep direct confirmations authoritative; quarantine conflicting channel dates.
+        active, conflicts = [], set()
+        for key in sorted(spans, key=lambda x: x[1]):
+            active = [other for other in active if other[2] > key[1]]
+            for other in active:
+                if units[key[0]] & units[other[0]]:
+                    conflicts.update(k for k in (key, other) if spans[k] != "direct")
+            active.append(key)
+        return {
+            "as_of": as_of, "source_sha256": sha, "excluded": excluded + len(conflicts),
+            "reserved_blocks": sorted(pk for pk, key in blocks.items() if key not in conflicts),
+            "stays": [
+                {"item_id": item, "start": start.isoformat(), "end": end.isoformat(), "source": source}
+                for (item, start, end), source in sorted(spans.items())
+                if (item, start, end) not in conflicts
+            ],
+        }
+
 
 class CalendarMirror:
     watched = {"bookings.bookableitem", "bookings.calendarfeed", "bookings.bookinginquiry",
@@ -88,9 +175,12 @@ class CalendarMirror:
         month = timezone.localdate().replace(day=1)
         with transaction.atomic():
             stays = self.projection(month)
+            analytics = CalendarAnalytics.project(BookableItem.objects.filter(
+                is_active=True, category=BookingCategory.STAY).prefetch_related("physical_components"))
+            analytics.pop("reserved_blocks")
         context = {"schema_version": 1, "object": "ops.calendar", "period": month.isoformat(),
                    "months": 12, "currency": settings.DEPOSIT_CURRENCY.upper()}
-        fingerprint = hashlib.sha256(json.dumps([context, stays], sort_keys=True).encode()).hexdigest()
+        fingerprint = hashlib.sha256(json.dumps([context, stays, analytics], sort_keys=True).encode()).hexdigest()
         if queued:
             try:
                 last = json.loads((self.root / "status.json").read_bytes())
@@ -101,7 +191,7 @@ class CalendarMirror:
             except (OSError, ValueError, AttributeError):
                 pass
         context["as_of_utc"] = timezone.now().isoformat()
-        prepared = {**context, "stage": "prepared", "stays": stays}
+        prepared = {**context, "stage": "prepared", "stays": stays, "analytics": analytics}
         mirror = DataLakeDriveMirror.from_settings(self.root)
         path = self._write("prepared/current.json", prepared)
         source = {**context, "stage": "collected", "models": sorted(self.watched),

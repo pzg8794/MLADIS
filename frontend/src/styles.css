@@ -12706,6 +12706,34 @@ details.dashboard-panel[open] {
   background: #f8fafc;
 }
 
+.calendar-history, .calendar-history label, .calendar-source-counts span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #475569;
+  font-size: 0.78rem;
+}
+.calendar-history label { font-weight: 700; }
+.calendar-history select {
+  max-width: 100%;
+  border: 1px solid var(--calendar-line);
+  border-radius: 6px;
+  background: white;
+  color: #164e63;
+  font: inherit;
+  padding: 8px;
+}
+.calendar-source-counts { display: grid; gap: 12px; margin-bottom: 16px; }
+.calendar-analytics-view .calendar-line-chart i {
+  display: grid;
+  place-items: center;
+  color: white;
+  font: 700 11px/1 sans-serif;
+  border-radius: 4px 4px 0 0;
+}
+
 .calendar-analytics-kpis {
   grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
 }

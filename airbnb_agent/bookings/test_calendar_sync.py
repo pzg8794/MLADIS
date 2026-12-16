@@ -15,12 +15,12 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from .calendar_import import AirbnbICalSyncService as Sync
-from .calendar_mirror import CalendarMirror
+from .calendar_mirror import CalendarAnalytics, CalendarMirror
 from .data_lake import DataLakeDriveMirror
 from .management.commands.sync_calendar_feeds import Command as SyncCommand
 from .models import AvailabilityBlock, CalendarFeed
 from .services import BookingCalendarService, StayAvailabilityService
-from .test_calendar_workspace import calendar_stay
+from .test_calendar_workspace import calendar_reservation, calendar_stay
 
 
 def ics(events):
@@ -43,6 +43,63 @@ class CalendarSyncTests(TestCase):
 
     def submit(self, link=LINK):
         return self.client.post(self.url, {"id": self.item.pk, "link": link}, content_type="application/json")
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_channel_status_does_not_turn_unavailability_into_bookings(self, fetch):
+        def report():
+            return self.client.get(reverse("bookings:ops-calendar-api"), {"date": "2038-06-10"}).json()["analytics"]
+
+        self.assertEqual(self.submit().status_code, 200)
+        key = self.item.availability_blocks.get().pk
+        self.assertEqual(report()["reserved_blocks"], [key])
+        self.assertEqual(report()["stays"], [{"item_id": self.item.pk, "source": "ical",
+                                             "start": "2038-06-10", "end": "2038-06-12"}])
+        for value in ("Airbnb (Not available)", "Not Reserved", "Reserved\r\nSTATUS:TENTATIVE"):
+            fetch.return_value = ics(EVENT.replace("Reserved", value))
+            self.assertEqual(self.submit("").status_code, 200)
+            self.assertEqual(report()["stays"], [])
+            self.assertEqual(self.item.availability_blocks.get().pk, key)
+        fetch.return_value = ics(EVENT.replace("Reserved", "Reserved\r\nSTATUS:CANCELLED"))
+        self.assertEqual(self.submit("").json(), {"count": 0})
+        self.assertFalse(self.item.availability_blocks.exists())
+        self.item.availability_blocks.create(start_date=date(2038,6,10), end_date=date(2038,6,11),
+                                             reason=Sync.reserved_label)
+        self.assertEqual(report()["stays"], [])
+
+    def test_lake_integrity_listing_and_overlap_exclusions(self):
+        combined = calendar_stay("pair", airbnb_listing_id="456")
+        combined.physical_components.add(self.item)
+        with tempfile.TemporaryDirectory() as root, self.settings(MLADIS_CALENDAR_ROOT=root):
+            folder = Path(root) / "collected"
+            folder.mkdir(mode=0o700)
+            source = folder / "airbnb-paid.json"
+            checksum = source.with_suffix(".sha256")
+            stays = [{"listing_id": listing, "check_in": f"2022-06-{start}", "check_out": f"2022-06-{end}"}
+                     for listing, start, end in [("123",10,12), ("123",10,12), ("456",12,14),
+                                                 ("123",13,16), ("999",17,18)]]
+            source.write_text(json.dumps(dict(object="ops.calendar", source="airbnb.paid", schema_version=1,
+                                              as_of="2022-07-01", stays=stays)))
+            checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+            for path in (source, checksum):
+                path.chmod(0o600)
+            report = CalendarAnalytics.project([self.item, combined])
+            self.assertEqual(report["excluded"], 3)
+            self.assertEqual(report["stays"], [dict(item_id=self.item.pk, start="2022-06-10",
+                                                    end="2022-06-12", source="paid")])
+            self.assertFalse(AvailabilityBlock.objects.exists())
+            source.write_text("{}")
+            self.assertIsNone(CalendarAnalytics.project([self.item])["as_of"])
+
+    def test_direct_channel_priority_and_privacy(self):
+        calendar_reservation(self.item)
+        calendar_reservation(self.item, is_admin_test=True, start=date(2039,1,1), end=date(2039,1,3))
+        calendar_reservation(self.item, status="new", start=date(2040,1,1), end=date(2040,1,3))
+        with patch.object(CalendarAnalytics, "history", return_value=("2038-07-01", "hash", {
+            ("123", date(2038,6,10), date(2038,6,13)),
+        })):
+            data = CalendarAnalytics.project([self.item])
+        self.assertEqual(data["stays"], [dict(item_id=self.item.pk, start="2038-06-10",
+                                              end="2038-06-13", source="direct")])
 
     def test_rates_follow_policy_without_overwriting_configured_rates(self):
         self.assertEqual(BookingCalendarService.default_price(self.item), Decimal("100"))

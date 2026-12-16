@@ -20,6 +20,27 @@ const event = (id, itemId, type, start, end) => ({ id, itemId, type, start, end,
 const row = (id, events, days) => ({ stay: { id, name: `Synthetic G-${id}`, subtitle: '' }, events, weeks: [days], weekDays: days });
 const workspace = rows => new CalendarWorkspace({ stayRows: rows });
 
+test('channel evidence stays out of inventory, counts only the booked listing and excludes checkout', () => {
+  const days = ['01', '02', '03', '04'].map(d => day('2038-01-' + d));
+  const imported = { ...event('block-1', 101, 'block', days[0].date, days[1].date), recordId: 1 };
+  const open = event('block-2', 101, 'block', days[3].date, days[3].date);
+  const w = workspace([row(101, [imported, open], days), row(999, [imported, open], days)]);
+  w.snapshot.analytics = { reserved_blocks: [1], stays: [
+    { item_id: 101, start: days[0].date, end: days[2].date, source: 'ical' },
+    { item_id: 101, start: '2037-12-31', end: days[0].date, source: 'paid' },
+    { item_id: 999, start: days[2].date, end: days[3].date, source: 'paid' },
+  ] };
+  const report = rows => w.analyticsProjection(rows, days[0].date, 'month', days);
+  const data = report(w.rowProjections());
+  assert.deepEqual(data.sources, { paid: 1, ical: 1, direct: 0 });
+  assert.deepEqual(data.recordMix, { reservations: 2, blocks: 1, prices: 0 });
+  assert.deepEqual(data.dailyCounts.map(d => d.count), [1, 1, 1, 0]);
+  assert.deepEqual(data.arrivals, [['2038-01', 2], ['2037-12', 1]]);
+  assert.equal(report(w.visibleRows({activeStayFilters: [999]})).recordMix.reservations, 1);
+  assert.equal(data.topGuests.length, 0);
+  assert.equal(w.reservationCount(), 0);
+});
+
 test('calendar navigation retains multiple stays, period and weekends without carrying a guest search', () => {
   const { calendarFilters, calendarQuery } = require(path.join(scratch, 'calendar.js'));
   const params = new URLSearchParams('item=101&item=102&item=101&item=bad&search=private');

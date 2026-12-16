@@ -174,8 +174,8 @@ export function OpsCalendarPage() {
   ), [workspace]);
 
   const visibleRows = useMemo(() => {
-    return workspace?.visibleRows({ activeStayFilters, search }) || [];
-  }, [activeStayFilters, search, workspace]);
+    return workspace?.visibleRows({ activeStayFilters, search: currentSection === 'analytics' ? '' : search }) || [];
+  }, [activeStayFilters, currentSection, search, workspace]);
 
   useEffect(() => {
     visibleRowsRef.current = visibleRows;
@@ -407,7 +407,10 @@ export function OpsCalendarPage() {
     return <main className="calendar-product-shell"><section className="calendar-product-loading" /></main>;
   }
 
-  const reservationCount = workspace.analyticsForPeriod(view, focusDate, showWeekends, { activeStayFilters, search }).reservations.length;
+  const report = currentSection === 'analytics'
+    ? workspace.analyticsProjection(visibleRows, focusDate, view, visibleDays, search) : null;
+  const reservationCount = report?.reservationEvents.length ??
+    workspace.analyticsForPeriod(view, focusDate, showWeekends, { activeStayFilters, search }).reservations.length;
   return (
     <main className="calendar-product-shell calendar-product-shell--right-context" aria-busy={loading}>
       <section className="calendar-product-main">
@@ -419,7 +422,8 @@ export function OpsCalendarPage() {
 
           <div className="calendar-product-room-stats" aria-label="Stay booking totals">
             {rowsWithMeta.map(({ row, meta }) => {
-              const count = row.events.filter((event) => event.type === 'reservation' && event.itemId === row.stay.id && visibleDays.some((day) => eventCoversDay(event, day.date))).length;
+              const count = report ? report.stayCounts.find(s => s.id === row.stay.id)?.count ?? 0
+                : row.events.filter((event) => event.type === 'reservation' && event.itemId === row.stay.id && visibleDays.some((day) => eventCoversDay(event, day.date))).length;
               return (
                 <button
                   className={activeStayFilter === row.stay.id ? 'is-active' : ''}
@@ -621,7 +625,8 @@ export function OpsCalendarPage() {
           if (item && day) setDayModal({ row: item, day });
         }} />}
         {currentSection === 'rooms' && <CalendarRoomsView focusDate={focusDate} globalSearch={search} rows={visibleRows} view={view} visibleDays={visibleDays} workspace={workspace} selectedStayId={selectedStay?.row.stay.id || 0} onSelectStay={setSelectedItemId} />}
-        {currentSection === 'analytics' && <CalendarAnalyticsView focusDate={focusDate} globalSearch={search} rows={visibleRows} view={view} visibleDays={visibleDays} workspace={workspace} />}
+        {report && <CalendarAnalyticsView focusDate={focusDate} view={view} projection={report}
+          evidence={snapshot.analytics} onMonth={month => { closeToolbarSearch(); selectPeriod(month + '-01', 'month'); }} />}
       </section>
 
       <aside className="calendar-product-context" aria-label="Calendar workspace controls">

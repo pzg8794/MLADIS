@@ -30,6 +30,7 @@ import requests
 import stripe
 
 from .calendar_import import AirbnbICalSyncService
+from .calendar_mirror import CalendarAnalytics
 from .forms import (
     AvailabilityBlockForm,
     BookingInquiryForm,
@@ -1831,6 +1832,7 @@ class OpsCalendarAPIView(View):
                 category=BookingCategory.STAY,
             )
             .select_related("calendar_feed")
+            .prefetch_related("physical_components")
             .order_by("name")
         )
         selected_item = self._selected_item(request, stays)
@@ -1867,6 +1869,7 @@ class OpsCalendarAPIView(View):
                 "weeks": [[self._day_payload(cell) for cell in week] for week in calendar_data["weeks"]],
                 "week_days": [self._day_payload(cell) for cell in week_days],
                 "stay_rows": calendar_rows,
+                "analytics": CalendarAnalytics.project(stays),
                 "can_import_airbnb": AirbnbICalSyncService.allowed(request.user),
                 "events": self._events_payload(request, calendar_data),
                 "agenda": self._agenda_payload(request, calendar_data),
