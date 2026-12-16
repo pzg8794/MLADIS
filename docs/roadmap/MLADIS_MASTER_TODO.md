@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.guests.workspace + Calendar | Unattended comparison only
+
+Linux worker [4f1c1ec](https://github.com/pzg8794/MLADIS/commit/4f1c1ec03fe6517540e7832feb055417da2b0942) ran under its persistent timer after Calendar, independently of the PC. All 52 legacy rows classified, no automatic identity merges. 63 focused tests passed on each of local and isolated Linux; no schema drift. Paid total and latest three anchors matched manually; email timing differs. Restricted Gmail submission awaits an actual demo and disclosure. Keep fallback until the three grants, trusted daily Paid source, compatible worker and private mirror have scheduled readback. No website release. Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/37350b6f573d9504eccb6a64d24910a444a4480f/docs/qa/ops.guests.workspace.md) | [Calendar QA](https://github.com/pzg8794/MLADIS/blob/37350b6f573d9504eccb6a64d24910a444a4480f/docs/qa/ops.calendar.workspace.md) | [Protected verification](https://drive.google.com/file/d/1pNYbwn36fsAOkScHobGz5cumP-1y6RXx/view) SHA-256 6ca8f049552babf00504d79b19bacb790048af83ca012a2bd876fc9d6bdefe3b
+
 ### December 16 | ops.guests.workspace and ops.calendar | Linux cutover not active
 
 Existing OAuth app In production; branding verified; Gmail read-only declaration saved, data access unverified. No mailbox grants issued. Paid de23af7, Guests b36f95d, integrated checks 34a27c9: 58/58 isolated on Mac and VM; both unit pairs validated. Live read-only: three current Calendar feeds and two reviewed reservations but zero linked host profiles. Admin Calendar Analytics consumes Paid, not a source. Next: accurate Gmail disclosure and demo, three server grants, supported daily Paid feed/control, restricted mirror, compatible runtime and reviewed links/checkpoint. Retain fallback until unattended receipts pass. No full scan, site release or Stripe work.
