@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace and Calendar | verification demo and Paid retry
+
+Business channel Studio confirmed redacted unlisted existing-grant demonstration (protected link in receipt). Interactive Gmail update: zero new notices or saves. NOT submitted: owner requested disclosure review first. Linux Calendar and comparison timers active at 23:05 / 23:15 UTC. Paid projection resume after a partial Drive failure: reproduced, repaired, 66/66 Mac and isolated Linux, systemd verify pass after supplying missing Linux test inputs. No live Paid or full Guests activation. Still need approved daily Paid source plus all-dates control, owner ledger, server mirror and compatible runtime; separate approved offline grants for mail. No full rescan or web deploy. Review requested.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/e1611271fdc3b958acfdd9ab5e8a7146387ff247/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1fYjVN6JylDxbDCqL8pC-NKJzDsx76jDM/view) SHA-256 827fa15ca8dfc7e8fa6c14f6f864cedc12bd869dc7e916bd748798b2a0c46434 | [Paid fix](https://github.com/pzg8794/MLADIS/commit/aeecc08354fd58a7c1f6fa30ee35946ef0f65d35) | [Calendar QA](https://github.com/pzg8794/MLADIS/blob/7e2ad53278457ffd94a54801d0561b7a48a5731c/docs/qa/ops.calendar.workspace.md)
+
 ### December 16 | ops.guests.workspace and Calendar | Google demo draft, Paid reconciliation
 
 [06a6472](https://github.com/pzg8794/MLADIS/commit/06a64720c73e16c33325ee572c501592a84688ce) reduces redundant Drive writes using the Git feature binding; tested only, not deployed. 64/64 focused tests each locally and on isolated Linux. Actual incremental host preview passed; recovered aggregate Drive readback. Google demo draft private, not submitted: first-grant identity challenge and disclosures outstanding. Current Paid snapshot matches December dashboard, protected mirror and Linux comparison input. Daily source, worker bindings and independent grants still absent; do not retire fallback. No website release. Stripe HOLD.
