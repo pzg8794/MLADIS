@@ -80,16 +80,21 @@ const output = process.argv[2];
           }};
         }}}};`
       }));
+      const reads = [];
+      let deny = true;
       await context.route('https://gmail.googleapis.com/**', async route => {
         const url = new URL(route.request().url());
         assert.equal(route.request().headers().authorization, 'Bearer fixture');
         assert.equal(route.request().method(), 'GET');
         if (url.pathname.endsWith('/messages')) {
           assert.match(url.searchParams.get('q'), /from:airbnb.com/);
+          if (deny) return route.fulfill({status:403, json:{error:{errors:[{reason:'insufficientPermissions'}]}}});
           return route.fulfill({json: url.searchParams.get('pageToken')
             ? {messages:[{id:'cancel'}]} : {messages:[{id:'en'}, {id:'es'}, {id:'forged'}, {id:'held'}], nextPageToken:'next'}});
         }
         const id = url.pathname.split('/').pop();
+        reads.push([id, Date.now()]);
+        if (reads.length === 2) return route.fulfill({status:403, json:{error:{errors:[{reason:'userRateLimitExceeded'}]}}});
         const code = id === 'en' ? 'HM11111111' : id === 'es' ? 'HM22222222' : 'HM33333333';
         const subject = id === 'cancel' ? 'Reservation canceled' : id === 'es' ?
           'Reserva confirmada - Ejemplo Dos llega hoy' : 'Reservation confirmed - Test One arrives today';
@@ -104,7 +109,16 @@ const output = process.argv[2];
       await gmail.click();
       await page.getByText(/Google did not connect/).waitFor();
       await gmail.click();
+      await page.getByText(/Google refused this Gmail request/).waitFor();
+      assert.equal(reads.length, 0);
+      deny = false;
+      await gmail.click();
+      await page.getByText(/Gmail is busy/).waitFor();
+      assert.equal(await page.locator('.ops-cx-preview').count(), 0);
       await page.getByText(/5 notices checked. 3 excluded/).waitFor();
+      assert.deepEqual(reads.map(([id]) => id), ['en','es','es','forged','held','cancel']);
+      assert.ok(reads[2][1] - reads[1][1] >= 980);
+      assert.ok(reads[5][1] - reads[0][1] >= 3400);
       const rows = page.locator('.ops-cx-preview li');
       assert.equal(await rows.count(), 2);
       assert.match(await rows.first().textContent(), /Review missing or unsupported fields/);

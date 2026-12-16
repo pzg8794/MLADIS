@@ -63,14 +63,34 @@
   }
 
   async function scan(token) {
+    // A full message costs 60 units. Keep below 6,000 units/user/minute
+    // including list calls, without bursts when a background tab resumes.
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    let nextRead = 0;
     async function read(path, params) {
       const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages' + path);
       url.search = new URLSearchParams(params);
-      const res = await fetch(url, {headers: {Authorization: 'Bearer ' + token},
-        cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000)});
-      if (!res.ok) throw new Error(String(res.status));
-      return res.json();
+      for (let attempt = 0; ; attempt++) {
+        if (performance.now() < nextRead) await wait(nextRead - performance.now());
+        nextRead = performance.now() + 700;
+        const res = await fetch(url, {headers: {Authorization: 'Bearer ' + token},
+          cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(20000)});
+        if (res.ok) return res.json();
+        const {error} = await res.json().catch(() => ({}));
+        const reason = error?.errors?.[0]?.reason;
+        if (reason === 'accessNotConfigured' || error?.details?.some(d => d.reason === 'SERVICE_DISABLED'))
+          throw new Error('disabled');
+        const limited = res.status === 429 || (res.status === 403 &&
+          ['userRateLimitExceeded', 'rateLimitExceeded'].includes(reason));
+        if (!limited && ![500, 502, 503, 504].includes(res.status)) throw new Error(String(res.status));
+        const delay = Math.max(Number(res.headers.get('Retry-After')) || 0, 2 ** attempt);
+        if (attempt >= 2 || delay > 60) throw new Error(limited ? 'quota' : 'service');
+        const progress = status.textContent;
+        status.textContent = 'Gmail is busy. Retrying in ' + delay + 's…';
+        await wait(delay * 1000 + Math.random() * 500);
+        status.textContent = progress;
+      }
     }
     const ids = new Set();
     let pageToken = '';
@@ -81,15 +101,12 @@
       if (ids.size > 1000) throw new Error('limit');
     } while (pageToken);
     const found = [], held = new Set(), queue = [...ids];
-    for (let i = 0; i < queue.length; i += 4) {
+    for (let i = 0; i < queue.length; i++) {
       status.textContent = 'Checking Airbnb notices: ' + i + ' / ' + queue.length;
-      const batch = await Promise.all(queue.slice(i, i + 4).map(id =>
-        read('/' + encodeURIComponent(id), {format: 'full', fields: 'internalDate,payload'})));
-      for (const m of batch) {
-        const result = extract(m.payload, m.internalDate);
-        if (result?.row) found.push(result);
-        for (const code of result?.hold || []) held.add(code);
-      }
+      const m = await read('/' + encodeURIComponent(queue[i]), {format: 'full', fields: 'internalDate,payload'});
+      const result = extract(m.payload, m.internalDate);
+      if (result?.row) found.push(result);
+      for (const code of result?.hold || []) held.add(code);
     }
     const rows = found.filter(r => !held.has(r.code)).map(r => r.row);
     if (!rows.length) return finish('No eligible Airbnb confirmations in this mailbox. Nothing saved.');
@@ -116,14 +133,16 @@
         if (!result.access_token || !result.scope?.split(' ').includes(scope))
           return finish('Read-only Gmail access was not granted. Nothing saved.');
         scan(result.access_token).catch(error => finish(({
-          '403': 'Gmail access denied. Check Gmail API access for this Google client.',
+          '403': 'Google refused this Gmail request. Check the selected account and read-only permission. Nothing saved.',
+          disabled: 'The Gmail API is disabled for this app. Nothing saved.',
+          quota: 'Gmail is rate limiting this scan. Try again later. Nothing saved.',
+          service: 'Gmail is temporarily unavailable. Nothing saved.',
           '401': 'Google access expired. Sign in again.',
-          '429': 'Gmail is busy. Retry later.',
           limit: 'Over 1,000 notices. Use the file importer instead.'
         })[error.message] || 'Could not finish reading Gmail. Nothing saved. Retry or use a file.'));
       },
       error_callback: error => finish(error.type === 'popup_failed_to_open' ?
-        'Allow Google pop-ups and try again.' : 'Google did not connect. Check account access or retry. Nothing saved.')
+        'Allow Google pop-ups and try again.' : 'Google did not connect. Choose an approved tester account. Nothing saved.')
     });
     status.textContent = 'Choose your Google account.';
     client.requestAccessToken();
