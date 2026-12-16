@@ -1,13 +1,15 @@
 [Unit]
 Description=MLADIS incremental guest and Calendar reconciliation
 Wants=network-online.target
-After=network-online.target
+After=network-online.target mladis-paid.service mladis-calendar.service
 ConditionPathExists=!/run/mladis-maintenance
 
 [Service]
 Type=oneshot
 User=pitergarcia
 WorkingDirectory=/home/pitergarcia/airbnb_agent
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf
+LoadCredential=gmail-agent:/etc/mladis/guests/gmail-agent.json
 LoadCredential=gmail-personal:/etc/mladis/guests/gmail-personal.json
 LoadCredential=gmail-workspace:/etc/mladis/guests/gmail-workspace.json
 ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -B -m scripts.refresh_guests_linux

@@ -57,15 +57,35 @@ class LinuxGuestsTests(SimpleTestCase):
                 self.reader.notice("another")
             self.assertEqual(self.reader.notice("id")["received"], 1797453042)
 
+    def test_agent_uses_existing_decimal_imap_checkpoint(self):
+        page = {"messages": [{"id": "ff"}, {"id": "abc"}]}
+        with patch.object(self.reader, "get", side_effect=[{"emailAddress": self.email}, page]), \
+                patch.object(self.reader, "notice", return_value="new") as notice:
+            old = job.daily.digest("255")
+            messages = self.reader.agent_mail(self.email, 1797453042, {old})
+            self.assertEqual(messages, {old: None, job.daily.digest("2748"): "new"})
+            notice.assert_called_once_with("abc")
+
+    def test_invalid_ids_and_unbounded_queries_do_not_fetch_mail(self):
+        for ids in [["aa", "aa"], ["00b"], ["../other"], ["a" * 17]]:
+            page = {"messages": [{"id": key} for key in ids]}
+            with patch.object(self.reader, "get", side_effect=[{"emailAddress": self.email}, page]), \
+                    self.assertRaises(ValueError):
+                self.reader.agent_mail(self.email, 1797453042, set())
+        with patch.object(self.reader, "get", return_value={"emailAddress": self.email}), self.assertRaises(ValueError):
+            self.reader.search(self.query + " OR in:anywhere", self.email)
+
     def test_only_unseen_bodies_and_no_init(self):
         readers = {"personal": Mock(), "workspace": Mock()}
         for reader in readers.values():
             reader.search.return_value = {"ids": ["seen", "new"], "notices": {}}
         plan = dict(queries=dict.fromkeys(readers, self.query), start=1, version="checkpoint")
+        readers["agent"] = Mock()
         picks = {"personal": [], "workspace": [1]}
         with patch.object(job.daily, "run", side_effect=[plan, picks, {"advanced": True}]) as run:
-            self.assertTrue(job.collect(readers, dict.fromkeys(readers, self.email))["advanced"])
+            self.assertTrue(job.collect(readers, dict.fromkeys(readers, self.email), {42})["advanced"])
         readers["personal"].notice.assert_not_called()
         readers["workspace"].notice.assert_called_once_with("new")
         self.assertEqual([c.args[0] for c in run.call_args_list], ["plan", "select", "record"])
-        self.assertTrue(all(len(c.args) == 2 and not c.kwargs for c in run.call_args_list))
+        self.assertTrue(all(len(c.args) == 2 and "initialize" not in c.kwargs for c in run.call_args_list))
+        self.assertEqual(run.call_args.kwargs, {"agent_reader": readers["agent"].agent_mail, "private_feed_ids": {42}})

@@ -105,7 +105,7 @@ def agent_mail(address, after, seen):
         return result
 
 
-def calendar():
+def calendar(private_feed_ids=()):
     from bookings.guest_intake import ReviewedGuestImport
     from bookings.models import AirbnbGuestRecord, CalendarFeed
     from bookings.calendar_mirror import CalendarAnalytics, CalendarMirror
@@ -120,11 +120,13 @@ def calendar():
               and localdate(datetime.fromisoformat(receipt["checked_at"])) == localdate()
               and receipt["as_of"] == cutoff == localdate().isoformat()
               and receipt["source_sha256"] == sha and Paid.projection_hash(mirror, sha), "Paid or mirror stale")
-        listings, spans, as_of = ReviewedGuestImport.calendar_matches()
+        listings, spans, as_of = ReviewedGuestImport.calendar_matches(private_feed_ids=private_feed_ids)
         check(as_of == cutoff and listings and "" not in listings and all(len(v) == 1 for v in listings.values()),
               "Calendar listing")
         feeds = CalendarFeed.objects.filter(is_active=True, last_checked_at__gte=now() - timedelta(hours=2),
-                                            last_checked_at__lte=now()).exclude(airbnb_ical_url="")
+                                            last_checked_at__lte=now())
+        feeds = (feeds.filter(item_id__in=private_feed_ids) if private_feed_ids
+                 else feeds.exclude(airbnb_ical_url=""))
         check({v[0].pk for v in listings.values()} == set(feeds.values_list("item_id", flat=True)), "feed stale")
         rows = AirbnbGuestRecord.objects.filter(source_message_id__startswith="host-", customer_profile__isnull=False)
         counts = Counter((pk, a.isoformat(), b.isoformat()) for pk, a, b in rows.values_list("item_id", "check_in", "check_out"))
@@ -134,14 +136,14 @@ def calendar():
                     duplicates=sum(n > 1 for n in counts.values()))
 
 
-def review_notices(rows, held_names):
+def review_notices(rows, held_names, private_feed_ids=()):
     from bookings.guest_intake import ReviewedGuestImport
     from bookings.models import AirbnbGuestRecord
 
     if not rows:
         return {}
     importer = ReviewedGuestImport()
-    report = importer.preview(json.dumps(rows))["rows"]
+    report = importer.preview(json.dumps(rows), private_feed_ids=private_feed_ids)["rows"]
     outcomes = Counter()
     for row, item in zip(rows, report, strict=True):
         status = item["result"]
@@ -161,7 +163,7 @@ def review_notices(rows, held_names):
     return dict(outcomes)
 
 
-def run(mode, batch, initialize=False):
+def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()):
     from bookings.calendar_paid import private_bytes
     from bookings.guest_gmail import GuestMailbox
 
@@ -212,8 +214,8 @@ def run(mode, batch, initialize=False):
             messages[role] = {digest(key): source.get("notices", {}).get(key) for key in ids}
         if mode == "select":
             return fresh
-        messages["agent"] = agent_mail(addresses["agent"], after["agent"], seen["agent"])
-        coverage = calendar()
+        messages["agent"] = (agent_reader or agent_mail)(addresses["agent"], after["agent"], seen["agent"])
+        coverage = calendar(private_feed_ids)
         result = dict(coverage)
         rows = []
         for role in ROLES:
@@ -222,13 +224,13 @@ def run(mode, batch, initialize=False):
             for key in sorted(keys):
                 rows.append(confirmation(messages[role][key], addresses[role], after[role], base["held"]))
         held_names = set(saved["held_names"])
-        outcomes = review_notices(rows, held_names)
+        outcomes = review_notices(rows, held_names, private_feed_ids)
         result["name_reviews"] = len(held_names)
         result["outcomes"] = outcomes
         result["advanced"] = False
         if result["gaps"] or result["duplicates"] or outcomes.keys() - {"Already loaded", "Duplicate", "Linked; name held"}:
             return result
-        check(calendar() == coverage, "calendar changed")
+        check(calendar(private_feed_ids) == coverage, "calendar changed")
         result["advanced"] = True
         box._save(cursor, dict(through=start, bindings=bindings, seen={r: sorted(messages[r]) for r in ROLES},
                                held_names=sorted(held_names), receipt=result))

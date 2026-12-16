@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from io import StringIO
 from datetime import date
 from decimal import Decimal
@@ -86,6 +87,27 @@ class CalendarSyncTests(TestCase):
         path.write_text(json.dumps({key: ["123", "2038-06-10", "2038-06-12"]}))
         path.chmod(0o600)
         return root
+
+    @patch.object(Sync, "fetch")
+    @patch.dict(os.environ, MLADIS_WORKER_RELEASE="a"*40, INVOCATION_ID="1"*32, MLADIS_LISTINGS="123")
+    def test_private_calendar_reconciles_guests_only_on_bound_receipt(self, fetch):
+        from scripts.refresh_guests_linux import verified_feeds
+        from .guest_intake import ReviewedGuestImport
+        from .calendar_reservations import ReservationRefresh
+        root = self.refresh_root()
+        fetch.return_value = ics(EVENT.replace("DO NOT EXPORT", "HM12345678"))
+        ReservationRefresh(root).run({"123": LINK}, "a"*40)
+        ids = verified_feeds(root)
+        self.assertEqual(ids, {self.item.pk})
+        self.assertFalse(ReviewedGuestImport.calendar_matches()[1])
+        spans = ReviewedGuestImport.calendar_matches(private_feed_ids=ids)[1]
+        self.assertEqual(spans, {(self.item.pk, "2038-06-10", "2038-06-12"): "ical"})
+        for wrong in [dict(MLADIS_WORKER_RELEASE="b"*40), dict(MLADIS_LISTINGS="999")]:
+            with patch.dict(os.environ, wrong), self.assertRaises(ValueError):
+                verified_feeds(root)
+        CalendarFeed.objects.filter(pk=self.feed.pk).update(last_checked_at=None)
+        with self.assertRaises(ValueError):
+            verified_feeds(root)
 
     @patch.object(Sync, "fetch")
     def test_linux_reservation_projection_tracks_feed_removals_without_creating_guests(self, fetch):

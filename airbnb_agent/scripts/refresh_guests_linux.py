@@ -1,12 +1,13 @@
 """Run the existing incremental Guests check without a browser or Codex."""
 import base64
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
 import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 import requests
@@ -41,12 +42,25 @@ class GmailReader:
 
     def search(self, query, expected):
         address = self.get("profile")["emailAddress"].lower()
-        daily.check(address == expected and query.startswith(daily.QUERY + " after:"), "source")
+        daily.check(address == expected and re.fullmatch(re.escape(daily.QUERY) + r" after:[1-9][0-9]{9}", query),
+                    "source")
         result = self.get("messages", q=query, maxResults=100)
         daily.check(not result.get("nextPageToken") and ("messages" in result or
                     result.get("resultSizeEstimate") == 0), "partial results")
         ids = [record["id"] for record in result.get("messages", [])]
+        daily.check(len(ids) == len(set(ids)) <= 100 and
+                    all(re.fullmatch("[1-9a-f][0-9a-f]{0,15}", key) for key in ids), "message ids")
         return dict(email=address, ids=ids, query=query, complete=True, notices={})
+
+    def agent_mail(self, address, after, seen):
+        # X-GM-MSGID is the decimal representation of Gmail's hexadecimal API id.
+        # Keep the old cursor namespace so changing transports does not re-read mail.
+        hits = self.search(f"{daily.QUERY} after:{after}", address)
+        messages = {}
+        for key in hits["ids"]:
+            digest = daily.digest(str(int(key, 16)))
+            messages[digest] = None if digest in seen else self.notice(key)
+        return messages
 
     def notice(self, key):
         record = self.get("messages/" + key, format="raw")
@@ -59,7 +73,7 @@ class GmailReader:
                     text=msg.get_body(preferencelist=("plain",)).get_content())
 
 
-def collect(readers, addresses):
+def collect(readers, addresses, private_feed_ids):
     plan = daily.run("plan", {})
     batch = dict(start=plan["start"], version=plan["version"])
     for role, query in plan["queries"].items():
@@ -69,7 +83,28 @@ def collect(readers, addresses):
         for index in positions:
             key = batch[role]["ids"][index]
             batch[role]["notices"][key] = readers[role].notice(key)
-    return daily.run("record", batch)
+    return daily.run("record", batch, agent_reader=readers["agent"].agent_mail, private_feed_ids=private_feed_ids)
+
+
+def verified_feeds(jobs):
+    """Under the Calendar lock, bind private feeds to this release and DB refresh."""
+    from bookings.calendar_paid import private_bytes
+    from bookings.models import CalendarFeed
+
+    receipt = json.loads(private_bytes(jobs / "prepared/reservations.json"))["receipt"]
+    checked = datetime.fromisoformat(receipt["checked_at"])
+    current = datetime.now(timezone.utc)
+    daily.check(current - timedelta(hours=2) <= checked <= current and
+                receipt["release"] == os.environ["MLADIS_WORKER_RELEASE"] and
+                re.fullmatch("[0-9a-f]{32}", receipt["invocation"]) and
+                receipt["pending"] == receipt["absent"] == 0, "calendar receipt")
+    expected = os.environ["MLADIS_LISTINGS"].split(",")
+    feeds = list(CalendarFeed.objects.filter(is_active=True, item__is_active=True,
+                 last_checked_at__range=(checked - timedelta(seconds=150), checked))
+                 .values_list("item_id", "item__airbnb_listing_id"))
+    daily.check(len(feeds) == len(set(expected)) == receipt["feeds"] > 0 and
+                sorted(k for _, k in feeds) == sorted(expected), "calendar identity")
+    return frozenset(pk for pk, _ in feeds)
 
 
 def main():
@@ -87,15 +122,21 @@ def main():
     with connection.cursor() as cursor:
         cursor.execute("PRAGMA query_only=ON")
     box = GuestMailbox()
-    with (box.folder / "daily.lock").open("a") as lock:
+    jobs = Path.home() / ".mladis-jobs"
+    with (box.folder / "daily.lock").open("a") as lock, (jobs / "calendar.lock").open("rb") as feeds:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(feeds, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        feed_ids = verified_feeds(jobs)
         saved = json.loads(private_bytes(box.folder / "daily-private.json"))
         owners = {daily.digest(a.lower()): a.lower() for a in settings.MLADIS_WORKBOARD_OWNER_EMAILS}
         addresses = {role: owners[saved["bindings"][role]] for role in ("personal", "workspace")}
-        daily.calendar()  # No Gmail calls if today's Paid or iCal prerequisites failed.
+        addresses["agent"] = settings.EMAIL_HOST_USER.lower()
+        daily.check(addresses["agent"] and len(set(addresses.values())) == 3 and
+                    daily.digest(addresses["agent"]) == saved["bindings"]["agent"], "agent binding")
+        daily.calendar(feed_ids)  # No Gmail calls if today's Paid or iCal prerequisites failed.
         with requests.Session() as session:
             session.trust_env = False
-            result = collect({r: GmailReader(session, r) for r in addresses}, addresses)
+            result = collect({r: GmailReader(session, r) for r in addresses}, addresses, feed_ids)
         receipt = dict(feature_id="ops.guests.workspace", version=1, mode="linux",
                        checked_at=datetime.now(timezone.utc).isoformat(),
                        invocation=os.getenv("INVOCATION_ID"), **result)
@@ -104,9 +145,19 @@ def main():
         return 0 if result["advanced"] else 2
 
 
+def scheduled():
+    with Path(".mladis-code-only/lock").open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        release = json.loads(Path(".mladis-release-identity.json").read_bytes())["commit_sha"]
+        daily.check(re.fullmatch("[0-9a-f]{32}", os.environ["INVOCATION_ID"]) and
+                    re.fullmatch("[0-9a-f]{40}", release) and release == os.environ["MLADIS_WORKER_RELEASE"]
+                    and not Path(".mladis-code-only/pending.json").exists(), "release")
+        return main()
+
+
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        sys.exit(scheduled())
     except Exception as exc:
         # Never print mail, request URLs, headers, DB errors or credentials to journald.
         sys.exit("Guests incomplete: " + type(exc).__name__)

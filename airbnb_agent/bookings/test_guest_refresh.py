@@ -1,8 +1,9 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from django.test import TestCase, override_settings
 
@@ -11,6 +12,7 @@ from bookings.guest_intake import ReviewedGuestImport
 from bookings.models import AirbnbGuestRecord
 from bookings.test_reservation_entry import entry_stay
 from scripts import refresh_airbnb_guests as daily
+from scripts import refresh_guests_linux as linux
 
 
 @override_settings(MLADIS_WORKBOARD_OWNER_EMAILS=["owner@example.test", "host@example.test"],
@@ -57,6 +59,39 @@ class DailyGuestsTests(TestCase):
         with self.assertRaises(ValueError):
             daily.run("record", second)
         self.assertEqual(self.before, self.box.file.read_bytes())
+
+    def test_linux_agent_checkpoint_replay_and_failed_search(self):
+        self.assertTrue(daily.run("record", self.batch, True)["advanced"])
+        self.agent.reset_mock()
+        checkpoint = json.loads(self.cursor.read_bytes())
+        checkpoint["seen"]["agent"] = [daily.digest("255")]
+        self.box._save(self.cursor, checkpoint)
+        self.time.time.return_value += 300
+        addresses = dict(personal="owner@example.test", workspace="host@example.test", agent="agent@example.test")
+        readers = {}
+        for role, address in addresses.items():
+            session = Mock()
+            session.get.return_value.status_code = 200
+            session.get.return_value.json.side_effect = [
+                {"emailAddress": address}, {"messages": [{"id": "ff"}] if role == "agent" else []}]
+            with patch.object(Path, "read_bytes", return_value=b'{"client_id":"x","client_secret":"x","refresh_token":"x"}'), \
+                    patch.dict(os.environ, CREDENTIALS_DIRECTORY="/test"):
+                session.post.return_value.status_code = 200
+                session.post.return_value.json.return_value = {
+                    "scope": "https://www.googleapis.com/auth/gmail.readonly", "access_token": "test"}
+                readers[role] = linux.GmailReader(session, role)
+        result = linux.collect(readers, addresses, {42})
+        self.assertTrue(result["advanced"])
+        self.assertEqual(result["agent"], {"hits": 1, "new": 0})
+        self.agent.assert_not_called()
+        for reader in readers.values():
+            self.assertEqual(reader.session.get.call_count, 2)
+        before = self.cursor.read_bytes()
+        self.time.time.return_value += 300
+        readers["personal"].session.get.return_value.status_code = 403
+        with self.assertRaises(ValueError):
+            linux.collect(readers, addresses, {42})
+        self.assertEqual(before, self.cursor.read_bytes())
 
     def test_incomplete_or_swapped_source_never_advances(self):
         for bad in (dict(complete=False), dict(email="owner@example.test"), dict(query="from:airbnb.com")):

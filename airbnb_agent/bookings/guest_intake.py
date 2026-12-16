@@ -81,13 +81,13 @@ class ReviewedGuestImport(AirbnbGuestImportService):
         return code, name, listing, self._date(start), self._date(end)
 
     @staticmethod
-    def calendar_matches():
+    def calendar_matches(*, private_feed_ids=()):
         stays = list(BookableItem.objects.filter(category=BookingCategory.STAY, is_active=True)
                      .prefetch_related("physical_components"))
         listings = defaultdict(list)
         for item in stays:
             listings[item.airbnb_listing_id].append(item)
-        calendar = CalendarAnalytics.project(stays)
+        calendar = CalendarAnalytics.project(stays, private_feed_ids=private_feed_ids)
         spans = {(s["item_id"], s["start"], s["end"]): s["source"] for s in calendar["stays"]
                  if s["source"] in ("ical", "paid")}
         return listings, spans, calendar["as_of"]
@@ -115,8 +115,8 @@ class ReviewedGuestImport(AirbnbGuestImportService):
         start, end = candidates[0]
         return dict(row, check_in=start, check_out=end)
 
-    def review(self, raw):
-        listings, spans, cutoff = self.calendar_matches()
+    def review(self, raw, *, private_feed_ids=()):
+        listings, spans, cutoff = self.calendar_matches(private_feed_ids=private_feed_ids)
         records = list(AirbnbGuestRecord.objects.select_related("customer_profile"))
         existing = {r.source_message_id: r for r in records}
         occupied = {(r.airbnb_listing_id, r.check_in, r.check_out) for r in records}
@@ -164,8 +164,8 @@ class ReviewedGuestImport(AirbnbGuestImportService):
         payload = [report, [(key, item.pk) for key, _, item, *_ in ready]]
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
-    def preview(self, raw):
-        report, ready, cutoff = self.review(raw)
+    def preview(self, raw, *, private_feed_ids=()):
+        report, ready, cutoff = self.review(raw, private_feed_ids=private_feed_ids)
         counts = Counter(row["result"] for row in report)
         return dict(rows=report, counts=dict(counts), ready=len(ready), cutoff=cutoff, digest=self.digest(report, ready))
 
