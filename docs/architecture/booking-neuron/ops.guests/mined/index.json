@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.5",
+  "version": "2026.12.16.6",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,7 +23,7 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Keep incremental only. Review two pending exceptions against source/Calendar separately; never force a link.",
+  "next": "Incremental notices and targeted Calendar gaps only. Both initial exceptions resolved. No historical replay.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat after Calendar",
@@ -52,5 +52,11 @@
     "sha": "5795842524270fedb0149a9e8151efb72b99340e8bb819866299b92c21267a20",
     "size": 2168,
     "name": "ops.guests.workspace-20261216-gmail-incremental.json"
+  },
+  "gmailReconciliation": {
+    "id": "1uI2RZEK2vLRV5LcB2Jug7HUl_gPSwObX",
+    "sha": "9b4fc22fd3b841d0e59021cd7cbbed322e09a57086f26626b5254d44c03b60e9",
+    "size": 2531,
+    "name": "ops.guests.workspace-20261216-targeted-reconciliation.json"
   }
 }

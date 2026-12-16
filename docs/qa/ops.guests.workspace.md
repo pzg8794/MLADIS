@@ -2,6 +2,17 @@
 
 2026-12-16 | Booking | canonical local only | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | Two Gmail exceptions reconciled
+
+Canonical local 35a44f8; data-only closeout. The two pending notices below are now resolved. Used only two exact-code Airbnb sender searches in the approved host mailbox and the corresponding host threads. Matched both final reservation references. No mailbox rescan or poll.
+
+- **G-102:** the original notice ended one night early. The final Airbnb stay matched the existing linked guest, confirmation key, listing, arrival and Paid checkout. Replaying the final span through ReviewedGuestImport returned Already loaded. Retired only the obsolete pending notice.
+- **Combined:** Airbnb explicitly marked the reservation canceled. No matching Paid stay or guest record. Kept both shorter overlapping stays unchanged. Moved the exact canceled reference to the existing exclusion list. In-memory replay did not requeue it. Exclusions include ambiguous messages; they are not a cancellation total.
+
+Verification: same Calendar source, SQLite query-only, same 199 guest links and identical guest-table digest, 408 seen IDs and cutoff unchanged, two pending to zero. Locked the idle mailbox and verified its before-hash; backed up both private files with owner-only access before atomic file replacements. Checked the progress digest against the private checkpoint and the same restricted Drive file. Health 200 and Guests controls visible. No application, Calendar, production or financial changes.
+
+Recovery: use the matching pre-change pair in the owner's private guest-exceptions backup only if the current checkpoint still matches this receipt. Under the same idle mailbox lock verify both hashes first. If a later update exists, reconcile only the affected keys; never rewind a newer cutoff. [Protected receipt](https://drive.google.com/file/d/1uI2RZEK2vLRV5LcB2Jug7HUl_gPSwObX/view), 2531 bytes, SHA-256 `9b4fc22fd3b841d0e59021cd7cbbed322e09a57086f26626b5254d44c03b60e9`.
+
 ## December 16 | One historical Gmail scan, then targeted updates
 
 **Verified on canonical local.** Initial scan at 489a359: 408 distinct matching notices checked, 27 already loaded rows, two duplicate rows, one without a Calendar match and one with unsupported fields. No Ready rows. Other notices were filtered before matching; 116 codes held are not 116 confirmed cancellations. A Gmail HTTP 204 empty list exposed an invalid JSON read; both failed delta attempts preserved the checkpoint. [35a44f8](https://github.com/pzg8794/MLADIS/commit/35a44f8619a2447c758fd9c26d41911a6692f697) handles empty lists only. Browser regression rerun passed across all widths, including simulated 204. The real update returned zero new notices, two unresolved matches, 408 unique seen IDs, and 199 existing links unchanged. Network trace truncated; counts verified through the UI and private state. No guest writes. Served v4 JS SHA-256 `534d794020a64446dad597f80709d6e8e7160cb1bdfe6608f429649ad427d463`.
