@@ -1,0 +1,51 @@
+"""Headless equivalent of Update calendars for explicitly selected local stays."""
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
+from django.utils import timezone
+
+from bookings.calendar_import import AirbnbICalSyncService
+from bookings.calendar_mirror import CalendarMirror
+from bookings.models import BookingCategory, CalendarFeed
+
+
+class Command(BaseCommand):
+    help = "Refresh connected Airbnb availability on the designated local Calendar writer."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--listing", action="append", required=True)
+        parser.add_argument("--local-db", required=True)
+
+    def handle(self, *args, **options):
+        database = settings.DATABASES["default"]
+        expected = Path(options["local_db"])
+        if (not expected.is_absolute() or not expected.is_file() or expected.is_symlink()
+                or database["ENGINE"] != "django.db.backends.sqlite3"
+                or Path(database["NAME"]).resolve() != expected):
+            raise CommandError("Unexpected Calendar database; no feeds requested.")
+        self.refresh(set(options["listing"]))
+
+    def refresh(self, listings):
+        feeds = list(CalendarFeed.objects.select_related("item").filter(
+            is_active=True, item__is_active=True, item__category=BookingCategory.STAY,
+            item__airbnb_listing_id__in=listings,
+        ).exclude(airbnb_ical_url="").order_by("item_id"))
+        if len(feeds) != len(listings) or {feed.item.airbnb_listing_id for feed in feeds} != listings:
+            raise CommandError("Missing or ambiguous Calendar bindings.")
+        failed = 0
+        for feed in feeds:
+            try:
+                count = AirbnbICalSyncService.sync(feed)
+            except (ValidationError, DatabaseError):
+                failed += 1
+                self.stderr.write(f"Stay {feed.item_id}: refresh not confirmed.")
+            else:
+                self.stdout.write(f"{timezone.now().isoformat()} stay={feed.item_id} ranges={count}")
+        if CalendarMirror.enabled():
+            # Wait for pending post-commit work before launchd reaps this job's children.
+            CalendarMirror().drain(queued=True)
+        if failed:
+            raise CommandError(f"{failed} calendar refresh(es) failed.")

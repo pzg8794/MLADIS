@@ -1,5 +1,6 @@
 import hashlib
 import json
+from io import StringIO
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command, CommandError
 from django.db import transaction
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -15,6 +17,7 @@ from django.urls import reverse
 from .calendar_import import AirbnbICalSyncService as Sync
 from .calendar_mirror import CalendarMirror
 from .data_lake import DataLakeDriveMirror
+from .management.commands.sync_calendar_feeds import Command as SyncCommand
 from .models import AvailabilityBlock, CalendarFeed
 from .services import BookingCalendarService, StayAvailabilityService
 from .test_calendar_workspace import calendar_stay
@@ -123,6 +126,31 @@ class CalendarSyncTests(TestCase):
         CalendarFeed.objects.filter(pk=self.feed.pk).update(airbnb_ical_url=LINK+"2")
         with self.assertRaises(ValidationError):
             Sync.sync(self.feed, LINK)
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_scheduled_refresh_requires_database_and_exact_connected_listings(self, fetch):
+        with self.assertRaises(CommandError):
+            call_command("sync_calendar_feeds", "--listing", "123", "--local-db", "/missing/local.sqlite3")
+        command = SyncCommand(stdout=StringIO(), stderr=StringIO())
+        with self.assertRaises(CommandError):
+            command.refresh({"123"})
+        fetch.assert_not_called()
+        self.feed.airbnb_ical_url = LINK
+        self.feed.save()
+        other = calendar_stay("second", airbnb_listing_id="456")
+        CalendarFeed.objects.create(item=other, airbnb_ical_url=LINK.replace("123","456"))
+        with self.assertRaises(CommandError):
+            command.refresh({"123","999"})
+        fetch.assert_not_called()
+        command.refresh({"123"})
+        self.assertEqual(self.item.availability_blocks.count(), 1)
+        self.assertFalse(other.availability_blocks.exists())
+        fetch.side_effect = [ValidationError("bad feed"), ics(EVENT)]
+        with self.assertRaises(CommandError):
+            command.refresh({"123","456"})
+        self.assertEqual(self.item.availability_blocks.count(), 1)
+        self.assertEqual(other.availability_blocks.count(), 1)
+        self.assertNotIn("privateExample", command.stdout.getvalue() + command.stderr.getvalue())
 
     @patch("bookings.calendar_import.requests.Session")
     def test_redirect_denied(self, session):
