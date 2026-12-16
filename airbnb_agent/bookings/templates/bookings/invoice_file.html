@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>{% block title %}{% endblock %}</title>
+  <style>
+    body { max-width: 48rem; margin: 3rem auto; padding: 1rem; font: 15px/1.5 system-ui; color: #17233c; overflow-wrap: anywhere; }
+    header, .invoice-meta, dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+    .invoice-meta { border-block: 1px solid #ccd8e5; padding-top: 1rem; }
+    table { width: 100%; text-align: left; margin-top: 2rem; }
+    dl { margin-left: auto; max-width: 19rem; }
+    .total { border-top: 1px solid; font-weight: bold; }
+  </style>
+</head>
+<body>{% block content %}{% endblock %}</body>
+</html>

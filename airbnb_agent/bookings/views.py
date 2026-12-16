@@ -1006,6 +1006,17 @@ class InvoicePrintView(DetailView):
     def get_queryset(self):
         return Invoice.objects.prefetch_related("line_items").select_related("inquiry", "customer_profile")
 
+    def render_to_response(self, context, **response_kwargs):
+        if self.request.GET.get("download") == "1":
+            if not self.request.user.is_active or not self.request.user.is_staff:
+                raise PermissionDenied
+            context["download"] = True
+            response_kwargs["headers"] = {
+                "Content-Disposition": f'attachment; filename="invoice-{self.object.pk}.html"',
+                "Cache-Control": "private, no-store",
+            }
+        return super().render_to_response(context, **response_kwargs)
+
 
 class DamageDepositCheckoutView(View):
     def post(self, request):
@@ -3116,6 +3127,7 @@ class ModernOpsCustomersView(TemplateView):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class ModernOpsPaymentsView(TemplateView):
     template_name = "bookings/modern_ops_payments.html"
 
@@ -3130,10 +3142,18 @@ class ModernOpsPaymentsView(TemplateView):
         )
         ctx.update(payload)
         ctx["site_settings"] = SiteSettings.current()
+        ctx["can_import"] = self.request.user.has_perms(ReviewedGuestImport.required)
+        ctx["page_sizes"] = sorted({10, 25, 50, 100, payload["pagination"]["page_size"]})
+        ctx["can_view_payouts"] = CalendarAnalytics.can_view_payouts(self.request.user)
+        if self.request.GET.get("source") == "airbnb":
+            ctx["payouts"] = PaymentsTransactionsService().payout_report(self.request.user, self.request.GET)
+            if ctx["payouts"] is None:
+                raise PermissionDenied
         return ctx
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class OpsPaymentsAPIView(View):
     def get(self, request):
         payload = PaymentsTransactionsService().page_payload(
@@ -3142,6 +3162,8 @@ class OpsPaymentsAPIView(View):
             page=request.GET.get("page", 1),
             page_size=request.GET.get("page_size", 10),
         )
+        if payload["filter_error"]:
+            return JsonResponse({"ok": False, "error": payload["filter_error"]}, status=400)
         return JsonResponse(
             {
                 "summary_cards": payload["summary_cards"],
@@ -3163,18 +3185,27 @@ class OpsPaymentsAPIView(View):
 @method_decorator(ops_staff_required, name="dispatch")
 class OpsPaymentTransactionActionAPIView(View):
     def post(self, request, transaction_key, action):
+        if not request.user.has_perm("bookings.change_invoice"):
+            raise PermissionDenied
+        as_json = "application/json" in request.headers.get("accept", "")
+        page = reverse("bookings:ops-payments")
+        destination = request.POST.get("return_to", "")
+        if not destination.startswith(page + "?"):
+            destination = f"{page}?{urlencode({'transaction': transaction_key})}"
         try:
-            transaction = PaymentsTransactionsService().action(transaction_key, action, request=request)
+            if not as_json and request.POST.get("confirm") != action:
+                raise ValidationError("Confirm the invoice action first.")
+            result = PaymentsTransactionsService().action(transaction_key, action, request=request)
         except ValidationError as error:
-            return JsonResponse({"ok": False, "errors": OpsMaintenanceAPIView._validation_errors(error)}, status=400)
-        if "application/json" in request.headers.get("accept", ""):
-            return JsonResponse(
-                {
-                    "ok": True,
-                    "transaction": transaction.to_payload() if transaction else None,
-                }
-            )
-        return redirect(f"{reverse('bookings:ops-payments')}?transaction={transaction_key}")
+            if as_json:
+                return JsonResponse({"ok": False, "errors": OpsMaintenanceAPIView._validation_errors(error)}, status=400)
+            messages.error(request, error.messages[0], extra_tags="payment")
+        else:
+            if as_json:
+                return JsonResponse({"ok": True, "transaction": result.to_payload() if result else None})
+            notice = "Invoice email accepted for delivery." if action == "send-invoice" else "Invoice marked paid. No funds moved."
+            messages.success(request, notice, extra_tags="payment")
+        return redirect(destination)
 
 
 @method_decorator(ops_staff_required, name="dispatch")

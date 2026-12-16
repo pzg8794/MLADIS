@@ -3192,30 +3192,35 @@ class InvoiceEmailService:
             invoice.save(update_fields=["email_status", "email_error", "updated_at"])
             return False
         try:
-            send_mail(
+            admin_sent = send_mail(
                 f"{invoice.invoice_number} | Invoice delivered | {invoice.recipient_name}",
                 admin_body,
                 settings.DEFAULT_FROM_EMAIL,
                 recipients,
                 fail_silently=False,
             )
-            send_mail(
+            guest_sent = send_mail(
                 invoice.subject if hasattr(invoice, "subject") else f"MLADIS invoice {invoice.invoice_number}",
                 customer_body,
                 settings.DEFAULT_FROM_EMAIL,
                 [invoice.recipient_email],
                 fail_silently=False,
             )
+            if not admin_sent or not guest_sent:
+                raise RuntimeError("Invoice delivery was not accepted.")
         except Exception as error:
             invoice.email_status = EmailDeliveryStatus.FAILED
             invoice.email_error = str(error)
             invoice.save(update_fields=["email_status", "email_error", "updated_at"])
             return False
-        invoice.status = InvoiceStatus.SENT
         invoice.email_status = EmailDeliveryStatus.SENT
         invoice.sent_at = timezone.now()
         invoice.email_error = ""
-        invoice.save(update_fields=["status", "email_status", "sent_at", "email_error", "updated_at"])
+        # A concurrent settlement or cancellation must survive slow SMTP.
+        with transaction.atomic():
+            invoice.save(update_fields=["email_status", "sent_at", "email_error", "updated_at"])
+            Invoice.objects.filter(pk=invoice.pk, status=InvoiceStatus.DRAFT).update(status=InvoiceStatus.SENT)
+            invoice.refresh_from_db(fields=["status"])
         return True
 
 

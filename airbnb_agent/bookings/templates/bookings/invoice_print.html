@@ -1,4 +1,4 @@
-{% extends "bookings/base.html" %}
+{% extends download|yesno:"bookings/invoice_file.html,bookings/base.html" %}
 {% load i18n %}
 
 {% block title %}{{ invoice.invoice_number }} | MLADIS{% endblock %}
@@ -8,7 +8,7 @@
   <section class="invoice-sheet">
     <header class="invoice-header">
       <div>
-        {% if site_settings.logo_display_url %}
+        {% if site_settings.logo_display_url and not download %}
           <img class="invoice-logo" src="{{ site_settings.logo_display_url }}" alt="MLADIS">
         {% endif %}
         <h1>{% trans "Invoice" %}</h1>

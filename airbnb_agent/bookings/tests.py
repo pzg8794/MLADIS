@@ -19,7 +19,7 @@ from allauth.socialaccount.providers.google.provider import GoogleProvider
 from django.contrib import messages
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, Permission
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.core import mail
@@ -4735,6 +4735,7 @@ class OpsFinanceObjectTests(TestCase):
             password="secret",
             is_staff=True,
         )
+        self.staff.user_permissions.add(Permission.objects.get(content_type__app_label="bookings", codename="change_invoice"))
         self.item = BookableItem.objects.create(
             name="3 Beds Apt, Vacation Home & Pool, G-101",
             slug="finance-stay-g101",
@@ -4839,11 +4840,11 @@ class OpsFinanceObjectTests(TestCase):
             detail["invoice"]["view_url"],
             reverse("bookings:invoice-print", args=[self.invoice.public_token]),
         )
-        self.assertFalse(detail["invoice"]["can_download"])
-        self.assertEqual(
-            detail["invoice"]["disabled_reason"],
-            "Invoice download will be available after invoice document generation is implemented.",
-        )
+        self.assertTrue(detail["invoice"]["can_download"])
+        attachment = self.client.get(detail["invoice"]["download_url"])
+        self.assertIn("attachment", attachment["Content-Disposition"])
+        self.assertContains(attachment, self.invoice.invoice_number)
+        self.assertNotContains(attachment, "csrfmiddlewaretoken")
         self.assertEqual(
             detail["reservation"]["view_url"],
             reverse("admin:bookings_bookinginquiry_change", args=[self.inquiry.pk]),
@@ -4991,7 +4992,8 @@ class OpsFinanceObjectTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.invoice.refresh_from_db()
         self.assertEqual(self.invoice.status, InvoiceStatus.PAID)
-        self.assertEqual(self.invoice.email_status, EmailDeliveryStatus.SENT)
+        self.assertEqual(self.invoice.email_status, EmailDeliveryStatus.PENDING)
+        self.assertIsNone(self.invoice.sent_at)
         self.assertEqual(response.json()["transaction"]["status"], InvoiceStatus.PAID)
 
     @override_settings(
