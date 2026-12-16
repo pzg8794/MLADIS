@@ -128,6 +128,28 @@ class GuestWorkspaceTests(TestCase):
         self.assertTrue(page.context["detail"]["linked_reservations"])
         self.assertFalse(self.client.get(self.url, {"customer": past.pk}).context["detail"]["last_stays"])
 
+    @patch("bookings.calendar_mirror.CalendarAnalytics.project")
+    def test_gmail_yearless_exact_calendar_match_and_stale_review(self, project):
+        item = BookingInquiry.objects.get().item
+        item.airbnb_listing_id = "123"
+        item.save()
+        spans = [dict(item_id=item.pk, start="2025-12-31", end="2026-01-02", source="paid")]
+        project.return_value = dict(as_of="2026-12-01", stays=spans)
+        url = self.url + "?editor=airbnb"
+        row = dict(confirmation_code="HM22222222", guest_name="Test Visitor", listing_id="123",
+                   arrival_label="Wed, Dec 31", departure_label="Fri, Jan 2", received="2025-12-20")
+        for change in ({"arrival_label": "Mon, Dec 31"}, {"received": "2021-12-20"}, {"listing_id": "404"}):
+            page = self.client.post(url, {"records": json.dumps([row | change])})
+            self.assertEqual(page.context["preview"]["ready"], 0)
+        fields = dict(records=json.dumps([row]), gmail_scanned=1)
+        page = self.client.post(url, fields)
+        self.assertContains(page, "2025-12-31 to 2026-01-02")
+        self.assertEqual(page.context["preview"]["ready"], 1)
+        fields.update(action="apply", review=page.context["review"])
+        spans.clear()
+        self.assertEqual(self.client.post(url, fields).status_code, 422)
+        self.assertFalse(AirbnbGuestRecord.objects.exists())
+
     def test_conflicting_rows_are_held(self):
         raw = ("Confirmation code,Guest,Listing ID,Check-in,Check-out\n"
                "HM11111111,Guest A,111,2026-01-01,2026-01-03\n"

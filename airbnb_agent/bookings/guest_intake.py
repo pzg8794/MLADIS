@@ -92,6 +92,29 @@ class ReviewedGuestImport(AirbnbGuestImportService):
                  if s["source"] in ("ical", "paid")}
         return listings, spans, calendar["as_of"]
 
+    def _resolve_labels(self, row, listings, spans):
+        """Resolve yearless host notices against one existing stay, never today's year."""
+        matches = listings.get(str(row.get("listing_id", "")), ())
+        if len(matches) != 1:
+            raise ValueError
+        received = self._date(str(row.get("received", "")))
+        labels = (row.get("arrival_label"), row.get("departure_label"))
+
+        def label(day):
+            return f"{day:%a, %b} {day.day}"
+
+        candidates = []
+        for item_id, start, end in spans:
+            if item_id != matches[0].pk:
+                continue
+            arrival, departure = self._date(start), self._date(end)
+            if (label(arrival), label(departure)) == labels and -1 <= (arrival - received).days <= 365:
+                candidates.append((start, end))
+        if len(candidates) != 1:
+            raise ValueError
+        start, end = candidates[0]
+        return dict(row, check_in=start, check_out=end)
+
     def review(self, raw):
         listings, spans, cutoff = self.calendar_matches()
         records = list(AirbnbGuestRecord.objects.select_related("customer_profile"))
@@ -100,6 +123,8 @@ class ReviewedGuestImport(AirbnbGuestImportService):
         rows, invalid = [], []
         for i, row in enumerate(self.parse(raw), 1):
             try:
+                if "arrival_label" in row or "departure_label" in row:
+                    row = self._resolve_labels(row, listings, spans)
                 rows.append((i, *self._normalize(row)))
             except (TypeError, ValueError, OverflowError):
                 invalid.append({"number": i, "result": "Review missing or unsupported fields"})

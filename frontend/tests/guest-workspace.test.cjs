@@ -61,20 +61,21 @@ const output = process.argv[2];
         const subject = id === 'cancel' ? 'Reservation canceled' : id === 'es' ?
           'Reserva confirmada - Ejemplo Dos llega hoy' : 'Reservation confirmed - Test One arrives today';
         const dates = id === 'es' ? 'Check-in mar 2 de enero de 2040 Check-out jue 4 de enero de 2040'
-          : 'Check-in Fri January 1, 2040 Check-out Sun January 3, 2040';
+          : 'Check-in Checkout Mon, Oct 5 Wed, Oct 7';
         const data = Buffer.from(code + ' private@example.test airbnb.com/rooms/123 ' + dates).toString('base64url');
-        return route.fulfill({json:{payload:{headers:[
+        return route.fulfill({json:{internalDate:'1790812800000', payload:{headers:[
           {name:'From',value:'Airbnb <automated@airbnb.com>'}, {name:'Subject',value:subject},
           {name:'Authentication-Results',value:'mx.google.com; dmarc=' + (id === 'forged' ? 'fail' : 'pass') + ' header.from=airbnb.com'}
         ],parts:[{mimeType:id === 'es' ? 'text/html' : 'text/plain', body:{data}}]}}});
       });
       await gmail.click();
-      await page.getByText(/window closed/).waitFor();
+      await page.getByText(/Google did not connect/).waitFor();
       await gmail.click();
       await page.getByText(/5 notices checked. 3 excluded/).waitFor();
       const rows = page.locator('.ops-cx-preview li');
       assert.equal(await rows.count(), 2);
-      assert.match(await rows.first().textContent(), /Test One.*No current Calendar match/);
+      assert.match(await rows.first().textContent(), /Review missing or unsupported fields/);
+      assert.match(await page.locator('[name=records]').inputValue(), /Wed, Oct 7/);
       assert.match(await rows.last().textContent(), /Ejemplo Dos/);
       assert.doesNotMatch(await page.locator('[name=records]').inputValue(), /private@|HM33333333/);
       await fit('gmail');

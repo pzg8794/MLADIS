@@ -25,7 +25,7 @@
       ' ' + (text.match(/airbnb\.com\/rooms\/\d+/gi) || []).join(' ')];
   }
 
-  function extract(payload) {
+  function extract(payload, internalDate) {
     const header = name => payload.headers.find(h => h.name.toLowerCase() === name)?.value || '';
     if (!/@(?:[\w-]+\.)*airbnb\.com>?\s*$/i.test(header('from')) ||
         !/^\s*mx\.google\.com;[\s\S]*?\bdmarc=pass\b[^;]*?\bheader\.from=(?:[\w-]+\.)*airbnb\.com\b/i.test(header('authentication-results'))) return null;
@@ -36,10 +36,26 @@
     const arrival = /^(?:Reservation confirmed|Reserva confirmada)\s*[-:–]\s*(.+?)\s+(?:arrives|llega)\b/i.exec(subject);
     if (!arrival || codes.length !== 1) return {hold: codes};
     const rooms = [...new Set([...text.matchAll(/airbnb\.com\/rooms\/(\d+)/gi)].map(m => m[1]))];
-    const dates = key => [...new Set([...text.matchAll(new RegExp(
+    // Plain text can flatten both column headers ahead of both dates.
+    const labeled = text.replace(/check[- ]?in +check[- ]?out +([a-z]{3}, [a-z]{3} \d{1,2}(?:, \d{4})?) +([a-z]{3}, [a-z]{3} \d{1,2}(?:, \d{4})?)/gi,
+      'Check-in $1 Checkout $2');
+    const titleDate = value => value.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+    const dates = key => [...new Set([...labeled.matchAll(new RegExp(
       'check[- ]?' + key + '[: ]+([\\p{L}]+),?\\.? (\\p{L}+ \\d{1,2}, \\d{4}|\\d{1,2} de [\\p{L}]+ de \\d{4})', 'giu'
-    ))].map(m => m[2]))];
+    ))].map(m => m[2].toLowerCase()))];
     const starts = dates('in'), ends = dates('out');
+    if (rooms.length === 1 && !starts.length && !ends.length && Number(internalDate) > 0) {
+      // The compact email has no year. Never infer it from the current year.
+      const labels = key => [...new Set([...labeled.matchAll(new RegExp(
+        'check[- ]?' + key + '[: ]+([a-z]{3}, [a-z]{3} [0-9]{1,2})(?![0-9]|,? [0-9]{4})', 'gi'
+      ))].map(m => titleDate(m[1])))];
+      const from = labels('in'), to = labels('out');
+      if (from.length === 1 && to.length === 1) {
+        return {code: codes[0], row: {confirmation_code: codes[0], guest_name: arrival[1],
+          listing_id: rooms[0], arrival_label: from[0], departure_label: to[0],
+          received: new Date(Number(internalDate)).toISOString().slice(0, 10)}};
+      }
+    }
     if (rooms.length !== 1 || starts.length !== 1 || ends.length !== 1) return {hold: codes};
     // Feed the existing bilingual parser only the five reservation facts it needs.
     return {code: codes[0], row: {subject: 'Reservation confirmed - ' + arrival[1] + ' arrives',
@@ -68,9 +84,9 @@
     for (let i = 0; i < queue.length; i += 4) {
       status.textContent = 'Checking Airbnb notices: ' + i + ' / ' + queue.length;
       const batch = await Promise.all(queue.slice(i, i + 4).map(id =>
-        read('/' + encodeURIComponent(id), {format: 'full', fields: 'payload'})));
+        read('/' + encodeURIComponent(id), {format: 'full', fields: 'internalDate,payload'})));
       for (const m of batch) {
-        const result = extract(m.payload);
+        const result = extract(m.payload, m.internalDate);
         if (result?.row) found.push(result);
         for (const code of result?.hold || []) held.add(code);
       }
@@ -107,7 +123,7 @@
         })[error.message] || 'Could not finish reading Gmail. Nothing saved. Retry or use a file.'));
       },
       error_callback: error => finish(error.type === 'popup_failed_to_open' ?
-        'Allow Google pop-ups and try again.' : 'Google window closed. Nothing saved.')
+        'Allow Google pop-ups and try again.' : 'Google did not connect. Check account access or retry. Nothing saved.')
     });
     status.textContent = 'Choose your Google account.';
     client.requestAccessToken();
