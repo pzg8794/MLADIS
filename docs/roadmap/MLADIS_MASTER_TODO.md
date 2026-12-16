@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.payments.workspace | Local verification complete, review requested
+
+Canonical local 392bb3bbdb3163fd0334aef298f518e3c5446d84 (codex/payments-local-20261216). Direct filtered currency totals, reviewed invoice actions, CSV and HTML downloads, linked deposits, responsive dates, owner-only Airbnb Paid and existing guest import. 70 isolated tests passed including 1440/834/390; actual local GETs, December Paid reconciliation and linked hold selection verified. No live writes to financial records or mail. Production, Stripe and Google submission remain on hold.
+
+[Payments QA](https://github.com/pzg8794/MLADIS/blob/7dc51c1417498c9256637a1a5dd0e9f8e815fa98/docs/qa/ops.payments.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1ah_tBdXuPA6ZtTSDZsCo6-09b3pukXpg/view) SHA-256 fbd9cc06fdc25e3c8abdbafec4588e1580bfcfcb15e6fd5227c9a34f52e64178
+
 ### December 16 | ops.guests.workspace and Calendar | verification demo and Paid retry
 
 Business channel Studio confirmed redacted unlisted existing-grant demonstration (protected link in receipt). Interactive Gmail update: zero new notices or saves. NOT submitted: owner requested disclosure review first. Linux Calendar and comparison timers active at 23:05 / 23:15 UTC. Paid projection resume after a partial Drive failure: reproduced, repaired, 66/66 Mac and isolated Linux, systemd verify pass after supplying missing Linux test inputs. No live Paid or full Guests activation. Still need approved daily Paid source plus all-dates control, owner ledger, server mirror and compatible runtime; separate approved offline grants for mail. No full rescan or web deploy. Review requested.
