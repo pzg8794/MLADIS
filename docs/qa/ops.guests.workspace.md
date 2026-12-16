@@ -2,6 +2,51 @@
 
 2026-12-16 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | v13: Gmail demonstration and proposed disclosures
+
+[Restricted verification receipt](https://drive.google.com/file/d/1fYjVN6JylDxbDCqL8pC-NKJzDsx76jDM/view),
+1381 bytes, SHA-256 `827fa15ca8dfc7e8fa6c14f6f864cedc12bd869dc7e916bd748798b2a0c46434`. The receipt references
+the protected video and unlisted reviewer link. Do not put the watch URL
+in this public repository. Unlisted is not private: anyone with the link
+can view it. Studio readback: one minute, Unlisted, business channel.
+
+Local 35a44f8619a2447c758fd9c26d41911a6692f697: actual browser captures of the
+interactive host flow. English existing grant and expanded read-only
+permission, incremental result: zero new notices, no guest saves. This
+is neither first authorization nor a demonstration of an offline worker.
+No full rescan. The Linux 23:15 UTC comparison is not Gmail ingestion.
+See [Calendar recovery](https://github.com/pzg8794/MLADIS/blob/7e2ad53278457ffd94a54801d0561b7a48a5731c/docs/qa/ops.calendar.workspace.md).
+
+### Owner review only: before Google opens
+
+Connect a host mailbox to check Airbnb confirmations and cancellations.
+Google grants read-only access to the mailbox. MLADIS searches for booking
+notices, matches guest and stay details to Calendar, and saves progress
+even if you close the preview. You review matches before saving guests.
+We can't send, change or delete mail. [Privacy policy](https://mladis.com/privacy/).
+
+### Owner review only: privacy policy
+
+Signing in with Google does not give MLADIS access to Gmail. If you choose
+Load from Gmail, your browser reads matching Airbnb notices and sends
+MLADIS a hashed mailbox identifier, message IDs, and extracted booking
+details, including names, confirmation codes, listings and dates. The
+browser does not send us your Google token or full email messages.
+We retain sync records to prevent duplicates and resolve unmatched
+bookings. Restricted Google Drive storage receives progress totals and
+a checksum. You can revoke access in your Google Account and request
+deletion through MLADIS. Revoking access does not automatically delete
+existing booking records.
+
+**Not published or submitted.** Confirm retention and deletion handling
+and authorized access, including service providers, before publication.
+Link to the existing deletion route and Google Account connections.
+Review against [Google disclosure requirements](https://support.google.com/cloud/answer/13464321?hl=en).
+If unattended imports are in scope, separately disclose server processing
+and grant storage; demonstrate the actual flow, not a browser token.
+Review footage against the [demo requirements](https://support.google.com/cloud/answer/13804565?hl=en)
+after approval. Do not claim the current recording shows future notices.
+
 ## December 16 | v12: Gmail grant demonstration and Drive quota
 
 [Candidate](https://github.com/pzg8794/MLADIS/commit/06a64720c73e16c33325ee572c501592a84688ce) |
