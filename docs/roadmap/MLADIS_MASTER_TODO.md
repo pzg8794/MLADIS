@@ -8,6 +8,13 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - ops.calendar v3: three real feeds, Agent subscriptions and hourly refresh
+
+Supersedes v2 missing-link status. [Canonical local 29b00f9](https://github.com/pzg8794/MLADIS/commit/29b00f9b8f1175dd81877ed4a7de8aa6b9cef934) connected all three Airbnb exports. Actual Update calendars and first hourly job run PASS. Every imported range matched an independent feed comparison, no duplicate blocks. Agent Google Calendar independently subscribes to the same feeds; the two readers never push to Airbnb. Host ID matching, token support, Darwin resolver fix, clearer prices and blocked dates. 50 focused Django and 15 frontend tests passed. Pause local calendar-refresh before maintenance. No production or Stripe change.
+
+[Guide](https://github.com/pzg8794/MLADIS/blob/72c014e1386cee7f0b8dcd67874f5a2f93973ad5/docs/admin-business-calendar.md) | [QA](https://github.com/pzg8794/MLADIS/blob/72c014e1386cee7f0b8dcd67874f5a2f93973ad5/docs/qa/ops.calendar.workspace.md) | [Object](https://github.com/pzg8794/MLADIS/blob/72c014e1386cee7f0b8dcd67874f5a2f93973ad5/docs/architecture/booking-neuron/ops.calendar/index.json) | [Restricted receipt](https://drive.google.com/file/d/1o2PtZ86ALk29yjYmwqaKpbtniHWGB5Dc/view)
+
+
 ## December 16 - ops.calendar v2: local pricing and Drive verified; Airbnb links pending
 
 Supersedes the v1 rate and mirroring gaps below. [ee53327](https://github.com/pzg8794/MLADIS/commit/ee5332738b526f43946d7d4a1992ef81269d972b) on canonical local only. G-101/G-102/G-All defaults $50/$50/$100; explicit pricing and daily overrides retained. Update calendars refreshes connected Airbnb listings in one action; per-listing connect, refresh and change in Settings. Simulated import PASS, actual link missing on all three: NOT TESTED against Airbnb. Connect privately, compare dates and repeat. Scoped automatic post-commit Drive mirror verified with a reversible override; collected/prepared checksums matched and mined remains references only. 47 focused, 486 passed/5 skipped bookings, 15 frontend tests; 1440/834/390 local. No production, migration or Stripe activity.
