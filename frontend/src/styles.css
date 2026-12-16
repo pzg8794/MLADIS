@@ -9377,11 +9377,6 @@ details.dashboard-panel[open] {
     grid-column: 2 / -1;
   }
 
-  .calendar-line-chart {
-    overflow-x: auto;
-    grid-template-columns: repeat(31, minmax(18px, 1fr));
-  }
-
   .calendar-day-modal__stay-strip {
     align-items: flex-start;
     flex-direction: column;

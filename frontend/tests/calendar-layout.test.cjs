@@ -3,6 +3,18 @@ const test = require('node:test');
 const fs = require('node:fs');
 const postcss = require('postcss');
 
+test('analytics columns follow the visible period at every breakpoint', () => {
+  const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
+  const tracks = [];
+  css.walkRules(rule => {
+    if (rule.selector.endsWith('.calendar-line-chart')) {
+      rule.walkDecls('grid-template-columns', decl => tracks.push(decl.value));
+    }
+  });
+  assert(tracks.length > 0);
+  for (const track of tracks) assert.match(track, /var\(--analytics-day-count/);
+});
+
 test('calendar side-control expansion is desktop-only, including keyboard focus', () => {
   const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
   let count = 0;
