@@ -1533,3 +1533,137 @@
     flex-basis: auto;
   }
 }
+
+/* Keep the active ledger and detail independently scrollable inside the console. */
+.dashboard-main > main.ops-pay-page {
+  height: 100%;
+  padding: 14px;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+.ops-pay-page :is(.ops-pay-header, .ops-pay-header-actions, .ops-pay-toolbar, .ops-pay-toolbar-left, .ops-pay-footer) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ops-pay-page .ops-pay-header { justify-content: space-between; }
+.ops-pay-page :is(.ops-pay-header h1, .ops-pay-header p) { margin: 0; }
+.ops-pay-page .ops-pay-btn[aria-current] { color: white; background: #076883; }
+.ops-pay-page .ops-pay-layout { flex-direction: row; min-height: 0; align-items: stretch; }
+.ops-pay-page .ops-pay-left { min-height: 0; grid-template-rows: auto minmax(0,1fr); }
+.ops-pay-page .ops-pay-left .ops-pay-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  gap: 8px;
+}
+.ops-pay-page .ops-pay-kpi { padding: 10px; min-height: auto; }
+.ops-pay-page .ops-pay-kpi-value { font-size: 16px; white-space: normal; }
+.ops-pay-page .ops-pay-kpi-body > div { min-width: 0; }
+.ops-pay-page .ops-pay-main {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-flow: column;
+}
+.ops-pay-page .ops-pay-payouts { grid-area: content; }
+.ops-pay-page .ops-pay-toolbar { padding: 8px 10px; min-height: 0; flex: none; }
+.ops-pay-page .ops-pay-toolbar-left { flex: 1 1 auto; min-width: 0; }
+.ops-pay-page .ops-pay-search { flex: 1 1 180px; min-width: 0; }
+.ops-pay-page .ops-pay-search input { min-width: 0; flex: 1; }
+.ops-pay-page .ops-pay-select { max-width: 100%; width: auto; }
+.ops-pay-page .ops-pay-pagination { display: flex; flex-flow: row nowrap; align-items: center; }
+.ops-pay-page .ops-pay-invoice-box { display: grid; grid-template-columns: 92px minmax(0,1fr); }
+.ops-pay-page .ops-pay-dl-btn { margin: 10px 0 0; }
+.ops-pay-page #payment-filter-toggle { display: none; }
+.ops-pay-range {
+  display: flex;
+  border: 1px solid #ccdbea;
+  border-radius: 7px;
+  min-height: 32px;
+  min-width: 0;
+  background: white;
+  color: #17233c;
+}
+.ops-pay-range:focus-within { outline: 2px solid #1673a6; }
+.ops-pay-range label {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  min-width: 0;
+  color: #526782;
+}
+.ops-pay-range span { font-size: 11px; font-weight: 600; }
+.ops-pay-range label + label { border-left: 1px solid #dfe8f2; }
+.ops-pay-range input {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  width: 106px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #17233c;
+  background: transparent;
+  color-scheme: light;
+}
+.ops-pay-range input::-webkit-calendar-picker-indicator { margin: 0; cursor: pointer; }
+.ops-pay-range label:focus-within { background: #eef8ff; }
+.dashboard-main .ops-pay-main .ops-pay-table-shell {
+  overflow: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  scrollbar-gutter: stable;
+}
+.ops-pay-page .ops-pay-table :is(td, th) { white-space: normal; overflow-wrap: anywhere; }
+.ops-pay-page .ops-pay-table .ops-pay-txn a { color: #075d92; font-weight: 700; }
+.ops-pay-page .ops-pay-footer { padding: 8px 10px; min-height: 0; flex: none; border-top: 1px solid #dfe8f2; }
+.ops-pay-page .ops-pay-pagination a { padding: 7px; min-width: 28px; text-align: center; border-radius: 5px; }
+.ops-pay-page .ops-pay-pagination a.is-active { color: #fff; background: #095777; }
+.ops-pay-page .ops-pay-btn:disabled { opacity: .55; cursor: default; }
+.ops-pay-page .ops-pay-detail {
+  overflow: auto;
+  flex: 0 0 350px;
+  min-height: 0;
+  max-height: none;
+  overflow-wrap: anywhere;
+}
+.ops-pay-page .ops-pay-detail summary { cursor: pointer; }
+.ops-pay-page .ops-pay-detail .ops-pay-dep-qa-row { display: grid; grid-template-columns: minmax(0,1fr); }
+.ops-pay-page :is([role="alert"], [role="status"]) { padding: 6px; color: #723b07; margin: 0; }
+@container console (max-width: 1100px) {
+  .ops-pay-layout:has(.ops-pay-detail) .ops-pay-left { display: none; }
+  .ops-pay-page .ops-pay-layout .ops-pay-detail { flex: 1; min-width: 0; }
+}
+@container console (max-width: 720px) {
+  .dashboard-main .ops-pay-page .ops-pay-left .ops-pay-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ops-pay-page .ops-pay-header h1 { font-size: 19px; }
+  .ops-pay-page .ops-pay-header p, .ops-pay-page .ops-pay-kpi-icon { display: none; }
+  .ops-pay-page .ops-pay-kpi { padding: 6px; }
+  .ops-pay-page .ops-pay-kpi-value { font-size: 14px; }
+  .ops-pay-page #payment-filter-toggle { display: inline-flex; }
+  #payment-filter-toggle[aria-expanded="false"] + #payment-filters { display: none; }
+  .ops-pay-page .ops-pay-toolbar-left > select { flex: 1 1 44%; min-width: 0; width: 44%; }
+  .ops-pay-page .ops-pay-range { flex: 1 1 100%; }
+  .ops-pay-page .ops-pay-range label { flex-wrap: wrap; padding-block: 4px; }
+  .ops-pay-page .ops-pay-search { flex-basis: 100px; }
+  .ops-pay-page .ops-pay-search input { width: 0; }
+  .ops-pay-page .ops-pay-clear { font-size: 11px; }
+  .ops-pay-page .ops-pay-footer { justify-content: space-between; }
+  .ops-pay-page .ops-pay-footer .ops-pay-pagination { gap: 3px; }
+  .ops-pay-page .ops-pay-toolbar { max-height: 33dvh; overflow: auto; }
+  .ops-pay-page .ops-pay-toolbar-left { order: 1; flex-basis: 100%; }
+  .ops-pay-page .ops-pay-header-actions { max-width: 100%; }
+  .ops-pay-page .ops-pay-layout { min-height: 460px; }
+  .ops-pay-page .ops-pay-header-actions { gap: 4px; }
+  .ops-pay-page .ops-pay-btn { padding: 5px 8px; min-height: 30px; }
+}
+@media (max-height: 740px) {
+  .ops-pay-page .ops-pay-toolbar { max-height: 22dvh; overflow: auto; }
+  .ops-pay-page .ops-pay-summary { max-height: 20dvh; overflow: auto; }
+  .ops-pay-page .ops-pay-layout, .ops-pay-page .ops-pay-payouts { min-height: 360px; }
+}

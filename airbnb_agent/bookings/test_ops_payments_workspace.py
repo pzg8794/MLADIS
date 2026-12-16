@@ -1,0 +1,169 @@
+import os
+from pathlib import Path
+import subprocess
+from unittest import skipUnless
+from unittest.mock import patch
+
+from allauth.account.models import EmailAddress
+from django.contrib.auth.models import Permission
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core import mail
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .models import Invoice, InvoiceStatus, EmailDeliveryStatus
+from .test_ops_guest_workspace import manager
+from .test_signin_contracts import TEST_STORAGES
+from .test_calendar_workspace import calendar_stay, calendar_reservation
+
+
+def finance_manager():
+    user = manager()
+    user.user_permissions.add(Permission.objects.get(content_type__app_label="bookings", codename="change_invoice"))
+    return user
+
+
+def sample(number, **kw):
+    return Invoice.objects.create(
+        invoice_number=f"QA-{number}", recipient_name="=Synthetic", recipient_email="qa@example.test",
+        subtotal_cents=2100, total_cents=2100, **kw,
+    )
+
+
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                   BOOKING_INQUIRY_RECIPIENTS=["ops@example.test"])
+class PaymentWorkspaceTests(TestCase):
+    def setUp(self):
+        self.url = reverse("bookings:ops-payments")
+        self.user = finance_manager()
+        self.client.force_login(self.user)
+        self.invoice = sample(1)
+        self.key = f"invoice-{self.invoice.pk}"
+
+    def action(self, action):
+        return reverse("bookings:ops-payment-action-api", args=[self.key, action])
+
+    def test_unsafe_or_unconfirmed_write_denied(self):
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        url = self.action("mark-paid")
+        self.assertEqual(csrf.post(url, {"confirm": "mark-paid"}).status_code, 403)
+        self.assertContains(self.client.post(url, follow=True), "Confirm the invoice action first")
+        self.user.user_permissions.clear()
+        self.assertEqual(self.client.post(url, HTTP_ACCEPT="application/json").status_code, 403)
+        self.assertNotContains(self.client.get(self.url, {"transaction": self.key}), "Mark as paid")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, InvoiceStatus.DRAFT)
+
+    def test_admin_test_records_do_not_inflate_totals_or_allow_actions(self):
+        inquiry = calendar_reservation(calendar_stay("sandbox"), is_admin_test=True)
+        self.invoice.inquiry = inquiry
+        self.invoice.save()
+        self.assertEqual(self.client.get(self.url).context["total_results"], 0)
+        self.assertEqual(self.client.post(self.action("send-invoice"), {"confirm": "send-invoice"}).status_code, 404)
+        self.assertFalse(mail.outbox)
+
+    def test_replay_and_foreign_redirect(self):
+        url = self.action("mark-paid")
+        response = self.client.post(url, {"confirm": "mark-paid", "return_to": "https://example.test"})
+        self.assertTrue(response.url.startswith(self.url + "?"))
+        self.assertEqual(self.client.post(url, HTTP_ACCEPT="application/json").status_code, 400)
+        self.assertEqual(self.client.post(self.action("send-invoice"), HTTP_ACCEPT="application/json").status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_closed_invoice_not_reopened_by_delivery(self):
+        def settled(*args, **kwargs):
+            Invoice.objects.filter(pk=self.invoice.pk).update(status=InvoiceStatus.PAID)
+            return 1
+
+        with patch("bookings.services.send_mail", side_effect=settled):
+            self.client.post(self.action("send-invoice"), {"confirm": "send-invoice"})
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, InvoiceStatus.PAID)
+        self.assertEqual(self.invoice.email_status, EmailDeliveryStatus.SENT)
+
+    def test_silent_mail_failure_is_not_success(self):
+        with patch("bookings.services.send_mail", return_value=0):
+            response = self.client.post(self.action("send-invoice"), {"confirm": "send-invoice"}, follow=True)
+        self.assertContains(response, "Invoice email delivery failed")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, InvoiceStatus.DRAFT)
+        self.assertEqual(self.invoice.email_status, EmailDeliveryStatus.FAILED)
+
+    def test_filters_control_all_pages_and_clear_stale_selection(self):
+        sample(2)
+        sample(3, status=InvoiceStatus.CANCELED)
+        context = self.client.get(self.url, {"page_size": 1, "status": "Pending"}).context
+        self.assertEqual(context["total_results"], 2)
+        self.assertEqual(context["summary_cards"][1]["value"], "42.00 USD")
+        page = self.client.get(context["pagination"]["next_url"]).context
+        self.assertEqual(page["pagination"]["page_size"], 1)
+        detail = self.client.get(page["rows"][0]["toggle_url"]).context
+        self.assertEqual(detail["detail"]["id"], self.key)
+        self.assertIn("page_size=1", detail["close_url"])
+        self.assertIn("status=Pending", detail["close_url"])
+
+    def test_invalid_range_never_broadens(self):
+        for params in ({"date_from": "2026-02-31"}, {"date_to": "xyz"},
+                       {"date_from": "2026-03-01", "date_to": "2026-02-28"}):
+            page = self.client.get(self.url, params)
+            self.assertTrue(page.context["filter_error"])
+            self.assertEqual(page.context["total_results"], 0)
+            self.assertEqual(self.client.get(reverse("bookings:ops-payments-api"), params).status_code, 400)
+
+    def test_owner_reads_existing_calendar_history_not_invoice_revenue(self):
+        from .test_calendar_paid import PaidHistoryTests
+        from .calendar_mirror import CalendarAnalytics
+
+        history = PaidHistoryTests()
+        history.setUp()
+        self.addCleanup(history.doCleanups)
+        history.commit()
+        with patch.object(CalendarAnalytics, "can_view_payouts", return_value=True):
+            response = self.client.get(self.url, {"source": "airbnb"})
+            self.assertIn("no-store", response["Cache-Control"])
+            self.assertContains(response, "17.00 USD")
+            self.assertNotContains(response, "21.00 USD")
+            self.assertEqual(len(response.context["payouts"]["rows"]), 2)
+            self.assertContains(self.client.get(self.url, {"source": "airbnb", "payout_search": "2022-05-08"}), "8.00 USD")
+            history.store.pointer.write_text("invalid")
+            self.assertContains(self.client.get(self.url, {"source": "airbnb"}), "history unavailable")
+        self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_ordinary_staff_cannot_see_airbnb_amounts(self):
+        self.assertEqual(self.client.get(self.url, {"source": "airbnb"}).status_code, 403)
+        self.assertNotContains(self.client.get(self.url), "Airbnb Paid")
+        self.assertEqual(Client().get(reverse("bookings:invoice-print", args=[self.invoice.public_token]),
+                                      {"download": "1"}).status_code, 403)
+
+
+@skipUnless(os.environ.get("MLADIS_PAYMENT_BROWSER") == "1", "Isolated browser only")
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                   BOOKING_INQUIRY_RECIPIENTS=["ops@example.test"])
+class PaymentBrowser(StaticLiveServerTestCase):
+    host = "127.0.0.1"
+
+    @override_settings(MLADIS_WORKBOARD_OWNER_USERNAMES=["guest-manager"],
+                       MLADIS_WORKBOARD_OWNER_EMAILS=["staff@example.test"])
+    def test_controls(self):
+        from .test_calendar_paid import PaidHistoryTests
+
+        owner = finance_manager()
+        owner.is_superuser = True
+        owner.save()
+        EmailAddress.objects.create(user=owner, email=owner.email, verified=True)
+        history = PaidHistoryTests()
+        history.setUp()
+        self.addCleanup(history.doCleanups)
+        history.commit()
+        item = calendar_stay("qa-payment", bedrooms=3)
+        for i in range(30):
+            sample(i)
+        for width in (1440, 834, 390):
+            sample(width, inquiry=calendar_reservation(item, status="new"))
+        root = Path(__file__).resolve().parents[2]
+        subprocess.run([os.environ.get("QA_NODE", "node"), str(root / "frontend/tests/payments-workspace.test.cjs"),
+                        os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url},
+                       check=True, timeout=150)
+        self.assertEqual(Invoice.objects.filter(status=InvoiceStatus.PAID).count(), 3)
+        self.assertEqual(len(mail.outbox), 6)

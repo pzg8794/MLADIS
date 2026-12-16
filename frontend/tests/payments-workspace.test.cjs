@@ -1,0 +1,115 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.QA_PLAYWRIGHT || 'playwright');
+
+const origin = process.env.QA_ORIGIN;
+assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+assert(!['8000', '8001'].includes(new URL(origin).port), 'No mutations of serving environments');
+const output = process.argv[2];
+
+(async () => {
+  fs.mkdirSync(output, { recursive: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROME });
+  const results = [];
+  try {
+    for (const width of [1440, 834, 390]) {
+      const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, extraHTTPHeaders: { DNT: '1' } });
+      await context.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(origin + '/ops/payments/');
+      await page.locator('input[name="username"]').fill('guest-manager');
+      await page.locator('input[name="password"]').fill('Synthetic-Guest-Only-749!');
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+      const base = origin + '/ops/payments/';
+      const fit = async label => {
+        await page.screenshot({path: path.join(output, label + '-' + width + '.png')});
+        const overflow = await page.evaluate(() => [...document.querySelectorAll(
+          'html,.ops-pay-page,.ops-pay-layout,.ops-pay-main,.ops-pay-toolbar,.ops-pay-summary,.ops-pay-detail,.ops-pay-footer'
+        )].filter(el => el.scrollWidth > el.clientWidth + 2).map(el => [el.className,el.clientWidth,el.scrollWidth]));
+        assert.deepEqual(overflow, [], label + width + JSON.stringify(overflow));
+      };
+      const link = name => page.getByRole('link', {name, exact:true});
+      const button = name => page.getByRole('button', {name, exact:true});
+      await page.locator('.ops-pay-row').first().waitFor();
+      await fit('ledger');
+      assert.equal(await page.locator('.ops-pay-row').count(), 10);
+      const box = page.locator('.ops-pay-table-shell');
+      assert.ok(await box.evaluate(el => el.scrollHeight > el.clientHeight && el.clientHeight > 100));
+      assert.ok(await page.locator('.ops-pay-footer').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+      await page.getByLabel('Select all transactions on this page').check();
+      const download = async target => {
+        const [file] = await Promise.all([page.waitForEvent('download'), target.click()]);
+        return fs.readFileSync(await file.path(), 'utf8');
+      };
+      const csv = await download(button('Export selected (10)'));
+      assert.equal(csv.split('\r\n').length, 11);
+      assert.ok(csv.includes("'=Synthetic"));
+      await link('2').click();
+      assert.equal(await page.locator('.ops-pay-pagination a.is-active').innerText(), '2');
+      const filters = page.locator('#payment-filter-toggle');
+      if (await filters.isVisible()) await filters.click();
+      await page.locator('[name=date_from]').fill('2020-01-01');
+      await page.locator('[name=date_to]').fill('2039-12-31');
+      await fit('range');
+      await page.getByLabel('Rows per page').selectOption('25');
+      await page.getByLabel('Transaction type').selectOption('stay_payment');
+      await page.getByLabel('Filter by status').selectOption('Pending');
+      await page.getByLabel('Filter by payment method').selectOption('Direct invoice');
+      await button('Apply').click();
+      assert.equal(await page.locator('.ops-pay-row').count(), 25);
+      const key = 'QA-' + width;
+      await page.locator('input[name="search"]').fill(key);
+      await button('Apply').click();
+      await link(key).click();
+      await page.locator('.ops-pay-detail').waitFor();
+      await fit('detail');
+      const destination = new URL(await link('View reservation').getAttribute('href'), origin);
+      assert.ok(destination.searchParams.get('selected'));
+      const invoice = await download(link('Download invoice'));
+      assert.ok(invoice.includes(key) && !invoice.includes('<script'));
+      await link('Close detail').click();
+      assert.equal(await page.getByLabel('Rows per page').inputValue(), '25');
+      await link(key).click();
+      for (const [action, note] of [['Send invoice','accepted for delivery'],['Mark as paid','No funds moved']]) {
+        await page.locator('summary').filter({hasText:action}).click();
+        await button('Confirm ' + action.toLowerCase()).click();
+        await page.getByText(new RegExp(note)).waitFor();
+      }
+      await page.goto(base);
+      await link('Airbnb Paid').click();
+      await page.getByText(/17.00 USD/).waitFor();
+      await fit('payouts');
+      await page.getByLabel('Search Airbnb payouts').fill('Synthetic');
+      await page.locator('[name=date_from]').fill('2022-05-08');
+      await page.locator('[name=date_to]').fill('2022-05-08');
+      await button('Search').click();
+      await page.locator('.ops-pay-toolbar strong').filter({hasText:'8.00 USD'}).waitFor();
+      assert.equal(await page.locator('.ops-pay-payouts tbody tr').count(), 1);
+      await link('Clear').click();
+      await link('Direct').click();
+      await link('Load Airbnb guests').click();
+      await page.locator('#guest-file').waitFor();
+      await page.goto(base);
+      await link('Calendar Analytics').click();
+      await page.waitForURL('**/ops/calendar/analytics/');
+      await page.goto(base);
+      await link('Clear filters').click();
+      if (width === 1440) {
+        for (const resized of [1140, 900, 720, 500, 390, 834, 1440]) {
+          await page.setViewportSize({width: resized, height: 850});
+          await fit('resize-' + resized);
+        }
+      }
+      assert.deepEqual(errors, []);
+      results.push(width);
+      await context.close();
+    }
+    console.log('Payments browser checks passed:', results);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

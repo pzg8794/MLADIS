@@ -7,7 +7,7 @@ from math import ceil
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
@@ -19,7 +19,6 @@ from .models import (
     DamageDeposit,
     DepositProvider,
     DepositStatus,
-    EmailDeliveryStatus,
     Invoice,
     InvoiceStatus,
     ReservationPaymentHold,
@@ -32,6 +31,13 @@ ACTIVE_HOLD_STATUSES = {
     DepositStatus.CHECKOUT_CREATED,
     DepositStatus.REQUIRES_CAPTURE,
 }
+
+
+def _hold_url(record, source):
+    params = {"hold": DepositHoldProjection(record, source).key}
+    if record.inquiry_id:
+        params["search"] = record.inquiry.request_key
+    return reverse("bookings:ops-deposits") + "?" + urlencode(params)
 
 
 def _payment_quick_action(label, kind, url="", *, action="", icon="invoice", tone="blue", disabled_reason=""):
@@ -640,7 +646,7 @@ class PaymentTransactionProjection:
 
     def invoice_projection(self):
         view_url = reverse("bookings:invoice-print", args=[self.invoice.public_token])
-        download_reason = "Invoice download will be available after invoice document generation is implemented."
+        download_url = view_url + "?download=1"
         return {
             "id": self.invoice.pk,
             "number": self.invoice.invoice_number,
@@ -650,9 +656,11 @@ class PaymentTransactionProjection:
             "due_date": _date_label(self.invoice.due_date, "-"),
             "amount_due": self.invoice.display_total,
             "view_url": view_url,
-            "download_url": "",
-            "can_download": False,
-            "disabled_reason": download_reason,
+            "download_url": download_url,
+            "can_download": True,
+            "disabled_reason": "",
+            "delivery": self.invoice.get_email_status_display(),
+            "recipient": self.invoice.recipient_email,
         }
 
     def reservation_projection(self):
@@ -668,7 +676,7 @@ class PaymentTransactionProjection:
                 "selectable_url": "",
             }
         view_url = reverse("admin:bookings_bookinginquiry_change", args=[inquiry.pk])
-        selectable_url = f"{reverse('bookings:ops-reservations')}?{urlencode({'reservation': inquiry.pk})}"
+        selectable_url = f"{reverse('bookings:ops-reservations')}?{urlencode({'reservation': inquiry.pk, 'selected': inquiry.request_key, 'search': inquiry.request_key})}"
         return {
             "id": inquiry.pk,
             "request_key": inquiry.request_key,
@@ -706,7 +714,7 @@ class PaymentTransactionProjection:
                     "status": _payment_hold_status(deposit),
                     "status_cls": _payment_hold_tone(deposit),
                     "meta": _date_label(deposit.created_at, "-"),
-                    "view_url": reverse("admin:bookings_damagedeposit_change", args=[deposit.pk]),
+                    "view_url": _hold_url(deposit, "damage"),
                 }
             )
         for hold in self.holds:
@@ -719,7 +727,7 @@ class PaymentTransactionProjection:
                     "status": _payment_hold_status(hold),
                     "status_cls": _payment_hold_tone(hold),
                     "meta": _date_label(hold.created_at, "-"),
-                    "view_url": reverse("admin:bookings_reservationpaymenthold_change", args=[hold.pk]),
+                    "view_url": _hold_url(hold, "stay"),
                 }
             )
         return history or [
@@ -760,10 +768,10 @@ class PaymentTransactionProjection:
             ),
             _payment_quick_action(
                 "Download invoice",
-                "disabled",
+                "link",
+                self.invoice_projection()["download_url"],
                 icon="receipt",
                 tone="slate",
-                disabled_reason="Invoice download will be available after invoice document generation is implemented.",
             ),
             _payment_quick_action(
                 "Issue refund",
@@ -774,11 +782,11 @@ class PaymentTransactionProjection:
             ),
             _payment_quick_action(
                 "Open reservation",
-                "link" if reservation["view_url"] else "disabled",
-                reservation["view_url"],
+                "link" if reservation["selectable_url"] else "disabled",
+                reservation["selectable_url"],
                 icon="reservation",
                 tone="blue",
-                disabled_reason="" if reservation["view_url"] else "This transaction is not linked to a reservation.",
+                disabled_reason="" if reservation["selectable_url"] else "This transaction is not linked to a reservation.",
             ),
         ]
 
@@ -833,7 +841,7 @@ class PaymentTransactionProjection:
             "reservation": reservation,
             "linked_reservation": {
                 **reservation,
-                "url": reservation["view_url"],
+                "url": reservation["selectable_url"],
             },
             "guest_detail": guest,
             "deposit_history": self.deposit_history_projection(),
@@ -928,7 +936,7 @@ class PaymentHoldTransactionProjection:
                 "view_url": "",
                 "selectable_url": "",
             }
-        selectable_url = f"{reverse('bookings:ops-reservations')}?{urlencode({'reservation': inquiry.pk})}"
+        selectable_url = f"{reverse('bookings:ops-reservations')}?{urlencode({'reservation': inquiry.pk, 'selected': inquiry.request_key, 'search': inquiry.request_key})}"
         return {
             "id": inquiry.pk,
             "request_key": inquiry.request_key,
@@ -979,7 +987,7 @@ class PaymentHoldTransactionProjection:
                 "status": _payment_hold_status(deposit),
                 "status_cls": _payment_hold_tone(deposit),
                 "meta": _date_label(deposit.created_at, "-"),
-                "view_url": reverse("bookings:ops-deposits"),
+                "view_url": _hold_url(deposit, "damage"),
             }
             for deposit in self.deposits
         ]
@@ -1130,13 +1138,28 @@ class PaymentTransactionFilters:
                 raw = raw[0] if raw else ""
             return str(raw or "").strip()
 
+        def read_date(key):
+            raw = value(key)
+            if not raw:
+                return None
+            try:
+                parsed = parse_date(raw)
+            except ValueError:
+                parsed = None
+            if not parsed:
+                raise ValidationError("Use a valid date for each boundary.")
+            return parsed
+
+        start, end = read_date("date_from"), read_date("date_to")
+        if start and end and start > end:
+            raise ValidationError("The start date must be on or before the end date.")
         return cls(
             search=value("search"),
             status=value("status"),
             channel=value("channel"),
             method=value("method"),
-            date_from=parse_date(value("date_from")) if value("date_from") else None,
-            date_to=parse_date(value("date_to")) if value("date_to") else None,
+            date_from=start,
+            date_to=end,
             payment_type=value("payment_type") or value("type"),
         )
 
@@ -1188,9 +1211,11 @@ class PaymentTransactionQueryService:
         if filters.payment_type and row.get("type", "").lower() != filters.payment_type.lower():
             return False
         row_date = self._row_date(row)
-        if filters.date_from and row_date and row_date < filters.date_from:
+        if (filters.date_from or filters.date_to) and not row_date:
             return False
-        if filters.date_to and row_date and row_date > filters.date_to:
+        if filters.date_from and row_date < filters.date_from:
+            return False
+        if filters.date_to and row_date > filters.date_to:
             return False
         return True
 
@@ -1251,20 +1276,27 @@ class PaymentTransactionActionService:
     def run(self, transaction_key, action, request=None):
         if not transaction_key.startswith("invoice-"):
             raise ValidationError("Only invoice-backed payment transactions can be updated from this workspace.")
-        invoice = get_object_or_404(Invoice, pk=transaction_key.replace("invoice-", "", 1))
+        identifier = transaction_key.removeprefix("invoice-")
+        if not identifier.isascii() or not identifier.isdigit() or len(identifier) > 18:
+            raise ValidationError("Invalid invoice reference.")
+        invoice = get_object_or_404(Invoice.objects.exclude(inquiry__is_admin_test=True), pk=identifier)
         if action == "mark-paid":
             if invoice.status not in {InvoiceStatus.DRAFT, InvoiceStatus.SENT}:
                 raise ValidationError("Only draft or sent invoices can be marked paid.")
-            invoice.status = InvoiceStatus.PAID
-            invoice.email_status = EmailDeliveryStatus.SENT
-            invoice.save(update_fields=["status", "email_status", "updated_at"])
+            # Record an offline settlement only. Never infer delivery or capture a hold.
+            changed = Invoice.objects.filter(pk=invoice.pk, status=invoice.status, updated_at=invoice.updated_at).update(
+                status=InvoiceStatus.PAID, updated_at=timezone.now()
+            )
+            if not changed:
+                raise ValidationError("Invoice changed. Refresh before recording payment.")
+            invoice.refresh_from_db()
         elif action == "send-invoice":
             if invoice.status not in {InvoiceStatus.DRAFT, InvoiceStatus.SENT}:
                 raise ValidationError("Only draft or sent invoices can be sent.")
             from .services import InvoiceEmailService
 
             if not InvoiceEmailService().send_invoice(invoice, request=request):
-                raise ValidationError(invoice.email_error or "Invoice email delivery failed.")
+                raise ValidationError("Invoice email delivery failed. Check delivery status before retrying.")
         else:
             raise ValidationError("Unsupported payment transaction action.")
         return invoice
@@ -1274,12 +1306,19 @@ class PaymentsTransactionsService:
     """PaymentTransaction aggregate service for the operations payments page."""
 
     def page_payload(self, selected_id="", filters=None, page=1, page_size=10, request=None):
-        parsed_filters = PaymentTransactionFilters.from_params(filters)
+        filter_error = ""
+        try:
+            parsed_filters = PaymentTransactionFilters.from_params(filters)
+        except ValidationError as error:
+            filter_error = error.messages[0]
+            parsed_filters = PaymentTransactionFilters.from_params({
+                key: filters.get(key) for key in ("search", "status", "channel", "method", "payment_type")
+            })
         query_service = PaymentTransactionQueryService()
         summary_service = PaymentTransactionSummaryService()
         transactions = self.live_transactions()
         all_rows = [transaction.to_row_payload() for transaction in transactions]
-        filtered_transactions = query_service.filter_transactions(transactions, parsed_filters)
+        filtered_transactions = [] if filter_error else query_service.filter_transactions(transactions, parsed_filters)
         filtered_rows = [transaction.to_row_payload() for transaction in filtered_transactions]
 
         page = self._positive_int(page, 1)
@@ -1297,17 +1336,19 @@ class PaymentsTransactionsService:
         payment_transactions = [transaction.to_payload() for transaction in page_transactions]
         pagination = self._pagination_payload(page, page_size, total_results, request, parsed_filters)
         if request:
-            rows = [self._with_toggle_url(row, request, parsed_filters, page, selected_key) for row in rows]
+            rows = [self._with_toggle_url(row, page_size, parsed_filters, page, selected_key) for row in rows]
 
         return {
-            "summary_cards": self.summary_cards(),
+            "filter_error": filter_error,
+            "close_url": self._with_toggle_url({"id": ""}, page_size, parsed_filters, page, "")["toggle_url"],
+            "summary_cards": self.summary_cards(filtered_transactions),
             "rows": rows,
             "detail": detail,
             "selected_transaction_id": selected_key,
             "total_results": total_results,
             "total_results_display": f"{total_results:,}",
             "generated_at": timezone.now(),
-            "date_range_label": summary_service.date_range_label(parsed_filters, filtered_rows or all_rows),
+            "date_range_label": summary_service.date_range_label(parsed_filters, filtered_rows),
             "filters": parsed_filters.to_payload(),
             "filter_options": summary_service.filter_options(all_rows),
             "pagination": pagination,
@@ -1315,9 +1356,42 @@ class PaymentsTransactionsService:
             "source": "api",
         }
 
+    def payout_report(self, user, params):
+        """Read the same owner-only history as Calendar. Never create invoice rows."""
+        from .calendar_mirror import CalendarAnalytics
+        from .models import BookableItem, BookingCategory
+
+        if not CalendarAnalytics.can_view_payouts(user):
+            return None
+        stays = list(BookableItem.objects.filter(is_active=True, category=BookingCategory.STAY)
+                     .prefetch_related("physical_components"))
+        data = CalendarAnalytics.project(stays, owner=True)
+        if "payouts" not in data:
+            return {"available": False}
+        names = {stay.pk: stay.business_display_name for stay in stays}
+        query = params.get("payout_search", "").strip()
+        try:
+            dates = PaymentTransactionFilters.from_params(params)
+        except ValidationError as error:
+            return {"available": True, "filter_error": error.messages[0], "query": query, "as_of": data["as_of"]}
+        payments = []
+        for entry in data["payouts"]:
+            if dates.date_from and entry["sent"] < dates.date_from.isoformat():
+                continue
+            if dates.date_to and entry["sent"] > dates.date_to.isoformat():
+                continue
+            listing = " + ".join(names[i] for i in entry["items"])
+            amount = f"{Decimal(entry['cents']).scaleb(-2):,.2f} USD"
+            if query.casefold() in f"{listing} {entry['sent']} {amount}".casefold():
+                payments.append({"listing": listing, "sent": entry["sent"], "amount": amount, "cents": entry["cents"]})
+        total = sum(p["cents"] for p in payments)
+        return {"available": True, "as_of": data["as_of"], "rows": payments, "query": query, "dates": dates.to_payload(),
+                "total": f"{Decimal(total).scaleb(-2):,.2f} USD"}
+
     def live_transactions(self):
         invoices = list(
             Invoice.objects.select_related("inquiry__item", "customer_profile")
+            .exclude(inquiry__is_admin_test=True)
             .order_by("-issue_date", "-created_at")
         )
         inquiry_ids = [invoice.inquiry_id for invoice in invoices if invoice.inquiry_id]
@@ -1337,6 +1411,7 @@ class PaymentsTransactionsService:
                 "inquiry__customer_profile",
                 "item",
             )
+            .exclude(inquiry__is_admin_test=True)
             .filter(Q(inquiry_id__isnull=True) | ~Q(inquiry_id__in=inquiry_ids))
             .order_by("-created_at")
         )
@@ -1378,31 +1453,60 @@ class PaymentsTransactionsService:
             reverse=True,
         )
 
-    def summary_cards(self):
-        paid = Invoice.objects.filter(status=InvoiceStatus.PAID)
-        pending = Invoice.objects.filter(status__in=[InvoiceStatus.DRAFT, InvoiceStatus.SENT])
-        invoiced_inquiry_ids = Invoice.objects.filter(inquiry_id__isnull=False).values_list("inquiry_id", flat=True)
-        standalone_holds = ReservationPaymentHold.objects.filter(
-            Q(inquiry_id__isnull=True) | ~Q(inquiry_id__in=invoiced_inquiry_ids)
-        )
-        captured = standalone_holds.filter(status=DepositStatus.CAPTURED)
-        pending_holds = standalone_holds.filter(
-            status__in=[DepositStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.CHECKOUT_CREATED]
-        )
-        released = standalone_holds.filter(status=DepositStatus.CANCELED)
-        authorized = ReservationPaymentHold.objects.filter(status=DepositStatus.REQUIRES_CAPTURE)
-        collected_cents = (paid.aggregate(total=Sum("total_cents"))["total"] or 0) + (
-            captured.aggregate(total=Sum("amount_cents"))["total"] or 0
-        )
-        pending_cents = (pending.aggregate(total=Sum("total_cents"))["total"] or 0) + (
-            pending_holds.aggregate(total=Sum("amount_cents"))["total"] or 0
-        )
+    def summary_cards(self, transactions=None):
+        # Count each projected invoice or standalone stay hold once. A hold
+        # linked to multiple invoices is still a single authorization.
+        collected, pending, released, authorized = [], [], [], {}
+        for item in self.live_transactions() if transactions is None else transactions:
+            if isinstance(item, PaymentTransactionProjection):
+                invoice = item.invoice
+                if invoice.status == InvoiceStatus.PAID:
+                    collected.append((invoice.currency, invoice.total_cents))
+                elif invoice.status in {InvoiceStatus.DRAFT, InvoiceStatus.SENT}:
+                    pending.append((invoice.currency, invoice.total_cents))
+                holds = item.holds
+            else:
+                hold = item.hold
+                holds = [hold]
+                amount = (hold.currency, hold.amount_cents)
+                if hold.status == DepositStatus.CAPTURED:
+                    collected.append(amount)
+                elif hold.status == DepositStatus.CANCELED:
+                    released.append(amount)
+                elif hold.status in {DepositStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.CHECKOUT_CREATED}:
+                    pending.append(amount)
+            for hold in holds:
+                if hold.status == DepositStatus.REQUIRES_CAPTURE:
+                    authorized[hold.pk] = (hold.currency, hold.amount_cents)
         return [
-            {"label": "Total Collected", "value": self._money(collected_cents), "trend": f"{paid.count() + captured.count()} completed records", "tone": "green"},
-            {"label": "Pending Payments", "value": self._money(pending_cents), "trend": f"{pending.count() + pending_holds.count()} open records", "tone": "blue"},
-            {"label": "Released Holds", "value": self._money(released.aggregate(total=Sum("amount_cents"))["total"]), "trend": f"{released.count()} released authorizations", "tone": "orange"},
-            {"label": "Authorized Holds", "value": self._money(authorized.aggregate(total=Sum("amount_cents"))["total"]), "trend": f"{authorized.count()} awaiting capture", "tone": "violet"},
+            self._currency_summary_card("Total Collected", "completed records", "green", collected),
+            self._currency_summary_card("Pending Payments", "open records", "blue", pending),
+            self._currency_summary_card("Released Holds", "released authorizations", "orange", released),
+            self._currency_summary_card("Authorized Holds", "awaiting capture", "violet", authorized.values()),
         ]
+
+    @staticmethod
+    def _currency_summary_card(label, record_label, tone, sources):
+        totals = {}
+        count = unknown_count = 0
+        for currency, cents in sources:
+            count += 1
+            code = (currency or "").strip().upper()
+            if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
+                unknown_count += 1
+                continue
+            totals[code] = totals.get(code, 0) + cents
+
+        value = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
+        trend = f"{count} {record_label}"
+        if unknown_count:
+            trend += f"; currency unresolved on {unknown_count}"
+        return {
+            "label": label,
+            "value": value or ("Currency unresolved" if unknown_count else "No records"),
+            "trend": trend,
+            "tone": tone,
+        }
 
     def action(self, transaction_key, action, request=None):
         PaymentTransactionActionService().run(transaction_key, action, request=request)
@@ -1429,8 +1533,9 @@ class PaymentsTransactionsService:
             return _payment_receipt(inquiry, holds, list(inquiry.damage_deposits.all()))
         return None
 
-    def _with_toggle_url(self, row, request, filters, page, selected_key):
+    def _with_toggle_url(self, row, page_size, filters, page, selected_key):
         params = filters.to_payload()
+        params["page_size"] = page_size
         params["page"] = page
         if row["id"] != selected_key:
             params["transaction"] = row["id"]
@@ -1449,6 +1554,7 @@ class PaymentsTransactionsService:
             if not request:
                 return ""
             params = filters.to_payload()
+            params["page_size"] = page_size
             params["page"] = number
             params = {key: value for key, value in params.items() if value}
             query = urlencode(params)
