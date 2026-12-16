@@ -17,7 +17,7 @@ from code_only_release import read_app
 from code_only_transaction import ReleaseError, digest, file_state, json_bytes, replace
 from code_only_runtime import PRIVATE_BACKUP_DIRECTORY, backup_directory, verify_backup_receipt
 from local_booking_migration import (
-    LocalBookingArtifacts, LocalBookingBinding, LocalBookingRuntime, SERVING, SERVING_TAG, TARGET,
+    CALENDAR_TARGET, LocalBookingArtifacts, LocalBookingBinding, LocalBookingRuntime, SERVING, SERVING_TAG, TARGET,
 )
 from migration_rehearsal_runtime import RehearsalRuntime
 from migration_release import SQLiteMigrationState
@@ -158,6 +158,50 @@ class LocalBookingMigrationTests(unittest.TestCase):
         for table, rows in self.before.items():
             self.assertEqual([row[:-1] for row in after[table]] if table == 'bookinginquiry' else after[table], rows)
         self.assertEqual(file_state(self.app / 'bookings/services.py')[1], 0o600)
+
+    def calendar_artifacts(self):
+        files = {name.removeprefix('airbnb_agent/'): value for name, value in read_app(ROOT, CALENDAR_TARGET).items()}
+        seed_sources('target', self.app, type('Artifacts', (), {'files': {'target': files}}))
+        # Stage only the new reviewed test source; existing owner work remains unchanged.
+        git(self.root, 'add', 'airbnb_agent/bookings/test_calendar_workspace.py')
+        self.artifacts = LocalBookingArtifacts(ROOT, self.app, DESTINATION, WRITERS, source_sha=CALENDAR_TARGET)
+        self.artifacts.save(self.plan_path)
+        self.plan_digest = digest(json_bytes(self.artifacts.plan))
+        return files
+
+    def test_exact_calendar_target_migrates_and_retains_original_review_identity(self):
+        files = self.calendar_artifacts()
+        self.binding().run('forward')
+        self.artifacts.verify()
+        state = SQLiteMigrationState(self.app / 'db.sqlite3')
+        self.assertEqual(state.schema(state.database_id()), '0034')
+        ready = json.loads((self.app / '.mladis-code-only/local-ready.json').read_bytes())
+        self.assertEqual(ready['target_sha'], CALENDAR_TARGET)
+        self.assertEqual(ready['status'], 'PRIVATE_READY_SERVING_NOT_VERIFIED')
+        restored = LocalBookingArtifacts.load(ROOT, self.app, self.plan_path, self.plan_digest)
+        self.assertEqual(restored.plan['source_sha'], CALENDAR_TARGET)
+        self.assertEqual(json.loads(self.identity.read_bytes())['commit_sha'], SERVING)
+        self.assertTrue((self.app / '.mladis-code-only/pending.json').is_file())
+        self.assertEqual(file_state(self.app / 'bookings/static/frontend/modern-dashboard/assets/app.js')[0],
+                         digest(files['bookings/static/frontend/modern-dashboard/assets/app.js'][0]))
+
+    def test_calendar_recovers_actual_controller_exit_without_restoring_newer_data(self):
+        self.calendar_artifacts()
+        self.crash('after-migration')
+        writer = RehearsalRuntime(self.root, self.app, '')
+        writer.spawn('post-migration-records', code=SYNTHETIC_RECORDS)
+        newer = records(self.app / 'db.sqlite3')
+        restored = LocalBookingArtifacts.load(ROOT, self.app, self.plan_path, self.plan_digest)
+        self.binding(artifacts=restored).run('recover')
+        self.assertEqual(records(self.app / 'db.sqlite3'), newer)
+        ready = json.loads((self.app / '.mladis-code-only/local-ready.json').read_bytes())
+        self.assertEqual(ready['target_sha'], CALENDAR_TARGET)
+        self.assertEqual(json.loads(self.identity.read_bytes())['commit_sha'], SERVING)
+        restored.verify()
+
+    def test_unpinned_staged_target_is_rejected(self):
+        with self.assertRaisesRegex(ReleaseError, 'exact supported staged-source revision'):
+            LocalBookingArtifacts(ROOT, self.app, DESTINATION, WRITERS, source_sha='f' * 40)
 
     def test_capture_directory_rejects_malformed_nested_insecure_and_alias_paths(self):
         parent = self.root / PRIVATE_BACKUP_DIRECTORY

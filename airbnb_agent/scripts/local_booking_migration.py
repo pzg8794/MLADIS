@@ -1,4 +1,4 @@
-"""Exact 32673b0 staged-source migration binding; never grants writer admission."""
+"""Exact staged-source migration bindings; never grant writer admission."""
 
 from dataclasses import dataclass
 from contextlib import contextmanager
@@ -24,6 +24,8 @@ from migration_rehearsal_runtime import DJANGO_STAGE
 
 
 TARGET = "32673b077a4477a1fc88e60935cdd3237831a718"
+CALENDAR_TARGET = "ffb00efde7221329350a3297f1c090eb53bc9113"
+STAGED_TARGETS = frozenset({TARGET, CALENDAR_TARGET})
 SERVING = "cb1b89edb48a25a9213c45cd818cd1e5ad619a4d"
 SERVING_TAG = "release/2026.12.12-3"
 OWNER_APP_PATHS = frozenset({"scripts/test_signin_contracts.sh"})
@@ -80,11 +82,16 @@ class LocalBookingManifest:
 class LocalBookingArtifacts:
     """Pin serving identity independently from already-staged application bytes."""
 
-    def __init__(self, repository, app, target_tag, writers, *, plan=None, expected_digest=None, python=None):
+    def __init__(self, repository, app, target_tag, writers, *, plan=None, expected_digest=None, python=None,
+                 source_sha=TARGET):
         self.app = Path(app)
         if self.app.name != "airbnb_agent" or self.app.resolve(strict=True) != self.app:
             raise ReleaseError("a nonsymlink canonical-shaped app path is required")
-        self.source_files = {name.removeprefix("airbnb_agent/"): value for name, value in read_app(repository, TARGET).items()}
+        if plan is not None:
+            source_sha = plan.get('source_sha')
+        if not isinstance(source_sha, str) or source_sha not in STAGED_TARGETS:
+            raise ReleaseError('an exact supported staged-source revision is required')
+        self.source_files = {name.removeprefix("airbnb_agent/"): value for name, value in read_app(repository, source_sha).items()}
         self.files = {"base": self.source_files, "target": self.source_files}
         if plan is None:
             if (set(writers) != REQUIRED_WRITERS or not all(isinstance(v, str) and v.strip() for v in writers.values())
@@ -98,7 +105,7 @@ class LocalBookingArtifacts:
                 if current is None or current[1] not in {mode, mode & ~0o077}:
                     raise ReleaseError("staged source missing or permissions not review-compatible: " + name)
                 if name not in OWNER_APP_PATHS and current[0] != digest(content):
-                    raise ReleaseError("staged source differs from exact 32673b0: " + name)
+                    raise ReleaseError("staged source differs from exact reviewed target: " + name)
                 observed[name] = current
             identity = self.app / MigrationTransaction.IDENTITY
             initial = file_state(identity)
@@ -113,17 +120,17 @@ class LocalBookingArtifacts:
                 "python": str(Path(python or sys.executable).absolute()),
                 "python_target": str(Path(python or sys.executable).resolve(strict=True)),
                 "python_state": file_state(Path(python or sys.executable).resolve(strict=True)),
-                "source_sha": TARGET, "base_sha": SERVING, "base_tag": SERVING_TAG,
-                "target_sha": TARGET, "target_tag": target_tag, "writers": dict(writers),
+                "source_sha": source_sha, "base_sha": SERVING, "base_tag": SERVING_TAG,
+                "target_sha": source_sha, "target_tag": target_tag, "writers": dict(writers),
                 "base": observed, "target": observed, "checkout": checkout_state(self.app),
                 "protected": protected_state(self.app), "starting_identity": [encoded(identity.read_bytes()), initial[1]],
             }
             plan["manifest_sha256"] = digest(json_bytes(plan))
         if plan is not None and expected_digest is not None and digest(json_bytes(plan)) != expected_digest:
             raise ReleaseError("original approved local binding digest changed")
-        if (plan.get("mode") != "local-staged-booking-32673-v1" or plan.get("source_sha") != TARGET
+        if (plan.get("mode") != "local-staged-booking-32673-v1" or plan.get("source_sha") != source_sha
                 or plan.get("app") != str(self.app)
-                or plan.get("target_sha") != TARGET or plan.get("base_sha") != SERVING
+                or plan.get("target_sha") != source_sha or plan.get("base_sha") != SERVING
                 or plan.get("migration") != ["bookings", OLD, NEW]
                 or set(plan.get("base", {})) != set(self.source_files) or plan.get("base") != plan.get("target")):
             raise ReleaseError("unsupported local binding plan")
@@ -354,7 +361,7 @@ class LocalBookingTransaction(MigrationTransaction):
         self.read_identity()
         self.adapter.check_writers()
         replace(self.state / 'local-ready.json', json_bytes({
-            'status': 'PRIVATE_READY_SERVING_NOT_VERIFIED', 'target_sha': TARGET,
+            'status': 'PRIVATE_READY_SERVING_NOT_VERIFIED', 'target_sha': self.plan['target_sha'],
             'schema': '0034', 'plan_sha256': self.plan_sha,
             'database_id': database_id, 'writer_fence': self.adapter.proof(),
         }), 0o600)

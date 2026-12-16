@@ -1,5 +1,100 @@
 # ops.release.code_only
 
+## December 15 - exact calendar profile compatibility; native authority absent
+
+Owner authorized resolving the local migration/recovery blocker, backing up and
+activating the calendar locally, preserving owner work, and updating existing
+Git/Drive/Viber records. This records permission already granted, not a request
+for another generic release GO. Production and Stripe remain prohibited.
+
+Existing tooling base: `a90c0a36608dcf923daf648f9f2e7bef837386b0`.
+Existing branch/worktree reused for `codex/calendar-local-activation-20261215`;
+no new checkout, framework, schema or application feature.
+Calendar application is unchanged at `ffb00efde7221329350a3297f1c090eb53bc9113`.
+
+The existing `LocalBookingArtifacts` now permits exactly two staged source
+revisions: original `32673b0` and exact calendar `ffb00ef`. Its default remains
+the original source. Plan/source/target hashes must agree, retained recovery
+loads the same pinned artifact, and private readiness reports the plan's exact
+target rather than the old constant. No generic commit input, native-control
+fallback, source write, normal-worker admission, identity publication or journal
+finalization was added. Both profiles still require an externally qualified
+native authority. The calendar must already be staged under that authority
+before using the binding; this extension is not an unsafe staging shortcut.
+
+### Changed-profile verification
+
+The existing native macOS network/write-sandbox wrapper ran 23 cases in
+178.598s, all PASS, no skips. Final-source focused execution then ran the exact
+calendar forward case, actual-controller-exit calendar recovery, and unpinned
+source rejection under the same OS restrictions:3/3 PASS in33.492s. These are
+24 distinct cases, not26 distinct cases (two were repeated). The added recovery
+case authenticates the retained calendar plan in a new process, exits after
+migration, adds newer synthetic records, then recovers without restoring data.
+The old21 cases remain intact. No accepted calendar/application suite repeated.
+
+An independent read-only source reviewer found no material issue in the
+two-file implementation diff; its calendar-specific crash-coverage caveat was
+then addressed by the explicit executed recovery test. It did not execute tests
+or inspect the host, and this is not Viber acceptance. Whitespace checks passed.
+These tests qualify the changed profile and fixture recovery, not real native
+host exclusion or actual website activation.
+
+### Actual preflight and backup
+
+Read-only checks confirmed canonical HEAD `e19ed844a9a997e73755dc3f5c3a8acc731ed1f3`,
+serving marker `release/2026.12.12-3` / `cb1b89e`, Gunicorn master7733/worker61586,
+and no pending transaction journal. The existing lock was left alone. The known
+owner fingerprint remains
+`e42a7c2865f51dc1201a030671638882d252d45b9e18555190098cbd57b18580`.
+Actual owner edits, staged deletions, untracked sources and permissions remain.
+
+The authorized existing Backup API helper created private archival backup
+`mladis-runtime-20261216T042308Z.tar.gz`, 270742 bytes, SHA-256
+`1006b879bf3053a59502473982e8c8f06f1006fe4f8ff01e7fa490dbea84bb4f`.
+An extracted disposable copy passed `integrity_check=ok`, latest bookings
+migration0033 and absent reviewed_quote column. Canonical media is absent,
+represented by an empty archived media directory. Private configuration and
+identity copies compared byte-equal; complete owner/staged patches and known
+untracked sources were retained with the archive, directory0700/files0600.
+No raw DB/configuration/patches were uploaded to shared QA. This is an online
+archival backup, not a qualifying continuously fenced maintenance backup.
+
+### Concrete host capability gap - do not substitute a test fence
+
+Source recovery of existing native tooling `5ae9c83e4185fcb2a62ac7bdf90c2c25587c9675`
+and `9c0acad4c28c7fe1870c6396e2cf9d3892c3105e` confirms that
+`NativeMaintenanceAuthority` is abstract and explicitly supplies no live
+implementation. Its only concrete authority is the same-UID disposable HFS+
+qualification fixture, which documents that the owner can modify raw backing
+storage and cannot establish authority separation. It cannot be installed or
+relabeled as a real host fence. The current operator owns the SQLite file and
+replacement ancestry. Stopping web workers or a cooperative lock does not
+change those rights or establish exclusion of late manual writers.
+
+`sudo -n -l` returned `sudo: a password is required`; no elevation, credential
+collection, ACL/storage/service/account change or installation was attempted.
+The missing executable capability is a genuine administrator-controlled native
+authority bound to protected storage/runtime ancestry, writer admission and the
+same retained plan/journal, with a read-only readiness identity. Supplying that
+binding requires native administrator participation and a reviewed exact
+storage/permission/service plan; neither exists in the current tooling. A new
+generic owner confirmation would not supply it.
+
+**Activation NOT PERFORMED.** No migrate, source staging, worker reload, normal
+writer restart, serving-identity update or release tag. Actual calendar backend
+and JS remain unchanged; previously verified CSS-only correction remains active.
+Desktop/tablet/mobile functional activation checks are consequently BLOCKED,
+not repackaged from the existing isolated PASS. Reuse accepted application QA;
+do not repeat application development or start another generalized prototype.
+
+Earliest next technical decision for Viber: supply/qualify the actual native
+authority and its exact administrator-executed host binding, or explicitly revise
+that documented maintenance requirement with its risk analysis. The worker must
+not silently weaken it. Once the binding is available, reuse this exact profile,
+fresh fenced backup, migration/recovery, actual worker/bundle finalization and
+the existing runtime-only launcher, local first. Production is not in scope.
+
 ## December 15 - exact 32673b0 local staged-source migration binding
 
 Owner scope: implement and rehearse the local migration/recovery binding, preserve
