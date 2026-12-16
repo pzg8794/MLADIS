@@ -22118,6 +22118,40 @@ svg.modern-admin-rail-icon:not([stroke]) {
   container: records / inline-size;
 }
 .dashboard-main .ops-cx-guest { grid-template-columns: 28px minmax(0, 1fr); }
+.dashboard-main .ops-cx-msg-tabs { flex-wrap: wrap; row-gap: 12px; }
+.dashboard-main .ops-mnt-detail { container: work-order / inline-size; }
+.dashboard-main .ops-mnt-assignee .ops-mnt-assignee-name {
+  width: auto;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+@container work-order (max-width: 625px) {
+  .dashboard-main .ops-mnt-detail-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-main .ops-mnt-detail-card :is(.ops-mnt-photo-panel, .ops-mnt-notes-panel, .ops-mnt-timeline, .ops-mnt-links) {
+    grid-area: auto;
+    margin: 0;
+    padding-inline: 14px;
+  }
+  .dashboard-main .ops-mnt-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr)); }
+  .dashboard-main :is(.ops-mnt-detail-top, .ops-mnt-detail-title, .ops-mnt-links) {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+  }
+}
+.dashboard-main .deposit-v4-payment article { grid-template-columns: 38px minmax(0, 1fr); }
+.dashboard-main .deposit-v4-payment article :is(small, time) { grid-column: 2; grid-row: auto; }
+.dashboard-main .deposit-v4-payment article :is(div, strong, small) {
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dashboard-main .deposit-v4-note p { overflow-wrap: anywhere; }
 .dashboard-main .ops-cx-guest-email,
 .dashboard-main .ops-stay-info :is(strong, small),
 .dashboard-main .ops-rpt-hero p,
@@ -22246,6 +22280,7 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .dashboard-main .ops-data-pane :is(td:has(.ops-cx-guest), td:has(.ops-stay-cell)) {
     grid-column: 1 / -1;
   }
+  .dashboard-main .deposit-v4-table-scroll td small { white-space: normal; overflow-wrap: anywhere; }
   .dashboard-main :is(.ops-data-pane, .ops-agent-panel) td[data-label]::before {
     content: attr(data-label);
     display: block;
