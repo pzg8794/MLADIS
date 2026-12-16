@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - ops.calendar.navigation v8: Rooms and Nights
+
+Canonical local 0d89e2add5664a3496a5339ca646edd4cbcce66c: responsive stay selectors, independent Nights scroll, keyboard and paging controls. 24/24 tests, 320-1440px resize and March 31 verified. No production or sync change.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/81d406dcbf46f203c38f267eda352d3816ac276f/docs/qa/ops.calendar.workspace.md) | [Restricted evidence](https://drive.google.com/file/d/1vCBbsHrq5hFqvH6Niw90o-GpPXFwiKkV/view)
+
 ## December 16 - ops.calendar v7: verified owner and Paid refresh
 
 [Canonical local 790e41a](https://github.com/pzg8794/MLADIS/commit/790e41a754a5de1b09f1d995d3063adaaeec335c). Viber returned v6 payout visibility: superuser alone was too broad. Calendar API now requires the verified named owner. Counts preserved for staff. Manual Paid replay, isolated historical addition and recovery, actual Drive refresh and 57-month Analytics comparison passed. Calendar 61 passed, bookings 500 passed/5 skipped. First unattended 07:15 run pending; require fresh paid-refresh.json, Scheduled invocation and Drive hashes. Account for daily Paid and hourly iCal at maintenance. No production or Stripe changes.
