@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily MLADIS guest refresh after Paid and calendar feeds
+
+[Timer]
+OnCalendar=*-*-* 07:45:00 America/New_York
+Persistent=true
+AccuracySec=30s
+Unit=mladis-guests.service
+
+[Install]
+WantedBy=timers.target
