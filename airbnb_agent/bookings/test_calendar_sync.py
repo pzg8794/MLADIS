@@ -130,10 +130,23 @@ class CalendarSyncTests(TestCase):
         get = client.get
         get.return_value.__enter__.return_value.status_code=302
         with self.assertRaises(ValidationError):
-            Sync.fetch(LINK)
+            Sync._direct_fetch(LINK)
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
         self.assertFalse(client.trust_env)
         self.assertTrue(get.call_args.kwargs.get("verify", True))
+
+    @patch("bookings.calendar_import.sys.platform", "darwin")
+    @patch("bookings.calendar_import.subprocess.run")
+    def test_native_download_uses_private_stdin(self, run):
+        run.return_value.returncode = 0
+        run.return_value.stdout = ics(EVENT)
+        self.assertEqual(Sync.fetch(LINK), ics(EVENT))
+        self.assertNotIn(LINK, str(run.call_args.args))
+        self.assertEqual(run.call_args.kwargs["input"], LINK.encode())
+        self.assertEqual(run.call_args.kwargs["env"], {})
+        run.return_value.returncode = 1
+        with self.assertRaises(ValidationError):
+            Sync.fetch(LINK)
 
     def test_mirror_commit_rollback_and_privacy(self):
         with tempfile.TemporaryDirectory() as root, self.settings(

@@ -1,7 +1,10 @@
 """One-way import of Airbnb unavailable nights. Never create a reservation."""
 from datetime import date, timedelta
 import hashlib
+from pathlib import Path
 import re
+import subprocess
+import sys
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
@@ -10,7 +13,6 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 import requests
 
-from .models import AvailabilityBlock, CalendarFeed
 
 
 class AirbnbICalSyncService:
@@ -45,8 +47,24 @@ class AirbnbICalSyncService:
 
     @classmethod
     def fetch(cls, url):
-        # macOS SystemConfiguration proxy discovery is unsafe after Gunicorn
-        # forks. Do not attach ambient proxy or netrc credentials to a feed.
+        # Darwin getaddrinfo can abort a forked Gunicorn worker. Exec a fresh
+        # interpreter for network I/O only; keep private feed URLs out of argv.
+        if sys.platform == "darwin":
+            try:
+                response = subprocess.run(
+                    [sys.executable, "-I", "-B", str(Path(__file__).resolve())],
+                    input=url.encode("ascii"), stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, timeout=15, env={},
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                raise ValidationError("Airbnb could not be reached. Try again.") from None
+            if response.returncode:
+                raise ValidationError("Airbnb download failed. Check the export link.")
+            return response.stdout
+        return cls._direct_fetch(url)
+
+    @classmethod
+    def _direct_fetch(cls, url):
         with requests.Session() as client:
             client.trust_env = False
             return cls._download(client, url)
@@ -112,6 +130,8 @@ class AirbnbICalSyncService:
 
     @classmethod
     def sync(cls, feed, link=""):
+        from .models import AvailabilityBlock, CalendarFeed
+
         if not feed.is_active:
             raise ValidationError("This feed is inactive.")
         url = link.strip() or feed.airbnb_ical_url
@@ -146,3 +166,12 @@ class AirbnbICalSyncService:
             feed.refresh_from_db()
             feed.save(update_fields=["last_checked_at"])
         return len(spans)
+
+
+if __name__ == "__main__":
+    url = sys.stdin.buffer.read(1001).decode("ascii")
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or parsed.netloc not in {"airbnb.com", "www.airbnb.com"}
+            or not parsed.path.startswith("/calendar/ical/") or len(url) > 1000):
+        sys.exit(2)
+    sys.stdout.buffer.write(AirbnbICalSyncService._direct_fetch(url))
