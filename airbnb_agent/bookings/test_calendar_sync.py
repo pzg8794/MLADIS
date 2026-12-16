@@ -102,6 +102,23 @@ class CalendarSyncTests(TestCase):
         fetch.assert_not_called()
 
     @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_token_export_is_scoped_to_one_stay(self, fetch):
+        link = "https://www.airbnb.com/calendar/ical/t/" + "a" * 32 + ".ics"
+        for bad in (link+"?redirect=1", link+"#", link.replace("/t/", "/other/"),
+                    link.replace("www.", "fake."), link.replace(".ics", "b.ics")):
+            self.assertEqual(self.submit(bad).status_code, 400)
+        fetch.assert_not_called()
+        self.assertEqual(self.submit(link).json(), {"count": 1})
+        self.assertEqual(self.submit("").json(), {"count": 1})
+        other = CalendarFeed.objects.create(item=calendar_stay("different", airbnb_listing_id="456"))
+        with self.assertRaises(ValidationError):
+            Sync.sync(other, link)
+        other.refresh_from_db()
+        self.assertFalse(other.is_configured)
+        self.assertFalse(other.item.availability_blocks.exists())
+        self.assertEqual(self.item.availability_blocks.count(), 1)
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
     def test_concurrent_update_rejected(self, fetch):
         CalendarFeed.objects.filter(pk=self.feed.pk).update(airbnb_ical_url=LINK+"2")
         with self.assertRaises(ValidationError):

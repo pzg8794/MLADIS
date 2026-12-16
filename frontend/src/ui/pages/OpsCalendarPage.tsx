@@ -986,12 +986,12 @@ function CalendarMatrixCell({
       <strong className="calendar-booking-grid__mobile-date">{day.label}</strong>
       {primaryEvent ? (
         <span className={`calendar-booking-event calendar-booking-event--${calendarEventTone(primaryEvent)}`}>
-          {primaryEvent.type === 'price' ? 'Rate' : eventLabel(primaryEvent)}
+          {primaryEvent.type === 'price' ? 'Rate' : primaryEvent.subtitle === 'Airbnb iCal' ? 'Airbnb' : eventLabel(primaryEvent)}
         </span>
       ) : (
         <span className="calendar-booking-available">Available</span>
       )}
-      {day.priceDisplay && <em>{day.priceDisplay}</em>}
+      {day.priceDisplay && <em>{day.priceDisplay.replace(/\.00$/, '')}</em>}
       {events.length > 1 && <small>+{events.length - 1}</small>}
     </button>
   );

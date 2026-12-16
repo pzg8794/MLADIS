@@ -30,12 +30,17 @@ class AirbnbICalSyncService:
             link = urlsplit(url)
         except ValueError:
             raise ValidationError("Invalid Airbnb link.") from None
+        # Current Airbnb exports are opaque. The host's listing page, not
+        # the token, identifies the listing during initial connection.
+        token = (link.netloc == "www.airbnb.com"
+                 and re.fullmatch(r"/calendar/ical/t/[0-9a-f]{32}\.ics", link.path)
+                 and not link.query)
+        legacy = (link.path == f"/calendar/ical/{item.airbnb_listing_id}.ics"
+                  and re.fullmatch(r"s=[A-Za-z0-9_-]+(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]+)*", link.query))
         if not (len(url) <= 1000 and url.isascii() and url.isprintable()
                 and link.scheme == "https" and link.netloc in {"www.airbnb.com", "airbnb.com"}
                 and re.fullmatch(r"[0-9]+", item.airbnb_listing_id)
-                and link.path == f"/calendar/ical/{item.airbnb_listing_id}.ics"
-                and re.fullmatch(r"s=[A-Za-z0-9_-]+(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]+)*", link.query)
-                and not link.fragment):
+                and url == link.geturl() and (legacy or token) and not link.fragment):
             raise ValidationError("Use the Airbnb calendar export link for this listing.")
 
     @classmethod
@@ -114,6 +119,8 @@ class AirbnbICalSyncService:
             ).update(airbnb_ical_url=url, last_checked_at=now, updated_at=now)
             if not changed:
                 raise ValidationError("Calendar changed during import. Refresh and retry.")
+            if CalendarFeed.objects.exclude(pk=feed.pk).filter(airbnb_ical_url=url).exists():
+                raise ValidationError("This calendar is already connected to another stay.")
             existing = AvailabilityBlock.objects.filter(item_id=feed.item_id, notes__startswith="airbnb:v1:")
             for block in existing:
                 if not cls.managed(block):

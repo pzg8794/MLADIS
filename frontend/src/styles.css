@@ -21178,6 +21178,56 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .calendar-grid-scroll .calendar-booking-grid__corner { display: flex; letter-spacing: 0; }
 .calendar-grid-scroll .calendar-booking-grid__date { display: grid; }
 .calendar-grid-scroll .calendar-booking-grid__mobile-date { display: none; }
+.calendar-grid-scroll .calendar-booking-grid__cell {
+  align-content: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+  gap: 4px;
+}
+.calendar-grid-scroll .calendar-booking-grid__cell em {
+  order: -1;
+  padding: 0;
+  background: transparent;
+  color: var(--calendar-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.calendar-grid-scroll .calendar-booking-available {
+  font-weight: 500;
+  background: transparent;
+  color: #247052;
+  font-size: 0.75rem;
+  padding: 0;
+}
+.calendar-grid-scroll .calendar-booking-grid__cell.has-block:not(.is-selected):not(:hover) {
+  background: #f3f4f6;
+}
+.calendar-grid-scroll .has-block em { color: #667085; text-decoration: line-through; }
+.calendar-grid-scroll .calendar-booking-event {
+  display: block;
+  min-height: 0;
+  white-space: nowrap;
+  padding: 4px 6px;
+  font-size: 0.72rem;
+  border-radius: 6px;
+  font-weight: 650;
+}
+.calendar-grid-scroll .calendar-booking-event--block { background: #fbe6e4; color: #92342d; }
+.calendar-grid-scroll .calendar-booking-event--price { background: #fff0cf; color: #88450a; }
+.calendar-grid-scroll .calendar-booking-grid__date.is-today strong {
+  display: grid;
+  place-items: center;
+  background: #08697b;
+  color: white;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+}
+.calendar-grid-scroll .calendar-booking-grid__cell.is-today::after { display: none; }
 .calendar-stay-unit { display: none; }
 .calendar-booking-grid__cell:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
 .calendar-range-actions { padding: 16px; min-width: 0; }
@@ -21541,6 +21591,8 @@ svg.modern-admin-rail-icon:not([stroke]) {
   .calendar-product-context__actions {
     width: 100%;
   }
+  .calendar-product-context__actions { flex-wrap: wrap; }
+  .calendar-grid-scroll .calendar-booking-grid__cell em { font-size: 0.9rem; }
 
   .calendar-product-context-nav a,
   .calendar-product-context__actions button {
