@@ -76,6 +76,8 @@
         const res = await fetch(url, {headers: {Authorization: 'Bearer ' + token},
           cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
           signal: AbortSignal.timeout(20000)});
+        // With a partial field mask Gmail may return no body for an empty search.
+        if (res.status === 204 && path === 'messages') return {messages: []};
         if (res.ok) return res.json();
         const {error} = await res.json().catch(() => ({}));
         const reason = error?.errors?.[0]?.reason;
@@ -115,7 +117,7 @@
         status.textContent = state.after ? 'Checking recent Airbnb notices…' : 'Indexing Airbnb notices…';
         let pageToken = '';
         do {
-          const page = await read('messages', {q, maxResults: 500, pageToken, fields: 'messages/id,nextPageToken'});
+          const page = await read('messages', {q, maxResults: 500, pageToken, fields: 'messages/id,nextPageToken,resultSizeEstimate'});
           for (const m of page.messages || []) ids.add(m.id);
           pageToken = page.nextPageToken;
           if (ids.size > 1000) throw new Error('limit');

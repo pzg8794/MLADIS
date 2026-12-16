@@ -92,6 +92,7 @@ const output = process.argv[2];
           assert.match(url.searchParams.get('q'), /from:airbnb.com/);
           if (deny) return route.fulfill({status:403, json:{error:{errors:[{reason:'insufficientPermissions'}]}}});
           queries.push(url.searchParams.get('q'));
+          if (width === 390) return route.fulfill({status:204});
           return route.fulfill({json: url.searchParams.get('pageToken')
             ? {messages:[{id:'cancel'}]} : {messages:[{id:'en'}, {id:'es'}, {id:'forged'}, {id:'held'}], nextPageToken:'next'}});
         }
@@ -127,6 +128,7 @@ const output = process.argv[2];
       } else {
         assert.equal(reads.length, 0);
         assert.ok(queries.length && queries.every(q => /after:\d+/.test(q)));
+        await page.getByText(/Update. 0 new notices checked/).waitFor();
       }
       const rows = page.locator('.ops-cx-preview li');
       assert.equal(await rows.count(), 2);
