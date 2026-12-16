@@ -1,5 +1,21 @@
 # Reservations Workspace Verification
 
+## December 16 - responsive results, details and entry
+
+`ops.reservations.workspace` shares the [v9 local verification](ops.calendar.workspace.md)
+and [protected record](https://drive.google.com/file/d/1-a-NIh_Rp421k9hVIoenKRp9TwXfhjJ1/view).
+Application f52f0a621038254c07db6475d391abf0b782bbe7. No transaction or data-model changes.
+
+Results use a sticky table header on wide panes. Below the table width,
+the same nine cells reflow into labeled rows. Search stays visible; Filters
+expands listing/channel/country/risk controls on phones. Selection opens a
+separately scrolling panel. Expanded filters can require extra workspace scroll.
+New reservation scrolls the form with its summary. No reservation was submitted.
+Local browser checked all six sizes, phone filter expansion, selection, status
+label widths and End on results/details/entry without page movement. Page 2
+reset results to the top. The isolated mutation suite was not run against
+the serving app. No production changes.
+
 ## Modern booking entry - locally implemented December 15
 
 Feature: `ops.reservations.workspace`, booking-entry increment.

@@ -1,5 +1,24 @@
 # Calendar Workspace Restoration
 
+## December 16 - v9: Calendar and Reservations scrolling
+
+[Local candidate](https://github.com/pzg8794/MLADIS/commit/f52f0a621038254c07db6475d391abf0b782bbe7) |
+[Shared restricted verification](https://drive.google.com/file/d/1-a-NIh_Rp421k9hVIoenKRp9TwXfhjJ1/view)
+SHA-256 44b550e33dd6a44adf869bdab8f5771b79b6f5450c9e32327bc9892c31532d6f, 1913 bytes.
+
+Rebuilt Django assets, verified private backups before each local activation,
+served asset hashes, health and unchanged owner diff. In frontend run
+`node --experimental-transform-types --test tests/calendar-domain.test.cjs tests/calendar-layout.test.cjs tests/reservations-layout.test.cjs tests/reservations-domain.test.mjs`: 32 passed. Strip-only mode was insufficient for
+the reservation domain; use transform mode. No production or data change.
+
+Signed-in local browser: 1440x900, 834x1112, 739x882, 390x844, 320x680,
+1280x620 and back. All six views fit the document without page overflow.
+December Month/Week/Day: 35/7/1 dates for three stays. On phone the End key
+reached List, Analytics and Nights endpoints with zero window scroll. Short
+panes can scroll inside the workspace to expose the inner panel. Original
+List tab retained its month and stay. See [Reservations](ops.reservations.workspace.md).
+Prior sync verification and the v7 unattended follow-up are unchanged.
+
 ## December 16 - v8: Rooms and Nights
 
 [Canonical local](https://github.com/pzg8794/MLADIS/commit/0d89e2add5664a3496a5339ca646edd4cbcce66c) |

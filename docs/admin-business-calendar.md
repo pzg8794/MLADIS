@@ -161,6 +161,14 @@ or the ACTIVE badge cannot establish unattended success.
    lost, rebuild from complete signed-in Paid detail, never from Drive dates.
    Do not restore the booking DB to repair analytics.
 
+## Responsive panels (December 16, v9)
+
+Scroll in the date grid to reach later dates. In List View, scroll the records
+below the filters; in Analytics, scroll the report. Focus a panel to use the
+keyboard. Narrow windows can also scroll inside the workspace to reach a panel.
+Reservations uses the same approach for results, details and the new request
+form. On narrow screens use Filters to show or hide the optional selectors.
+
 ## Rooms: Nights (December 16, v8)
 
 Select a stay in Rooms. Scroll inside Nights, use the earlier/later arrows,
