@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "object": "ops.payments",
+  "feature_id": "ops.payments.workspace",
+  "version": "2026.12.16.1",
+  "application": "392bb3bbdb3163fd0334aef298f518e3c5446d84",
+  "environment": "canonical-local",
+  "stage": "collected",
+  "models": [
+    "Invoice",
+    "ReservationPaymentHold",
+    "DamageDeposit",
+    "BookingInquiry"
+  ],
+  "references": [
+    "../../ops.calendar/collected/index.json",
+    "../../ops.guests/collected/index.json"
+  ],
+  "source": "Private Calendar PaidHistory.current (verified head and content), direct Django records, reviewed Guest import",
+  "airbnb": "Authenticated Paid / all dates, listings, earnings types and methods / USD control, 2026-12-16. No mailbox scan or raw history copy."
+}

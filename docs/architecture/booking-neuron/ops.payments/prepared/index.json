@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "object": "ops.payments",
+  "feature_id": "ops.payments.workspace",
+  "version": "2026.12.16.1",
+  "application": "392bb3bbdb3163fd0334aef298f518e3c5446d84",
+  "environment": "canonical-local",
+  "stage": "prepared",
+  "projection": "bookings.ops_finance.PaymentsTransactionsService",
+  "direct": "Use invoices and only standalone stay holds. Exclude admin-test inquiries. Deduplicate authorized holds by key, never add damage deposits to collections. Filter before summarizing by currency. No inferred refund or FX conversion.",
+  "channel": "CalendarAnalytics.can_view_payouts + project(owner=True); one payout per mapped Paid row by sent date. No split allocation, guest inference, or duplicate direct records. Outside listings excluded.",
+  "guests": "Existing /ops/guests/?editor=airbnb -> preview -> explicit reviewed import; no automatic contact or financial effects.",
+  "dependencies": [
+    "../../ops.calendar/prepared/index.json",
+    "../../ops.guests/prepared/index.json"
+  ]
+}

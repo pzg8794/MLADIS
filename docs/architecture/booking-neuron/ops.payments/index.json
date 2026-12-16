@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "object": "ops.payments",
+  "feature_id": "ops.payments.workspace",
+  "version": "2026.12.16.1",
+  "application": "392bb3bbdb3163fd0334aef298f518e3c5446d84",
+  "environment": "canonical-local",
+  "neuron": "Booking",
+  "drive_folder_id": "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6",
+  "branch": "codex/payments-local-20261216",
+  "implementation": "21f4697e0bbc322ada86b9399b575fbf27ae51dc",
+  "route": "/ops/payments/",
+  "controller": "bookings.views.ModernOpsPaymentsView",
+  "domain": "bookings.ops_finance.PaymentsTransactionsService",
+  "qa": "docs/qa/ops.payments.workspace.md",
+  "stages": {
+    "collected": {
+      "path": "collected/index.json",
+      "id": "1bqgK0QeHOdOavtrQUgSduVDsWbIZPtzN",
+      "sha": "ac9b605118374806f238dd5c7d414f4215e3a0d339cb1a436201d886a16a16c0",
+      "size": 740,
+      "name": "index.json"
+    },
+    "prepared": {
+      "path": "prepared/index.json",
+      "id": "1zb3FP588fUEypn8gpF2YFoGiewyZGP2G",
+      "sha": "f0a9b63cf9de1e82d9d94322b41887d4d847a0332ac75c8231c81f997f98c896",
+      "size": 1019,
+      "name": "index.json"
+    },
+    "mined": {
+      "path": "mined/index.json",
+      "id": "1p_4KJV_ajv2Xbuf4ogOFyNxreU6rtiPl",
+      "sha": "dc95b0d6b81c882434a038d672d263b06cde9fad235c3cb9d4312b77a5b81484",
+      "size": 829,
+      "name": "index.json"
+    }
+  },
+  "evidence": {
+    "id": "1ah_tBdXuPA6ZtTSDZsCo6-09b3pukXpg",
+    "sha": "fbd9cc06fdc25e3c8abdbafec4588e1580bfcfcb15e6fd5227c9a34f52e64178",
+    "size": 1805,
+    "name": "ops.payments.workspace-20261216-v1.json",
+    "parents": [
+      "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6"
+    ]
+  }
+}

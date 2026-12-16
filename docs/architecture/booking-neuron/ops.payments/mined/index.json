@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "object": "ops.payments",
+  "feature_id": "ops.payments.workspace",
+  "version": "2026.12.16.1",
+  "application": "392bb3bbdb3163fd0334aef298f518e3c5446d84",
+  "environment": "canonical-local",
+  "stage": "mined",
+  "verification": "2026-12-16",
+  "tests": 70,
+  "failures": 0,
+  "isolated_css_widths": [
+    1440,
+    834,
+    390
+  ],
+  "canonical_css_widths": [
+    1440,
+    835,
+    390
+  ],
+  "result": "Paid all-dates control and December subtotal matched. Owner only. Direct page, paging and linked hold selection verified on canonical local. Mail and settlement exercised in isolation only.",
+  "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
+  "qa": "../../../../qa/ops.payments.workspace.md"
+}
