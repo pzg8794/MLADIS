@@ -29,6 +29,7 @@ from django.views.generic import CreateView, DetailView, FormView, TemplateView,
 import requests
 import stripe
 
+from .calendar_import import AirbnbICalSyncService
 from .forms import (
     AvailabilityBlockForm,
     BookingInquiryForm,
@@ -1866,6 +1867,7 @@ class OpsCalendarAPIView(View):
                 "weeks": [[self._day_payload(cell) for cell in week] for week in calendar_data["weeks"]],
                 "week_days": [self._day_payload(cell) for cell in week_days],
                 "stay_rows": calendar_rows,
+                "can_import_airbnb": AirbnbICalSyncService.allowed(request.user),
                 "events": self._events_payload(request, calendar_data),
                 "agenda": self._agenda_payload(request, calendar_data),
                 "permissions": {
@@ -1938,15 +1940,19 @@ class OpsCalendarAPIView(View):
     @staticmethod
     def _stay_payload(stay):
         feed = getattr(stay, "calendar_feed", None)
+        price = BookingCalendarService.default_price(stay)
         return {
             "id": stay.pk,
             "name": stay.name,
             "slug": stay.slug,
             "subtitle": stay.short_description,
-            "default_price": f"${stay.starting_price:,.2f}" if stay.starting_price is not None else "Not set",
+            "default_price": f"${price:,.2f}" if price is not None else "Not set",
             "is_configured": bool(feed and feed.is_active and feed.is_configured),
             "feed_label": feed.google_calendar_name if feed and feed.google_calendar_name else "Airbnb iCal",
-            "feed_status": "Configured (sync not verified)" if feed and feed.is_active and feed.is_configured else "Needs setup",
+            "feed_status": (
+                "Needs setup" if not (feed and feed.is_active and feed.is_configured)
+                else "Airbnb imported" if feed.last_checked_at else "Configured (sync not verified)"
+            ),
             "last_checked_at": feed.last_checked_at.isoformat() if feed and feed.last_checked_at else "",
         }
 
@@ -2034,14 +2040,14 @@ class OpsCalendarAPIView(View):
                     "record_id": block.pk,
                     "type": "block",
                     "title": block.reason or "Manual block",
-                    "subtitle": "Availability blocked",
+                    "subtitle": "Airbnb iCal" if AirbnbICalSyncService.managed(block) else "Availability blocked",
                     "item_id": block.item_id,
                     "item_name": block.item.name,
                     "start": block.start_date.isoformat(),
                     "end": block.end_date.isoformat(),
                     "range_label": self._range_label(block.start_date, block.end_date),
                     "status": "blocked",
-                    "guest_label": block.notes[:80],
+                    "guest_label": "" if AirbnbICalSyncService.managed(block) else block.notes[:80],
                     "amount": "",
                     "admin_url": request.build_absolute_uri(reverse("admin:bookings_availabilityblock_change", args=[block.pk])),
                 }
@@ -2116,6 +2122,29 @@ class OpsCalendarMutationMixin:
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+class OpsAirbnbCalendarAPIView(OpsCalendarMutationMixin, View):
+    def post(self, request):
+        if not AirbnbICalSyncService.allowed(request.user):
+            return JsonResponse({"error": "Permission denied."}, status=403)
+        data = self._payload(request)
+        item_id = self._record_id(data or {})
+        if not item_id:
+            return JsonResponse({"error": "Select a stay."}, status=400)
+        feed = CalendarFeed.objects.select_related("item").filter(
+            item_id=item_id, item__category=BookingCategory.STAY, item__is_active=True,
+        ).first()
+        if not feed:
+            return JsonResponse({"error": "Set up this property's calendar feed in admin first."}, status=400)
+        try:
+            count = AirbnbICalSyncService.sync(feed, data.get("link") or "")
+        except ValidationError as exc:
+            return JsonResponse({"error": exc.messages[0]}, status=400)
+        except OperationalError:
+            return JsonResponse({"error": "Calendar busy. Refresh and try again."}, status=409)
+        return JsonResponse({"count": count})
+
+
+@method_decorator(ops_staff_required, name="dispatch")
 class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
     def post(self, request):
         if not request.user.has_perm("bookings.add_availabilityblock"):
@@ -2126,6 +2155,8 @@ class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
         form = AvailabilityBlockForm(data=payload)
         if not form.is_valid():
             return JsonResponse({"error": self._form_error_message(form), "errors": self._form_errors(form)}, status=400)
+        if form.cleaned_data["notes"].startswith("airbnb:v1:"):
+            return JsonResponse({"error": "Reserved calendar source."}, status=400)
         block = form.save()
         return JsonResponse(
             {
@@ -2148,6 +2179,8 @@ class OpsCalendarBlockAPIView(OpsCalendarMutationMixin, View):
         block = AvailabilityBlock.objects.filter(pk=record_id).first()
         if not block:
             return JsonResponse({"error": "Block not found."}, status=404)
+        if AirbnbICalSyncService.managed(block):
+            return JsonResponse({"error": "Refresh the Airbnb calendar to change imported dates."}, status=409)
         block.delete()
         return JsonResponse({"ok": True, "message": "Manual block removed."})
 

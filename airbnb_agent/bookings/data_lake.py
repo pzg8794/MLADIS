@@ -38,6 +38,7 @@ from .models import (
 SCHEMA_VERSION = "1.0"
 
 SENSITIVE_FIELD_FRAGMENTS = (
+    "ical_url",
     "password",
     "secret",
     "token",
@@ -313,13 +314,14 @@ class DataLakeDriveMirror:
     def from_settings(cls, root):
         return cls(root)
 
-    def copy_path(self, path):
-        if not getattr(settings, "MLADIS_DATASTORE_LIVE_SYNC_DRIVE", False):
+    def copy_path(self, path, *, calendar=False):
+        if not calendar and not getattr(settings, "MLADIS_DATASTORE_LIVE_SYNC_DRIVE", False):
             return None
         if not shutil.which("rclone"):
             return None
         remote = getattr(settings, "MLADIS_DATASTORE_DRIVE_REMOTE", "")
-        folder_id = getattr(settings, "MLADIS_DATASTORE_DRIVE_FOLDER_ID", "")
+        folder_id = (settings.MLADIS_CALENDAR_DRIVE_FOLDER_ID if calendar
+                     else getattr(settings, "MLADIS_DATASTORE_DRIVE_FOLDER_ID", ""))
         if not remote or not folder_id:
             return None
 
@@ -337,11 +339,11 @@ class DataLakeDriveMirror:
             "--drive-root-folder-id",
             folder_id,
             "--drive-pacer-min-sleep",
-            getattr(settings, "MLADIS_DATASTORE_DRIVE_PACER_MIN_SLEEP", "3s"),
+            "250ms" if calendar else getattr(settings, "MLADIS_DATASTORE_DRIVE_PACER_MIN_SLEEP", "3s"),
             "--drive-pacer-burst",
             "1",
             "--tpslimit",
-            getattr(settings, "MLADIS_DATASTORE_DRIVE_TPS_LIMIT", "0.25"),
+            "3" if calendar else getattr(settings, "MLADIS_DATASTORE_DRIVE_TPS_LIMIT", "0.25"),
             "--transfers",
             "1",
             "--checkers",
@@ -352,7 +354,11 @@ class DataLakeDriveMirror:
             "3",
             "--stats-one-line",
         ]
-        if getattr(settings, "MLADIS_DATASTORE_LIVE_SYNC_ASYNC", True):
+        if calendar and relative_path not in {"collected/current.json", "prepared/current.json"}:
+            return None
+        if calendar:
+            command.append("--checksum")
+        if not calendar and getattr(settings, "MLADIS_DATASTORE_LIVE_SYNC_ASYNC", True):
             helper_command = [
                 sys.executable,
                 "-c",
@@ -385,7 +391,7 @@ class DataLakeDriveMirror:
                 check=True,
                 capture_output=True,
                 text=True,
-                timeout=getattr(settings, "MLADIS_DATASTORE_DRIVE_COPY_TIMEOUT_SECONDS", 25),
+                timeout=60 if calendar else getattr(settings, "MLADIS_DATASTORE_DRIVE_COPY_TIMEOUT_SECONDS", 25),
             )
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             return None

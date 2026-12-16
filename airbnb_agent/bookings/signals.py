@@ -1,5 +1,5 @@
 from django.contrib.auth.signals import user_logged_in
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 from allauth.account.signals import email_confirmed
 from uuid import UUID, uuid5
@@ -32,6 +32,13 @@ def connect_verified_account(sender, request, email_address, **kwargs):
     user = email_address.user
     CustomerAccountService().link_user(user)
     AdminAccessService().apply_to_user(user)
+
+
+@receiver(m2m_changed, sender="bookings.BookableItem_physical_components")
+def calendar_inventory_changed(sender, action, using, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        from .calendar_mirror import CalendarMirror
+        CalendarMirror.changed("bookings.bookableitem", using)
 
 
 @receiver(post_save)
@@ -120,6 +127,8 @@ def _write_anonymous_interaction(instance):
 
 
 def _write_object_state(*, event_name, instance, created, using, update_fields):
+    from .calendar_mirror import CalendarMirror
+    CalendarMirror.changed(instance._meta.label_lower, using)
     try:
         from .data_lake import DataLakeObjectStateWriter
 

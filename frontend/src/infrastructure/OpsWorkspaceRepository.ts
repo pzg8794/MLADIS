@@ -299,6 +299,7 @@ interface ApiOpsCalendarEvent {
 }
 
 interface ApiOpsCalendarSnapshot {
+  can_import_airbnb?: boolean;
   view: OpsCalendarViewMode;
   focus_date: string;
   month_label: string;
@@ -533,6 +534,7 @@ export interface OpsWorkspaceRepository {
   getDeposits(): Promise<OpsDepositsSnapshot>;
   getAgent(): Promise<OpsAgentSnapshot>;
   getCalendar(query: OpsCalendarQuery): Promise<OpsCalendarSnapshot>;
+  importAirbnb(id: number, link: string): Promise<{ count: number }>;
   getMaintenance(): Promise<OpsMaintenanceSnapshot>;
   createMaintenanceEvent(input: FormData): Promise<OpsMaintenanceEvent>;
   getMaintenanceAgentPayload(id: string): Promise<Record<string, unknown>>;
@@ -779,6 +781,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
       data.admin_records_url,
       data.generated_at,
       data.permissions,
+      data.can_import_airbnb,
     );
   }
 
@@ -814,6 +817,10 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
 
   async generateMaintenanceDraftAiDescription(input: FormData): Promise<OpsMaintenanceDraftAiDescriptionResult> {
     return this.http.postForm<OpsMaintenanceDraftAiDescriptionResult>('/api/ops/maintenance/ai-description/draft/', input);
+  }
+
+  importAirbnb(id: number, link: string) {
+    return this.http.post<{ count: number }>('/api/ops/calendar/airbnb/', { id, link });
   }
 
   async createCalendarBlock(input: OpsCalendarBlockInput): Promise<void> {

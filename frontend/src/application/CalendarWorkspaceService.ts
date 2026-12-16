@@ -13,6 +13,10 @@ export class CalendarWorkspaceService {
     return this.repository.getWorkspace(query);
   }
 
+  importAirbnb(id: number, link: string) {
+    return this.repository.importAirbnb(id, link);
+  }
+
   async createCalendarBlock(input: CalendarBlockInput): Promise<void> {
     return this.repository.createBlock(input);
   }

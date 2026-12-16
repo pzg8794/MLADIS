@@ -928,6 +928,7 @@ export class OpsCalendarSnapshot {
       create_reservation: false, add_block: false, delete_block: false,
       add_price: false, delete_price: false,
     },
+    public readonly canImportAirbnb = false,
   ) {}
 }
 

@@ -988,7 +988,7 @@ class BookingCalendarService:
         reservation_map = self._reservation_map(reservations, visible_start, visible_end)
         block_map = self._range_map(blocks, visible_start, visible_end)
         override_map = self._range_map(overrides, visible_start, visible_end)
-        default_price = self._default_price(item)
+        default_price = self.default_price(item)
 
         month_weeks = []
         for week in weeks:
@@ -1052,10 +1052,14 @@ class BookingCalendarService:
                 day += timedelta(days=1)
         return result
 
-    def _default_price(self, item):
-        if item.starting_price is None:
-            return None
-        return item.starting_price
+    @staticmethod
+    def default_price(item):
+        if item.starting_price is not None:
+            return item.starting_price
+        if item.category == BookingCategory.STAY and item.bedrooms in (3, 6):
+            policy = ReservationPricingService().policy_for_item(item)
+            return Decimal(policy.base_price_cents) / 100
+        return None
 
     def _display_price(self, value):
         if value is None:

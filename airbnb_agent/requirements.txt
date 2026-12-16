@@ -3,6 +3,7 @@ dj-database-url
 django-allauth[socialaccount]
 django-storages[google]
 gunicorn
+icalendar==6.3.2
 openai
 psycopg[binary]
 python-dotenv

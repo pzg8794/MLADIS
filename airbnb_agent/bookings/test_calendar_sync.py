@@ -1,0 +1,144 @@
+import hashlib
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from .calendar_import import AirbnbICalSyncService as Sync
+from .calendar_mirror import CalendarMirror
+from .data_lake import DataLakeDriveMirror
+from .models import AvailabilityBlock, CalendarFeed
+from .services import BookingCalendarService, StayAvailabilityService
+from .test_calendar_workspace import calendar_stay
+
+
+def ics(events):
+    return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Airbnb Inc//EN\r\n" + events + "END:VCALENDAR\r\n").encode()
+
+
+EVENT = ("BEGIN:VEVENT\r\nUID:abc\r\nDTSTART;VALUE=DATE:20380610\r\n"
+         "DTEND;VALUE=DATE:20380612\r\nSUMMARY:Reserved\r\n"
+         "DESCRIPTION:DO NOT EXPORT\r\nEND:VEVENT\r\n")
+LINK = "https://www.airbnb.com/calendar/ical/123.ics?s=privateExample"
+
+
+class CalendarSyncTests(TestCase):
+    def setUp(self):
+        self.item = calendar_stay("sync", bedrooms=3, airbnb_listing_id="123")
+        self.feed = CalendarFeed.objects.create(item=self.item)
+        self.url = reverse("bookings:ops-calendar-airbnb-api")
+        self.user = get_user_model().objects.create_user("staff-sync", is_staff=True, is_superuser=True)
+        self.client.force_login(self.user)
+
+    def submit(self, link=LINK):
+        return self.client.post(self.url, {"id": self.item.pk, "link": link}, content_type="application/json")
+
+    def test_rates_follow_policy_without_overwriting_configured_rates(self):
+        self.assertEqual(BookingCalendarService.default_price(self.item), Decimal("100"))
+        self.item.starting_price = None
+        for beds, expected in [(3, 50), (6, 100), (2, None)]:
+            self.item.bedrooms = beds
+            self.assertEqual(BookingCalendarService.default_price(self.item), expected)
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_import_is_idempotent_private_and_protects_checkout_and_manual_records(self, fetch):
+        combined = calendar_stay("both")
+        combined.physical_components.add(self.item)
+        manual = AvailabilityBlock.objects.create(item=self.item, start_date=date(2038,5,1), end_date=date(2038,5,1))
+        self.assertEqual(self.submit().json(), {"count": 1})
+        block = self.item.availability_blocks.exclude(pk=manual.pk).get()
+        self.assertEqual(block.end_date, date(2038,6,11))
+        self.assertNotIn("EXPORT", block.notes)
+        self.assertEqual(self.submit("").status_code, 200)
+        self.assertEqual(self.item.availability_blocks.exclude(pk=manual.pk).get().pk, block.pk)
+        check = StayAvailabilityService().is_available
+        self.assertFalse(check(combined, date(2038,6,11), date(2038,6,12)))
+        self.assertTrue(check(combined, date(2038,6,12), date(2038,6,13)))
+        response = self.client.get(reverse("bookings:ops-calendar-api"), {"date":"2038-06-10"})
+        self.assertNotContains(response, "privateExample")
+        self.assertNotContains(response, block.notes)
+        self.assertContains(response, "Airbnb iCal")
+        self.assertContains(response, "Airbnb imported")
+        self.assertEqual(self.client.delete(reverse("bookings:ops-calendar-blocks-api"),
+                                            {"id":block.pk}, content_type="application/json").status_code, 409)
+        fetch.return_value = ics(EVENT.replace("0612", "0613"))
+        self.assertEqual(self.submit("").status_code, 200)
+        block.refresh_from_db()
+        self.assertEqual(block.end_date, date(2038,6,12))
+        fetch.return_value = ics("")
+        self.assertEqual(self.submit("").json(), {"count": 0})
+        self.assertEqual(self.item.availability_blocks.get(), manual)
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_failed_refresh_preserves_existing_calendar_and_link(self, fetch):
+        self.assertEqual(self.submit().status_code, 200)
+        for bad in (b"error", ics(EVENT)[:-7], ics(EVENT + EVENT), ics(EVENT.replace("0612","0609")),
+                    ics(EVENT.replace("SUMMARY:", "RRULE:FREQ=DAILY\r\nSUMMARY:"))):
+            fetch.return_value = bad
+            self.assertEqual(self.submit(LINK+"2").status_code, 400)
+            self.feed.refresh_from_db()
+            self.assertEqual(self.feed.airbnb_ical_url, LINK)
+            self.assertEqual(self.item.availability_blocks.count(), 1)
+
+    @patch.object(Sync,"fetch")
+    def test_scoped_link_permission_csrf(self, fetch):
+        self.assertEqual(self.submit({"bad": "link"}).status_code, 400)
+        for bad in (LINK.replace("123","999"),LINK.replace("www.airbnb.com","example.org"),LINK.replace("https","http")):
+            self.assertEqual(self.submit(bad).status_code, 400)
+        client=Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        self.assertEqual(client.post(self.url, {"id":self.item.pk,"link":LINK}).status_code,403)
+        self.user.is_superuser = False
+        self.user.save()
+        self.assertEqual(self.submit().status_code,403)
+        fetch.assert_not_called()
+
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_concurrent_update_rejected(self, fetch):
+        CalendarFeed.objects.filter(pk=self.feed.pk).update(airbnb_ical_url=LINK+"2")
+        with self.assertRaises(ValidationError):
+            Sync.sync(self.feed, LINK)
+
+    @patch("bookings.calendar_import.requests.get")
+    def test_redirect_denied(self, get):
+        get.return_value.__enter__.return_value.status_code=302
+        with self.assertRaises(ValidationError):
+            Sync.fetch(LINK)
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+
+    def test_mirror_commit_rollback_and_privacy(self):
+        with tempfile.TemporaryDirectory() as root, self.settings(
+            MLADIS_CALENDAR_DRIVE_FOLDER_ID="test", MLADIS_CALENDAR_ROOT=root
+        ), patch.object(CalendarMirror, "enqueue") as push:
+            with self.captureOnCommitCallbacks(execute=True):
+                with transaction.atomic():
+                    self.item.save()
+                    transaction.set_rollback(True)
+            push.assert_not_called()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.feed.airbnb_ical_url=LINK
+                self.feed.save()
+            push.assert_called_once()
+            mirror = CalendarMirror()
+            with patch.object(DataLakeDriveMirror, "copy_path", return_value=None):
+                with self.assertRaises(RuntimeError):
+                    mirror.drain(False)
+            self.assertTrue(mirror.pending.exists())
+            with patch.object(DataLakeDriveMirror, "copy_path", return_value="sent") as send:
+                mirror.drain(False)
+                mirror.pending.touch()
+                mirror.drain(True)
+            self.assertFalse(mirror.pending.exists())
+            self.assertEqual(send.call_count, 2)
+            receipt = json.loads((Path(root)/"collected/current.json").read_bytes())
+            data = (Path(root)/receipt["prepared"]).read_bytes()
+            self.assertNotIn(b"privateExample", data)
+            self.assertEqual(receipt["sha256"],hashlib.sha256(data).hexdigest())

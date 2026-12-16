@@ -35,6 +35,7 @@ from .views import (
     OpsAgentAPIView,
     OpsAdminAPIView,
     OpsCalendarAPIView,
+    OpsAirbnbCalendarAPIView,
     OpsCalendarBlockAPIView,
     OpsCalendarPriceAPIView,
     OpsCustomersAPIView,
@@ -236,6 +237,7 @@ urlpatterns = [
     path("api/ops/maintenance/<uuid:pk>/agent-payload/", OpsMaintenanceAgentPayloadAPIView.as_view(), name="ops-maintenance-agent-payload-api"),
     path("api/ops/maintenance/<uuid:pk>/ai-description/", OpsMaintenanceAIDescriptionAPIView.as_view(), name="ops-maintenance-ai-description-api"),
     path("api/ops/calendar/", OpsCalendarAPIView.as_view(), name="ops-calendar-api"),
+    path("api/ops/calendar/airbnb/", OpsAirbnbCalendarAPIView.as_view(), name="ops-calendar-airbnb-api"),
     path("api/ops/calendar/blocks/", OpsCalendarBlockAPIView.as_view(), name="ops-calendar-blocks-api"),
     path("api/ops/calendar/prices/", OpsCalendarPriceAPIView.as_view(), name="ops-calendar-prices-api"),
 ]

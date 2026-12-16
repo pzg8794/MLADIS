@@ -1,0 +1,133 @@
+"""One-way import of Airbnb unavailable nights. Never create a reservation."""
+from datetime import date, timedelta
+import hashlib
+import re
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+import requests
+
+from .models import AvailabilityBlock, CalendarFeed
+
+
+class AirbnbICalSyncService:
+    label = "Airbnb unavailable"
+    max_bytes = 1_000_000
+
+    @staticmethod
+    def allowed(user):
+        return user.has_perms([
+            "bookings.change_calendarfeed", "bookings.add_availabilityblock",
+            "bookings.change_availabilityblock", "bookings.delete_availabilityblock",
+        ])
+
+    @staticmethod
+    def validate_url(item, url):
+        try:
+            link = urlsplit(url)
+        except ValueError:
+            raise ValidationError("Invalid Airbnb link.") from None
+        if not (len(url) <= 1000 and url.isascii() and url.isprintable()
+                and link.scheme == "https" and link.netloc in {"www.airbnb.com", "airbnb.com"}
+                and re.fullmatch(r"[0-9]+", item.airbnb_listing_id)
+                and link.path == f"/calendar/ical/{item.airbnb_listing_id}.ics"
+                and re.fullmatch(r"s=[A-Za-z0-9_-]+(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]+)*", link.query)
+                and not link.fragment):
+            raise ValidationError("Use the Airbnb calendar export link for this listing.")
+
+    @classmethod
+    def fetch(cls, url):
+        try:
+            with requests.get(url, timeout=(3, 8), allow_redirects=False, stream=True) as response:
+                if response.status_code != 200:
+                    raise ValidationError("Airbnb did not return a calendar. Check the export link.")
+                body = bytearray()
+                for chunk in response.iter_content(16384):
+                    body.extend(chunk)
+                    if len(body) > cls.max_bytes:
+                        raise ValidationError("Calendar exceeds the import limit.")
+                return bytes(body)
+        except requests.RequestException:
+            raise ValidationError("Airbnb could not be reached. Try again.") from None
+
+    @staticmethod
+    def parse(content):
+        from icalendar import Calendar
+
+        try:
+            raw = content.decode("utf-8-sig").strip()
+            if not raw.startswith("BEGIN:VCALENDAR") or not raw.endswith("END:VCALENDAR"):
+                raise ValueError
+            cal = Calendar.from_ical(raw)
+            events = cal.walk("VEVENT")
+            if (cal.name != "VCALENDAR" or cal.errors or str(cal.get("VERSION")) != "2.0"
+                    or "airbnb" not in str(cal.get("PRODID", "")).lower()
+                    or len(events) != raw.upper().count("BEGIN:VEVENT") or len(events) > 1500
+                    or len(events) != len(cal.subcomponents)):
+                raise ValueError
+            seen, spans = set(), {}
+            for event in events:
+                uid = event.get("UID")
+                if (not isinstance(uid, str) or not uid.strip() or uid in seen or event.errors
+                        or any(k in event for k in ("RRULE", "RDATE", "EXDATE", "RECURRENCE-ID"))):
+                    raise ValueError
+                seen.add(uid)
+                if event.get("STATUS") == "CANCELLED":
+                    continue
+                start, stop = event.decoded("DTSTART"), event.decoded("DTEND")
+                if type(start) is not date or type(stop) is not date or not 0 < (stop - start).days <= 3660:
+                    raise ValueError
+                spans[hashlib.sha256(uid.encode()).hexdigest()] = (start, stop - timedelta(days=1))
+            return spans
+        except Exception:
+            raise ValidationError("Invalid or unsupported Airbnb calendar. Existing dates kept.") from None
+
+    # A signed per-listing source key distinguishes imported blocks from staff notes.
+    @staticmethod
+    def marker(item_id, key):
+        mac = salted_hmac("calendar.airbnb", f"{item_id}:{key}", algorithm="sha256").hexdigest()
+        return f"airbnb:v1:{key}:{mac}"
+
+    @classmethod
+    def managed(cls, block):
+        if not block.notes.startswith("airbnb:v1:"):
+            return False
+        return block.notes == cls.marker(block.item_id, block.notes.split(":")[2])
+
+    @classmethod
+    def sync(cls, feed, link=""):
+        if not feed.is_active:
+            raise ValidationError("This feed is inactive.")
+        url = link.strip() or feed.airbnb_ical_url
+        cls.validate_url(feed.item, url)
+        spans = cls.parse(cls.fetch(url))
+        desired = {cls.marker(feed.item_id, key): span for key, span in spans.items()}
+        now = timezone.now()
+        with transaction.atomic():
+            # Compare-and-set acquires SQLite's writer before reading managed blocks.
+            changed = CalendarFeed.objects.filter(
+                pk=feed.pk, item_id=feed.item_id, is_active=True, updated_at=feed.updated_at,
+                airbnb_ical_url=feed.airbnb_ical_url, item__airbnb_listing_id=feed.item.airbnb_listing_id,
+            ).update(airbnb_ical_url=url, last_checked_at=now, updated_at=now)
+            if not changed:
+                raise ValidationError("Calendar changed during import. Refresh and retry.")
+            existing = AvailabilityBlock.objects.filter(item_id=feed.item_id, notes__startswith="airbnb:v1:")
+            for block in existing:
+                if not cls.managed(block):
+                    raise ValidationError("Unverified import identity. Existing dates kept.")
+                dates = desired.pop(block.notes, None)
+                if dates is None:
+                    block.delete()
+                elif not block.is_active or dates != (block.start_date, block.end_date):
+                    block.start_date, block.end_date = dates
+                    block.is_active = True
+                    block.save()
+            for marker, (start, end) in desired.items():
+                AvailabilityBlock.objects.create(item_id=feed.item_id, start_date=start, end_date=end,
+                                                 reason=cls.label, notes=marker)
+            feed.refresh_from_db()
+            feed.save(update_fields=["last_checked_at"])
+        return len(spans)

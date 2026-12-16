@@ -21212,6 +21212,12 @@ svg.modern-admin-rail-icon:not([stroke]) {
 .calendar-settings-panel .calendar-settings-panel__content { padding: 16px; overflow: auto; }
 .calendar-settings-panel { display: flex; flex-direction: column; }
 .calendar-settings-panel__content article { border-bottom: 1px solid #e2e8f0; padding: 12px 0; }
+.calendar-airbnb form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.calendar-airbnb input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #aabccc; border-radius: 6px; }
+.calendar-airbnb button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 9px 12px; color: #075985; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 6px; font-weight: 650; }
+.calendar-airbnb button[type="button"] { background: white; border-color: #cbd5e1; }
+.calendar-airbnb [role="alert"] { color: #b91c1c; }
+.calendar-airbnb [role="status"] { color: #166534; }
 .calendar-range-actions button:disabled, .calendar-product-context-booking:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (max-width: 760px) {
   .calendar-grid-scroll .calendar-booking-grid { --stay-column: 136px; }

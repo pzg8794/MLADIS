@@ -15,6 +15,7 @@ import {
   LayoutList,
   MapPin,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Shield,
@@ -603,6 +604,9 @@ export function OpsCalendarPage() {
         </nav>
 
         <div className="calendar-product-context__actions">
+          {snapshot.canImportAirbnb && <button type="button" title="Import Airbnb calendar" aria-label="Import Airbnb calendar" onClick={() => { setNotificationsOpen(false); setSettingsOpen(true); }}>
+            <RefreshCw size={16} /><span>Airbnb</span>
+          </button>}
           <button
             type="button"
             className={settingsOpen ? 'is-active' : ''}
@@ -658,6 +662,11 @@ export function OpsCalendarPage() {
       />
 
       <CalendarSettingsPanel
+        importFeed={snapshot.canImportAirbnb ? async (id, link) => {
+          const result = await service.importAirbnb(id, link);
+          await loadSnapshot();
+          return result.count;
+        } : undefined}
         isOpen={settingsOpen}
         rows={rowsWithMeta}
         view={view}
@@ -755,7 +764,44 @@ function CalendarNotificationsPanel({
   );
 }
 
-function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilterSummary, onClose, onShowWeekendsChange }: {
+type ImportFeed = (id: number, link: string) => Promise<number>;
+
+function AirbnbCalendarControl({ row, meta, importFeed }: StayRowWithMeta & { importFeed?: ImportFeed }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [replace, setReplace] = useState(false);
+  const connect = replace || !row.stay.isConfigured;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!importFeed || busy) return;
+    const input = event.currentTarget.querySelector('input');
+    const link = input?.value.trim() || '';
+    if (input) input.value = '';
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const count = await importFeed(row.stay.id, link);
+      setMessage(`Imported ${count} unavailable date ${count === 1 ? 'range' : 'ranges'}.`);
+      setReplace(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Calendar import failed.');
+    } finally { setBusy(false); }
+  }
+  return <article className="calendar-airbnb">
+    <strong>{meta.unitLabel}</strong>
+    <p>{row.stay.isConfigured ? (row.stay.lastCheckedAt ? `Last imported ${new Date(row.stay.lastCheckedAt).toLocaleString()}` : 'Connected · not imported') : 'Not connected'}</p>
+    {importFeed && <form onSubmit={submit}>
+      {connect && <input aria-label={`Airbnb export URL for ${meta.unitLabel}`} type="password" autoComplete="off" required pattern="https://.+" placeholder="Airbnb .ics export link" maxLength={1000} disabled={busy} />}
+      <button type="submit" disabled={busy}><RefreshCw size={15} />{busy ? 'Importing…' : connect ? 'Connect and import' : 'Refresh Airbnb'}</button>
+      {row.stay.isConfigured && <button type="button" disabled={busy} onClick={() => setReplace(!replace)}>{replace ? 'Cancel' : 'Change link'}</button>}
+    </form>}
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+  </article>;
+}
+
+function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilterSummary, onClose, onShowWeekendsChange, importFeed }: {
+  importFeed?: ImportFeed;
   isOpen: boolean; rows: StayRowWithMeta[]; view: OpsCalendarViewMode; showWeekends: boolean;
   selectedFilterSummary: string; onClose: () => void; onShowWeekendsChange: (value: boolean) => void;
 }) {
@@ -767,8 +813,9 @@ function CalendarSettingsPanel({ isOpen, rows, view, showWeekends, selectedFilte
         <label className="calendar-settings-row"><span>Show weekends</span><input type="checkbox" checked={showWeekends} onChange={(event) => onShowWeekendsChange(event.target.checked)} /></label>
         <p>{viewLabels[view]} · {selectedFilterSummary}</p>
         <a className="calendar-settings-link" href="/ops/settings/">Open operational settings</a>
-        <h4>Calendar feeds</h4>
-        {rows.map(({ row, meta }) => <article key={row.stay.id}><strong>{meta.unitLabel}</strong><p>{row.stay.isConfigured ? 'Feed configured' : 'Feed not configured'} · {row.stay.lastCheckedAt ? `Last checked ${row.stay.lastCheckedAt}` : 'No successful check recorded'}</p></article>)}
+        <h4>Airbnb calendars</h4>
+        {importFeed && <a href="https://www.airbnb.com/help/article/99" target="_blank" rel="noreferrer">Find your Airbnb export link</a>}
+        {rows.map(item => <AirbnbCalendarControl key={item.row.stay.id} {...item} importFeed={importFeed} />)}
       </div>
       <footer className="calendar-settings-panel__footer"><button type="button" onClick={onClose}>Done</button></footer>
     </aside>
@@ -1022,8 +1069,8 @@ function CalendarRangeActions({ rows, initialRange, workspace, service, onChange
     <div className="calendar-range-records"><h3>Records for these nights</h3>
       {records.length === 0 && <p>No reservation, block or price override recorded.</p>}
       {records.map((event) => <article key={event.id}>
-        <div><strong>{event.title}</strong><span>{event.itemName} · {event.rangeLabel}</span><small>{event.type === 'reservation' ? event.subtitle : event.type === 'price' ? event.amount : 'Manual block'}</small></div>
-        {event.type === 'reservation' ? <a href={`/ops/reservations/?selected=direct-${event.recordId}`}>Open reservation</a> : ((event.type === 'block' && permissions.delete_block) || (event.type === 'price' && permissions.delete_price)) && <button type="button" disabled={pending} aria-label={`Remove ${event.type} ${event.title}`} onClick={() => void remove(event)}>Remove</button>}
+        <div><strong>{event.title}</strong><span>{event.itemName} · {event.rangeLabel}</span><small>{event.type === 'price' ? event.amount : event.subtitle}</small></div>
+        {event.type === 'reservation' ? <a href={`/ops/reservations/?selected=direct-${event.recordId}`}>Open reservation</a> : ((event.type === 'block' && event.subtitle !== 'Airbnb iCal' && permissions.delete_block) || (event.type === 'price' && permissions.delete_price)) && <button type="button" disabled={pending} aria-label={`Remove ${event.type} ${event.title}`} onClick={() => void remove(event)}>Remove</button>}
       </article>)}
     </div>
   </section>;
