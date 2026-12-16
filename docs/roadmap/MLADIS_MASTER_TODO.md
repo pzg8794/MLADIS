@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.guests.workspace | Guest table pagination
+
+Canonical local d594e653eb4e8657c2a36358438897b6a03a3ba3. Count and pagination outside the row scroller. Next, Previous and bottom-row reachability verified in the existing pane. 1440/834/390/320 no pager clipping or directory overflow. 14 Guests tests passed. No production or OAuth change.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/4f38bfe647e1ab16abdd73fb941593ed72332b45/docs/qa/ops.guests.workspace.md) | [Restricted receipt](https://drive.google.com/file/d/1ROtyPuR6O2IYE7SgKquFcNWCpFfE6E_r/view)
+
 ### December 16 | ops.guests.workspace | Gmail and daily reconciliation
 
 Canonical local 91e584722e010d7353be6baa22339039b83c241a. Seven linked; 197 historical + two upcoming covered. Three canceled exclusions, one historical confirmation held outside Calendar. 29 checks passed incl. synthetic Google and real local Django test browser. Gmail parser recognized five real connector samples. Local Google chooser 403: tester approval needed; Gmail API enablement unverified. Daily refresh active, first scheduled run pending. No production.
