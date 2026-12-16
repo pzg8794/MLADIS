@@ -2,6 +2,45 @@
 
 2026-12-16 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | Google publication and Linux job integration
+
+[Restricted evidence](https://drive.google.com/file/d/18bfzDn_cIpqin_JiA0NlQqhMAdiBQ2Vy/view), 1736 bytes, SHA-256 `8eb77b5827bf95a4cfbb7dced3a9112deabb70100d3b541bc8b02eea39bd8d67`.
+
+[b36f95d](https://github.com/pzg8794/MLADIS/commit/b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd), integrated regression [34a27c9](https://github.com/pzg8794/MLADIS/commit/34a27c93bea1a3397876e0d7625d0777b655b6ed).
+The existing Google OAuth audience is In production, branding verified
+and published. Saved gmail.readonly under Email productivity with scope
+justification. Restricted data access is NOT verified or submitted. The
+current booking privacy notice does not describe Gmail use and retention.
+Prepare an accurate disclosure and the required end-to-end OAuth video.
+Do not infer consent from publication. The interactive sign-in client,
+origins and callbacks have not changed.
+
+Supersedes the Linux IMAP requirement below. Use three independent
+read-only grants (personal, workspace, agent) via the unit's LoadCredential
+bindings. Validate the profile for each. Preserve the old agent's decimal
+ID hashes across Gmail API transport. The Mac fallback remains unchanged.
+No full scan, password export or copying desktop tokens. On Linux use the
+private Calendar receipt and exact fresh listing IDs under the Calendar
+lock, not feed URLs in Django. Accept no unresolved Calendar changes.
+The read-only worker previews; new identities require reviewed intake.
+
+Read-only VM query (mode=ro and query_only) verified all three receipt
+bindings, 52 legacy rows and zero linked host profiles. The serving release
+lacks the current intake and projection. Installation is blocked; see
+[Calendar v11](ops.calendar.workspace.md). Do not retire device jobs.
+After authorized runtime and data cutover follow steps 2 and 4 below:
+07:15 Paid, 07:42 Calendar, 07:45 Guests (America/New_York). Match the
+receipts to distinct timer invocations. Stop for a missing source or hold.
+
+Isolated Django: 58/58 on Mac and Linux. Test labels: bookings.test_calendar_sync,
+bookings.test_calendar_paid, bookings.test_guest_linux, bookings.test_guest_refresh,
+bookings.test_ops_guest_workspace.GuestWorkspaceTests. System check, migration
+drift and systemd-analyze verify passed. Synthetic Paid -> private iCal ->
+mail review held the cursor until a separate profile link existed, advanced,
+ignored replay and rejected missing Paid. Gmail, iCal and Drive boundaries
+simulated. Real grant, timer, payout and Drive worker execution not claimed.
+Temporary Linux test tree removed. No web release or Stripe changes.
+
 ## December 16 | Linux server handoff
 
 [Protected status](https://drive.google.com/file/d/1dPSn1ah98vR5uA2HDehmzCwCVTBsWA_K/view), SHA-256

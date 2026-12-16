@@ -1,5 +1,36 @@
 # Calendar Workspace Restoration
 
+## December 16 - v11: daily Paid input for Calendar Analytics, not live
+
+[Restricted evidence](https://drive.google.com/file/d/1kIMkZMU1Aso-QJSLxTJAQi8M1R4VNRzY/view), 1803 bytes, SHA-256 `97c12f45c1b4a7c48dd4e6bcde618b06f38ed0662b262df70b9476d93c1ed68a`.
+
+[de23af7](https://github.com/pzg8794/MLADIS/commit/de23af71de2614345e22703d81f82a14c78f01e4) extends the existing command, not the booking or payment models.
+The current admin surface is Calendar > Analytics. Reports shows demand; Update
+calendars pulls inventory. Neither proves a payout. Use actual owner-visible
+transfers by sent date, not stay price, bank estimates or booking emails.
+The local December view had two Paid and two Reserved stays. This was a
+readback of existing data, not an automatic server receipt.
+
+Proposed 07:15 New York job: the authoritative source must atomically deliver
+one owner-only incoming/paid-YYYY-MM-DD.json under MLADIS_CALENDAR_ROOT
+(.mladis-calendar in the unit). Use the existing [delta format](../admin-business-calendar.md#paid-refresh-and-recovery-ops-calendar):
+as_of today, integer usd_cents for all dates and listings, newest-first
+rows through the last three anchor rows. Use only the approved source.
+No automated producer is connected. Do not change an old file's date.
+The service takes the release lock, checks release and SQLite, uses query_only,
+then runs refresh_calendar_paid --scheduled --apply. It advances the same
+owner ledger and verifies the sanitized mirror chain. Check paid-refresh.json
+invocation and input digest against the run and independently read back Drive.
+On failure hold Guests. If a pointer swap succeeded, obtain a new prefix
+from the current anchor before retrying. Never roll back unrelated data.
+
+11 Paid checks and 58 combined checks (including Paid) passed locally; 58
+combined passed on Linux with disposable DB and provider substitutes at
+[34a27c9](https://github.com/pzg8794/MLADIS/commit/34a27c93bea1a3397876e0d7625d0777b655b6ed). Unit verification passed, no activation.
+Requires approved upstream Paid feed, private ledger handoff, compatible
+runtime and server-authorized restricted mirror. Keep the existing device
+source until actual scheduled readback; see [Guests](ops.guests.workspace.md).
+
 ## December 16 - v10: Linux timer, inventory and reservation reconciliation
 
 [Worker 1767d2c](https://github.com/pzg8794/MLADIS/commit/1767d2c1299f238f89aec2b966758ad7ce031ec5) |

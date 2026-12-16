@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.9",
+  "version": "2026.12.16.10",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,17 +23,18 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Bind server-authorized inboxes, Paid and restricted Drive. Reconcile reviewed records via compatible staff intake before mail cutover.",
+  "next": "Complete restricted Gmail verification, authorize three mailboxes and Drive, bind Paid and reviewed links, then verify unattended receipts.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat: incremental mail plus fresh Paid and iCal",
     "status": "Device fallback active; no name holds. First scheduled proof pending.",
     "linux": {
-      "revision": "c7023ba5652a73d067703ffb9de9be5d6a78cb53",
+      "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
       "timer": "airbnb_agent/deploy/systemd/mladis-guests.timer",
       "service": "airbnb_agent/deploy/systemd/mladis-guests.service",
-      "status": "Tested candidate; blocked, not installed"
+      "status": "Three read-only grants required. Tested on Linux in isolation, not installed.",
+      "qa": "34a27c93bea1a3397876e0d7625d0777b655b6ed"
     },
     "calendar": {
       "revision": "1767d2c1299f238f89aec2b966758ad7ce031ec5",
@@ -88,5 +89,11 @@
     "sha": "54d43052dd40437ede7b4b41fae03a95a9b8977795092a15d5b636d5c821b702",
     "size": 1308,
     "name": "ops.guests.workspace-20261216-server.json"
+  },
+  "authorization": {
+    "id": "18bfzDn_cIpqin_JiA0NlQqhMAdiBQ2Vy",
+    "sha": "8eb77b5827bf95a4cfbb7dced3a9112deabb70100d3b541bc8b02eea39bd8d67",
+    "size": 1736,
+    "name": "ops.guests.workspace-20261216-google-cutover.json"
   }
 }
