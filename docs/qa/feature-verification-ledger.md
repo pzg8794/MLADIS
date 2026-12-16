@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - ops.guests.workspace | reviewed Airbnb intake
+
+Canonical local ebb2ac909a37d40d26203e9554c3f0f4ec320317: Guest directory, create/edit, linked stays, message safeguards, filters and reviewed imports. 192 reservation-linked Airbnb records (190 historical + 2 upcoming), four held, zero new on replay. Separately, seven non-canceled Paid spans still lack a guest match. No identity guesses, user accounts, real messages or production changes. 512 Django passes, 5 skips, 35 frontend passes. Local responsive checks passed. Review remaining unmatched evidence; Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/d26c990e4b8613371ae11349a5a12c2b47686451/docs/qa/ops.guests.workspace.md) | [Composed index](https://github.com/pzg8794/MLADIS/blob/d26c990e4b8613371ae11349a5a12c2b47686451/docs/architecture/booking-neuron/ops.guests/index.json) | [Restricted evidence](https://drive.google.com/file/d/1TzePMXtpKlFUv7_c4K6rZDPjDBrJLaaq/view)
+
 ## December 16 - Operations console responsive workspaces
 
 Local cdf9b47d31f5252ed31bc603ac7bca0bbf10e7a1: shared automatic resizing and keyboard scrolling across React and Django console pages. 35 tests passed; 17 workspace views plus six alternate paths passed 161 resize checks. Five selected-record layouts and four Settings sections verified. No production deployment or business-data changes.
