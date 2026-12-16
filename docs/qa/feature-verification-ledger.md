@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace and Calendar | Google demo draft, Paid reconciliation
+
+[06a6472](https://github.com/pzg8794/MLADIS/commit/06a64720c73e16c33325ee572c501592a84688ce) reduces redundant Drive writes using the Git feature binding; tested only, not deployed. 64/64 focused tests each locally and on isolated Linux. Actual incremental host preview passed; recovered aggregate Drive readback. Google demo draft private, not submitted: first-grant identity challenge and disclosures outstanding. Current Paid snapshot matches December dashboard, protected mirror and Linux comparison input. Daily source, worker bindings and independent grants still absent; do not retire fallback. No website release. Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/e81fca307ff7ff2cecb31187091912ffda262bfb/docs/qa/ops.guests.workspace.md) | [Calendar QA](https://github.com/pzg8794/MLADIS/blob/e81fca307ff7ff2cecb31187091912ffda262bfb/docs/qa/ops.calendar.workspace.md) | [Protected verification](https://drive.google.com/file/d/1fR0nqV8Ldan0ltZ3e7VMC0vaQAHFMYAf/view) SHA-256 ceaed367ced05538452876979cb5049138116697b29a60e90f5d6a4ed000e56f
+
 ### December 16 | ops.guests.workspace + Calendar | Unattended comparison only
 
 Linux worker [4f1c1ec](https://github.com/pzg8794/MLADIS/commit/4f1c1ec03fe6517540e7832feb055417da2b0942) ran under its persistent timer after Calendar, independently of the PC. All 52 legacy rows classified, no automatic identity merges. 63 focused tests passed on each of local and isolated Linux; no schema drift. Paid total and latest three anchors matched manually; email timing differs. Restricted Gmail submission awaits an actual demo and disclosure. Keep fallback until the three grants, trusted daily Paid source, compatible worker and private mirror have scheduled readback. No website release. Stripe HOLD.
