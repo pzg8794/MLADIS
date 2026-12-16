@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace | Google tester verified
+
+Local d594e65, no application change. Exact client matched. Single tester persisted; prior 403 replaced by Google Testing notice. Gmail API Enabled; owner consent and browser import still pending. No new guest writes or production deployment.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/eb38313c87b2582bb751e3671c6746fa32254026/docs/qa/ops.guests.workspace.md) | [Restricted record](https://drive.google.com/file/d/1N9I_7LETDYOnME7Fjt6JLnUG685hepuC/view)
+
 ### December 16 | ops.guests.workspace | Guest table pagination
 
 Canonical local d594e653eb4e8657c2a36358438897b6a03a3ba3. Count and pagination outside the row scroller. Next, Previous and bottom-row reachability verified in the existing pane. 1440/834/390/320 no pager clipping or directory overflow. 14 Guests tests passed. No production or OAuth change.
