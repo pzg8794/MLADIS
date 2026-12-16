@@ -36,6 +36,7 @@ function eventTone(event: OpsCalendarEvent) {
 }
 
 export function CalendarListView({
+  onRecord,
   workspace,
   rows,
   view,
@@ -43,6 +44,7 @@ export function CalendarListView({
   globalSearch,
   visibleDays,
 }: {
+  onRecord: (event: OpsCalendarEvent, date: string) => void;
   workspace: CalendarWorkspace;
   rows: StayRowWithMeta[];
   view: OpsCalendarViewMode;
@@ -51,7 +53,8 @@ export function CalendarListView({
   visibleDays: OpsCalendarDay[];
 }) {
   const [search, setSearch] = useState('');
-  const [stayFilter, setStayFilter] = useState<number | 'all'>('all');
+  const [requestedStay, setStayFilter] = useState<number | 'all'>('all');
+  const stayFilter = rows.some(({ row }) => row.stay.id === requestedStay) ? requestedStay : 'all';
   const [typeFilter, setTypeFilter] = useState<CalendarEventKind>('all');
   const [timeFilter, setTimeFilter] = useState<CalendarTimeFilter>('all');
   const projection = useMemo(() => workspace.listProjection(rows, view, focusDate, visibleDays, {
@@ -74,7 +77,7 @@ export function CalendarListView({
         </label>
         <div className="calendar-select-wrap">
           <Building2 size={17} />
-          <select value={stayFilter} onChange={(event) => setStayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
+          <select aria-label="Filter list by stay" value={stayFilter} onChange={(event) => setStayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
             <option value="all">All</option>
             {rows.map(({ row, meta }) => <option key={row.stay.id} value={row.stay.id}>{meta.displayName}</option>)}
           </select>
@@ -94,7 +97,7 @@ export function CalendarListView({
             </button>
           ))}
         </div>
-        <strong>{filteredEvents.length} records · {periodLabel(view, focusDate, periodDays)}</strong>
+        <strong>{filteredEvents.length} {filteredEvents.length === 1 ? 'record' : 'records'} · {periodLabel(view, focusDate, periodDays)}</strong>
       </div>
 
       <div className="calendar-list-body">
@@ -104,7 +107,7 @@ export function CalendarListView({
           const isOpen = expandedDate === date;
           return (
             <article className="calendar-list-date-group" key={date}>
-              <button type="button" onClick={() => setExpandedDate(isOpen ? null : date)}>
+              <button type="button" aria-expanded={isOpen} onClick={() => setExpandedDate(isOpen ? null : date)}>
                 <span className={date === calendarTodayIso() ? 'is-today' : ''}>
                   <b>{new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(dateFromIso(date))}</b>
                   <strong>{dateFromIso(date).getDate()}</strong>
@@ -124,13 +127,13 @@ export function CalendarListView({
                 <div className="calendar-list-records">
                   {events.map(({ event, meta }) => {
                     return (
-                      <a className={`calendar-list-record calendar-list-record--${eventTone(event)}`} href={event.adminUrl} key={event.id} style={{ '--room-color': meta?.color || '#6750a4', '--room-bg': meta?.bgColor || '#eaddff' } as CSSProperties}>
+                      <button type="button" className={`calendar-list-record calendar-list-record--${eventTone(event)}`} onClick={() => onRecord(event, date)} key={event.id} style={{ '--room-color': meta?.color || '#6750a4', '--room-bg': meta?.bgColor || '#eaddff' } as CSSProperties}>
                         <i />
                         <span title={meta?.displayName || event.itemName}>{meta?.shortLabel || event.itemName || event.type}</span>
                         <strong>{event.title}</strong>
                         <em>{event.rangeLabel}</em>
                         <small>{event.guestLabel || event.status || event.type}</small>
-                      </a>
+                      </button>
                     );
                   })}
                 </div>
@@ -144,6 +147,8 @@ export function CalendarListView({
 }
 
 export function CalendarRoomsView({
+  selectedStayId,
+  onSelectStay,
   workspace,
   rows,
   view,
@@ -151,6 +156,8 @@ export function CalendarRoomsView({
   globalSearch,
   visibleDays,
 }: {
+  selectedStayId: number;
+  onSelectStay: (id: number) => void;
   workspace: CalendarWorkspace;
   rows: StayRowWithMeta[];
   view: OpsCalendarViewMode;
@@ -158,7 +165,6 @@ export function CalendarRoomsView({
   globalSearch: string;
   visibleDays: OpsCalendarDay[];
 }) {
-  const [selectedStayId, setSelectedStay] = useState(rows[0]?.row.stay.id || 0);
   const projection = useMemo(
     () => workspace.roomsProjection(rows, view, focusDate, visibleDays, globalSearch, selectedStayId),
     [focusDate, globalSearch, rows, selectedStayId, view, visibleDays, workspace],
@@ -180,7 +186,7 @@ export function CalendarRoomsView({
               className={active.row.stay.id === row.stay.id ? 'is-active' : ''}
               key={row.stay.id}
               type="button"
-              onClick={() => setSelectedStay(row.stay.id)}
+              onClick={() => onSelectStay(row.stay.id)}
               style={{ '--room-color': meta.color, '--room-bg': meta.bgColor } as CSSProperties}
             >
               <span><Building2 size={18} /></span>
@@ -318,7 +324,11 @@ export function CalendarAnalyticsView({
 
         <article className="calendar-analytics-card">
           <h3>Record Mix</h3>
-          <div className="calendar-donut">
+          <div className="calendar-donut" style={{
+            '--reservation-end': `${100 * recordMix.reservations / (periodEvents.length || 1)}%`,
+            '--block-end': `${100 * (recordMix.reservations + recordMix.blocks) / (periodEvents.length || 1)}%`,
+            '--mix-rest': periodEvents.length ? '#c25100' : '#e2e8f0',
+          } as CSSProperties}>
             <strong>{periodEvents.length}</strong>
             <span>records</span>
           </div>

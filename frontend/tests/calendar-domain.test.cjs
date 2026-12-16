@@ -20,6 +20,29 @@ const event = (id, itemId, type, start, end) => ({ id, itemId, type, start, end,
 const row = (id, events, days) => ({ stay: { id, name: `Synthetic G-${id}`, subtitle: '' }, events, weeks: [days], weekDays: days });
 const workspace = rows => new CalendarWorkspace({ stayRows: rows });
 
+test('calendar navigation retains multiple stays, period and weekends without carrying a guest search', () => {
+  const { calendarFilters, calendarQuery } = require(path.join(scratch, 'calendar.js'));
+  const params = new URLSearchParams('item=101&item=102&item=101&item=bad&search=private');
+  const query = calendarQuery('2038-01-02', 'week', calendarFilters(params), false);
+  assert.equal(query, 'date=2038-01-02&view=week&item=101&item=102&weekends=0');
+  assert.deepEqual([...calendarFilters(new URLSearchParams(query))], [101, 102]);
+  assert.deepEqual([...calendarFilters(new URLSearchParams('item=0'))], ['all']);
+});
+
+test('hidden weekends apply to all monthly projections, but never erase the explicit Day view', () => {
+  const dates = ['2038-01-01', '2038-01-02', '2038-01-03', '2038-01-04'].map(x => day(x));
+  const w = workspace([row(101, [event('block-1', 101, 'block', '2038-01-02', '2038-01-03')], dates)]);
+  const focus = dates[1].date;
+  const weekdays = w.periodDays('month', focus, false);
+  assert.equal(weekdays.length, 2);
+  const args = [w.rowProjections(), 'month', focus, weekdays];
+  assert.equal(w.listProjection(...args).filteredEvents.length, 0);
+  assert.equal(w.roomsProjection(...args).blocks.length, 0);
+  assert.equal(w.analyticsProjection(args[0], focus, 'month', weekdays).periodEvents.length, 0);
+  assert.deepEqual(w.periodDays('list', focus, false), [dates[1]]);
+  assert.equal(w.selectionFromCells(args[0], 'list', focus, false, { rowIndex: 0, colIndex: 0 }, { rowIndex: 0, colIndex: 0 }).dates[0].date, focus);
+});
+
 test('Update calendars pulls each connected feed once and continues after a failed stay', async () => {
   const source = fs.readFileSync(path.resolve('src/application/CalendarWorkspaceService.ts'), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });

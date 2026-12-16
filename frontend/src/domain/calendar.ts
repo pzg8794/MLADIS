@@ -237,6 +237,19 @@ export function emptyRange(focusDate: string): CalendarRange {
   return { start: focusDate, end: focusDate };
 }
 
+export function calendarFilters(params: URLSearchParams): Set<CalendarStayFilterId> {
+  const ids = params.getAll('item').map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
+  return new Set<CalendarStayFilterId>(ids.length ? ids : ['all']);
+}
+
+// Never carry free-text guest searches across URLs.
+export function calendarQuery(date: string, view: OpsCalendarViewMode, stays: ReadonlySet<CalendarStayFilterId>, weekends: boolean) {
+  const query = new URLSearchParams({ date, view });
+  if (!stays.has('all')) stays.forEach(id => query.append('item', String(id)));
+  if (!weekends) query.set('weekends', '0');
+  return query.toString();
+}
+
 export function rangeLabel(range: CalendarRange) {
   if (!range.start) return 'Select dates on the calendar';
   if (!range.end || range.start === range.end) return longDate(range.start);
@@ -288,7 +301,8 @@ export function calendarRowDays(row: OpsCalendarStayRow, mode: OpsCalendarViewMo
 }
 
 export function daysForWeekendPreference(days: OpsCalendarDay[], showWeekends: boolean) {
-  return showWeekends ? days : days.filter((day) => !isWeekendIso(day.date));
+  // Day view is an explicit date, even when multi-day grids hide weekends.
+  return showWeekends || days.length === 1 ? days : days.filter((day) => !isWeekendIso(day.date));
 }
 
 export function selectedGridCoversCell(start: CalendarGridCellPosition | null, end: CalendarGridCellPosition | null, rowIndex: number, colIndex: number) {
@@ -327,7 +341,7 @@ export function firstMonthDays(rows: CalendarWorkspaceRowProjection[]) {
 export function fallbackVisibleDays(rows: CalendarWorkspaceRowProjection[], view: OpsCalendarViewMode, focusDate: string, visibleDays: OpsCalendarDay[]) {
   const firstRow = rows[0]?.row;
   if (!firstRow) return [];
-  if (view === 'month') return firstMonthDays(rows);
+  if (view === 'month') return visibleDays.length ? visibleDays.filter(day => day.inMonth) : firstMonthDays(rows);
   if (visibleDays.length > 0) return visibleDays;
   if (view === 'week') return firstRow.weekDays;
   return firstRow.weeks.flat().filter((day) => day.date === focusDate);
