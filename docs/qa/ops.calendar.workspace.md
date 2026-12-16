@@ -1,5 +1,30 @@
 # Calendar Workspace Restoration
 
+## December 16 - v5: Analytics reconciliation
+
+CHECK: The existing availability projection has no channel status or past stays.
+Reconcile host Paid detail by listing and exclusive date pair, not payout count.
+Keep inquiry threads, cancellation notices, unidentified snapshots and collisions
+out of totals. Separate read-only channel evidence from inventory and receipts.
+Use only signed blocks explicitly classified Reserved for current iCal bookings.
+
+**Canonical local verified.** [Reconciliation](https://github.com/pzg8794/MLADIS/commit/85f90aac7a022bd9c4452ca5f5011d26855cd454),
+[chart and listing totals](https://github.com/pzg8794/MLADIS/commit/74e387fc91977613c0604c30626ee2b3a517e430).
+[Private receipt](https://drive.google.com/file/d/1eTGOHxk7IFSKISzXKZ4-vyQOOGuT5FGw/view)
+SHA-256 b05a8aab65feafdfca3377441420bbc0d7aefb5007e6cb4a1cb8539ff8ebef47, 2965 bytes.
+See [Calendar object](../architecture/booking-neuron/ops.calendar/index.json)
+and [recovery guide](../admin-business-calendar.md). No production change or Stripe.
+
+| Verification | Actual result |
+|---|---|
+| Source check | Airbnb Messages and owner Gmail search yielded leads, not final settlement evidence. CSV not returned to browser; reconciled all visible Paid rows and expanded stay lines instead. Row total matched account display including non-target listing. Private extract transcription length and rolling check matched; Drive hash and size read back. |
+| Reconciliation | Duplicate ranges collapse; ambiguous combined/single overlaps withheld. Unmatched guest records and unidentified snapshots excluded. Paid is not proof of occupancy. No financial or guest record was created. Actual counts in restricted receipt only. |
+| Tests | 53 focused Django passes; bookings 497 run, 492 passed, 5 skipped. System check and migration drift clean. 19 frontend passes, then 20 after adding the chart guard. Both Django bundle builds passed with existing asset/chunk warnings. |
+| Browser correction | First render had correct values but fixed donut colors/stops and misleading zeroes on filtered-out buttons. Removed later fixed CSS paint, verified computed proportions for all listings, single listing and week, retained other listings' totals. |
+| Actual local | Checked earliest month, mixed direct and paid month, cross-month arrivals vs overlaps, combined-only, week and month. Refresh via all three exports did not duplicate. No browser errors observed. Widths 1440/1182/1025/834/766/621/480/391/361, no page overflow; monthly chart scrolls internally. |
+| Recovery & delivery | Verified private backup before both local changes. Checkout diff unchanged, launchd refresh returned 0, served bundle hashes verified. Prepared and collected hashes read back from restricted Drive. Receipt upload hit rclone quota twice; verified absent, completed using existing Drive connector. No duplicate or permission change. |
+| Limit | Hourly refresh is for current inventory; update the private paid snapshot separately. Booking coverage can be incomplete. No confirmed occupancy or revenue inferred. |
+
 ## December 16 - v4: Calendar controls and resizing
 
 **Canonical local verified**: [controls](https://github.com/pzg8794/MLADIS/commit/eb48a779e8301a20ee10a0b972ed78f088131f3c) followed by

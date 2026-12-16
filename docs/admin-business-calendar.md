@@ -70,6 +70,50 @@ them all. The unit name remains pinned. Resize without changing browser zoom.
   hidden weekends. Check the dates before saving. Rate and block drafts are
   separated by action and property. Closing the dialog discards drafts.
 
+## Analytics and history (December 16, v5)
+
+Open **Analytics** and use **Arrivals by month** for history. That picker
+counts starts, across all dates for the selected listings; selecting a month
+clears text search. The report counts distinct stays touching the selected
+dates, including stays that began earlier. Checkout is exclusive. The bars
+count bookings active each night, not occupancy, revenue or guest arrivals.
+The combined product is one booking; component closures are not extra sales.
+Listing buttons compare products while the report follows the selected filter.
+Direct guest names come only from existing direct records.
+
+1. Direct: current confirmed, non-test MLADIS records. Never promote an inquiry.
+2. Airbnb live: Update calendars and the hourly job classify only explicit
+   Reserved events on authenticated imports. Generic unavailability, including
+   related-product closures, is not a reservation. Deletions or changes in
+   a valid feed replace this evidence. Google Calendar is not a second sale.
+3. Airbnb history: a dated snapshot of Earnings > Paid > All dates, not an
+   automatic earnings sync. A payout may have several stays and a stay may
+   have several adjustments. Paid date ranges are evidence of a reservation,
+   not proof of occupancy. Canceled stays can have payouts. Status-unclear
+   guest records, inbox snippets and inquiries are not additional stays.
+   Evidence can be incomplete between the last Paid check and iCal turnover.
+
+To refresh or recover: use the restricted [collected binding](architecture/booking-neuron/ops.calendar/collected/index.json).
+For a new extract, compare all distinct payout rows against the account's
+displayed total privately. Expand all lines, retain only target listings
+(the six-bedroom listing is combined despite its historical G-102 suffix).
+Store UTF-8 JSON with object ops.calendar, source airbnb.paid, schema_version 1,
+as_of YYYY-MM-DD, and stays with listing_id (string), check_in and exclusive
+check_out ISO dates. Include only past stays. Deduplicate listing/date pairs;
+keep conflicts for reconciliation, not as occupied nights. Never include
+names, threads, codes, payout IDs, money, URLs or message text. Compare with
+protected guest records by listing ID and both dates, not by guest name.
+Upload under a new dated name in collected, check named-only access, bytes and
+SHA-256, and revise the Git binding. Do not put the extract in Git.
+
+Download the verified version into private staging. Check bytes and SHA-256
+against Git, then atomically replace collected/airbnb-paid.json and its
+airbnb-paid.sha256 (hex digest) under MLADIS_CALENDAR_ROOT, private directories
+0700 and files 0600. A missing or mismatched pair disables paid history only.
+Use Update calendars to refresh the prepared mirror, verify its receipt and
+the Analytics date and totals. Remove private staging. Roll back by restoring
+the prior verified pair; never overwrite the booking database to fix a report.
+
 ## Manage Availability
 
 Use `Block dates` in day/range details to close a date range manually.
@@ -216,7 +260,10 @@ and an idle month rollover require an explicit refresh. This mirror is not
 a database backup, an Airbnb fetch or a customer data export.
 
 - prepared/current.json: 12 months beginning with the current local month;
-  stay slug, physical component references and date/state/rate/source only.
+  stay slug, physical component references and date/state/rate/source. The
+  separate analytics projection contains source hash, cutoff, exclusion count
+  and listing-local item ID, source and dates across known history. Neither
+  historical ranges nor chart selections change the availability grid.
 - collected/current.json: source model references and the prepared SHA-256
   and byte length. Published last. Reject a mismatch or stale timestamp;
   the two Drive writes are not atomic. Mined stays reference-only.

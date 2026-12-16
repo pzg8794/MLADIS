@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.4",
-  "application": "f139315f1db606ce3e5893f43f3c85391fd6a5c9",
+  "version": "2026.12.16.5",
+  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
   "environment": "canonical-local",
   "stage": "collected",
   "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
@@ -51,7 +51,7 @@
   ],
   "format": "JSONL collections; object history in each folder's _history.jsonl when enabled",
   "freshness": "current.json references prepared bytes. v1 exports are historical only.",
-  "source_of_truth": "Django ORM, not snapshot files",
+  "source_of_truth": "Django ORM for inventory and current commitments; private paid-history snapshot for historical analytics only",
   "historical_sample_v1": {
     "name": "collected-20261216-v1.json",
     "id": "1XN6lFjk7OqACXWu8x1xMZVb5j_Sqqk-A",
@@ -68,6 +68,18 @@
     "source": "Airbnb iCal",
     "consumer": "AirbnbICalSyncService",
     "second_consumer": "Agent Google Calendar subscription (independent)",
-    "storage": "CalendarFeed in local Django only; no export URLs or event text in evidence"
+    "storage": "CalendarFeed in local Django only; no export URLs or event text in evidence",
+    "rule": "Only signed, active imports with explicit Reserved status become reporting observations. Google Calendar is a second reader."
+  },
+  "paid_history": {
+    "name": "airbnb-paid-20261216.json",
+    "id": "17xslj1A1zJeP2IGPr0QEMcLPQPzl9aZi",
+    "sha256": "d32428a04b003bd8d4a3181a677f2240dff381034ed9fd8763bdf85bff1355dd",
+    "bytes": 21511,
+    "as_of": "2026-12-16",
+    "refresh": "manual_host_paid_reconciliation",
+    "verification": "check Drive bytes and SHA-256 against this version before staging",
+    "path": "collected/airbnb-paid.json",
+    "digest": "collected/airbnb-paid.sha256"
   }
 }

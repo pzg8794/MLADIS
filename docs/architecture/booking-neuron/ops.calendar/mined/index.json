@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.4",
-  "application": "f139315f1db606ce3e5893f43f3c85391fd6a5c9",
+  "version": "2026.12.16.5",
+  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
   "environment": "canonical-local",
   "stage": "mined",
   "drive_folder_id": "1PkLYexDTe-frpHAsLxcJaFV0C0LWNw82",
@@ -24,7 +24,8 @@
   "implementation": "frontend/src/domain/calendar.ts#CalendarWorkspace.analyticsProjection",
   "consumer": "frontend/src/ui/pages/calendar/CalendarWorkspaceViews.tsx#CalendarAnalyticsView",
   "route": "/ops/calendar/analytics/",
-  "interpretation": "Staff-only live event counts, not occupancy. Never sum combined and physical inventory as independent nights.",
+  "interpretation": "Recorded reservation spans overlapping selected dates by booked product, not physical occupancy or revenue. Picker: arrivals by start month. Daily chart: bookings active on each night.",
   "materialized": false,
-  "ml_training": false
+  "ml_training": false,
+  "history_limit": "Manual paid cutoff; iCal refresh covers active channel entries, not archival completeness or proof of check-in."
 }

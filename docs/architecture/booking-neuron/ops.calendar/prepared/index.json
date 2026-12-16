@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.4",
-  "application": "f139315f1db606ce3e5893f43f3c85391fd6a5c9",
+  "version": "2026.12.16.5",
+  "application": "74e387fc91977613c0604c30626ee2b3a517e430",
   "environment": "canonical-local",
   "stage": "prepared",
   "drive_folder_id": "1UPXMknSQMmOezf1_GuWS7pcNwrwNOOfF",
@@ -12,7 +12,7 @@
   "depends_on": [
     "../collected/index.json"
   ],
-  "input": "Canonical-local ORM. Verify against collected/current.json.",
+  "input": "Local ORM plus protected collected paid-history reference. Verify output against collected/current.json.",
   "service": "airbnb_agent/bookings/services.py#BookingCalendarService.build_month",
   "inventory": "airbnb_agent/bookings/services.py#StayAvailabilityService.physical_items",
   "grain": [
@@ -51,5 +51,27 @@
     "name": "current.json",
     "refresh": "after_commit",
     "mutable": true
+  },
+  "analytics": {
+    "service": "airbnb_agent/bookings/calendar_mirror.py#CalendarAnalytics.project",
+    "dates": "all known periods; checkout exclusive",
+    "key": [
+      "item_id",
+      "start",
+      "end"
+    ],
+    "priority": [
+      "direct",
+      "paid",
+      "ical"
+    ],
+    "conflicts": "hold intersecting channel spans on the same physical units",
+    "fields": [
+      "as_of",
+      "source_sha256",
+      "excluded",
+      "stays"
+    ],
+    "notes": "No guest, transaction, message or contact fields; no write-back to inventory."
   }
 }
