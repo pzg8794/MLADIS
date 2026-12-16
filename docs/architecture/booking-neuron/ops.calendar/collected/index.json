@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "object": "ops.calendar",
+  "version": "2026.12.16.1",
+  "application": "ffb00efde7221329350a3297f1c090eb53bc9113",
+  "environment": "canonical-local",
+  "stage": "collected",
+  "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
+  "verified_artifact": {
+    "name": "collected-20261216-v1.json",
+    "id": "1XN6lFjk7OqACXWu8x1xMZVb5j_Sqqk-A",
+    "sha256": "8e6bba7669dca094b9ca6d5201aa953fec9f28121b2922b42d3bf419c8a7c39e",
+    "bytes": 2586
+  },
+  "crisp_dm": [
+    "business_understanding",
+    "data_understanding"
+  ],
+  "contracts": [
+    "docs/data-store/collections.json",
+    "docs/data-store/drive-data-lake-contract.md"
+  ],
+  "sources": [
+    {
+      "model": "bookings.BookingInquiry",
+      "object": "BOOKINGS/bookinginquiry-{id}.json",
+      "collections": [
+        "booking_requests",
+        "reservations"
+      ]
+    },
+    {
+      "model": "bookings.BookableItem",
+      "object": "STAYS/bookableitem-{id}.json",
+      "collections": [
+        "inventory"
+      ]
+    },
+    {
+      "model": "bookings.AvailabilityBlock",
+      "object": "STAYS/availabilityblock-{id}.json",
+      "collections": [
+        "availability_blocks"
+      ]
+    },
+    {
+      "model": "bookings.DailyPriceOverride",
+      "object": "STAYS/dailypriceoverride-{id}.json",
+      "collections": [
+        "daily_price_overrides"
+      ]
+    }
+  ],
+  "format": "JSONL collections; object history in each folder's _history.jsonl when enabled",
+  "freshness": "historical_metadata_only",
+  "source_of_truth": "Django ORM, not snapshot files"
+}

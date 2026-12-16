@@ -1,5 +1,42 @@
 # Calendar Workspace Restoration
 
+## December 16, 2026 - canonical local PASS, production NOT TESTED
+
+Supersedes the local HOLD below for this incident only. [Calendar index](../architecture/booking-neuron/ops.calendar/index.json)
+and [restricted verification receipt](https://drive.google.com/file/d/1t_ffk3Wf38nz0YFYI1ejLxOpRni6DSgp/view?usp=drivesdk) link the same three ledger IDs.
+Receipt SHA-256: `f962aadc946eebdfbb0508dc86abf89281e1200589bdc8ca73c39633d82e0cfe` (4558 bytes).
+
+- Root cause: after worker replacement the deployed model expected reviewed_quote;
+  the local SQLite database was still at 0033. Health alone masked a calendar API 500.
+  Earlier shared-writer assessment corrected: the old checkout's default symlink
+  exists but running 8001 uses legacy_settings and separate synthetic 0027.
+  Observed historical response header, health and unchanged worker pair.
+- Viber accepted a single-owner local exception only. The initial and post-drain
+  SQLite Backup API archives passed the existing private verifier. A private copy
+  received only 0034. Compared previous columns across 55 tables including sessions;
+  FK and integrity checks passed. No destructive reset, migration of original
+  bytes or owner edit replacement. Source and index transition limited to the
+  exact 22-path direct child [ffb00ef](https://github.com/pzg8794/MLADIS/commit/ffb00efde7221329350a3297f1c090eb53bc9113).
+- Tested same-volume swap and reverse before draining. Paused local tunnel ingress,
+  stopped 8000 gracefully, rechecked fingerprints and no observed open handles or
+  sidecars. Exchanged closed files atomically, retained the original inode in
+  private recovery storage and verified both identities. No admin authority or
+  kernel writer exclusion claimed. Keep 0034 after new writes; never swap a
+  stale backup over them. No tag or change to the prior release marker.
+- A first isolated check lacked a static manifest. Actual local configuration
+  and isolated collectstatic/read-only retry passed. Canonical write-denied readiness
+  passed. Runtime-only launcher skipped setup. Served JS/CSS matched the pinned
+  bundle. The first tunnel probe failed; repeat contract and HTTPS 200 passed.
+- 14/14 isolated calendar API tests passed. Actual signed-in pane: API 200,
+  Calendar, List View, Rooms and Analytics opened. 1440 month G-101, 834 week
+  G-102, 390 day combined: no document overflow, selection and next-day checkout
+  links correct. Mobile opened the prefilled reservation form without submission.
+- Local synthetic G-101 block 201: G-101 and combined blocked, G-102 available.
+  Remove 200. Price override 201: G-101 only. Remove 200. UI restored and DB
+  checked for zero remaining test rows. No provider, payment or production test.
+- Default prices are absent locally. Do not infer zero. Drive collection metadata
+  is historical; prepared data is a December local snapshot, not a live replica.
+
 ## Local activation follow-up - December 15, 2026
 
 The owner expressly authorized backup and canonical-local activation; no

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "object": "ops.calendar",
+  "version": "2026.12.16.1",
+  "application": "ffb00efde7221329350a3297f1c090eb53bc9113",
+  "environment": "canonical-local",
+  "stage": "mined",
+  "drive_folder_id": "1PkLYexDTe-frpHAsLxcJaFV0C0LWNw82",
+  "verified_artifact": {
+    "name": "mined-20261216-v1.json",
+    "id": "1eGXA9CavoA2xuCHrUmbS6gEBWJpgAjxP",
+    "sha256": "437e2b7a1d62656736bfae45f2ae068a3bc7f20932c0897432627788e7655db3",
+    "bytes": 1495
+  },
+  "crisp_dm": [
+    "modeling",
+    "evaluation",
+    "deployment"
+  ],
+  "depends_on": [
+    "../prepared/index.json"
+  ],
+  "storage": "references_only",
+  "implementation": "frontend/src/domain/calendar.ts#CalendarWorkspace.analyticsProjection",
+  "consumer": "frontend/src/ui/pages/calendar/CalendarWorkspaceViews.tsx#CalendarAnalyticsView",
+  "route": "/ops/calendar/analytics/",
+  "interpretation": "Staff-only live event counts, not occupancy. Never sum combined and physical inventory as independent nights.",
+  "materialized": false,
+  "ml_training": false
+}
