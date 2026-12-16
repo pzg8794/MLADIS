@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - ops.calendar v6: reviewed history and property filters
+
+[Canonical local 2aaf8b2](https://github.com/pzg8794/MLADIS/commit/2aaf8b241daf555eb826aeeb7047e74d5ff59f6c). Reconciled historical overlaps against Airbnb Messages and original-host Gmail. Canceled ranges no longer count as stays. Owner-only Paid by sent date, not gross revenue or proof of occupancy. Both quick rows select one stay, drawer retains multi-select. Local browser 1440/834/391 passed. Focused Django 59, frontend 22, bookings 498 passed/5 skipped. Daily 07:15 local device schedule ACTIVE; signed-in host required. Browser checkpoint replay unchanged; first scheduled tick pending. Production unchanged, Stripe HOLD.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/11e65b19a17a6ec4f8de53d1173e323adfe812e5/docs/qa/ops.calendar.workspace.md) | [Calendar dictionary](https://github.com/pzg8794/MLADIS/blob/11e65b19a17a6ec4f8de53d1173e323adfe812e5/docs/architecture/booking-neuron/ops.calendar/index.json) | [Restricted receipt](https://drive.google.com/file/d/14YPBiNdnXwh31yivb_2Cy5td57Uo5PcL/view), SHA-256 b4ab284002945898fec72a31cf9b31d01553f6907fcb1d654a285f4080e91d37, 4150 bytes.
+
 ## December 16 - ops.calendar v5: channel reconciliation and Analytics
 
 [Canonical local 74e387f](https://github.com/pzg8794/MLADIS/commit/74e387fc91977613c0604c30626ee2b3a517e430) includes [channel projection](https://github.com/pzg8794/MLADIS/commit/85f90aac7a022bd9c4452ca5f5011d26855cd454). Calendar > Analytics combines dated Airbnb Paid evidence, explicit current Reserved imports and confirmed non-test direct bookings. No inventory write from history. Conflicts withheld; generic availability blocks and guest correspondence do not prove stays. Historical cutoff is manual, separate from hourly iCal. Verified month picker, filters, real refresh and data-driven record mix at nine widths. Django 53 focused, bookings 492 passed/5 skipped; frontend 20 passed. Production unchanged, Stripe HOLD.
