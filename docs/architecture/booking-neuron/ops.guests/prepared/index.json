@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "object": "ops.guests",
+  "feature_id": "ops.guests.workspace",
+  "version": "2026.12.16.1",
+  "application": "ebb2ac909a37d40d26203e9554c3f0f4ec320317",
+  "environment": "canonical-local",
+  "neuron": "Booking",
+  "stage": "prepared",
+  "drive_folder_id": "1kJ3BylYDu1FAjV-3wHV3QPx13UW3pePb",
+  "crisp_dm": [
+    "data_preparation"
+  ],
+  "depends_on": [
+    "../collected/index.json",
+    "../../ops.calendar/prepared/index.json"
+  ],
+  "service": "bookings.guest_intake.ReviewedGuestImport",
+  "identity": "One opaque SHA-256 confirmation key per reservation, not per person. No contact auto-linking.",
+  "required": [
+    "confirmation_code",
+    "guest_name",
+    "airbnb_listing_id",
+    "check_in",
+    "check_out"
+  ],
+  "eligible": "Unique active listing + exact current paid or reserved span; revalidate unchanged review before atomic write.",
+  "outputs": [
+    "bookings.CustomerProfile",
+    "bookings.AirbnbGuestRecord"
+  ]
+}

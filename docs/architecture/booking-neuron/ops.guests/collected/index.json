@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "object": "ops.guests",
+  "feature_id": "ops.guests.workspace",
+  "version": "2026.12.16.1",
+  "application": "ebb2ac909a37d40d26203e9554c3f0f4ec320317",
+  "environment": "canonical-local",
+  "neuron": "Booking",
+  "stage": "collected",
+  "drive_folder_id": "1ITkxvAuk-siJJKRzlMntUOZ0oYfRubrd",
+  "crisp_dm": [
+    "business_understanding",
+    "data_understanding"
+  ],
+  "sources": [
+    "../../ops.calendar/collected/index.json",
+    "CUSTOMERS/airbnb_guest_records.jsonl",
+    "BOOKINGS/airbnb_reservation_snapshots.jsonl",
+    "Airbnb Paid reservation details",
+    "Airbnb host Upcoming",
+    "Airbnb confirmed reservation messages (English or Spanish)"
+  ],
+  "calendar_paid_sha256": "8646da5b793eb39824dd826cb84ee2e9bdb3f3ed841d55cd7b1341ace09239e3",
+  "restriction": "References only. No guest rows, confirmation codes, payout amounts, profile URLs, raw mail or feed secrets in versioned data."
+}

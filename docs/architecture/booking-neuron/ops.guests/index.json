@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "object": "ops.guests",
+  "feature_id": "ops.guests.workspace",
+  "version": "2026.12.16.1",
+  "application": "ebb2ac909a37d40d26203e9554c3f0f4ec320317",
+  "environment": "canonical-local",
+  "neuron": "Booking",
+  "drive_folder_id": "1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0",
+  "branch": "codex/calendar-operational-20261215",
+  "route": "/ops/customers/",
+  "controller": "bookings.views.ModernOpsCustomersView",
+  "domain": "bookings.services.guests.Guest",
+  "qa": "docs/qa/ops.guests.workspace.md",
+  "stages": {
+    "collected": {
+      "path": "collected/index.json",
+      "id": "111fD7YG-Y8ibVHToSMHQaFLZJvDCirxF",
+      "sha": "fea5306ea4f83ce2715e11d0155f950880729aad71e10db3153bdae9ab77db0f",
+      "size": 933,
+      "name": "index.json"
+    },
+    "prepared": {
+      "path": "prepared/index.json",
+      "id": "1Y3UlJh_0pP_8IM093FjBzkGyIpYV-cZc",
+      "sha": "58d3d6cc20869771c31dac8eb37cc235978d7ab0c29a8df31d07927b9d8488c0",
+      "size": 967,
+      "name": "index.json"
+    },
+    "mined": {
+      "path": "mined/index.json",
+      "id": "1oWJbV4q6O1UPHirc8li9R9yOTghLPcsB",
+      "sha": "6356b6421c4f9eceda93a4138bd0dfd417f3426563ba02d091167fde83a3809c",
+      "size": 981,
+      "name": "index.json"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "object": "ops.guests",
+  "feature_id": "ops.guests.workspace",
+  "version": "2026.12.16.1",
+  "application": "ebb2ac909a37d40d26203e9554c3f0f4ec320317",
+  "environment": "canonical-local",
+  "neuron": "Booking",
+  "stage": "mined",
+  "drive_folder_id": "1HAauG6PWzHg6Us9zTOWgWBBNnBLOHHCJ",
+  "crisp_dm": [
+    "evaluation",
+    "deployment_local_only"
+  ],
+  "depends_on": [
+    "../prepared/index.json"
+  ],
+  "model": "bookings.guest_intake.GuestCalendarEvidence",
+  "metrics": "Read-only calendar-qualified past and upcoming links; no inferred revenue or guest identity.",
+  "evidence": {
+    "id": "1TzePMXtpKlFUv7_c4K6rZDPjDBrJLaaq",
+    "sha": "1a70c3d0a909804c150c8d7527dd697ce47e4a1c701ffca120ff98c23f69d7f2",
+    "size": 3037,
+    "name": "ops.guests.workspace-20261216-local.json"
+  },
+  "next": "Reconcile held rows and uncovered spans with original confirmations; distinguish date amendments from cancellations. Never link by name alone."
+}
