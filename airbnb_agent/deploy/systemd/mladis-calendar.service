@@ -1,0 +1,20 @@
+[Unit]
+Description=MLADIS Airbnb Calendar feed synchronization
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/airbnb_agent
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf
+LoadCredential=feeds.json:/home/pitergarcia/.mladis-jobs/feeds.json
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -I -B /home/pitergarcia/.mladis-jobs/refresh_calendar_linux.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pitergarcia/airbnb_agent /home/pitergarcia/.mladis-jobs
+TimeoutStartSec=150

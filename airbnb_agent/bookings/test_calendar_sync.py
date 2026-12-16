@@ -34,6 +34,37 @@ LINK = "https://www.airbnb.com/calendar/ical/123.ics?s=privateExample"
 
 
 class CalendarSyncTests(TestCase):
+    @patch.object(Sync, "fetch", return_value=ics(EVENT))
+    def test_private_feeds_are_atomic_and_do_not_publish_urls(self, fetch):
+        CalendarFeed.objects.exclude(pk=self.feed.pk).update(is_active=False)
+        other = calendar_stay("other", airbnb_listing_id="456")
+        second = CalendarFeed.objects.create(item=other)
+        links = {"123": LINK, "456": LINK.replace("123", "456")}
+        for bad in ({"123": LINK}, {"123": LINK, "456": LINK}):
+            with self.assertRaises(ValidationError):
+                Sync.sync_private_feeds(bad)
+        fetch.assert_not_called()
+        self.assertEqual(Sync.sync_private_feeds(links), [1, 1])
+        self.assertEqual(Sync.sync_private_feeds(links), [1, 1])
+        self.assertEqual(AvailabilityBlock.objects.count(), 2)
+        self.assertFalse(CalendarFeed.objects.filter(is_active=True).exclude(airbnb_ical_url="").exists())
+        self.assertFalse(CalendarFeed.objects.filter(is_active=True, last_checked_at=None).exists())
+        with self.assertRaises(ValidationError):
+            Sync.sync_private_feeds(dict(links, missing=LINK))
+        fetch.side_effect = [ics(""), b"invalid"]
+        with self.assertRaises(ValidationError):
+            Sync.sync_private_feeds(links)
+        self.assertEqual(AvailabilityBlock.objects.count(), 2)
+        other.availability_blocks.update(notes="airbnb:v1:invalid")
+        fetch.side_effect = [ics(""), ics("")]
+        with self.assertRaises(ValidationError):
+            Sync.sync_private_feeds(links)
+        self.assertEqual(AvailabilityBlock.objects.count(), 2)
+        second.airbnb_ical_url = LINK
+        second.save()
+        with self.assertRaises(ValidationError):
+            Sync.sync_private_feeds(links)
+
     def setUp(self):
         self.item = calendar_stay("sync", bedrooms=3, airbnb_listing_id="123")
         self.feed = CalendarFeed.objects.create(item=self.item)

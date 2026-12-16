@@ -135,13 +135,37 @@ class AirbnbICalSyncService:
 
     @classmethod
     def sync(cls, feed, link=""):
-        from .models import AvailabilityBlock, CalendarFeed
-
         if not feed.is_active:
             raise ValidationError("This feed is inactive.")
         url = link.strip() or feed.airbnb_ical_url
         cls.validate_url(feed.item, url)
         spans = cls.parse(cls.fetch(url), with_kind=True)
+        return cls._apply_spans(feed, spans, url)
+
+    @classmethod
+    def sync_private_feeds(cls, links):
+        """Linux: validate all exports before locking; keep private URLs outside Django."""
+        from .models import BookingCategory, CalendarFeed
+
+        feeds = list(CalendarFeed.objects.select_related("item").filter(
+            is_active=True, item__category=BookingCategory.STAY, item__is_active=True,
+        ).order_by("item_id"))
+        if (not links or len(feeds) != len(links) or len(set(links.values())) != len(links)
+                or {f.item.airbnb_listing_id for f in feeds} != set(links)):
+            raise ValidationError("Incomplete or ambiguous feed binding.")
+        for feed in feeds:
+            url = links[feed.item.airbnb_listing_id]
+            cls.validate_url(feed.item, url)
+            if feed.airbnb_ical_url and feed.airbnb_ical_url != url:
+                raise ValidationError("Conflicting feed binding.")
+        exports = [cls.parse(cls.fetch(links[f.item.airbnb_listing_id]), with_kind=True) for f in feeds]
+        with transaction.atomic():
+            return [cls._apply_spans(f, spans, f.airbnb_ical_url) for f, spans in zip(feeds, exports, strict=True)]
+
+    @classmethod
+    def _apply_spans(cls, feed, spans, url):
+        from .models import AvailabilityBlock, CalendarFeed
+
         desired = {cls.marker(feed.item_id, key): span for key, span in spans.items()}
         now = timezone.now()
         with transaction.atomic():
@@ -152,7 +176,7 @@ class AirbnbICalSyncService:
             ).update(airbnb_ical_url=url, last_checked_at=now, updated_at=now)
             if not changed:
                 raise ValidationError("Calendar changed during import. Refresh and retry.")
-            if CalendarFeed.objects.exclude(pk=feed.pk).filter(airbnb_ical_url=url).exists():
+            if url and CalendarFeed.objects.exclude(pk=feed.pk).filter(airbnb_ical_url=url).exists():
                 raise ValidationError("This calendar is already connected to another stay.")
             existing = AvailabilityBlock.objects.filter(item_id=feed.item_id, notes__startswith="airbnb:v1:")
             for block in existing:
