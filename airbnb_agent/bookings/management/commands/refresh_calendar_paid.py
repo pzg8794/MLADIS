@@ -1,12 +1,14 @@
 """Consume a redacted delta from the signed-in host. Never fetch credentials or write inventory."""
 import fcntl
+import hashlib
 import json
 import sys
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
 from bookings.calendar_mirror import CalendarAnalytics, CalendarMirror
-from bookings.calendar_paid import PaidHistory, require
+from bookings.calendar_paid import PaidHistory, private_bytes, require
 from bookings.models import BookableItem, BookingCategory
 
 
@@ -16,6 +18,22 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
         parser.add_argument("--anchor", action="store_true")
+
+    @staticmethod
+    def projection_hash(mirror, sha):
+        """Check the complete local mirror chain, not just its last upload status."""
+        try:
+            receipt = json.loads((mirror.root / "status.json").read_bytes())
+            source = json.loads(private_bytes(mirror.root / "collected/current.json"))
+            raw = private_bytes(mirror.root / "prepared/current.json")
+            digest = hashlib.sha256(raw).hexdigest()
+            if (receipt["status"] == "sent" and receipt["sha256"] == source["sha256"] == digest
+                    and source["paid_history"] == f"airbnb-paid-{sha}.json" and source["bytes"] == len(raw)
+                    and json.loads(raw)["analytics"]["source_sha256"] == sha):
+                return digest
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
 
     def handle(self, *args, **options):
         try:
@@ -39,14 +57,19 @@ class Command(BaseCommand):
                 if options["apply"]:
                     if new != old:
                         store.commit(new, mirror)
-                    receipt = mirror.root / "status.json"
-                    collected = mirror.root / "collected/current.json"
-                    expected = "airbnb-paid-" + CalendarAnalytics.history(new)[1] + ".json"
-                    if (old != new or mirror.pending.exists() or not receipt.exists() or not collected.exists()
-                            or json.loads(receipt.read_bytes()).get("status") != "sent"
-                            or json.loads(collected.read_bytes()).get("paid_history") != expected):
+                    require(store.current() == new)
+                    sha = CalendarAnalytics.history(new)[1]
+                    if old != new or mirror.pending.exists() or not self.projection_hash(mirror, sha):
                         mirror.drain(False)
+                    prepared = self.projection_hash(mirror, sha)
+                    require(prepared)
                     status = "updated" if old != new else "unchanged"
+                    mirror._write("paid-refresh.json", {
+                        "checked_at": timezone.now().isoformat(), "status": status,
+                        "as_of": new["as_of"], "rows": len(new["rows"]),
+                        "added": len(new["rows"]) - len(old["rows"]),
+                        "source_sha256": sha, "prepared_sha256": prepared,
+                    })
                 return f"{status}: {len(new['rows'])} payouts checked through {new['as_of']}"
         except (ValueError, OSError, TypeError, KeyError, RuntimeError, AttributeError):
             if options.get("traceback"):

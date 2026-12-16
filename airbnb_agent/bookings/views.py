@@ -1822,6 +1822,7 @@ class ModernOpsStaysView(TemplateView):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class OpsCalendarAPIView(View):
     VALID_VIEWS = {"week", "month", "list"}
 
@@ -1869,7 +1870,7 @@ class OpsCalendarAPIView(View):
                 "weeks": [[self._day_payload(cell) for cell in week] for week in calendar_data["weeks"]],
                 "week_days": [self._day_payload(cell) for cell in week_days],
                 "stay_rows": calendar_rows,
-                "analytics": CalendarAnalytics.project(stays, owner=request.user.is_superuser),
+                "analytics": CalendarAnalytics.project(stays, owner=CalendarAnalytics.can_view_payouts(request.user)),
                 "can_import_airbnb": AirbnbICalSyncService.allowed(request.user),
                 "events": self._events_payload(request, calendar_data),
                 "agenda": self._agenda_payload(request, calendar_data),

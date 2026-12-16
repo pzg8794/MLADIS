@@ -3,8 +3,11 @@ from io import StringIO
 import tempfile
 from unittest.mock import patch
 
-from django.core.management import call_command
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
+from django.core.management import call_command, CommandError
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from .calendar_mirror import CalendarAnalytics, CalendarMirror
@@ -50,6 +53,34 @@ class PaidHistoryTests(TestCase):
         self.assertNotIn("cents", clean)
         self.assertNotIn("other\"", clean)
 
+    def test_only_verified_named_owner_receives_uncached_amounts(self):
+        self.commit()
+        with self.settings(MLADIS_WORKBOARD_OWNER_USERNAMES=["Owner"],
+                           MLADIS_WORKBOARD_OWNER_EMAILS=["owner@example.test"]):
+            for i, (name, email, verified, admin, expected) in enumerate([
+                ("agent-admin", "agent@example.test", True, True, False),
+                ("other", "owner@example.test", True, True, False),
+                ("owner", "other@example.test", True, True, False),
+                ("owner", "owner@example.test", False, True, False),
+                ("owner", "owner@example.test", True, False, False),
+                ("owner", "owner@example.test", True, True, True),
+            ]):
+                with self.subTest(case=i):
+                    user = get_user_model().objects.create_user(name, email, is_staff=True, is_superuser=admin)
+                    EmailAddress.objects.create(user=user, email=email, verified=verified)
+                    self.client.force_login(user)
+                    response = self.client.get(reverse("bookings:ops-calendar-api"), {"date": "2022-05-01"})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("no-store", response["Cache-Control"])
+                    report = response.json()["analytics"]
+                    self.assertEqual(len(report["stays"]), 1)
+                    self.assertEqual("payouts" in report, expected)
+                    if expected:
+                        self.assertEqual(sum(p["cents"] for p in report["payouts"]), 1700)
+                    else:
+                        self.assertNotIn(b'"cents"', response.content)
+                    user.delete()
+
     def test_anchor_delta_replay_is_idempotent(self):
         ledger = self.store.advance(self.old, self.batch, {"123"})
         again = self.store.advance(ledger, dict(self.batch, rows=ledger["rows"][:3]), {"123"})
@@ -86,8 +117,21 @@ class PaidHistoryTests(TestCase):
             for action in ["updated", "unchanged"]:
                 with patch("sys.stdin", StringIO(json.dumps(self.batch))):
                     self.assertIn(action, call_command("refresh_calendar_paid", "--apply", traceback=True, stdout=StringIO()))
+                check = json.loads((self.mirror.root / "paid-refresh.json").read_bytes())
+                self.assertEqual((check["status"], check["added"]), (action, int(action == "updated")))
+                self.assertNotIn("cents", json.dumps(check))
                 self.batch["rows"] = self.batch["rows"][:3]
             self.assertEqual(copy.call_count, 3)
             self.assertIn("paid_history", json.loads((self.store.folder / "current.json").read_text()))
             self.assertNotIn("payouts", (self.mirror.root / "prepared/current.json").read_text())
             self.assertFalse(self.store.pointer.stat().st_mode & 0o077)
+
+    def test_unverified_projection_cannot_issue_success_receipt(self):
+        self.commit()
+        batch = dict(self.batch, rows=self.anchor, usd_cents=2100)
+        with patch("sys.stdin", StringIO(json.dumps(batch))), patch.object(CalendarMirror, "drain"), \
+                patch.object(DataLakeDriveMirror, "copy_path", side_effect=lambda path, calendar: "collected/" + path.name):
+            with self.assertRaises(CommandError):
+                call_command("refresh_calendar_paid", "--apply", stdout=StringIO())
+        self.assertFalse((self.mirror.root / "paid-refresh.json").exists())
+        self.assertEqual(self.store.current()["rows"], self.anchor)

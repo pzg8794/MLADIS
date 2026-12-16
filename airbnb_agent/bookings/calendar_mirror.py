@@ -16,11 +16,22 @@ from .data_lake import DataLakeDriveMirror
 from .calendar_import import AirbnbICalSyncService
 from .calendar_paid import PaidHistory, encoded, private_bytes
 from .models import AvailabilityBlock, BookableItem, BookingCategory, BookingInquiry
-from .services import BookingCalendarService
+from .services import BookingCalendarService, CustomerAccountService
 
 
 class CalendarAnalytics:
     """Read-only channel evidence, never a source of sellable inventory."""
+
+    @staticmethod
+    def can_view_payouts(user):
+        # The agent administrator is also a superuser. Staff access is not ownership.
+        if not (user.is_authenticated and user.is_active and user.is_staff and user.is_superuser):
+            return False
+        username = user.get_username().strip().casefold()
+        if not username or username not in {name.casefold() for name in settings.MLADIS_WORKBOARD_OWNER_USERNAMES}:
+            return False
+        email = CustomerAccountService.verified_email(user)
+        return bool(email and email in {address.lower() for address in settings.MLADIS_WORKBOARD_OWNER_EMAILS})
 
     @staticmethod
     def history(ledger=None):
