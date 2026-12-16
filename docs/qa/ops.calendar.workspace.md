@@ -1,5 +1,24 @@
 # Calendar Workspace Restoration
 
+## December 16 | Daily delivery and Linux readback
+
+See [Guests v12](ops.guests.workspace.md) for the shared protected receipt;
+no second copy. Matched the host's December Paid field to the owner-only
+ledger using sent dates. Upcoming is not Paid. Verified the ledger head,
+all-rows sum, sanitized history, collected reference, prepared SHA and
+source digest, Drive readbacks and the actual Linux guest-history digest
+chain. These verify the current snapshot, not fresh delivery.
+
+Linux sidecar Calendar and comparison are active. The live app lacks
+the scheduled Paid command, private ledger, incoming feed, Drive runtime
+and full guest worker. The host's Settings and documents did not expose
+daily reporting. The inspected tax summary is not a transaction file.
+Require a supported source for the v11 contract; do not substitute
+upcoming money, notifications, a browser session or a re-dated prior file.
+The 64-test isolated Linux run covered valid import, stale anchors,
+missing data, duplicate/replay, failed mirror, owner visibility and the
+combined mail chain. No live financial writes or new timers enabled.
+
 ## December 16 - v12: Paid source and shared admin workflow
 
 [Restricted receipt](https://drive.google.com/file/d/1hAAFvJmnbhIofxRKJ9WD5TGqRxwYgX-l/view), 984 bytes,
