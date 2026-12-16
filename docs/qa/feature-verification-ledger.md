@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace | Two Gmail exceptions closed
+
+Canonical local 35a44f8 unchanged. Exact-code Gmail, Airbnb host details and Calendar verified: one superseded checkout already linked, one canceled stay excluded. Pending 2 to 0, all 199 guest links and 408 seen IDs unchanged. Replay checks passed; no mailbox rescan, no guest writes, no production change. Continue targeted updates only.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/fbd7b1e2680a0caca329700273b97a82322020b3/docs/qa/ops.guests.workspace.md) | [Restricted record](https://drive.google.com/file/d/1uI2RZEK2vLRV5LcB2Jug7HUl_gPSwObX/view)
+
 ### December 16 | ops.guests.workspace | Gmail one-time baseline and incremental readback
 
 Local 35a44f8619a2447c758fd9c26d41911a6692f697. 408 unique Airbnb notices in initial scan; real follow-up zero new notices and two unresolved rows, 199 linked records unchanged. Empty Gmail list 204 corrected. Signed review required. 16 Guests + 15 sign-in checks passed; browser rerun passed at 1440/834/390. Aggregate Drive progress verified twice in place. No guest writes or production deployment. Keep history closed; investigate only specific Calendar or parsing exceptions.
