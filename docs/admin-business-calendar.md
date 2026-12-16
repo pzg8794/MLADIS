@@ -255,6 +255,51 @@ on identity validation failure investigate before touching any blocks.
 No guest identity, event description, quote, payment or reservation is imported.
 Unavailable dates can represent host closures, not necessarily bookings.
 
+## Linux automatic inventory and reservation reconciliation
+
+The enabled [timer](../airbnb_agent/deploy/systemd/mladis-calendar.timer)
+runs on Linux at :05 every hour and at 07:42 New York time before the
+07:45 device guest check. Persistent catch-up, not a promise of exact wall
+time. The same [service](../airbnb_agent/deploy/systemd/mladis-calendar.service)
+fetches the three exports once, then checks current reservation references.
+Device jobs run against a different database. Neither system copies SQLite
+or relies on the other computer being awake for inventory.
+
+- Inspect `systemctl list-timers mladis-calendar.timer`,
+  `systemctl show mladis-calendar.service -p Result,ExecMainStatus` and
+  `journalctl -u mladis-calendar.service -n 12`. Expect a new invocation
+  with three feeds. Compare checked_at with the last trigger, not just active
+  timer status. Review pending, absent and server_links separately. A missed
+  run, stale receipt or a failed service requires investigation.
+- The worker in the service user's private .mladis-jobs directory is pinned
+  to the site release via calendar.conf. feeds.json is a listing-to-export
+  map loaded by systemd. No link arguments or web DB credentials. Use a 0700
+  directory and 0600 inputs/results. Install only matching sidecar source
+  and dependencies. Never use the web app to expose these files.
+- Inventory commits only after all exports validate. An invalid feed keeps
+  previous blocks. The projection follows that commit, so if it fails,
+  inventory can be newer than the last receipt. Check both. After correcting
+  the input, start only mladis-calendar.service and verify a new receipt.
+- prepared/reviewed.json maps previously verified host keys (host- plus
+  SHA-256 of the confirmation) to [listing ID, arrival, exclusive checkout].
+  Refresh only from exact reviewed matches, after checking profile link,
+  holds and current Calendar evidence. This file is a reference set, not a
+  new booking or identity authority. prepared/reservations.json is replaced
+  atomically. It includes active references and missing future keys. Both
+  files stay private. No names, payment amounts or raw codes in job logs.
+- Only a signed, explicit Reserved block with one unique code and an
+  unambiguous physical inventory match can link. A changed, missing or
+  ambiguous match requires targeted review. Never infer cancellation from
+  absence. No changes to direct reservations, historical records, guest
+  identities or payments. This projection is not the staff import operation.
+- Before release or recovery stop the timer, wait for any running service
+  to finish and use the existing maintenance flag and release lock. Recheck
+  release and listing bindings after maintenance. Roll back the projection
+  independently to the verified feed-only worker and units at 2f172b9 if
+  necessary. Recheck systemd unit hashes, daemon-reload, start the service
+  and verify readback before resuming the timer. Do not restore a stale DB
+  over later bookings or clear blocks on a network failure.
+
 ## Local automatic refresh and Agent calendar
 
 Use the host multicalendar listing ID against BookableItem.airbnb_listing_id,

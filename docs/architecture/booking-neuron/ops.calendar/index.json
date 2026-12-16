@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.9",
+  "version": "2026.12.16.10",
   "application": "f52f0a621038254c07db6475d391abf0b782bbe7",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -27,6 +27,20 @@
     "paid_refresh": "Codex device schedule: Refresh MLADIS Airbnb Paid history, daily 07:15 local; requires host session"
   },
   "qa": "docs/qa/ops.calendar.workspace.md",
+  "server": {
+    "revision": "1767d2c1299f238f89aec2b966758ad7ce031ec5",
+    "timer": "airbnb_agent/deploy/systemd/mladis-calendar.timer",
+    "entrypoint": "airbnb_agent/scripts/refresh_calendar_linux.py",
+    "schedule": "Hourly :05 and 07:42 America/New_York",
+    "scope": "Active inventory and private reservation projection, not a UI release or Paid feed",
+    "guest_index": "../ops.guests/mined/index.json",
+    "receipt": {
+      "id": "1gDbC4nca6Ob47uScNzaG5LODBbTAuEqP",
+      "sha256": "c16498691cf1aa94576d6008c27ede0b5721edcfc559ae1c312e21cc5a71ea78",
+      "bytes": 3185,
+      "name": "ops.calendar-20261216-v10.json"
+    }
+  },
   "drive": {
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
@@ -44,7 +58,7 @@
   ],
   "verification": {
     "canonical_local": "PASS",
-    "production": "NOT_TESTED",
+    "production": "SERVER_FEEDS_AND_PRIVATE_PROJECTION_PASS_UI_NOT_TESTED",
     "stripe": "HOLD",
     "historical_reference": "isolated_synthetic_0027",
     "live_lake_sync": false,
@@ -67,5 +81,5 @@
     "rooms_nights": "PASS_LOCAL_RESIZE_SCROLL_RESET",
     "workspace_resize": "PASS_LOCAL_MATRIX_LIST_ANALYTICS_ROOMS_RESERVATIONS_ENTRY"
   },
-  "next": "Verify scheduled invocation with fresh paid-refresh.json and remote checks. Track both daily Paid and hourly iCal for maintenance."
+  "next": "Verify 07:42 daily receipt separately. Bind server Paid, mail and restricted Drive before replacing device jobs."
 }

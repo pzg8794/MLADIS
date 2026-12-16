@@ -1,5 +1,14 @@
 # Reservations Workspace Verification
 
+## December 16 | Linux Calendar reconciliation
+
+[Calendar v10](ops.calendar.workspace.md) updates availability and privately
+reconciles explicit Reserved spans in the same job. Two reviewed references
+matched; neither is a server guest row. The existing server Reservations
+view reads AirbnbGuestRecord and treats future imports as confirmed even
+without fresh evidence. No insert or delete based on a calendar alone.
+The current reference projection is not a web release or staff UI sync.
+
 ## December 16 - responsive results, details and entry
 
 `ops.reservations.workspace` shares the [v9 local verification](ops.calendar.workspace.md)

@@ -1,5 +1,27 @@
 # Calendar Workspace Restoration
 
+## December 16 - v10: Linux timer, inventory and reservation reconciliation
+
+[Worker 1767d2c](https://github.com/pzg8794/MLADIS/commit/1767d2c1299f238f89aec2b966758ad7ce031ec5) |
+[Protected verification](https://drive.google.com/file/d/1gDbC4nca6Ob47uScNzaG5LODBbTAuEqP/view)
+SHA-256 c16498691cf1aa94576d6008c27ede0b5721edcfc559ae1c312e21cc5a71ea78, 3185 bytes. [Operations](../admin-business-calendar.md#linux-automatic-inventory-and-reservation-reconciliation).
+
+VM release 2026.12.12-3 unchanged. Verified private pre-write runtime backup,
+three real feed bindings, isolated DB replay twice, availability integrity
+and systemd validation. At 21:05 UTC the persistent hourly timer ran the
+feed-only version. The paired worker passed a systemd start at 21:08 and
+a transient systemd timer at 21:09 UTC. Transient units and staging removed.
+The added 07:42 Eastern schedule is loaded; its first daily occurrence is
+not yet witnessed. Nine distinct ranges, all nine denied by availability,
+two explicit reservations matched to reviewed references. Zero corresponding
+server guest links. No unconditional conversion of blocked dates into stays.
+
+Initial 48 checks passed. Expanded suite: the test booking was correctly
+rejected when created after the block. Set up the direct booking before the
+new feed instead. Final 50 passed (test_calendar_sync, test_calendar_paid,
+test_guest_linux, test_guest_refresh, test_ops_guest_workspace.GuestWorkspaceTests).
+No new web release, mailbox scan, payout import, Stripe or guest writes.
+
 ## December 16 - v9: Calendar and Reservations scrolling
 
 [Local candidate](https://github.com/pzg8794/MLADIS/commit/f52f0a621038254c07db6475d391abf0b782bbe7) |

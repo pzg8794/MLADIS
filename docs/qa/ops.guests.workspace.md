@@ -1,6 +1,19 @@
 # Guests | ops.guests.workspace
 
-2026-12-16 | Booking | canonical local only | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
+2026-12-16 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
+
+## December 16 | Linux server handoff
+
+[Protected status](https://drive.google.com/file/d/1dPSn1ah98vR5uA2HDehmzCwCVTBsWA_K/view), SHA-256
+54d43052dd40437ede7b4b41fae03a95a9b8977795092a15d5b636d5c821b702. [Calendar v10](ops.calendar.workspace.md)
+supersedes the iCal dependency below. Two current confirmations were checked
+against reviewed profile, listing, dates and held exclusions. The Linux timer
+matches their private references; 52 legacy server channel records unchanged.
+No server guest imports, scheduled mailbox success or web UI parity claimed.
+Before cutover: server-authorized read-only host grants, working agent IMAP,
+owner Paid control and restricted Drive binding, compatible application and
+reviewed record intake, then migrate cursor/holds under lock and verify one
+unattended receipt. Keep device fallbacks until that readback. No new scan.
 
 ## December 16 | Targeted name closeout and Linux handoff
 
