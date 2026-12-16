@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.1",
-  "application": "ebb2ac909a37d40d26203e9554c3f0f4ec320317",
+  "version": "2026.12.16.2",
+  "application": "91e584722e010d7353be6baa22339039b83c241a",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "mined",
@@ -23,5 +23,16 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Reconcile held rows and uncovered spans with original confirmations; distinguish date amendments from cancellations. Never link by name alone."
+  "next": "Verify Google Testing audience and real browser grant; check unresolved historical Calendar omission separately.",
+  "refresh": {
+    "schedule": "07:45 America/New_York",
+    "mode": "device heartbeat after Calendar",
+    "status": "active; first unattended run pending"
+  },
+  "reconciliation": {
+    "id": "1bKOQqpT5rOAnRaJUtTeRcbb_H3Hs5Rh1",
+    "sha": "d9ca1b5dcb7a8cc188f147632dcb279e322c5bb570061326bbf1ae3d76e70ce0",
+    "size": 1419,
+    "name": "ops.guests.workspace-20261216-gmail.json"
+  }
 }
