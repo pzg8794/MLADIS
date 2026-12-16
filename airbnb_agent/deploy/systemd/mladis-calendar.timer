@@ -3,6 +3,8 @@ Description=Hourly MLADIS Calendar feed refresh
 
 [Timer]
 OnCalendar=*-*-* *:05:00 America/New_York
+# Reconcile again just before the daily 07:45 guest check.
+OnCalendar=*-*-* 07:42:00 America/New_York
 AccuracySec=15s
 Persistent=true
 Unit=mladis-calendar.service

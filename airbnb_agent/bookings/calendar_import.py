@@ -143,7 +143,7 @@ class AirbnbICalSyncService:
         return cls._apply_spans(feed, spans, url)
 
     @classmethod
-    def sync_private_feeds(cls, links):
+    def sync_private_feeds(cls, links, *, observe=None):
         """Linux: validate all exports before locking; keep private URLs outside Django."""
         from .models import BookingCategory, CalendarFeed
 
@@ -158,7 +158,13 @@ class AirbnbICalSyncService:
             cls.validate_url(feed.item, url)
             if feed.airbnb_ical_url and feed.airbnb_ical_url != url:
                 raise ValidationError("Conflicting feed binding.")
-        exports = [cls.parse(cls.fetch(links[f.item.airbnb_listing_id]), with_kind=True) for f in feeds]
+        exports = []
+        for feed in feeds:
+            content = cls.fetch(links[feed.item.airbnb_listing_id])
+            spans = cls.parse(content, with_kind=True)
+            if observe:
+                observe(feed, content, spans)
+            exports.append(spans)
         with transaction.atomic():
             return [cls._apply_spans(f, spans, f.airbnb_ical_url) for f, spans in zip(feeds, exports, strict=True)]
 

@@ -67,7 +67,7 @@ class CalendarAnalytics:
         return cutoff.isoformat(), sha, spans
 
     @classmethod
-    def project(cls, stays, *, owner=False):
+    def project(cls, stays, *, owner=False, private_feed_ids=()):
         units = {s.pk: {c.pk for c in s.physical_components.all()} or {s.pk} for s in stays}
         listings = {}
         for stay in stays:
@@ -94,10 +94,15 @@ class CalendarAnalytics:
                 continue
             spans.setdefault((ids[0], start, end), "paid")
         blocks = {}
-        for block in AvailabilityBlock.objects.filter(
+        reserved = AvailabilityBlock.objects.filter(
             item_id__in=units, is_active=True, reason=AirbnbICalSyncService.reserved_label,
             item__calendar_feed__is_active=True,
-        ).exclude(item__calendar_feed__airbnb_ical_url=""):
+        )
+        if private_feed_ids:
+            reserved = reserved.filter(item_id__in=private_feed_ids)
+        else:
+            reserved = reserved.exclude(item__calendar_feed__airbnb_ical_url="")
+        for block in reserved:
             if AirbnbICalSyncService.managed(block):
                 key = block.item_id, block.start_date, block.end_date + timedelta(days=1)
                 blocks[block.pk] = key

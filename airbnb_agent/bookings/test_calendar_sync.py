@@ -72,6 +72,65 @@ class CalendarSyncTests(TestCase):
         self.user = get_user_model().objects.create_user("staff-sync", is_staff=True, is_superuser=True)
         self.client.force_login(self.user)
 
+    def refresh_root(self):
+        CalendarFeed.objects.exclude(pk=self.feed.pk).update(is_active=False)
+        from .models import BookableItem
+        BookableItem.objects.exclude(pk=self.item.pk).update(is_active=False)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        folder = root / "prepared"
+        folder.mkdir(mode=0o700)
+        key = "host-" + hashlib.sha256(b"HM12345678").hexdigest()
+        path = folder / "reviewed.json"
+        path.write_text(json.dumps({key: ["123", "2038-06-10", "2038-06-12"]}))
+        path.chmod(0o600)
+        return root
+
+    @patch.object(Sync, "fetch")
+    def test_linux_reservation_projection_tracks_feed_removals_without_creating_guests(self, fetch):
+        from .calendar_reservations import ReservationRefresh
+        from .models import AirbnbGuestRecord, BookingInquiry
+        before = (AirbnbGuestRecord.objects.count(), BookingInquiry.objects.count())
+        root = self.refresh_root()
+        worker = ReservationRefresh(root)
+        path = root / "prepared/reservations.json"
+        fetch.return_value = ics(EVENT.replace("DO NOT EXPORT", "HM12345678"))
+        for _ in range(2):
+            result = worker.run({"123": LINK}, "test")
+            self.assertEqual((result["matched"], result["server_links"], result["pending"]), (1, 0, 0))
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("HM12345678", path.read_text())
+        self.assertEqual(len(json.loads(path.read_bytes())["active"]), 1)
+        previous = path.read_bytes()
+        fetch.return_value = b"broken"
+        with self.assertRaises(ValidationError):
+            worker.run({"123": LINK}, "test")
+        self.assertEqual(path.read_bytes(), previous)
+        fetch.return_value = ics(EVENT.replace("Reserved", "Not available"))
+        result = worker.run({"123": LINK}, "test")
+        self.assertEqual((result["ranges"], result["reserved"], result["absent"]), (1, 0, 1))
+        self.assertEqual((AirbnbGuestRecord.objects.count(), BookingInquiry.objects.count()), before)
+
+    @patch.object(Sync, "fetch")
+    def test_linux_reservation_refresh_holds_ambiguous_unknown_changed_and_direct_conflicts(self, fetch):
+        from .calendar_reservations import ReservationRefresh
+        root = self.refresh_root()
+        worker = ReservationRefresh(root)
+        event = EVENT.replace("DO NOT EXPORT", "HM12345678")
+        for content in [EVENT, event.replace("20380612", "20380613"), event.replace("78", "99"),
+                        event + event.replace("UID:abc", "UID:xyz")]:
+            fetch.return_value = ics(content)
+            result = worker.run({"123": LINK}, "test")
+            self.assertEqual(result["matched"], 0)
+            self.assertGreater(result["pending"], 0)
+        fetch.return_value = ics("")
+        self.assertEqual(worker.run({"123": LINK}, "test")["ranges"], 0)
+        calendar_reservation(self.item)
+        fetch.return_value = ics(event)
+        self.assertEqual(worker.run({"123": LINK}, "test")["pending"], 1)
+
     def submit(self, link=LINK):
         return self.client.post(self.url, {"id": self.item.pk, "link": link}, content_type="application/json")
 

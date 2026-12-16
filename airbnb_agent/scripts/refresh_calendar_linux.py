@@ -23,8 +23,7 @@ def run():
 
     # Extend this process only with the pinned importer, not a second Django installation.
     bookings.__path__.insert(0, str(jobs / "bookings"))
-    from bookings.calendar_import import AirbnbICalSyncService
-    from bookings.models import AvailabilityBlock
+    from bookings.calendar_reservations import ReservationRefresh
 
     db = app / "db.sqlite3"
     if (connection.vendor != "sqlite" or not db.is_file() or db.resolve() != db
@@ -35,14 +34,8 @@ def run():
         raise RuntimeError("Unexpected listing set")
     with (jobs / "calendar.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        counts = AirbnbICalSyncService.sync_private_feeds(links)
-        blocks = AvailabilityBlock.objects.filter(notes__startswith="airbnb:v1:", is_active=True)
-        if (blocks.count() != sum(counts)
-                or not all(AirbnbICalSyncService.managed(b) for b in blocks)):
-            raise RuntimeError("Inventory readback")
-        print(json.dumps({"feeds": len(counts), "ranges": sum(counts),
-                          "reserved": blocks.filter(reason=AirbnbICalSyncService.reserved_label).count(),
-                          "release": release, "invocation": os.getenv("INVOCATION_ID")}))
+        receipt = ReservationRefresh(jobs).run(links, release)
+        print(json.dumps(receipt))
 
 
 if __name__ == "__main__":
