@@ -84,6 +84,37 @@ class GuestWorkspaceTests(TestCase):
         self.client.force_login(get_user_model().objects.create_user("viewer", is_staff=True))
         self.assertEqual(self.client.post(url, apply).status_code, 403)
 
+    @patch("bookings.calendar_mirror.CalendarAnalytics.project")
+    def test_confirmation_email_and_calendar_stay_panels(self, project):
+        item = BookingInquiry.objects.get().item
+        item.airbnb_listing_id = "123"
+        item.save()
+        spans = [dict(item_id=item.pk, start="2023-03-01", end="2023-03-03", source="paid"),
+                 dict(item_id=item.pk, start="2037-04-01", end="2037-04-03", source="ical")]
+        project.return_value = dict(as_of="2026-12-16", stays=spans)
+        fields = {"records": json.dumps([
+            dict(subject="Reservation confirmed - Example One arrives Wednesday",
+                 body="airbnb.com/rooms/123 HM11111111 Check-in Wed March 1, 2023 Check-out Fri March 3, 2023"),
+            dict(confirmation_code="HM22222222", guest="\u2068Example\u2069 Two", listing_id="123",
+                 check_in="2037-04-01", check_out="2037-04-03"),
+        ])}
+        url = self.url + "?editor=airbnb"
+        preview = self.client.post(url, fields)
+        self.assertEqual(preview.context["preview"]["ready"], 2)
+        self.client.post(url, fields | dict(action="apply", review=preview.context["review"]))
+        past, future = CustomerProfile.objects.filter(source="airbnb").order_by("name")
+        self.assertEqual((past.name, future.name), ("Example One", "Example Two"))
+        project.reset_mock()
+        page = self.client.get(self.url, {"customer": past.pk})
+        self.assertEqual(len(page.context["detail"]["last_stays"]), 1)
+        self.assertEqual(project.call_count, 1)
+        self.assertTrue(self.client.get(self.url, {"customer": future.pk}).context["detail"]["upcoming_stay"])
+        spans.clear()
+        page = self.client.get(self.url, {"customer": future.pk})
+        self.assertFalse(page.context["detail"]["upcoming_stay"])
+        self.assertTrue(page.context["detail"]["linked_reservations"])
+        self.assertFalse(self.client.get(self.url, {"customer": past.pk}).context["detail"]["last_stays"])
+
     def test_conflicting_rows_are_held(self):
         raw = ("Confirmation code,Guest,Listing ID,Check-in,Check-out\n"
                "HM11111111,Guest A,111,2026-01-01,2026-01-03\n"

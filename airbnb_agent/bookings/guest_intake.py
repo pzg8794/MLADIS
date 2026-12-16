@@ -6,6 +6,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
+from functools import cached_property
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -69,6 +70,7 @@ class ReviewedGuestImport(AirbnbGuestImportService):
             arrival = re.match(r"^(?:reservation confirmed|reserva confirmada)\s*[-:–]\s*(.+?)\s+(?:arrives|llega)\b",
                                fields["subject"], re.I)
             name = arrival.group(1) if arrival else parsed.guest_name or name
+        name = re.sub(r"\u2068([^\u2069]+)\u2069", r"\1", name)
         if not self.code_pattern.fullmatch(code):
             raise ValueError
         if (not listing or not start or not end or not 1 <= len(name) <= 160
@@ -78,7 +80,8 @@ class ReviewedGuestImport(AirbnbGuestImportService):
             raise ValueError
         return code, name, listing, self._date(start), self._date(end)
 
-    def review(self, raw):
+    @staticmethod
+    def calendar_matches():
         stays = list(BookableItem.objects.filter(category=BookingCategory.STAY, is_active=True)
                      .prefetch_related("physical_components"))
         listings = defaultdict(list)
@@ -87,6 +90,10 @@ class ReviewedGuestImport(AirbnbGuestImportService):
         calendar = CalendarAnalytics.project(stays)
         spans = {(s["item_id"], s["start"], s["end"]): s["source"] for s in calendar["stays"]
                  if s["source"] in ("ical", "paid")}
+        return listings, spans, calendar["as_of"]
+
+    def review(self, raw):
+        listings, spans, cutoff = self.calendar_matches()
         records = list(AirbnbGuestRecord.objects.select_related("customer_profile"))
         existing = {r.source_message_id: r for r in records}
         occupied = {(r.airbnb_listing_id, r.check_in, r.check_out) for r in records}
@@ -125,7 +132,7 @@ class ReviewedGuestImport(AirbnbGuestImportService):
             seen.add(code)
             report.append(dict(number=i, name=name, listing=item.name if item else "Unmatched",
                                dates=f"{start} to {end}", source=source or "", result=result))
-        return sorted(report, key=lambda r: r["number"]), ready, calendar["as_of"]
+        return sorted(report, key=lambda r: r["number"]), ready, cutoff
 
     @staticmethod
     def digest(report, ready):
@@ -151,3 +158,20 @@ class ReviewedGuestImport(AirbnbGuestImportService):
                 check_in=start, check_out=end,
             )
         return len(ready)
+
+
+class GuestCalendarEvidence:
+    """One lazy projection per directory read. A stored import is not proof of a current stay."""
+
+    @cached_property
+    def matches(self):
+        return ReviewedGuestImport.calendar_matches()
+
+    def source(self, record):
+        if not record.check_in or not record.check_out or not (record.source_message_id or "").startswith("host-"):
+            return None
+        listings, spans, _ = self.matches
+        items = listings.get(record.airbnb_listing_id, ())
+        if len(items) == 1 and items[0].pk == record.item_id:
+            return spans.get((record.item_id, record.check_in.isoformat(), record.check_out.isoformat()))
+        return None

@@ -126,7 +126,10 @@ class Guest:
         aliases: list[CustomerProfile] | None = None,
         reservation_aliases: list[BookingInquiry] | None = None,
         virtual_id: str = "",
+        calendar_evidence=None,
     ):
+        from bookings.guest_intake import GuestCalendarEvidence
+        self.calendar_evidence = calendar_evidence or GuestCalendarEvidence()
         self.profile = profile
         self.request = request
         self._virtual_id = virtual_id
@@ -193,7 +196,9 @@ class Guest:
 
     def past_confirmed(self):
         today = timezone.localdate()
-        return sum(1 for stay in self._booking_inquiries()
+        imported = sum(1 for profile in self.profiles if profile.pk for stay in profile.airbnb_guest_records.all()
+                       if self.calendar_evidence.source(stay) == "paid" and stay.check_out <= today)
+        return imported + sum(1 for stay in self._booking_inquiries()
                    if not stay.is_admin_test and stay.status == BookingStatus.CONFIRMED and stay.check_out and stay.check_out <= today)
 
     def paid_invoices_label(self):
@@ -411,6 +416,7 @@ class Guest:
             )
         for record in AirbnbGuestRecord.objects.filter(customer_profile_id__in=self.profile_ids).select_related("item").order_by("-check_in", "-updated_at"):
             listing = record.listing_title or (record.item.business_display_name if record.item else "Airbnb stay")
+            source = self.calendar_evidence.source(record)
             stays.append(
                 {
                     "id": f"airbnb-{record.pk}",
@@ -420,6 +426,8 @@ class Guest:
                     "total": _money_payload(0),
                     "status": "Imported",
                     "status_value": "imported",
+                    "past": source == "paid" and record.check_out <= timezone.localdate(),
+                    "upcoming": source == "ical" and record.check_in >= timezone.localdate(),
                     "reservation_url": reverse("bookings:ops-reservations") + f"?selected=airbnb-{record.pk}",
                     "start": record.check_in.isoformat() if record.check_in else "",
                     "guests": record.guests or 0,
@@ -938,6 +946,8 @@ class GuestQueryService:
         for reservation in reservations or []:
             grouped_reservations[find(reservation_roots[reservation.pk])].append(reservation)
 
+        from bookings.guest_intake import GuestCalendarEvidence
+        evidence = GuestCalendarEvidence()
         guests: list[Guest] = []
         all_roots = set(grouped) | set(grouped_reservations)
         for root in all_roots:
@@ -957,7 +967,8 @@ class GuestQueryService:
                 continue
             canonical = self._canonical_profile(profile_group)
             aliases = [profile for profile in profile_group if profile.pk != canonical.pk]
-            guests.append(Guest(canonical, request=request, aliases=aliases, reservation_aliases=reservation_group))
+            guests.append(Guest(canonical, request=request, aliases=aliases, reservation_aliases=reservation_group,
+                                calendar_evidence=evidence))
         return sorted(guests, key=lambda guest: (guest.last_contact_at() or timezone.now(), guest.display_name.lower()), reverse=True)
 
     @staticmethod
