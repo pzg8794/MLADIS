@@ -427,7 +427,7 @@ function SelectedDepositPanel({
 export function OpsDepositsPage() {
   const service = useMemo(() => OpsDepositHoldsFactory.create(), []);
   const [snapshot, setSnapshot] = useState<DepositHoldsSnapshot | null>(null);
-  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('hold')?.trim() || '');
+  const [selectedId, setSelectedId] = useState('');
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search')?.trim() || '');
   const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get('status')?.trim() || '');
   const [page, setPage] = useState(1);
@@ -435,19 +435,31 @@ export function OpsDepositsPage() {
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState<DepositHoldAction | ''>('');
 
+  const pageSize = 8;
   useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams(window.location.search);
     service.loadDeposits()
       .then((nextSnapshot) => {
+        if (!active) return;
         setSnapshot(nextSnapshot);
-        setSelectedId((current) => (current && nextSnapshot.rows.some((row) => row.id === current) ? current : ''));
+        // Resolve incoming Payments links only after the filtered rows exist.
+        const hold = params.get('hold')?.trim();
+        if (!hold) return;
+        const rows = service.filterDeposits(nextSnapshot.rows, params.get('search')?.trim() || '', params.get('status')?.trim() || '');
+        const index = rows.findIndex(row => row.id === hold);
+        if (index >= 0) {
+          setPage(Math.floor(index / pageSize) + 1);
+          setSelectedId(hold);
+        }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load deposits.'));
+      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'Could not load deposits.'); });
+    return () => { active = false; };
   }, [service]);
 
   const visibleRows = useMemo(() => (
     snapshot ? service.filterDeposits(snapshot.rows, query, status) : []
   ), [query, service, snapshot, status]);
-  const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageStart = visibleRows.length ? ((safePage - 1) * pageSize) + 1 : 0;
