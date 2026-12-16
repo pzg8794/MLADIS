@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - ops.calendar.navigation and ops.reservations.workspace v9
+
+Local f52f0a621038254c07db6475d391abf0b782bbe7: responsive Calendar, List, Rooms, Analytics, Reservations and New reservation. 32 tests passed, six sizes verified. No transactions, sync changes or production deployment.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/fc469f587b6704f45869d51824f1e7fd9a073816/docs/qa/ops.calendar.workspace.md) | [Reservations QA](https://github.com/pzg8794/MLADIS/blob/fc469f587b6704f45869d51824f1e7fd9a073816/docs/qa/ops.reservations.workspace.md) | [Restricted evidence](https://drive.google.com/file/d/1-a-NIh_Rp421k9hVIoenKRp9TwXfhjJ1/view)
+
 ## December 16 - ops.calendar.navigation v8: Rooms and Nights
 
 Canonical local 0d89e2add5664a3496a5339ca646edd4cbcce66c: responsive stay selectors, independent Nights scroll, keyboard and paging controls. 24/24 tests, 320-1440px resize and March 31 verified. No production or sync change.
