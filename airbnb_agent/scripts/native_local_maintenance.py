@@ -265,9 +265,14 @@ class CredentialLease:
         cls.validate(value)
         # The native inventory must account for directory, process and launchd
         # namespaces. A list of current processes alone is not sufficient.
-        if (set(inventory) != {"directory_uids", "directory_gids", "process_uids", "process_gids",
+        if (not isinstance(inventory, dict)
+                or set(inventory) != {"directory_uids", "directory_gids", "process_uids", "process_gids",
                                "job_uids", "job_gids", "complete"} or inventory["complete"] is not True):
             raise MaintenanceError("complete independently obtained native identity inventory required")
+        for name, collection in inventory.items():
+            if name != "complete" and (type(collection) is not list or any(
+                    type(identifier) is not int or not 0 <= identifier < 2**31 for identifier in collection)):
+                raise MaintenanceError("native identity collections require valid integer identifiers")
         uids, gid = {value["migration_uid"], value["probe_uid"]}, value["gid"]
         if any(uids.intersection(inventory[name]) for name in ("directory_uids", "process_uids", "job_uids")):
             raise MaintenanceError("transient UID already in use")

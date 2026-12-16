@@ -83,6 +83,22 @@ an unconfined original dependency and executable-only evidence. The earlier
 43-case result above remains historical; it is not additional unique coverage.
 Actual native authority/private Django readiness remain **NOT EXECUTED**.
 
+### Viber independent partial disposition and narrow correction
+
+Viber actually read exact `13a16c38cdb7a2b6402f2fd672cbd326c22627cb` in the
+existing successor. Evidence/relocation received bounded **source ACCEPT**;
+credential inventory validation was returned for one concrete correction:
+numeric strings could evade integer collision checks. Main now requires every
+UID/GID namespace to be a JSON list of real integers in the native identifier
+range; bools, strings, floats, negative/out-of-range values and malformed
+containers reject. Two focused regressions cover all six namespace types and
+malformed inventories. No identifier normalization or silent loss of coverage.
+Final-source sandbox run: **28 primitive +20 runtime fixture cases =48/48
+PASS**, no skips,0.372s. Earlier43/46 runs are not extra distinct tests.
+This disposition did not grant native execution, qualification or activation.
+Viber's review was source-only; its test counts were worker-attested, not rerun
+by Viber. No Viber-owned Git/continuity write occurred.
+
 ### Actual execution boundary and preservation
 
 CUA refused access to macOS Terminal with a safety restriction before opening a

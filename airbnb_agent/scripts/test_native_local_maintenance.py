@@ -263,6 +263,22 @@ class NativePrimitivesTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaisesRegex(MaintenanceError, "already in use"):
                 CredentialLease.qualify(CREDS, inventory)
 
+    def test_numeric_string_identity_cannot_evade_collision(self):
+        for key in ("directory_uids", "process_uids", "job_uids", "directory_gids", "process_gids", "job_gids"):
+            inventory = self.inventory()
+            inventory[key] = [str(CREDS["gid"] if key.endswith("gids") else CREDS["probe_uid"])]
+            with self.subTest(key=key), self.assertRaisesRegex(MaintenanceError, "integer identifiers"):
+                CredentialLease.qualify(CREDS, inventory)
+
+    def test_malformed_identity_collections_fail_closed(self):
+        for bad in (None, "200002", 200002, (200002,), {200002}, {"uid": 200002},
+                    [True], [None], [-1], [2**31], [200002.0]):
+            with self.subTest(value=bad), self.assertRaisesRegex(MaintenanceError, "integer identifiers"):
+                CredentialLease.qualify(CREDS, {**self.inventory(), "process_uids": bad})
+        for inventory in (None, [], "complete"):
+            with self.subTest(inventory=inventory), self.assertRaises(MaintenanceError):
+                CredentialLease.qualify(CREDS, inventory)
+
     def test_child_drop_order_and_regain_rejection_unit_only(self):
         calls = []
         def setuid(uid):
