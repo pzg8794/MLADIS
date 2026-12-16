@@ -51,6 +51,38 @@ primitive cases; no remaining material issue found in that changed scope. This
 is source/test review, not Viber acceptance or actual native qualification.
 Unchanged accepted application and release suites were not needlessly repeated.
 
+### Installed-runtime verification (negative result retained)
+
+`native_local_runtime.py` prepares and fingerprints a candidate copy only; it
+does not supply native authority. Fixture corrections handle confined0777
+symlinks, distinguish Mach-O install identities from dependency edges, and copy
+external libraries using their requested install-name basename. Escape aliases,
+unsafe modes, hard links, source drift, extra files and ambiguous library names
+remain rejected. No binaries, installed dependencies or source images changed.
+
+The actual installed Python3.13 preparation **did not qualify**. Of 15 framework
+symlinks, the exact global `site-packages` alias escapes the framework. Inspection
+of108 Mach-O files also found different bundled psycopg and Homebrew SSL/crypto
+libraries with the same basename. Bundled libraries retain `@loader_path`
+context; the global `DYLD_LIBRARY_PATH` approach must not silently conflate them.
+No alias exclusion, collision suppression or binary rewriting was applied.
+
+One bounded startup-only mirror experiment tested `DYLD_ROOT_PATH` without
+global library/framework overrides. Although the copied launcher exited0, its
+dyld trace loaded the original Homebrew framework and re-executed the original
+Python.app executable. This is **FAIL / not a protected runtime**, not success
+from exit status. It ran `-B -s -S -P -V`, with a fresh environment; no app,
+settings, environment file, database, provider or serving imports. Copies were
+byte-verified then removed. The startup-only probe always returns non-GO and
+retains its negative trace; no full frozen import/DYLD PASS is claimed.
+
+Final cumulative focused verification: **26 primitive +20 runtime fixture
+tests =46/46 PASS**, no skips, serial native network/write sandbox, Apple
+Python3.9.6,0.417s. Three additional trace-evidence tests reject missing traces,
+an unconfined original dependency and executable-only evidence. The earlier
+43-case result above remains historical; it is not additional unique coverage.
+Actual native authority/private Django readiness remain **NOT EXECUTED**.
+
 ### Actual execution boundary and preservation
 
 CUA refused access to macOS Terminal with a safety restriction before opening a
