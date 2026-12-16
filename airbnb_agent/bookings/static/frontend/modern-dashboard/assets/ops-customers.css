@@ -215,15 +215,84 @@
   line-height: 1;
 }
 
-.ops-cx-grid-top {
-  display: block;
+/* The directory uses the space below the console top bar. Only the rows
+   scroll; selected guest details remain reachable below the directory. */
+.dashboard-main > main.ops-cx-page:has(> .ops-cx-tools) {
+  display: flex;
+  flex-direction: column;
+}
+
+.ops-cx-tools {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-height: max(110px, calc(100% - 230px));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.ops-cx-page > .ops-cx-layout {
+  flex: 1 0 0;
+  container-type: size;
+}
+
+.ops-cx-layout, .ops-cx-main-column, .ops-cx-grid-top {
+  min-height: 0;
+  min-width: 0;
+}
+
+.ops-cx-main-column {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.ops-cx-main-column:has(#guest-details) {
+  height: auto;
+  grid-template-rows: 100cqh auto;
 }
 
 .ops-cx-table-shell {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  box-sizing: border-box;
   border: 1px solid #dbe4ee;
   border-radius: 10px;
   background: #fff;
   overflow: hidden;
+}
+
+.dashboard-main .ops-cx-table-shell > .ops-data-pane {
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+
+.ops-cx-table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  border-top: 1px solid #dbe4ee;
+  background: #fcfdff;
+}
+
+.ops-cx-table-controls .ops-cx-pagination {
+  justify-content: safe center;
+  flex-wrap: wrap;
+  padding: 6px;
+  gap: 4px;
+}
+
+.ops-cx-table-controls .ops-cx-page-btn {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 5px;
 }
 
 .ops-cx-table {
@@ -1170,6 +1239,10 @@ details.ops-cx-collapse[open] .ops-cx-collapse-chevron {
     flex-direction: column;
   }
 
+  .ops-cx-main-column {
+    flex: none;
+  }
+
   .ops-cx-agent--sidebar {
     position: static;
     flex: 0 0 auto;
@@ -1200,8 +1273,16 @@ details.ops-cx-collapse[open] .ops-cx-collapse-chevron {
 
 @media (max-width: 1080px) {
   .ops-cx-filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(110px, 0.4fr)) auto auto;
   }
+}
+
+@container console (max-width: 620px) {
+  .ops-cx-tools { gap: 8px; }
+  .ops-cx-tools .ops-cx-header { gap: 8px; }
+  .ops-cx-tools .ops-cx-header p { margin: 0; }
+  .ops-cx-table-controls { justify-content: center; }
+  .ops-cx-table-controls .ops-cx-footer { padding: 5px 8px; }
 }
 
 /* Guest forms and detail panels share the responsive console scroll region. */

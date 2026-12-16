@@ -4,7 +4,7 @@
 {% block title %}{{ page_title|default:'Guests' }} · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-customers.css' %}?v=ops-customers-v15">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-customers.css' %}?v=ops-customers-v16">
 {% endblock %}
 
 {% block content %}
@@ -71,6 +71,7 @@
       <button type="submit" class="ops-cx-btn ops-cx-btn--primary">Save guest</button></footer>
   </form>
   {% else %}
+  <div class="ops-cx-tools">
   <header class="ops-cx-header">
     <div>
       <h1>{{ page_heading|default:'Guests' }}</h1>
@@ -123,10 +124,12 @@
     {% endif %}
   </form>
 
+  </div>
   <section class="ops-cx-layout" aria-label="Customers CRM content">
     <div class="ops-cx-main-column">
       <section class="ops-cx-grid-top" aria-label="Customer table">
-        <div class="ops-cx-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Guests table">
+        <div class="ops-cx-table-shell">
+        <div class="ops-data-pane" tabindex="0" role="region" aria-label="Guests table">
       <table class="ops-cx-table">
         <colgroup>
           <col class="ops-cx-col-check">
@@ -189,6 +192,8 @@
           {% endfor %}
         </tbody>
       </table>
+        </div>
+        <div class="ops-cx-table-controls">
       <footer class="ops-cx-footer">Showing {{ pagination.start }} to {{ pagination.end }} of {{ total_results_display }} real guest{{ total_results|pluralize }}.</footer>
       {% if pagination.total_pages > 1 %}
         <nav class="ops-cx-pagination" aria-label="Pagination">
@@ -201,7 +206,7 @@
             {% if page_item.ellipsis %}
               <span class="ops-cx-page-ellipsis">...</span>
             {% elif page_item.is_current %}
-              <span class="ops-cx-page-btn is-active">{{ page_item.number }}</span>
+              <span aria-current="page" class="ops-cx-page-btn is-active">{{ page_item.number }}</span>
             {% else %}
               <a class="ops-cx-page-btn" href="{{ page_item.url }}">{{ page_item.number }}</a>
             {% endif %}
@@ -213,6 +218,7 @@
           {% endif %}
         </nav>
       {% endif %}
+        </div>
         </div>
       </section>
 

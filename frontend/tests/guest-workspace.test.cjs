@@ -33,6 +33,39 @@ const output = process.argv[2];
       const click = selector => page.locator(selector).first().click();
       await page.locator('#guest-search').waitFor();
       await fit('directory');
+      await page.goto(origin + '/ops/customers/?page_size=25');
+      const verifyPager = async () => {
+        const state = await page.evaluate(() => {
+          const pane = document.querySelector('[aria-label="Guests table"]');
+          const pager = document.querySelector('.ops-cx-pagination');
+          const footer = document.querySelector('.ops-cx-footer');
+          const root = document.querySelector('.ops-cx-page');
+          const top = pager.getBoundingClientRect().top;
+          pane.scrollTop = pane.scrollHeight;
+          return {
+            scrolled: pane.scrollTop > 0,
+            fixed: pager.getBoundingClientRect().top === top,
+            visible: pager.getBoundingClientRect().bottom <= innerHeight &&
+              footer.getBoundingClientRect().top >= pane.getBoundingClientRect().bottom - 1,
+            outer: root.scrollHeight - root.clientHeight,
+            height: pane.clientHeight,
+            clipped: pager.scrollWidth > pager.clientWidth
+          };
+        });
+        assert.ok(state.scrolled && state.fixed && state.visible && !state.clipped &&
+          state.outer <= 1 && state.height >= 100, JSON.stringify({width, state}));
+      };
+      await verifyPager();
+      await click('[aria-label="Next page"]');
+      await page.getByRole('navigation', {name:'Pagination'}).getByText('2', {exact:true}).waitFor();
+      assert.equal(await page.locator('[aria-current="page"].ops-cx-page-btn').innerText(), '2');
+      await verifyPager();
+      await click('[aria-label="Previous page"]');
+      assert.equal(await page.locator('.ops-cx-page-btn.is-active').innerText(), '1');
+      for (const [w, h] of [[871,1256],[1040,720],[390,667],[320,568],[width,1000]]) {
+        await page.setViewportSize({width:w, height:h});
+        await verifyPager();
+      }
       // Only Google is simulated. The browser posts through the real staff view and CSRF middleware.
       const gmail = page.getByRole('button', {name: 'Load from Gmail'});
       const scope = 'https://www.googleapis.com/auth/gmail.readonly';
@@ -87,14 +120,22 @@ const output = process.argv[2];
       assert.equal(await page.locator('button[value=apply]').count(), 0);
       await fit('import');
       await page.getByRole('link', {name:'Cancel'}).click();
+      await page.fill('#guest-search', 'Sample Visitor');
+      await click('#guest-filters button');
       await click('.ops-cx-check');
       assert.match(await page.locator('#guest-export').getAttribute('href'), /selected=/);
       await page.getByRole('link', {name:'Sample Visitor', exact:true}).click();
       await page.locator('#guest-details').waitFor();
       await fit('details');
+      const noOverlap = () => page.evaluate(() => {
+        const agent = document.querySelector('.ops-cx-agent').getBoundingClientRect();
+        const details = document.querySelector('#guest-details').getBoundingClientRect();
+        return agent.top >= details.bottom || agent.left >= details.right;
+      });
       for (const size of [1240, 980, 739, 390, 320, width]) {
         await page.setViewportSize({width:size, height:900});
         await fit('resized ' + size);
+        assert.ok(await noOverlap(), 'Guest details overlap at ' + size);
       }
       await page.locator('.ops-cx-agent').focus();
       await click('[data-suggest]');

@@ -242,6 +242,10 @@ class GuestBrowser(StaticLiveServerTestCase):
         # Migration seeds can include real names. Only synthetic rows belong in visual evidence.
         CustomerProfile.objects.all().delete()
         manager()
+        CustomerProfile.objects.bulk_create([
+            CustomerProfile(name=f"Test Person {i}", email=f"person{i}@example.test")
+            for i in range(85)
+        ])
         linked_guest()
         root = Path(__file__).resolve().parents[2]
         subprocess.run([os.environ.get("QA_NODE", "/opt/homebrew/bin/node"), str(root / "frontend/tests/guest-workspace.test.cjs"),
