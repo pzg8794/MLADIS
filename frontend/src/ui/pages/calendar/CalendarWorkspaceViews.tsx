@@ -314,7 +314,7 @@ export function CalendarAnalyticsView({
         <MetricTile color="#0d7fa1" icon={<CalendarDays size={18} />} label="This Month" value={monthReservationCount} caption={periodLabel('month', focusDate, monthDays)} />
         <MetricTile color="#2563eb" icon={<TrendingUp size={18} />} label="This Week" value={weekReservationCount} caption={periodLabel('week', focusDate, weekDays)} />
         <MetricTile color="#475569" icon={<Clock3 size={18} />} label="Selected Day" value={selectedDayReservationCount} caption={periodLabel('list', focusDate, selectedDay)} />
-        <MetricTile color="#ea580c" icon={<Building2 size={18} />} label="Most Booked" value={hasMostBooked && mostBooked ? mostBooked.shortLabel : '-'} caption={hasMostBooked && mostBooked ? `${mostBooked.count} bookings` : 'No bookings'} />
+        <MetricTile color="#ea580c" icon={<Building2 size={18} />} label="Most Booked" value={hasMostBooked && mostBooked ? mostBooked.shortLabel : '-'} caption={hasMostBooked && mostBooked ? `${mostBooked.count} booking${mostBooked.count === 1 ? '' : 's'}` : 'No bookings'} />
         <MetricTile color="#16a34a" icon={<Users size={18} />} label="Reservations" value={recordMix.reservations} caption={`${sources.paid + sources.ical} Airbnb · ${sources.direct} direct`} />
       </div>
 
@@ -324,7 +324,7 @@ export function CalendarAnalyticsView({
           <div className="calendar-line-chart" style={{ '--analytics-day-count': Math.max(dailyCounts.length, 1), '--max-count': maxDailyCount } as CSSProperties}>
             {dailyCounts.map(({ day, count }) => (
               <span className={day.isToday ? 'is-today' : ''} key={day.date} title={`${day.date}: ${count}`} style={{ '--bar-height': `${(count / maxDailyCount) * 100}%` } as CSSProperties}>
-                <i aria-label={`${day.date}: ${count} bookings`} style={{visibility: count ? 'visible' : 'hidden'}}>{count}</i>
+                <i aria-label={`${day.date}: ${count} booking${count === 1 ? '' : 's'}`} style={{visibility: count ? 'visible' : 'hidden'}}>{count}</i>
                 <small>{day.day}</small>
               </span>
             ))}
@@ -342,9 +342,9 @@ export function CalendarAnalyticsView({
             <span>records</span>
           </div>
           <div className="calendar-donut-legend">
-            <span><i className="is-booked" /> {recordMix.reservations} reservations</span>
-            <span><i className="is-blocked" /> {recordMix.blocks} blocks</span>
-            <span><i className="is-priced" /> {recordMix.prices} prices</span>
+            <span><i className="is-booked" /> {recordMix.reservations} reservation{recordMix.reservations === 1 ? '' : 's'}</span>
+            <span><i className="is-blocked" /> {recordMix.blocks} block{recordMix.blocks === 1 ? '' : 's'}</span>
+            <span><i className="is-priced" /> {recordMix.prices} price override{recordMix.prices === 1 ? '' : 's'}</span>
           </div>
         </article>
 

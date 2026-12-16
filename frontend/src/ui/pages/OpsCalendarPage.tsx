@@ -409,6 +409,9 @@ export function OpsCalendarPage() {
 
   const report = currentSection === 'analytics'
     ? workspace.analyticsProjection(visibleRows, focusDate, view, visibleDays, search) : null;
+  const listingTotals = report && !activeStayFilters.has('all')
+    ? workspace.analyticsProjection(rowsWithMeta, focusDate, view, visibleDays, search).stayCounts
+    : report?.stayCounts;
   const reservationCount = report?.reservationEvents.length ??
     workspace.analyticsForPeriod(view, focusDate, showWeekends, { activeStayFilters, search }).reservations.length;
   return (
@@ -422,7 +425,7 @@ export function OpsCalendarPage() {
 
           <div className="calendar-product-room-stats" aria-label="Stay booking totals">
             {rowsWithMeta.map(({ row, meta }) => {
-              const count = report ? report.stayCounts.find(s => s.id === row.stay.id)?.count ?? 0
+              const count = listingTotals ? listingTotals.find(s => s.id === row.stay.id)?.count ?? 0
                 : row.events.filter((event) => event.type === 'reservation' && event.itemId === row.stay.id && visibleDays.some((day) => eventCoversDay(event, day.date))).length;
               return (
                 <button

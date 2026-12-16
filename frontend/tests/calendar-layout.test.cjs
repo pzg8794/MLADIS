@@ -3,6 +3,20 @@ const test = require('node:test');
 const fs = require('node:fs');
 const postcss = require('postcss');
 
+test('all record mix chart paints use data boundaries rather than fixed shares', () => {
+  const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
+  const paints = [];
+  css.walkRules(rule => {
+    if (rule.selector.endsWith('.calendar-donut')) {
+      rule.walkDecls(/^background/, declaration => paints.push(declaration.value));
+    }
+  });
+  assert(paints.length);
+  for (const paint of paints) {
+    for (const stop of ['--reservation-end', '--block-end', '--mix-rest']) assert(paint.includes(stop));
+  }
+});
+
 test('analytics columns follow the visible period at every breakpoint', () => {
   const css = postcss.parse(fs.readFileSync('src/styles.css', 'utf8'));
   const tracks = [];

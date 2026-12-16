@@ -10028,9 +10028,6 @@ details.dashboard-panel[open] {
   width: 132px;
   height: 132px;
   margin-bottom: 12px;
-  background:
-    radial-gradient(circle at center, var(--calendar-surface) 0 51%, transparent 52%),
-    conic-gradient(#0d7fa1 0 38%, #2563eb 38% 62%, #ea580c 62% 80%, #16a34a 80% 100%);
 }
 
 .calendar-donut strong {
