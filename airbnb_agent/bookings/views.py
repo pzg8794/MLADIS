@@ -2736,6 +2736,13 @@ class OpsReservationStatusAPIView(View):
 class ModernOpsCustomersView(TemplateView):
     template_name = "bookings/modern_ops_customers.html"
 
+    def render_to_response(self, context, **kwargs):
+        response = super().render_to_response(context, **kwargs)
+        if context.get("guest_google_client") and "editor" not in context:
+            # Keep the user-initiated Google chooser connected to this staff page.
+            response["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
+        return response
+
     COUNTRY_FLAGS = {
         "DO": "🇩🇴",
         "US": "🇺🇸",

@@ -84,6 +84,19 @@ class GuestWorkspaceTests(TestCase):
         self.client.force_login(get_user_model().objects.create_user("viewer", is_staff=True))
         self.assertEqual(self.client.post(url, apply).status_code, 403)
 
+    @patch.dict(os.environ, GOOGLE_OAUTH_CLIENT_ID="fixture.apps.googleusercontent.com")
+    def test_gmail_chooser_only_on_permitted_guest_views(self):
+        for suffix in ("", "?editor=airbnb"):
+            page = self.client.get(self.url + suffix)
+            self.assertContains(page, "Load from Gmail")
+            self.assertEqual(page["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
+        self.assertEqual(self.client.get(self.edit)["Cross-Origin-Opener-Policy"], "same-origin")
+        self.staff.user_permissions.clear()
+        page = self.client.get(self.url)
+        self.assertNotContains(page, "Load from Gmail")
+        self.assertEqual(page["Cross-Origin-Opener-Policy"], "same-origin")
+        self.assertEqual(self.client.get(self.url + "?editor=airbnb").status_code, 403)
+
     @patch("bookings.calendar_mirror.CalendarAnalytics.project")
     def test_confirmation_email_and_calendar_stay_panels(self, project):
         item = BookingInquiry.objects.get().item
