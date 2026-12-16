@@ -2,6 +2,12 @@
 
 2026-12-16 | Booking | canonical local only | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | Google audience verified, mailbox grant pending
+
+Canonical local d594e65. Verified exact public client ID equality with the existing MLADIS Local Web entry. The similarly named project used a different client. The Workspace session lacked audience access; the existing project administrator used the matched project, without IAM changes. Google showed an ineligible-address warning but after reload the address appeared exactly once with normalized capitalization. Reopening from Guests reached Google's tester warning instead of 403. Verified Gmail API Enabled in the same project. App remains in Testing; no sign-in scope changes or application deployment.
+
+The owner must review Google's mailbox-wide read-only grant. After approval verify the actual preview, Calendar checks and duplicate handling against 199 linked reservations; do not force an insert. [Restricted setup receipt](https://drive.google.com/file/d/1N9I_7LETDYOnME7Fjt6JLnUG685hepuC/view), SHA-256 `e86ab020d3a9ed26c0c2d8197ce5dfd434d2d2ac04be209b6fcef5ed2856acae`. No confirmation or email content recorded.
+
 ## December 16 | Guest pagination
 
 Local [d594e65](https://github.com/pzg8794/MLADIS/commit/d594e653eb4e8657c2a36358438897b6a03a3ba3). The count and pager shared the row scroller. In the 871 x 1256 pane the controls ended at y=1398. They now stay at y=1232 after 981 px of row scrolling. Verified page 1 to 2 and back; no outer overflow or pager clipping at 1440/834/390/320. Guest detail remains reachable below the directory. No data contract or sign-in changes.

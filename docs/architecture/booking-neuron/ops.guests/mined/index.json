@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.3",
+  "version": "2026.12.16.4",
   "application": "d594e653eb4e8657c2a36358438897b6a03a3ba3",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,7 +23,7 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Verify Google Testing audience and real browser grant; check unresolved historical Calendar omission separately.",
+  "next": "Owner Google read-only consent, then real Gmail preview and replay; historical Calendar exception unchanged.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat after Calendar",
@@ -40,5 +40,11 @@
     "sha": "4d3f8b757b679027e7e1b10df37013fc3c375f2fdfd0bfb473b2302e712dc0c5",
     "size": 786,
     "name": "ops.guests.workspace-20261216-pagination.json"
+  },
+  "googleAudience": {
+    "id": "1N9I_7LETDYOnME7Fjt6JLnUG685hepuC",
+    "sha": "e86ab020d3a9ed26c0c2d8197ce5dfd434d2d2ac04be209b6fcef5ed2856acae",
+    "size": 677,
+    "name": "ops.guests.workspace-20261216-google-audience.json"
   }
 }
