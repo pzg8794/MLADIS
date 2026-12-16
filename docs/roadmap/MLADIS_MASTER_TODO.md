@@ -8,6 +8,14 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+## December 16 - preserve both local sites; canonical recovery HOLD
+
+**ops.release.code_only**: macOS granted an administrator right, then discarded it. Neither scoped probe returned a child UID. No reviewed native controller or continuous writer exclusion was established. Viber declined a process-only exception. No new maintenance backup, live migration, deployment, identity change or restart. Prior private archive rehashed.
+
+**ops.calendar.navigation** remains FAIL locally; **ops.calendar.block** and **ops.calendar.price_override** remain BLOCKED. The owner confirmed the historical UI is intentional. Both local listeners have access to the same SQLite file through their default paths. Preserve both. In isolated Django checks, historical `3f15dc4` worked on 0027 but failed page and model insertion on both 0033 and 0034, even though the API returned 200. Matching baseline/0033 and target/0034 passed. Do not treat an old comparison server as an operational writer.
+
+**Next:** verify a reviewed command-scoped identity mechanism and durable OS isolation for both process families. Review a separate, synthetic 0027 comparison dataset before reconnecting the older UI. No live permissions or symlink changed. [QA and evidence checksum](https://github.com/pzg8794/MLADIS/blob/9424f72352995c073489401392a457dfbd8e2729/docs/qa/ops.release.code_only.md). Production and Stripe unchanged.
+
 ## December 16 - calendar incident: local API FAIL; bounded tooling accepted
 
 - **Actual local:** authenticated calendar month GET returned 500 after a logged worker replacement. The page shell and health checks alone conceal an application/schema mismatch: checkout `e19ed84` reads `reviewed_quote` on 0033. Do not rely on calendar availability or use this local instance for bookings until recovered. `ops.calendar.navigation` FAIL; `ops.calendar.block` and `ops.calendar.price_override` BLOCKED. No current production result inferred.
