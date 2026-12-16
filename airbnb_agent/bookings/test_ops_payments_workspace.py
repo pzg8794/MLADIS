@@ -11,7 +11,7 @@ from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from .models import Invoice, InvoiceStatus, EmailDeliveryStatus
+from .models import DamageDeposit, Invoice, InvoiceStatus, EmailDeliveryStatus
 from .test_ops_guest_workspace import manager
 from .test_signin_contracts import TEST_STORAGES
 from .test_calendar_workspace import calendar_stay, calendar_reservation
@@ -160,7 +160,9 @@ class PaymentBrowser(StaticLiveServerTestCase):
         for i in range(30):
             sample(i)
         for width in (1440, 834, 390):
-            sample(width, inquiry=calendar_reservation(item, status="new"))
+            inquiry = calendar_reservation(item, status="new")
+            sample(width, inquiry=inquiry)
+            DamageDeposit.objects.create(item=item, inquiry=inquiry, email=inquiry.email, guest_name=inquiry.guest_name)
         root = Path(__file__).resolve().parents[2]
         subprocess.run([os.environ.get("QA_NODE", "node"), str(root / "frontend/tests/payments-workspace.test.cjs"),
                         os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url},
