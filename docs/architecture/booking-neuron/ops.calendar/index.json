@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.6",
-  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
+  "version": "2026.12.16.7",
+  "application": "790e41a754a5de1b09f1d995d3063adaaeec335c",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -31,10 +31,10 @@
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "name": "ops.calendar-20261216-v6.json",
-      "id": "14YPBiNdnXwh31yivb_2Cy5td57Uo5PcL",
-      "sha256": "b4ab284002945898fec72a31cf9b31d01553f6907fcb1d654a285f4080e91d37",
-      "bytes": 4150
+      "id": "1b-Cg-pPKnCoHlQCUNHcbsw5w2JKcgmD1",
+      "sha256": "53018c703af2babf184f6be471c7d665122a235e33047e75d9a1a256a752cd7e",
+      "bytes": 3204,
+      "name": "ops.calendar-20261216-v7.json"
     }
   },
   "stages": [
@@ -59,7 +59,8 @@
       391
     ],
     "analytics": "PASS_CANONICAL_LOCAL_RECONCILED",
-    "paid_refresh": "ACTIVE_BROWSER_CHECK_AND_CLI_REPLAY_PASS_FIRST_SCHEDULED_TICK_PENDING"
+    "paid_refresh": "MANUAL_E2E_AND_DRIVE_PASS_SCHEDULED_PENDING",
+    "payout_access": "VERIFIED_NAMED_OWNER_API_TESTED"
   },
-  "next": "Check next scheduled receipt; investigate only new excluded ranges, expired session or mismatched controls."
+  "next": "Verify scheduled invocation with fresh paid-refresh.json and remote checks. Track both daily Paid and hourly iCal for maintenance."
 }

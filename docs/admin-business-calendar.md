@@ -90,7 +90,11 @@ Direct guest names come only from existing direct records.
    is separate from iCal. A transfer may include adjustments and canceled
    stays. A stay may span multiple transfers. Neither proves physical occupancy.
    Aggregate identical listing/date pairs once; omit reviewed cancellations
-   without reversing a payout. Only superusers receive payout amounts. Earnings
+   without reversing a payout. The Calendar API exposes amounts only to an
+   active staff superuser with both a configured Workboard owner username
+   and a verified configured owner email. Agent admin alone is insufficient.
+   API responses are private and not cacheable. This is not host-level
+   isolation against a machine or database administrator. Earnings
    use USD sent date, not nights, prices, expected earnings or net profit.
    Shared transfers count once for the whole selection; never split amounts
    among an incomplete subset. Guest searches hide earnings.
@@ -102,6 +106,16 @@ Device schedule **Refresh MLADIS Airbnb Paid history**, 07:15 local time daily,
 requires the Mac, Codex and the existing signed-in host browser. The hourly
 iCal job and Update calendars do not open the host mailbox or fetch earnings.
 A successful manual replay is not proof of unattended browser availability.
+
+Before maintenance, account for both the hourly launch agent and the daily
+device job. Pause both and check for active work, including paid.lock; do
+not release another worker's lock. Resume only after local checks. A new
+paid-refresh.json with checked_at after the invocation started, today's
+as_of in America/New_York, status, row count, additions and matching hashes
+is required even on unchanged runs. It proves the command checked the
+local chain, not what invoked it. Match to the Scheduled run and re-read
+Drive metadata for all three files. A prior receipt, status.json alone,
+or the ACTIVE badge cannot establish unattended success.
 
 1. From canonical-local airbnb_agent run
    `.venv/bin/python -B manage.py refresh_calendar_paid --anchor` privately.

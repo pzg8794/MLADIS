@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.6",
-  "application": "2aaf8b241daf555eb826aeeb7047e74d5ff59f6c",
+  "version": "2026.12.16.7",
+  "application": "790e41a754a5de1b09f1d995d3063adaaeec335c",
   "environment": "canonical-local",
   "stage": "collected",
   "drive_folder_id": "1VMUxO6uCTt80oDaDx6P_1b4TmkedsMsR",
@@ -80,7 +80,8 @@
     "refresh": "daily_anchor_and_all_dates_control",
     "latest": "collected/current.json#paid_history",
     "integrity": "Verify named grants, hash in filename, prepared.analytics.source_sha256 and prepared bytes/hash against collected/current.json",
-    "private_source": "Owner-local ledger only. No amounts or guest data mirrored. Retain review classifications across refreshes."
+    "private_source": "Owner-local ledger only. No amounts or guest data mirrored. Retain review classifications across refreshes.",
+    "run_receipt": "Local paid-refresh.json. Match checked_at to device invocation; verify remote hashes separately."
   },
   "paid_history_v5": {
     "name": "airbnb-paid-20261216.json",

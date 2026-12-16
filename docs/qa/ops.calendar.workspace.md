@@ -1,5 +1,36 @@
 # Calendar Workspace Restoration
 
+## December 16 - v7: owner boundary and Paid end-to-end verification
+
+[Local revision](https://github.com/pzg8794/MLADIS/commit/790e41a754a5de1b09f1d995d3063adaaeec335c) |
+[Restricted record](https://drive.google.com/file/d/1b-Cg-pPKnCoHlQCUNHcbsw5w2JKcgmD1/view)
+SHA-256 53018c703af2babf184f6be471c7d665122a235e33047e75d9a1a256a752cd7e, 3204 bytes.
+
+Viber accepted v6 reconciliation, filters and checkpoint logic at source
+level, but correctly returned the owner-only claim. Superuser alone included
+the agent administrator. No disclosure was established. The v7 Calendar API
+requires active staff superuser, configured owner username and verified
+configured owner email. Tested other superusers, partial matches, unverified
+email and staff: no payouts; counts retained. Owner sees amounts locally.
+
+- Django Calendar 61 passed; bookings 500 passed / 5 skipped. Check clean,
+  no migration drift. Local backup verified, owner edits preserved, unchanged
+  JS/CSS matched. Hourly iCal resumed normally. No production or Stripe.
+- Isolated in-memory replay advanced by two historical transfers to identical
+  ledger, then repeated unchanged and recovered a damaged prepared file.
+  Network denied; replay used a disposable mirror, never real inventory.
+- Real signed-in Paid checkpoint and USD control matched. Manual validation
+  and apply unchanged; no new transfer. Ran the real Calendar mirror and
+  verified private source and both current files by Drive SHA-256, bytes
+  and named grants. No amounts in shared projections.
+- Browser traversed every month Apr 2022 to Dec 2026 via Previous period.
+  Compared ordered month, paid, reserved, direct and sent cents by rolling
+  check per year and overall; annual totals matched. Includes months with
+  no arrivals. No console errors. No guest data captured.
+- First unattended 07:15 check still pending at handoff. This supersedes
+  the v6 privacy statement, not its separate single-stay evidence limitation.
+  See [run and maintenance checks](../admin-business-calendar.md#paid-refresh-and-recovery-opscalendar).
+
 ## December 16 - v6: ops.calendar paid and filter reconciliation
 
 [Local implementation](https://github.com/pzg8794/MLADIS/commit/2aaf8b241daf555eb826aeeb7047e74d5ff59f6c) |
