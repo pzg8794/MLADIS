@@ -2,6 +2,12 @@
 
 2026-12-16 | Booking | canonical local only | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 16 | Guest pagination
+
+Local [d594e65](https://github.com/pzg8794/MLADIS/commit/d594e653eb4e8657c2a36358438897b6a03a3ba3). The count and pager shared the row scroller. In the 871 x 1256 pane the controls ended at y=1398. They now stay at y=1232 after 981 px of row scrolling. Verified page 1 to 2 and back; no outer overflow or pager clipping at 1440/834/390/320. Guest detail remains reachable below the directory. No data contract or sign-in changes.
+
+Guests: 14 passed. Browser fixtures use 25 rows per page to force desktop overflow, resize while paged, and check FairAgent does not overlap the selected detail. Verified protected backup and preserved owner edits/modes. Health OK; CSS SHA-256 `a905742fe3deb8efdde8f4d5f8a5cc099c52744abb71f1cc05ccbe5e8abef606`. [Restricted receipt](https://drive.google.com/file/d/1ROtyPuR6O2IYE7SgKquFcNWCpFfE6E_r/view) SHA-256 `4d3f8b757b679027e7e1b10df37013fc3c375f2fdfd0bfb473b2302e712dc0c5`. Roll back only these view assets and tests to 544cdec, preserving current data. No production deployment.
+
 ## December 16 | Guest refresh and Gmail preview
 
 Canonical local [91e5847](https://github.com/pzg8794/MLADIS/commit/91e584722e010d7353be6baa22339039b83c241a). [Restricted verification](https://drive.google.com/file/d/1bKOQqpT5rOAnRaJUtTeRcbb_H3Hs5Rh1/view): 1419 bytes, SHA-256 `d9ca1b5dcb7a8cc188f147632dcb279e322c5bb570061326bbf1ae3d76e70ce0`. Five named accounts only. No production change.
