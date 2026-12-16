@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - ops.calendar v4: responsive controls and booking handoff
+
+[Canonical local f139315](https://github.com/pzg8794/MLADIS/commit/f139315f1db606ce3e5893f43f3c85391fd6a5c9) includes [workspace corrections](https://github.com/pzg8794/MLADIS/commit/eb48a779e8301a20ee10a0b972ed78f088131f3c). Calendar, List, Rooms and Analytics checked at nine pane widths. Property choices, period and filter retention, room defaults, record navigation, distinct drafts, visible controls and accurate chart sizing. 18 frontend and 50 focused Django passes; broader bookings 489 passed/5 skipped. Disposable writes only for blocks and rates. Actual Update calendars 7/0/2 unavailable ranges, hourly job exit 0. Private captures verified before local updates; owner edits preserved. Production unchanged; Stripe HOLD.
+
+[Guide](https://github.com/pzg8794/MLADIS/blob/fed7a6a9f56bce1b2457ab7d9bf0d523221fb2e8/docs/admin-business-calendar.md) | [QA](https://github.com/pzg8794/MLADIS/blob/fed7a6a9f56bce1b2457ab7d9bf0d523221fb2e8/docs/qa/ops.calendar.workspace.md) | [Object](https://github.com/pzg8794/MLADIS/blob/fed7a6a9f56bce1b2457ab7d9bf0d523221fb2e8/docs/architecture/booking-neuron/ops.calendar/index.json) | [Restricted receipt](https://drive.google.com/file/d/1VcqAjvkZD1jize_sAA5Q9Ywf2sac5rrI/view)
+
 ## December 16 - ops.calendar v3: three real feeds, Agent subscriptions and hourly refresh
 
 Supersedes v2 missing-link status. [Canonical local 29b00f9](https://github.com/pzg8794/MLADIS/commit/29b00f9b8f1175dd81877ed4a7de8aa6b9cef934) connected all three Airbnb exports. Actual Update calendars and first hourly job run PASS. Every imported range matched an independent feed comparison, no duplicate blocks. Agent Google Calendar independently subscribes to the same feeds; the two readers never push to Airbnb. Host ID matching, token support, Darwin resolver fix, clearer prices and blocked dates. 50 focused Django and 15 frontend tests passed. Pause local calendar-refresh before maintenance. No production or Stripe change.
