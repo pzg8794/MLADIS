@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.5",
+  "version": "2026.12.16.7",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -40,5 +40,14 @@
     "lease_seconds": 180,
     "limit": 1000,
     "retention": "Private local checkpoint; aggregate head only in Drive. Retain checkpoint across updates and restores. No offline token."
+  },
+  "daily": {
+    "path": "airbnb_agent/scripts/refresh_airbnb_guests.py",
+    "revision": "a4ca65dcb03fea360e20cb564ae3f9a9a7d28ad6",
+    "sha256": "004bac5f7f5a1d47467b1e0c089675408ac49513ead08d431f24540385d01003",
+    "overlap_seconds": 172800,
+    "scope": "Three separate mailbox bindings, one all-success cursor. Local private seen hashes and name holds; original interactive checkpoint preserved.",
+    "progress_id": "1LjK5k4FljHfpKuHr41RijT0Vi-tp9DGn",
+    "progress_file": "daily-progress.json"
   }
 }

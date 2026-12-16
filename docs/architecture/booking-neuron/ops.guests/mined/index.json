@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.6",
+  "version": "2026.12.16.7",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,11 +23,11 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Incremental notices and targeted Calendar gaps only. Both initial exceptions resolved. No historical replay.",
+  "next": "Verify first scheduled receipt. Review one display-name difference without relinking. No historical replay.",
   "refresh": {
     "schedule": "07:45 America/New_York",
-    "mode": "device heartbeat after Calendar",
-    "status": "active; first unattended run pending"
+    "mode": "device heartbeat: incremental mail plus fresh Paid and iCal",
+    "status": "active; manual verification passed; first unattended run pending"
   },
   "reconciliation": {
     "id": "1bKOQqpT5rOAnRaJUtTeRcbb_H3Hs5Rh1",
@@ -58,5 +58,11 @@
     "sha": "9b4fc22fd3b841d0e59021cd7cbbed322e09a57086f26626b5254d44c03b60e9",
     "size": 2531,
     "name": "ops.guests.workspace-20261216-targeted-reconciliation.json"
+  },
+  "dailyVerification": {
+    "id": "1AdHHQZqxFzQfwnxZem-gFxDFerkvOAV-",
+    "sha": "9fcf96162a2381338c469a5fe7dac8a7f6cd6b238b04aea7bc40e3a29980bcf4",
+    "size": 2767,
+    "name": "ops.guests.workspace-20261216-daily.json"
   }
 }
