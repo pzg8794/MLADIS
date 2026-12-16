@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.guests.workspace | Gmail and daily reconciliation
+
+Canonical local 91e584722e010d7353be6baa22339039b83c241a. Seven linked; 197 historical + two upcoming covered. Three canceled exclusions, one historical confirmation held outside Calendar. 29 checks passed incl. synthetic Google and real local Django test browser. Gmail parser recognized five real connector samples. Local Google chooser 403: tester approval needed; Gmail API enablement unverified. Daily refresh active, first scheduled run pending. No production.
+
+[QA and runbook](https://github.com/pzg8794/MLADIS/blob/544cdec8e0d640885c4b558c33feba11d14662cf/docs/qa/ops.guests.workspace.md) | [Private evidence](https://drive.google.com/file/d/1bKOQqpT5rOAnRaJUtTeRcbb_H3Hs5Rh1/view) | [Git index](https://github.com/pzg8794/MLADIS/blob/544cdec8e0d640885c4b558c33feba11d14662cf/docs/architecture/booking-neuron/ops.guests/index.json)
+
 ## December 16 - ops.guests.workspace | reviewed Airbnb intake
 
 Canonical local ebb2ac909a37d40d26203e9554c3f0f4ec320317: Guest directory, create/edit, linked stays, message safeguards, filters and reviewed imports. 192 reservation-linked Airbnb records (190 historical + 2 upcoming), four held, zero new on replay. Separately, seven non-canceled Paid spans still lack a guest match. No identity guesses, user accounts, real messages or production changes. 512 Django passes, 5 skips, 35 frontend passes. Local responsive checks passed. Review remaining unmatched evidence; Stripe HOLD.
