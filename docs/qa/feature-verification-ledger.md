@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.guests.workspace | Gmail one-time baseline and incremental readback
+
+Local 35a44f8619a2447c758fd9c26d41911a6692f697. 408 unique Airbnb notices in initial scan; real follow-up zero new notices and two unresolved rows, 199 linked records unchanged. Empty Gmail list 204 corrected. Signed review required. 16 Guests + 15 sign-in checks passed; browser rerun passed at 1440/834/390. Aggregate Drive progress verified twice in place. No guest writes or production deployment. Keep history closed; investigate only specific Calendar or parsing exceptions.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/0630b0ab6348612d108eea61fba5957d03f278b8/docs/qa/ops.guests.workspace.md) | [Restricted record](https://drive.google.com/file/d/1R7JHHI78egCC2OEXNZ2NerBMS2nYox83/view)
+
 ### December 16 | ops.guests.workspace | Google tester verified
 
 Local d594e65, no application change. Exact client matched. Single tester persisted; prior 403 replaced by Google Testing notice. Gmail API Enabled; owner consent and browser import still pending. No new guest writes or production deployment.
