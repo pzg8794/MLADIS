@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+## December 16 - Operations console responsive workspaces
+
+Local cdf9b47d31f5252ed31bc603ac7bca0bbf10e7a1: shared automatic resizing and keyboard scrolling across React and Django console pages. 35 tests passed; 17 workspace views plus six alternate paths passed 161 resize checks. Five selected-record layouts and four Settings sections verified. No production deployment or business-data changes.
+
+[Console QA](https://github.com/pzg8794/MLADIS/blob/fd6dbb86b352424820135fb0a3829a7666feb7d1/docs/qa/ops.console.layout.md) | [Restricted evidence](https://drive.google.com/file/d/1jC5mMtT3p9IcNtEBqu0nGzNvZx7eSeSG/view)
+
 ## December 16 - ops.calendar.navigation and ops.reservations.workspace v9
 
 Local f52f0a621038254c07db6475d391abf0b782bbe7: responsive Calendar, List, Rooms, Analytics, Reservations and New reservation. 32 tests passed, six sizes verified. No transactions, sync changes or production deployment.
