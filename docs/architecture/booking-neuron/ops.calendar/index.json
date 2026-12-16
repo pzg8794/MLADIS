@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.3",
-  "application": "29b00f9b8f1175dd81877ed4a7de8aa6b9cef934",
+  "version": "2026.12.16.4",
+  "application": "f139315f1db606ce3e5893f43f3c85391fd6a5c9",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -29,10 +29,10 @@
     "folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf",
     "classification": "restricted_named_collaborators",
     "receipt": {
-      "name": "ops.calendar-20261216-v3.json",
-      "id": "1o2PtZ86ALk29yjYmwqaKpbtniHWGB5Dc",
-      "sha256": "09552a42544256c5bb7ce701fbaa4141c6d9fb3d8ae483df5c2e2431842113ea",
-      "bytes": 2302
+      "name": "ops.calendar-20261216-v4.json",
+      "id": "1VcqAjvkZD1jize_sAA5Q9Ywf2sac5rrI",
+      "sha256": "202d972f3b1eab1b34ee7dc42a740dfe85fd8237bd31abf3ac6333e661dbe1dc",
+      "bytes": 2111
     }
   },
   "stages": [
@@ -48,8 +48,20 @@
     "live_lake_sync": false,
     "calendar_post_commit_mirror": "PASS",
     "airbnb_import": "PASS_THREE_ACTUAL_EXPORTS",
-    "google_calendar": "PASS_THREE_AGENT_SUBSCRIPTIONS",
-    "automatic_refresh": "PASS_LAUNCHD_INITIAL_RUN"
+    "google_calendar": "V3_EVIDENCE_NOT_RETESTED",
+    "automatic_refresh": "PASS_RESUMED_EXIT_0",
+    "calendar_controls": "PASS_LOCAL_AND_ISOLATED_SEE_QA",
+    "viewport_css_px": [
+      1440,
+      1182,
+      1025,
+      834,
+      766,
+      621,
+      480,
+      391,
+      361
+    ]
   },
   "next": "Monitor local freshness. Pause calendar-refresh before maintenance. Production not enabled."
 }

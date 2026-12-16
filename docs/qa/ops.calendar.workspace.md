@@ -1,5 +1,88 @@
 # Calendar Workspace Restoration
 
+## December 16 - v4: Calendar controls and resizing
+
+**Canonical local verified**: [controls](https://github.com/pzg8794/MLADIS/commit/eb48a779e8301a20ee10a0b972ed78f088131f3c) followed by
+[chart correction](https://github.com/pzg8794/MLADIS/commit/f139315f1db606ce3e5893f43f3c85391fd6a5c9).
+[Operator guide](../admin-business-calendar.md) and [restricted verification receipt](https://drive.google.com/file/d/1VcqAjvkZD1jize_sAA5Q9Ywf2sac5rrI/view)
+(202d972f3b1eab1b34ee7dc42a740dfe85fd8237bd31abf3ac6333e661dbe1dc, 2111 bytes; read back owner + four named writers).
+No production deployment. Stripe HOLD.
+
+| Check | Observed |
+|---|---|
+| Calendar / List View / Rooms / Analytics | No page-width overflow at measured 1440, 1182, 1025, 834, 766, 621, 480, 391 and 361 CSS pixels in Codex. Mobile target 390 rounded to 389/391 by browser scaling. Scroll inside the date strip and long charts only. |
+| Periods, room totals, stay chips, filters, search, reset and drawer controls | Previous/Today/Next; Month/Week/Day; 14 week cells for two properties vs 21 for all; clear, empty-state reset, Escape, weekday counts and settings persistence. |
+| List / Rooms | Typed search, all event kinds and time filters, stay selection, date expand, record opens Day, synthetic booking opens actual Reservations detail; correct selected stay carried to New Booking. |
+| Analytics final retest | 1, 7 and 31 columns for Day, Week and December. Mobile weekly chart scroll width = client width = 332. |
+| Canonical operations | G-101/G-102/G-All $50/$50/$100. Replacement Cancel (no secret entered), single refresh and Update calendars 7/0/2 ranges at 03:15 ET. Hourly job resumed, exit 0. No console errors observed. |
+| Isolated mutation coverage | Manual block/price saves and removals, invalid feed rejection and reservation entry prefill on disposable SQLite. No real booking, deletion, link replacement, forced outage or guest message. |
+| Recovery | Verified private captures 081259Z and 081458Z, mode-preserving allowlisted local source/index updates, untracked/staged edits verified. Pause idle refresh first, compare current files and owner edits against the saved checkout metadata, reverse the chart then controls delta if needed; never overwrite newer inventory. Recheck served hashes and origin/tunnel health, resume and verify the job. |
+
+Reproduce frontend: from frontend run `node --test tests/calendar-domain.test.cjs tests/calendar-layout.test.cjs`
+(18/18 final) and `npm run build:django`. Backend: in an isolated Django test
+environment run `test bookings.test_calendar_sync bookings.test_calendar_workspace bookings.tests.BookingCalendarServiceTests bookings.tests.BookableItemCalendarAdminTests bookings.tests.CalendarOpsTests` then `test bookings`. Keep feed URLs out
+of logs and use only synthetic records for writes. No new data model, no
+training and no duplicate lake. Stage indexes retain previous data references.
+
+### Change and retest log
+
+Object: ops.calendar (navigation, blocks, nightly overrides). Local only.
+Clean Calendar branch at 72c014e; serving base 29b00f9; preserve owner edits.
+Scope: Calendar views/domain, responsive CSS, generated bundle, focused tests,
+existing records. No auth, payment, reservation mutations or production.
+Gate: isolated controls and API tests, canonical readback at varied pane sizes,
+stop on state drift. Pre-change Codex pane: Analytics clipped (409px content
+in 380px), midwidth navigation clipped (379px in 218px), New Booking offered
+only G-101 with all three visible. Check view and date retention, hidden
+weekends, filter consistency, overlays and mutation feedback as part of QA.
+
+Backend preflight: 50 focused Calendar cases passed; 494 bookings cases
+ran (489 passed, 5 skipped; system check clean). Isolated SQLite, outbound
+network denied. No backend, schema or scheduler change required by these tests.
+
+Controller: persist date/view/repeated item IDs/weekend preference only;
+no guest search strings. Keep explicit Day visible on weekends. Filter
+checkboxes remove one from All; chips can isolate one. Use the active room
+as the default in New Booking, retain visible choices, and open List records
+in Calendar Day details, not the raw admin. A range outside the loaded
+snapshot must not report a definitive absence of records.
+
+Presentation: allow the toolbar to reflow at the pane width. Keep actions
+visible, property labels pinned, and the selected date centered on resize.
+Scroll wide date/chart content locally. Record Mix now renders the same
+reservation/block/override counts as its legend (previous gradient was fixed).
+First Django build succeeded with existing static stay image and chunk notices.
+
+First browser pass: separate Django SQLite and cookies, synthetic manager,
+no outbound network. Created/removed a block and $112.25 price; three-night
+prefill reached New reservation with payment, hold and notification untouched.
+All List type/time options, stay filter, expansion, selected record and Manage
+stays route exercised. Found label/notes carrying from block to rate, Rooms
+setup requiring horizontal scrolling, wrapped unit labels and a missed click
+during rail expansion (keyboard worked). Isolate drafts by property/action,
+wrap setup, align whole nights and anchor rail controls to the right edge.
+
+Retest: drafts remain independent; 5 selected stays x 5 weekdays persisted
+between Rooms and Calendar. Day explicitly showed Saturday for all 5.
+Missed click reproduced on desktop again: button bottom 864 at height 840,
+page scrolled 36px on click. Reserve the intrinsic command bar height instead
+of assuming 24px. Retest first click from page top before local activation.
+
+Retest passed: at desktop 1440x840 the bottom of New Booking was 828px,
+page height 840, scrollY stayed 0; first click opened the modal. Repeated
+save/remove on a manual block and price ($51.50), notification dismissal,
+Settings checkbox, operational Settings route and invalid feed rejection.
+Rooms setup fit 319/389/619/766/834/951/1180/1270/1440 CSS px; 319px had
+one pixel of page rounding. No provider calls in fixture. 17/17 Node cases
+passed; build:django passed. No test account added to canonical data.
+
+Canonical checkpoint eb48a77: backup verified and owner diff preserved.
+G-101 refresh returned 7 unavailable ranges; selector listed all three
+stays; Day tabs handed off distinct IDs with $50/$50/$100. Calendar,
+expanded List, Rooms and Analytics passed page-width checks. Mobile Week
+Analytics had **7 bars in 31 tracks** due to a later fixed CSS override.
+Removed that override and added a breakpoint regression test before closeout.
+
 ## December 16 - v3: real Airbnb feeds and hourly local update
 
 Supersedes the v2 missing-link status. [Code](https://github.com/pzg8794/MLADIS/commit/29b00f9b8f1175dd81877ed4a7de8aa6b9cef934)

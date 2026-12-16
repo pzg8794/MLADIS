@@ -18,8 +18,8 @@ The modern ops calendar is the main operator-facing calendar surface. The old ad
 For the selected stay and month, the calendar shows each day as one of these states:
 
 - `booked`: a CONFIRMED, non-admin-test `BookingInquiry` overlaps that night.
-- `blocked`: a manual `AvailabilityBlock` closes that date and no active reservation already covers it.
-- `available`: no active reservation or manual block covers that day.
+- `blocked`: a manual or imported Airbnb block closes the date, with no active reservation covering it.
+- `available`: no active reservation or block covers that day.
 
 Each day cell also shows pricing:
 
@@ -45,14 +45,39 @@ property, check-in, and checkout. Checkout is the day after the final selected
 night. It does not create a block, payment, or reservation by itself. The existing
 form owns validation and creation of a payment-free NEW inquiry.
 
+## Workspace controls (December 16, v4)
+
+Use Previous/Next, Today and Month/Week/Day to pick the period. Day always
+shows the requested date, even with weekends hidden in wider views. The grid
+centers on the focus date; scroll across dates when the window cannot fit
+them all. The unit name remains pinned. Resize without changing browser zoom.
+
+- Use the stay totals to isolate one listing. Use the chips to build a selection
+  or Filter to uncheck one from All. Reset clears stay/search/weekend filters.
+  Calendar tabs retain date, period, stay IDs and weekend preference on reload;
+  free-text searches and drafts are not URL parameters.
+- List View narrows by stay, text, record type and time. Expand the date,
+  select a record for Day details, then Open reservation for a booking.
+  Rooms selects the default for New Booking. The selector offers visible
+  stays when there is more than one; day details use the stay tabs instead.
+- Analytics shows counts, not charges. The mix uses records in the period;
+  the daily chart scrolls separately for long periods. Notification dismissal
+  affects this page session only; it never removes inventory.
+- Use Settings for weekends and individual feeds. Cancel abandons a link
+  replacement. Update calendars refreshes all configured feeds, including
+  filtered stays. Do not enter a replacement unless rotating an export.
+- First and last night define one continuous range, including any intervening
+  hidden weekends. Check the dates before saving. Rate and block drafts are
+  separated by action and property. Closing the dialog discards drafts.
+
 ## Manage Availability
 
-Use `Block` in day/range details to close a date range manually.
+Use `Block dates` in day/range details to close a date range manually.
 
 Fields:
 
-- `Start date`
-- `End date`
+- `First night`
+- `Last night`
 - `Reason`
 - `Notes`
 
@@ -62,12 +87,12 @@ closure is projected onto the combined product. Form errors retain entered value
 
 ## Manage Nightly Pricing
 
-Use `Price` in day/range details to apply a temporary nightly rate.
+Use `Nightly price` in day/range details to apply a temporary nightly rate.
 
 Fields:
 
-- `Start date`
-- `End date`
+- `First night`
+- `Last night`
 - `Nightly price`
 - `Label`
 - `Notes`
@@ -77,7 +102,7 @@ remove them. A rate override does not consume inventory. Form errors retain valu
 
 ## Reservation Visibility
 
-Day details and List View link to the existing reservation workspace. Shared
+List View opens Day details, which links to the existing reservation workspace. Shared
 inventory projections preserve the owning reservation identity and do not
 double-count a record in aggregate totals. Search does not hide the booked state
 of a displayed night. Rooms shows real nights, not invented hourly inventory.
