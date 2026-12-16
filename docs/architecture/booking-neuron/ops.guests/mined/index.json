@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.7",
+  "version": "2026.12.16.8",
   "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,11 +23,18 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Verify first scheduled receipt. Review one display-name difference without relinking. No historical replay.",
+  "next": "Verify first unattended receipt, then qualify server dependencies before replacing the device jobs.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat: incremental mail plus fresh Paid and iCal",
-    "status": "active; manual verification passed; first unattended run pending"
+    "status": "Device fallback active; no name holds. First scheduled proof pending.",
+    "linux": {
+      "revision": "c7023ba5652a73d067703ffb9de9be5d6a78cb53",
+      "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
+      "timer": "airbnb_agent/deploy/systemd/mladis-guests.timer",
+      "service": "airbnb_agent/deploy/systemd/mladis-guests.service",
+      "status": "Tested candidate; blocked, not installed"
+    }
   },
   "reconciliation": {
     "id": "1bKOQqpT5rOAnRaJUtTeRcbb_H3Hs5Rh1",
@@ -64,5 +71,11 @@
     "sha": "9fcf96162a2381338c469a5fe7dac8a7f6cd6b238b04aea7bc40e3a29980bcf4",
     "size": 2767,
     "name": "ops.guests.workspace-20261216-daily.json"
+  },
+  "nameResolution": {
+    "id": "1lojvIfXCYz2GqLz_IVE_N9oNF-pTza6e",
+    "sha": "a45bb1788f17de76fc22f0c67cc01f80a215e3030c04f2c91c663ad6c983a631",
+    "size": 2145,
+    "name": "ops.guests.workspace-20261216-roster-linux.json"
   }
 }
