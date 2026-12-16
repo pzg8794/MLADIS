@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.guests.workspace | Three-mailbox daily refresh
+
+Local only: a4ca65dcb03fea360e20cb564ae3f9a9a7d28ad6 on application 35a44f8619a2447c758fd9c26d41911a6692f697. Updated existing 07:45 New York heartbeat. Manual real-source verification and two incremental replays: three business confirmations matched existing stays; one name difference held, no identity changes. Personal and agent zero new. Three fresh feeds, 197 Paid + 2 iCal links, zero gaps or duplicates. No full rescan, deployment or real insert. 21 tests passed. First unattended receipt pending Dec 17.
+
+[QA and runbook](https://github.com/pzg8794/MLADIS/blob/7040b3c3067ee445e1b8fee8fdc6ba7c205b8e79/docs/qa/ops.guests.workspace.md) | [Restricted verification](https://drive.google.com/file/d/1AdHHQZqxFzQfwnxZem-gFxDFerkvOAV-/view) SHA-256 `9fcf96162a2381338c469a5fe7dac8a7f6cd6b238b04aea7bc40e3a29980bcf4`
+
 ### December 16 | ops.guests.workspace | Two Gmail exceptions closed
 
 Canonical local 35a44f8 unchanged. Exact-code Gmail, Airbnb host details and Calendar verified: one superseded checkout already linked, one canceled stay excluded. Pending 2 to 0, all 199 guest links and 408 seen IDs unchanged. Replay checks passed; no mailbox rescan, no guest writes, no production change. Continue targeted updates only.
