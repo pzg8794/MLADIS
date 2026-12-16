@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.4",
-  "application": "d594e653eb4e8657c2a36358438897b6a03a3ba3",
+  "version": "2026.12.16.5",
+  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "mined",
@@ -23,7 +23,7 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Owner Google read-only consent, then real Gmail preview and replay; historical Calendar exception unchanged.",
+  "next": "Keep incremental only. Review two pending exceptions against source/Calendar separately; never force a link.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "device heartbeat after Calendar",
@@ -46,5 +46,11 @@
     "sha": "e86ab020d3a9ed26c0c2d8197ce5dfd434d2d2ac04be209b6fcef5ed2856acae",
     "size": 677,
     "name": "ops.guests.workspace-20261216-google-audience.json"
+  },
+  "gmailRead": {
+    "id": "1R7JHHI78egCC2OEXNZ2NerBMS2nYox83",
+    "sha": "5795842524270fedb0149a9e8151efb72b99340e8bb819866299b92c21267a20",
+    "size": 2168,
+    "name": "ops.guests.workspace-20261216-gmail-incremental.json"
   }
 }

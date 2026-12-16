@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.2",
-  "application": "91e584722e010d7353be6baa22339039b83c241a",
+  "version": "2026.12.16.5",
+  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "collected",
@@ -19,7 +19,7 @@
     "Airbnb Paid reservation details",
     "Airbnb host Upcoming",
     "Airbnb confirmed reservation messages (English or Spanish)",
-    "Gmail read-only Airbnb reservation notices (interactive grant pending; existing connector sample verified)"
+    "Gmail read-only: one host mailbox, Airbnb confirmations and cancellation notices only. Initial indexed pass, then after the last successful start minus 48h; exclude known message IDs before reading."
   ],
   "calendar_paid_sha256": "8646da5b793eb39824dd826cb84ee2e9bdb3f3ed841d55cd7b1341ace09239e3",
   "restriction": "References only. No guest rows, confirmation codes, payout amounts, profile URLs, raw mail or feed secrets in versioned data."

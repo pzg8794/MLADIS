@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.2",
-  "application": "91e584722e010d7353be6baa22339039b83c241a",
+  "version": "2026.12.16.5",
+  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "prepared",
@@ -29,5 +29,16 @@
     "bookings.CustomerProfile",
     "bookings.AirbnbGuestRecord"
   ],
-  "gmail": "Authenticated sender, code, listing and dates; yearless labels require one Calendar match. Reject changed signed review."
+  "gmail": "Verify authenticated Airbnb sender, code, listing and date pair. Recheck pending rows against Calendar. Withhold cancellation codes across updates. Signed review must still match the checkpoint.",
+  "gmail_cursor": {
+    "service": "bookings.guest_gmail.GuestMailbox",
+    "mode": "one initial index then incremental",
+    "progress_file": "gmail-progress.json",
+    "progress_id": "1He12lVAgqVqQHIqQjRCZ0dqWQ2xNrQJ3",
+    "overlap_seconds": 172800,
+    "batch_size": 10,
+    "lease_seconds": 180,
+    "limit": 1000,
+    "retention": "Private local checkpoint; aggregate head only in Drive. Retain checkpoint across updates and restores. No offline token."
+  }
 }
