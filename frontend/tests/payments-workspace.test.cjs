@@ -96,7 +96,7 @@ const output = process.argv[2];
       await page.locator('[name=date_from]').fill('2022-05-08');
       await page.locator('[name=date_to]').fill('2022-05-08');
       await button('Search').click();
-      await page.locator('.ops-pay-toolbar strong').filter({hasText:'8.00 USD'}).waitFor();
+      await page.locator('.payout-summary strong').filter({hasText:'8.00 USD'}).waitFor();
       assert.equal(await page.locator('.ops-pay-payouts tbody tr').count(), 1);
       await link('Clear').click();
       await link('Direct').click();

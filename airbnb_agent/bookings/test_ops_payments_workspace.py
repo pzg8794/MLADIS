@@ -195,6 +195,14 @@ class PaymentWorkspaceTests(TestCase):
             self.assertNotContains(doc, "MLADIS guest record")
             self.assertNotContains(doc, "Private test name")
         self.assertEqual(self.client.get(self.url, params).status_code, 403)
+        history.old.update(canceled=[], pending_review=[row[2][0]], reviewed_spans={key: [parts[1]["span"]]})
+        history.commit()
+        linked = AirbnbSettlements.project()["entries"][0]
+        self.assertEqual(linked["reference"], params["statement"])
+        self.assertIn("under review", linked["parts"][0]["note"])
+        self.assertEqual(linked["parts"][1]["note"], "Matched to Calendar")
+        history.old.update(canceled=[row[2][0]], pending_review=[], reviewed_spans={})
+        history.commit()
         for field, wrong in (("state", "standard"), ("span", parts[1]["span"]),
                              ("cents", -101), ("kind", "reservation")):
             original = parts[0][field]
@@ -212,6 +220,26 @@ class PaymentWorkspaceTests(TestCase):
         with self.assertRaises(OSError):
             AirbnbSettlements.project()
         self.assertEqual(Invoice.objects.count(), 1)
+
+    def test_payout_navigation_filters_totals_and_download_beyond_page_one(self):
+        from .calendar_mirror import CalendarAnalytics
+        from .payment_settlements import AirbnbSettlements
+
+        entries = [dict(sent="2022-05-01", cents=100, amount="1.00 USD", listing="A & B",
+                        reference=str(i)) for i in range(26)]
+        data = {"entries": entries + [dict(entries[0], listing="Other")], "as_of": "2022-05-10"}
+        with patch.object(CalendarAnalytics, "can_view_payouts", return_value=True), patch.object(
+                AirbnbSettlements, "project", return_value=data):
+            params = dict(source="airbnb", payout_search="A & B", date_from="2022-04-01", page_size=25)
+            report = self.client.get(self.url, params).context["payouts"]
+            self.assertEqual((report["total"], report["statements"], len(report["visible"])), ("26.00 USD", 26, 25))
+            last = self.client.get(report["pagination"]["last_url"]).context["payouts"]
+            self.assertEqual(last["visible"], entries[-1:])
+            self.assertEqual(last["dates"]["date_from"], params["date_from"])
+            self.assertEqual(last["total"], report["total"])
+            self.assertIn("attachment", self.client.get(self.url, dict(source="airbnb", statement="25"))["Content-Disposition"])
+            end = self.client.get(self.url, dict(params, page=900, page_size=999)).context["payouts"]
+            self.assertEqual((end["pagination"]["page"], len(end["visible"])), (3, 6))
 
     def test_ordinary_staff_cannot_see_airbnb_amounts(self):
         self.assertEqual(self.client.get(self.url, {"source": "airbnb"}).status_code, 403)
