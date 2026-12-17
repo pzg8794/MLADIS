@@ -139,7 +139,15 @@ def _status_tone(status):
     return "on-hold"
 
 
+def _test_checkout(record):
+    # Positive test evidence only. An absent session is not evidence of live mode.
+    return (record.payment_provider == DepositProvider.STRIPE
+            and record.stripe_checkout_session_id.strip().startswith("cs_test_"))
+
+
 def _payment_hold_status(record):
+    if _test_checkout(record):
+        return DEPOSIT_RECORD_STATES.get(f"test_{record.status}", ("Test: Unknown", "review"))[0]
     labels = {
         DepositStatus.NEW: "Pending",
         DepositStatus.REQUIRES_CONFIGURATION: "Action required",
@@ -153,6 +161,8 @@ def _payment_hold_status(record):
 
 
 def _payment_hold_tone(record):
+    if _test_checkout(record):
+        return "pending"
     tones = {
         DepositStatus.CAPTURED: "paid",
         DepositStatus.REQUIRES_CAPTURE: "settled",
@@ -163,7 +173,7 @@ def _payment_hold_tone(record):
 
 
 def _partial_authorization(hold, deposits):
-    if not hold or hold.payment_provider != DepositProvider.STRIPE or not hold.stripe_checkout_session_id:
+    if not hold or hold.payment_provider != DepositProvider.STRIPE or not hold.stripe_checkout_session_id or _test_checkout(hold):
         return ""
     matches = [
         deposit for deposit in deposits
@@ -196,6 +206,8 @@ def _payment_receipt(inquiry, holds, deposits, *, invoice=None):
     if len(holds) != 1 or len(deposits) > 1:
         return unavailable("A single payment attempt could not be verified.")
     hold = holds[0]
+    if any(_test_checkout(record) for record in [hold, *deposits]):
+        return unavailable("Test checkout. No financial statement is issued.")
     eligible = {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED}
     if hold.status not in eligible:
         return unavailable("No stay payment authorization or capture is recorded.")
@@ -248,6 +260,10 @@ DEPOSIT_RECORD_STATES = {
     DepositStatus.CANCELED: ("Canceled", "review"),
     DepositStatus.FAILED: ("Marked failed", "failed"),
 }
+DEPOSIT_RECORD_STATES.update({
+    f"test_{key}": ("Test: Authorized" if key == DepositStatus.REQUIRES_CAPTURE else f"Test: {label}", "review")
+    for key, (label, _) in DEPOSIT_RECORD_STATES.items()
+})
 HOLD_GUEST_MESSAGE = "Please sign in to MLADIS and review your reservation. Contact your host if you need help. Do not send payment information by email."
 
 
@@ -338,7 +354,8 @@ class DepositHoldProjection:
     def version(self):
         fields = (self.key, self.record.updated_at, self.record.status, self.record.amount_cents,
                   self.record.currency, self.record.email, self.record.payment_provider,
-                  self.record.stripe_payment_intent_id, getattr(self.record, "paypal_authorization_id", ""),
+                  self.record.stripe_checkout_session_id, self.record.stripe_payment_intent_id,
+                  getattr(self.record, "paypal_authorization_id", ""),
                   self.record.inquiry_id, getattr(self.inquiry, "updated_at", None),
                   getattr(self.profile, "updated_at", None), getattr(self.profile, "email", None))
         return salted_hmac("ops.hold", repr(fields), algorithm="sha256").hexdigest()
@@ -349,6 +366,8 @@ class DepositHoldProjection:
         release_reason = ""
         if not permitted:
             release_reason = "Hold change permission required."
+        elif _test_checkout(self.record):
+            release_reason = "Test checkout. No real funds to release."
         elif not self.has_recorded_authorization:
             release_reason = "No recorded authorization to release."
         elif "[ops:release-pending]" in self.record.notes:
@@ -361,6 +380,10 @@ class DepositHoldProjection:
         guest_reason = ""
         if not permitted or not actor.has_perm("bookings.change_customerprofile"):
             guest_reason = "Hold and guest change permissions required."
+        elif _test_checkout(self.record):
+            guest_reason = "No guest contact for test checkouts."
+        elif self.inquiry and self.inquiry.check_out and self.inquiry.check_out <= timezone.localdate():
+            guest_reason = "Stay ended. Review history instead of requesting payment."
         elif self.status_key not in {DepositStatus.FAILED, DepositStatus.NEW, DepositStatus.CHECKOUT_CREATED}:
             guest_reason = "Guest action is not required in this state."
         elif "[ops:guest-pending]" in self.record.notes:
@@ -383,13 +406,16 @@ class DepositHoldProjection:
 
     @property
     def status_key(self):
+        if _test_checkout(self.record):
+            return f"test_{self.record.status}"
         if self.record.status == DepositStatus.REQUIRES_CAPTURE and not self.has_recorded_authorization:
             return "authorization_unverified"
         return self.record.status
 
     @property
     def has_recorded_authorization(self):
-        return self.record.status == DepositStatus.REQUIRES_CAPTURE and self.has_authorization_reference
+        return (self.record.status == DepositStatus.REQUIRES_CAPTURE
+                and not _test_checkout(self.record) and self.has_authorization_reference)
 
     @property
     def has_authorization_reference(self):
@@ -405,7 +431,8 @@ class DepositHoldProjection:
             "note": self.kind_label, "tone": "blue",
         }, {
             "title": self.status_label, "timestamp": "Record updated " + _datetime_label(timezone.localtime(self.record.updated_at)),
-            "note": "Recorded status, not a live provider check.",
+            "note": ("Test checkout; excluded from cash totals and capture queue."
+                     if _test_checkout(self.record) else "Recorded status, not a live provider check."),
             "tone": "red" if self.status_key in {DepositStatus.FAILED, "authorization_unverified"} else "blue",
         }]
         if self.capture_due:
@@ -902,6 +929,8 @@ class PaymentHoldTransactionProjection:
 
     @property
     def amount_label(self):
+        if _test_checkout(self.hold):
+            return "Test amount"
         return {
             DepositStatus.REQUIRES_CAPTURE: "Authorized amount",
             DepositStatus.CAPTURED: "Captured amount",
@@ -1462,6 +1491,8 @@ class PaymentsTransactionsService:
                 holds = item.holds
             else:
                 hold = item.hold
+                if _test_checkout(hold):
+                    continue
                 holds = [hold]
                 amount = (hold.currency, hold.amount_cents)
                 if hold.status == DepositStatus.CAPTURED:
@@ -1471,7 +1502,7 @@ class PaymentsTransactionsService:
                 elif hold.status in {DepositStatus.NEW, DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.CHECKOUT_CREATED}:
                     pending.append(amount)
             for hold in holds:
-                if hold.status == DepositStatus.REQUIRES_CAPTURE:
+                if hold.status == DepositStatus.REQUIRES_CAPTURE and not _test_checkout(hold):
                     authorized[hold.pk] = (hold.currency, hold.amount_cents)
         return [
             self._currency_summary_card("Direct collections", "completed records", "green", collected,
@@ -1626,19 +1657,23 @@ class DepositHoldOperationsService:
     def snapshot_payload(self, request):
         holds = self.projections()
         rows = [hold.to_row_payload(request) for hold in holds]
-        active = [hold for hold in holds if hold.has_recorded_authorization]
+        business = [hold for hold in holds if not _test_checkout(hold.record)]
+        test_count = len(holds) - len(business)
+        active = [hold for hold in business if hold.has_recorded_authorization]
         now = timezone.now()
         due = sorted((h for h in active if h.capture_due and h.capture_due <= now + timedelta(hours=48)),
                      key=lambda h: h.capture_due)
         canceled = sum(h.record.status == DepositStatus.CANCELED and
-                       now - timedelta(days=7) <= h.record.updated_at <= now for h in holds)
-        failed = sum(h.record.status == DepositStatus.FAILED for h in holds)
+                       now - timedelta(days=7) <= h.record.updated_at <= now for h in business)
+        failed = sum(h.record.status == DepositStatus.FAILED for h in business)
         balance = PaymentsTransactionsService._currency_summary_card(
             "Authorized", "records", "green", ((h.record.currency, h.record.amount_cents) for h in active)
         )
         return {
             "summary_cards": [
-                self._metric("Recorded holds", len(active), balance["value"] if active else "No authorizations", "green"),
+                self._metric("Recorded holds", len(active), balance["value"] if active else (
+                    f"{test_count} test rows excluded" if test_count else "No authorizations"
+                ), "green"),
                 self._metric("Capture due", len(due), "Overdue or within 48 hours", "orange"),
                 self._metric("Canceled", canceled, "Updated in the past 7 days", "blue"),
                 self._metric("Failed holds", failed, "Review required", "red"),

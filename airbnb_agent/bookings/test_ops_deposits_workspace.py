@@ -92,6 +92,47 @@ class DepositWorkspaceTests(TestCase):
         self.assertEqual(snapshot["summary_cards"][0]["value"], "0")
         self.assertEqual(snapshot["summary_cards"][2]["value"], "1")
 
+    @override_settings(OPS_HOLD_RELEASE_ENABLED=True)
+    def test_shared_sandbox_intent_is_history_not_two_financial_authorizations(self):
+        from .ops_finance import PaymentsTransactionsService
+
+        details = dict(status="requires_capture", stripe_checkout_session_id="cs_test_same",
+                       stripe_payment_intent_id="pi_same")
+        DamageDeposit.objects.filter(pk=self.record.pk).update(**details)
+        hold = ReservationPaymentHold.objects.create(
+            **self.data, **details, capture_after=timezone.now()-timedelta(days=3),
+        )
+        result = self.snapshot()
+        self.assertEqual(len(result["rows"]), 2)
+        self.assertEqual(result["summary_cards"][0]["value"], "0")
+        self.assertEqual(result["scheduled_captures"], [])
+        for row in result["rows"]:
+            self.assertEqual(row["status_key"], "test_requires_capture")
+            self.assertFalse(row["actions"]["can_release"])
+            self.assertFalse(row["receipt"]["can_generate"])
+            self.assertNotIn("cs_test_same", str(row))
+        payments = PaymentsTransactionsService().page_payload()
+        self.assertEqual(payments["rows"][0]["status"], "Test: Authorized")
+        self.assertEqual(payments["summary_cards"][3]["value"], "No records")
+        hold.status = DepositStatus.CAPTURED
+        hold.save()
+        self.assertEqual(PaymentsTransactionsService().summary_cards()[0]["value"], "0.00 USD")
+
+    def test_checkout_only_and_old_stays_never_imply_authority_or_trigger_followup(self):
+        DamageDeposit.objects.filter(pk=self.record.pk).update(
+            status="checkout_created", stripe_checkout_session_id="cs_test_checkout")
+        self.assertEqual(self.act("request-guest-action").status_code, 400)
+        inquiry = self.record.inquiry
+        inquiry.check_in = timezone.localdate() - timedelta(days=4)
+        inquiry.check_out = timezone.localdate() - timedelta(days=1)
+        inquiry.save(update_fields=["check_in", "check_out"])
+        DamageDeposit.objects.filter(pk=self.record.pk).update(stripe_checkout_session_id="cs_live_example")
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["summary_cards"][0]["value"], "0")
+        self.assertEqual(snapshot["rows"][0]["status_key"], "checkout_created")
+        self.assertEqual(self.act("request-guest-action").status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_test_inquiries_and_anonymous_access(self):
         inquiry = self.record.inquiry
         inquiry.is_admin_test = True
