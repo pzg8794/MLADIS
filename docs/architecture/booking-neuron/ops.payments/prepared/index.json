@@ -2,13 +2,13 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.2",
-  "application": "a217d6f1c893344f65636099b1442aae7c5f04a4",
+  "version": "2026.12.16.3",
+  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
   "environment": "canonical-local",
   "stage": "prepared",
   "projection": "bookings.ops_finance.PaymentsTransactionsService",
   "direct": "Use invoices and only standalone stay holds. Exclude admin-test inquiries. Deduplicate authorized holds by key, never add damage deposits to collections. Filter before summarizing by currency. No inferred refund or FX conversion.",
-  "channel": "CalendarAnalytics.can_view_payouts + AirbnbSettlements.project. Sum mapped payouts once by sent date; preserve multi-line, repeated, canceled or unresolved entries as review items. Never insert into direct revenue.",
+  "channel": "CalendarAnalytics.can_view_payouts + AirbnbSettlements.project + ReviewedPayouts. Reconcile exact transfers by signed USD line sums. No guest or occupancy inference. Unseen ambiguous rows stay on review.",
   "guests": "Existing /ops/guests/?editor=airbnb -> preview -> explicit reviewed import; no automatic contact or financial effects.",
   "dependencies": [
     "../../ops.calendar/prepared/index.json",
@@ -17,9 +17,9 @@
   "statements": {
     "command": "prepare_airbnb_settlements",
     "storage": "owner-local:MLADIS_CALENDAR_ROOT/prepared/payments-{sha256}.json",
-    "sha256": "757adab822670cb1cc7bfed6f164f32c5a3640cce9a5c2b3c07c6fe1d0cb5e0a",
-    "bytes": 51005,
-    "format": "host_settlements v1; internal only, not evidence of guest gross payments",
+    "sha256": "9e3f428eca80697451eed64a46851b8762c282a932a7e04ca1c0d590833d5632",
+    "bytes": 68156,
+    "format": "host_settlements v2; optional signed parts and evidence. Private host statements only.",
     "read": "Current owner view and downloads re-project; pinned snapshots are immutable audit versions."
   }
 }

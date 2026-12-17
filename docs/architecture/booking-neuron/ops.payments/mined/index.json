@@ -2,12 +2,12 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.2",
-  "application": "a217d6f1c893344f65636099b1442aae7c5f04a4",
+  "version": "2026.12.16.3",
+  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
   "environment": "canonical-local",
   "stage": "mined",
   "verification": "2026-12-16",
-  "tests": 71,
+  "tests": 72,
   "failures": 0,
   "isolated_css_widths": [
     1440,
@@ -19,8 +19,8 @@
     835,
     390
   ],
-  "result": "Authenticated all-dates control reconciled. Owner view shows separate direct collections and mapped payouts. Download links and review counts matched the prepared snapshot. Statement download and stale-link rejection tested in isolation.",
+  "result": "All previously flagged transfers tied to posted totals. Original statement entries identical. Additional line and cancellation conflicts left for Calendar review. Local search and clear verified.",
   "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
   "qa": "../../../../qa/ops.payments.workspace.md",
-  "evidence_id": "1DRmBcfXrL1CxJx385sJzNxE_hRR-FiYG"
+  "evidence_id": "1b1VfG1QupB9L7TBb8nzvsbCygt1yY-ax"
 }

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.2",
-  "application": "a217d6f1c893344f65636099b1442aae7c5f04a4",
+  "version": "2026.12.16.3",
+  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
   "environment": "canonical-local",
   "stage": "collected",
   "models": [
@@ -18,5 +18,12 @@
     "../../ops.guests/collected/index.json"
   ],
   "source": "PaidHistory.current verified against the private head, content and all-dates control. Use existing reviewed host record links, listing IDs and date spans only; no raw message ingestion.",
-  "airbnb": "Authenticated Paid / all dates, listings, earnings types and methods / USD control, 2026-12-16. No mailbox scan or raw history copy."
+  "airbnb": "Authenticated Paid / all dates, listings, earnings types and methods / USD control, 2026-12-16. No mailbox scan or raw history copy.",
+  "review": {
+    "storage": "owner-local:MLADIS_CALENDAR_ROOT/collected/payment-review-{sha256}.json",
+    "sha256": "e45a8ce3f916c2e6a7d0943d2297e5e6b6c23a3a6076ad16805c772538fcbde3",
+    "bytes": 11975,
+    "pointer": "collected/payment-review-head.json",
+    "sources": "Paid details, targeted payout notices, cancellation correspondence, plus Airbnb Messages for contextual corroboration only. Never import chat amounts."
+  }
 }

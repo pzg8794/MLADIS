@@ -2,13 +2,13 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.2",
-  "application": "a217d6f1c893344f65636099b1442aae7c5f04a4",
+  "version": "2026.12.16.3",
+  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
   "environment": "canonical-local",
   "neuron": "Booking",
   "drive_folder_id": "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6",
   "branch": "codex/payments-local-20261216",
-  "implementation": "b5948f1534c32266c39c857dbff2139f27b41bef",
+  "implementation": "553355639aaafaf5fba829d877360386dc91f458",
   "route": "/ops/payments/",
   "controller": "bookings.views.ModernOpsPaymentsView",
   "domain": "bookings.ops_finance.PaymentsTransactionsService",
@@ -17,30 +17,30 @@
     "collected": {
       "path": "collected/index.json",
       "id": "1bqgK0QeHOdOavtrQUgSduVDsWbIZPtzN",
-      "sha": "adcb211b847b15eb048e64b78644bcc7637ca411d7c0cfa0d693ba44ca6c3131",
-      "size": 840,
+      "sha": "7b1f6be016f6ecd1a50939803d9c0552c1c6f43313054d3fa6c66d8875d5bea4",
+      "size": 1272,
       "name": "index.json"
     },
     "prepared": {
       "path": "prepared/index.json",
       "id": "1zb3FP588fUEypn8gpF2YFoGiewyZGP2G",
-      "sha": "45747fada6491a3d251392b917417dc837896861f9b455a84aae8dd04e6a1adc",
-      "size": 1486,
+      "sha": "422048db159dd2f875fc602a10f83273de26763bdef388bb8611eb6fe61ee966",
+      "size": 1489,
       "name": "index.json"
     },
     "mined": {
       "path": "mined/index.json",
       "id": "1p_4KJV_ajv2Xbuf4ogOFyNxreU6rtiPl",
-      "sha": "d0ebc0e4b0525ce515b4b0182239c97ed610f8ff6fb0d3367f6c906085661715",
-      "size": 931,
+      "sha": "5759addcc8dc270ebd44d31e4a850f7891dc42d496cdd3437420b2b59be3f7f7",
+      "size": 889,
       "name": "index.json"
     }
   },
   "evidence": {
-    "id": "1DRmBcfXrL1CxJx385sJzNxE_hRR-FiYG",
-    "sha": "397b3534b774d9c94a22f6120158898a04d39ab79e14459de3cbc42945330c8f",
-    "size": 1651,
-    "name": "ops.payments.workspace-20261216-v2.json",
+    "id": "1b1VfG1QupB9L7TBb8nzvsbCygt1yY-ax",
+    "sha": "3568b6ba6e0ae5c957ffbddf817db5d8f04de345b27f13f313ad9c7fa5c438ac",
+    "size": 2410,
+    "name": "ops.payments.workspace-20261216-v3.json",
     "parents": [
       "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6"
     ]
