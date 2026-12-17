@@ -44,6 +44,7 @@
             <tbody>{% for row in payouts.rows %}
               <tr><td data-label="Sent">{{ row.sent }}</td><td data-label="Listing">{{ row.listing }}</td><td data-label="Paid">{{ row.amount }}</td>
                 <td data-label="Host statement">{% if row.reference %}
+                  {% if row.parts %}<span>Reconciled &middot; {{ row.parts|length }} line{{ row.parts|pluralize }}</span> {% endif %}
                   <a class="ops-pay-link-sm" href="?source=airbnb&amp;statement={{ row.reference }}" title="Download MLADIS settlement statement">Download</a>
                 {% else %}Review: {{ row.review }}{% endif %}</td></tr>
             {% empty %}<tr><td colspan="4">No matching payouts.</td></tr>{% endfor %}</tbody>
