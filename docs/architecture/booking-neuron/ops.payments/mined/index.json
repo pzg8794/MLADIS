@@ -2,12 +2,12 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.5",
-  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
+  "version": "2026.12.16.6",
+  "application": "a2d39f3995815568b6332dd85f4de321794ee56b",
   "environment": "canonical-local",
   "stage": "mined",
   "verification": "2026-12-16",
-  "tests": 77,
+  "tests": 19,
   "failures": 0,
   "isolated_css_widths": [
     1440,
@@ -19,8 +19,8 @@
     834,
     390
   ],
-  "result": "v5: one review cleared by exact reservation status, transfer amounts unchanged. One derived statement reference changed. Prior suite counts and widths are v4 evidence.",
+  "result": "v6: Payments workspace and currency checks passed. Canonical local: direct zero and distinct host payout summary; Back traversed Analytics, Airbnb Paid page 2, page 1 and Direct without horizontal overflow.",
   "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
   "qa": "../../../../qa/ops.payments.workspace.md",
-  "evidence_id": "1YxtiZeiI2f8cT09paLRJqAmapHSrEu3G"
+  "evidence_id": "1e8k2diHK3jLA0J5eaBIEpcLPAmsDg5IS"
 }

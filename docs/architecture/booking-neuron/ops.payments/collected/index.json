@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.5",
-  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
+  "version": "2026.12.16.6",
+  "application": "a2d39f3995815568b6332dd85f4de321794ee56b",
   "environment": "canonical-local",
   "stage": "collected",
   "models": [

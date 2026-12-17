@@ -2,12 +2,12 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.5",
-  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
+  "version": "2026.12.16.6",
+  "application": "a2d39f3995815568b6332dd85f4de321794ee56b",
   "environment": "canonical-local",
   "stage": "prepared",
   "projection": "bookings.ops_finance.PaymentsTransactionsService",
-  "direct": "Use invoices and only standalone stay holds. Exclude admin-test inquiries. Deduplicate authorized holds by key, never add damage deposits to collections. Filter before summarizing by currency. No inferred refund or FX conversion.",
+  "direct": "Use invoices and only standalone stay holds. Exclude admin-test inquiries. Deduplicate authorized holds by key, never add damage deposits to collections. Filter before summarizing by currency. No inferred refund or FX conversion. Where the filtered ledger establishes currency but no completed direct payments, show zero. Never infer currency for missing records.",
   "channel": "CalendarAnalytics.can_view_payouts + AirbnbSettlements.project + ReviewedPayouts. Reconcile exact transfers by signed USD line sums. No guest or occupancy inference. Unseen ambiguous rows stay on review.",
   "guests": "Existing /ops/guests/?editor=airbnb -> preview -> explicit reviewed import; no automatic contact or financial effects.",
   "dependencies": [
@@ -22,5 +22,5 @@
     "format": "host_settlements v2; optional signed parts and evidence. Private host statements only.",
     "read": "Current owner view and downloads re-project; pinned snapshots are immutable audit versions."
   },
-  "navigation": "Filter and total first; page owner rows by 10/25/50/100. Resolve authorized statement references independently of visible page."
+  "navigation": "Filter and total first; page owner rows by 10/25/50/100. Resolve authorized statement references independently of visible page. Shared in-console Back uses marked GET entries for previous results, paging and nested ledger scroll; otherwise use the safe parent."
 }

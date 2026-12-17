@@ -1,5 +1,11 @@
 # Payments workspace | 2026-12-16
 
+## 2026.12.16.6 | Direct balance and Back | LOCAL VERIFIED
+
+Canonical `a2d39f3995815568b6332dd85f4de321794ee56b`. Payments `dab9e67d285f7519aa4b32b55f2fa7b832637a41`, consecutive Back `eed35fad48eb83a32aa11ab641dc4fb5e4d7933e`. Show a numeric zero in known ledger currencies when records exist but none completed. Distinguish empty results and unresolved currency. Keep Airbnb host payouts separate; no reclassification of holds. Match compact and desktop listing labels.
+
+19/19 Payments and currency tests including isolated browser flows at 1440/834/390. Signed-in local readback at the same widths confirmed separate payout and direct totals, consecutive navigation and no viewport overflow. See [console evidence](ops.console.layout.md) for final reduced-motion CSS check. No serving financial mutations or production activity. [Protected receipt](https://drive.google.com/file/d/1e8k2diHK3jLA0J5eaBIEpcLPAmsDg5IS/view), 1131 bytes, SHA-256 `5a372c0c57a4fb3827d2b7023fa69d903875db74ece7463573d8da417bfc3542`, five named users only.
+
 ## 2026.12.16.5 | Exact cancellation match | LOCAL VERIFIED
 
 [Protected receipt](https://drive.google.com/file/d/1YxtiZeiI2f8cT09paLRJqAmapHSrEu3G/view) SHA-256 `467cf6f736a781fef3027733d329b894803cd7659e65a8a513043ed87edf2e2f`, 1015 bytes.

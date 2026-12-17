@@ -1,5 +1,13 @@
 # MLADIS operations console: responsive workspace verification
 
+## 2026-12-16 | In-console Back | LOCAL VERIFIED
+
+Canonical local `a2d39f3995815568b6332dd85f4de321794ee56b`, implementation `3f5062da14251e525815ee235be67e136cb07e3e`. Both shells use one script. Back traverses only a marked previous same-origin console GET; otherwise it selects a parent or disables at the dashboard. Nested ledger offsets share the GET marker; pagehide replaceState lost preceding markers in the initial consecutive-Back test. No guarantee for unsaved form state.
+
+Signed-in local at `880843c3ae8b3acb558ecf4f4f421344a2ac7eee`: 1440/834/390, Calendar Analytics -> Airbnb Paid page 2 -> page 1 -> Direct, zero viewport overflow. Follow-up CSS for reduced-motion sidebar focus (earlier intermittent keyboard timeouts) verified by served hash and unchanged isolated browser assertions. Final combined: 21/21 Django including 24 sidebar route/size combinations and touch; 35/35 Node. Django check and build:django passed (existing stay-6br runtime and size warnings). Private backup verified; owner index, edits and modes preserved. Recovery: restore only the scoped paths from `8e7fa3034af63d8ac3d8fe9104dcd29209636d56` after drift check; no data rollback. No production.
+
+[Protected receipt](https://drive.google.com/file/d/1iIX9SYxo6RPj91tQp1D4XgEqjwM7nRUJ/view), 1464 bytes, SHA-256 `2fa11f47e4cf12908d1c080c8a35498b234003a097bd4b962db41a08abdca6d5`, five named users only.
+
 2026-12-16 | Canonical local only | Application `cdf9b47d31f5252ed31bc603ac7bca0bbf10e7a1` on `fc469f587b6704f45869d51824f1e7fd9a073816`. No production deployment or data migration.
 
 ## Existing feature bindings
