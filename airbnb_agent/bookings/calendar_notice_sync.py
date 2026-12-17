@@ -12,7 +12,7 @@ from .calendar_paid import private_bytes, require
 
 
 # The existing pinned SSH route carries payout facts only, not guest or Gmail state.
-EXPORT = """
+CHECK_WORKER = """
 import json, pathlib, os, sys, subprocess
 folder = pathlib.Path.home()/".mladis-jobs"/"notices"
 path = folder/"cursor.json"
@@ -21,6 +21,8 @@ for p in (folder.parent, folder, path):
 state=json.loads(path.read_bytes())
 current=subprocess.check_output(["systemctl","show","mladis-airbnb-notices.service","-p","InvocationID","--value"],text=True)
 if current.strip()!=state["receipt"]["invocation"] or state["receipt"]["paid_updated"]: sys.exit(1)
+"""
+EXPORT = CHECK_WORKER + """
 print(json.dumps(dict(through=state["payout_through"],records=state["payout_details"])))
 """
 
@@ -47,35 +49,46 @@ def validate(data):
         require(sum(p["cents"] for p in row["parts"]) == row["usd_cents"])
 
 
-def pull(mirror):
+def pull(mirror, *, pipeline=None):
     binding = mirror.root / "collected" / "notice-worker.json"
     if not binding.exists() and not binding.is_symlink():
         return None
     config = json.loads(private_bytes(binding))
     host = config["host"]
     require(re.fullmatch("[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*", host))
+    prev = None
     dest = mirror.root / "prepared" / "payout-notices.json"
     require(dest.parent.resolve() == dest.parent and dest.parent.stat().st_uid == binding.stat().st_uid
             and not dest.parent.stat().st_mode & 0o077)
     with binding.open("rb") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        export = EXPORT
+        if pipeline:
+            export = CHECK_WORKER + """
+print(json.dumps(dict(through=state["payout_through"], records=state["payout_details"],
+    envelopes=state["envelopes"], matches={k: v["match"] for k,v in state["reservations"].items()})))
+"""
         raw = subprocess.check_output([
             "/usr/bin/ssh", "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
             "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=7",
             "-i", str(Path.home()/".ssh/google_compute_engine"), host,
-            "python3 -B -c " + shlex.quote(EXPORT)
+            "python3 -B -c " + shlex.quote(export)
         ], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
         require(len(raw) <= 4_000_000)
         data = json.loads(raw)
+        if pipeline:
+            envelopes, matches = data.pop("envelopes"), data.pop("matches")
         validate(data)
         if dest.exists() or dest.is_symlink():
             prev = json.loads(private_bytes(dest))
             require(data["through"] >= prev["through"])
-            if data == prev:
-                return "unchanged"
-            require(data["through"] > prev["through"])
+            require(data == prev or data["through"] > prev["through"])
             for key, row in prev["records"].items():
                 require(data["records"][key] == row or data["records"][key] == {"review": True})
+        if pipeline:
+            pipeline(data, envelopes, matches)
+        if dest.exists() and data == prev:
+            return "unchanged"
         mirror._write("prepared/" + dest.name, data)
         require(json.loads(private_bytes(dest)) == data)
         return "updated"

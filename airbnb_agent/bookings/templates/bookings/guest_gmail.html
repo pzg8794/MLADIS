@@ -1,4 +1,13 @@
 {% load static %}
+{% if guest_pipeline %}
+<div>
+  <button type="button" class="ops-cx-btn" id="guest-gmail" aria-describedby="guest-gmail-status"
+          data-pipeline="guests" data-auto="{% if not importing %}yes{% endif %}">Load from Gmail</button>
+  <div id="guest-gmail-status" role="status" style="max-width: 28ch; font-size: 13px">{% if pipeline_empty %}No matching confirmations.{% endif %}</div>
+  {% if not importing %}{% csrf_token %}{% endif %}
+</div>
+<script defer src="{% static 'bookings/gmail-pipeline.js' %}?v=1"></script>
+{% else %}
 <div>
   <button type="button" class="ops-cx-btn" id="guest-gmail"
           data-client="{{ guest_google_client }}" aria-describedby="guest-gmail-status"
@@ -10,3 +19,4 @@
   {% if not importing %}{% csrf_token %}{% endif %}
 </div>
 <script defer src="{% static 'bookings/guest-gmail.js' %}?v=4"></script>
+{% endif %}

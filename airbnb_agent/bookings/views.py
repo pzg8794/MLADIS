@@ -2784,6 +2784,8 @@ class ModernOpsCustomersView(TemplateView):
             # Only the public browser client ID. Mail access is not a login scope.
             ctx["guest_google_client"] = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
             ctx["guest_google_icon"] = {"id": "google"}
+            from .gmail_pipeline import configured
+            ctx["guest_pipeline"] = configured() and CalendarAnalytics.can_view_payouts(self.request.user)
         if self.request.GET.get("editor") == "airbnb":
             if not ctx["can_import"]:
                 raise PermissionDenied
@@ -2867,6 +2869,26 @@ class ModernOpsCustomersView(TemplateView):
         context = self.get_context_data()
         intake = ReviewedGuestImport()
         salt = f"ops.guest-intake:{request.user.pk}"
+        if request.POST.get("action") in {"pipeline", "status", "pipeline-preview"}:
+            if not context.get("guest_pipeline"):
+                raise PermissionDenied
+            if request.POST["action"] != "pipeline-preview":
+                return _gmail_refresh(request)
+            from .gmail_pipeline import snapshot
+            try:
+                data, batch = snapshot()
+                raw = json.dumps(batch["rows"])
+                if batch["rows"]:
+                    preview = intake.preview(raw)
+                    token = {"pipeline": data["mined"], "digest": preview["digest"]}
+                    context.update(records=raw, preview=preview, review=signing.dumps(token, salt=salt),
+                                   gmail_scanned=len(batch["rows"]), gmail_skipped=0)
+                else:
+                    context["pipeline_empty"] = True
+                return self.render_to_response(context)
+            except (KeyError, ValueError, TypeError, OSError, ValidationError):
+                context["import_error"] = "Gmail preview unavailable. No guests loaded."
+                return self.render_to_response(context, status=422)
         if request.POST.get("action") == "gmail":
             data = None
             try:
@@ -2895,7 +2917,18 @@ class ModernOpsCustomersView(TemplateView):
             context["records"] = raw
             if request.POST.get("action") == "apply":
                 expected = signing.loads(request.POST.get("review", ""), salt=salt, max_age=900)
-                if isinstance(expected, dict):
+                if isinstance(expected, dict) and "pipeline" in expected:
+                    if not context.get("guest_pipeline"):
+                        raise PermissionDenied
+                    from .gmail_pipeline import snapshot
+                    try:
+                        data, batch = snapshot()
+                        if data["mined"] != expected["pipeline"] or json.loads(raw) != batch["rows"]:
+                            raise ValueError
+                    except (KeyError, ValueError, TypeError, OSError):
+                        raise ValidationError("Gmail changed. Reload the preview before importing.") from None
+                    count = intake.apply(raw, expected["digest"])
+                elif isinstance(expected, dict):
                     count = GuestMailbox().apply(request.user.pk, raw, expected)
                 else:
                     count = intake.apply(raw, expected)
@@ -3127,6 +3160,15 @@ class ModernOpsCustomersView(TemplateView):
         return f"?{encoded}" if encoded else "?"
 
 
+def _gmail_refresh(request):
+    import subprocess
+    from .gmail_pipeline import refresh
+    try:
+        return JsonResponse(refresh(request.POST["action"] == "pipeline"))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return JsonResponse({"error": "Gmail sync unavailable. Retry the load."}, status=409)
+
+
 @method_decorator(ops_staff_required, name="dispatch")
 @method_decorator(never_cache, name="dispatch")
 class ModernOpsPaymentsView(TemplateView):
@@ -3135,6 +3177,8 @@ class ModernOpsPaymentsView(TemplateView):
     def post(self, request):
         if request.GET.get("source") != "notices" or not CalendarAnalytics.can_view_payouts(request.user):
             raise PermissionDenied
+        if request.POST.get("action") in {"pipeline", "status"}:
+            return _gmail_refresh(request)
         from .payment_inbox import PayoutInbox
         try:
             data = json.loads(request.POST["scan"])
@@ -3161,7 +3205,11 @@ class ModernOpsPaymentsView(TemplateView):
                 raise PermissionDenied
             from .payment_inbox import PayoutInbox
             try:
+                from .gmail_pipeline import configured
+                ctx["gmail_pipeline"] = configured()
                 ctx["inbox"] = PayoutInbox().report()
+                if ctx["inbox"]["worker_checked"]:
+                    ctx["worker_timestamp"] = int(ctx["inbox"]["worker_checked"].timestamp())
                 ctx["gmail_client"] = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
             except (OSError, ValueError, KeyError, TypeError):
                 ctx["inbox"] = {"error": True}
