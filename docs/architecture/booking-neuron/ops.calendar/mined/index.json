@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.14",
+  "version": "2026.12.16.15",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "mined",
@@ -30,8 +30,8 @@
   "history_limit": "Last successful Paid refresh; not proof of check-in. Keep iCal and recorded arrivals distinct from payout dates.",
   "earnings": "Active owner superuser with configured username and verified configured email only; USD by sent date, including adjustments. No shared transfers allocated to a partial filter. No income estimates from nightly prices.",
   "historical_review": {
-    "receipt": "171KahXj4d4Xrj0apgBsMs70SOqfkv1ZQ",
-    "status": "ONE_PENDING_NOT_CANCELED",
+    "receipt": "1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG",
+    "status": "CANCELLATION_VERIFIED_NO_PENDING",
     "rule": "Paid spans are not proof of occupancy. Do not infer cancellations from unrelated threads or calendar notices."
   }
 }

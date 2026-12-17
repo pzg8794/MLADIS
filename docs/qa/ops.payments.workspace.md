@@ -1,5 +1,12 @@
 # Payments workspace | 2026-12-16
 
+## 2026.12.16.5 | Exact cancellation match | LOCAL VERIFIED
+
+[Protected receipt](https://drive.google.com/file/d/1YxtiZeiI2f8cT09paLRJqAmapHSrEu3G/view) SHA-256 `467cf6f736a781fef3027733d329b894803cd7659e65a8a513043ed87edf2e2f`, 1015 bytes.
+
+- [Calendar v15](ops.calendar.workspace.md) resolves the last disputed status. The private statement review moves one line from conflict to canceled. All signed amounts and all other statement references match. The affected derived reference changed with its evidence; reopen it from the current payout list.
+- Verified private trial and local projection, then searched by sent date and expanded the line in the signed-in local browser. "Cancellation related" replaces the held note. No refund inferred, no invoice or payment mutation. No application change or production deployment.
+
 ## 2026.12.16.4 | Airbnb Paid navigation | LOCAL VERIFIED
 
 [Local](https://github.com/pzg8794/MLADIS/commit/8e7fa3034af63d8ac3d8fe9104dcd29209636d56) |

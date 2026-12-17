@@ -1,5 +1,13 @@
 # Calendar Workspace Restoration
 
+## December 16 | v15: disputed cancellation resolved locally
+
+[Protected receipt](https://drive.google.com/file/d/1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG/view) SHA-256 `48068c81d027bf2e8a9e2e8df091c77c4f51ce7de68d68f383a6f6f65309cd47`, 2860 bytes.
+
+- Supersedes v14 pending status only. From the original Gmail confirmation, open the exact host reservation, Manage reservation > Print. The explicit cancellation matches the booking and payout notices by confirmation code and listing. The unrelated archive thread, conversation closure and overlap do not establish cancellation.
+- Private trial then canonical local under paid.lock with SQLite query_only. Verified both previous heads, unchanged transfers, signed totals and supplemental dates. Version the matching statement classification before PaidHistory.commit; the pending label takes precedence until the ledger advances. Run prepare_airbnb_settlements and CalendarMirror.drain(False). Compare the full owner projection excluding its source hash, verify both later ranges and no added nights. No inference about occupancy before cancellation.
+- PASS: zero pending; Calendar Analytics month and total checked in the local browser; matching line verified in [Payments](ops.payments.workspace.md). Remote dates, collected pointer and prepared output matched by hash, size and named access. Prior private versions retained. To reverse only against unchanged heads, under paid.lock restore the prior paid pointer first, then the prior review pointer from the receipt, regenerate and verify both projections. If new transfers exist, rebase only the classification on the new ledger. Manual evidence only; no scheduler, application, inventory or production changes.
+
 ## December 16 | v14: historical dates and cancellation evidence
 
 [Canonical local](https://github.com/pzg8794/MLADIS/commit/8e7fa3034af63d8ac3d8fe9104dcd29209636d56) |

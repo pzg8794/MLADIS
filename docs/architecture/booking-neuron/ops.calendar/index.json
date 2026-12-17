@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.14",
+  "version": "2026.12.16.15",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -80,10 +80,10 @@
       "name": "ops.calendar-20261216-v9.json"
     },
     "historical_review": {
-      "id": "171KahXj4d4Xrj0apgBsMs70SOqfkv1ZQ",
-      "sha256": "e039bc7c14904a246a424b70063e2a61b3dd102a819e01ac5c270362ecff2421",
-      "bytes": 3148,
-      "name": "ops.calendar-20261216-v14.json"
+      "id": "1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG",
+      "sha256": "48068c81d027bf2e8a9e2e8df091c77c4f51ce7de68d68f383a6f6f65309cd47",
+      "bytes": 2860,
+      "name": "ops.calendar-20261216-v15.json"
     }
   },
   "stages": [
@@ -115,7 +115,7 @@
     "payout_access": "VERIFIED_NAMED_OWNER_API_TESTED",
     "rooms_nights": "PASS_LOCAL_RESIZE_SCROLL_RESET",
     "workspace_resize": "PASS_LOCAL_MATRIX_LIST_ANALYTICS_ROOMS_RESERVATIONS_ENTRY",
-    "historical_review": "LOCAL_VERIFIED_ONE_STATUS_HELD"
+    "historical_review": "LOCAL_VERIFIED_NO_PENDING"
   },
-  "next": "Resolve the held span only with exact provider status or amendment. Verify 07:42 daily receipt separately. Bind server Paid, mail and restricted Drive before replacing device jobs."
+  "next": "Verify 07:42 daily receipt separately. Bind server Paid, mail and restricted Drive before replacing device jobs."
 }

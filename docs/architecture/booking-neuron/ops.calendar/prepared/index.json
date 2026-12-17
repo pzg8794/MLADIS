@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.14",
+  "version": "2026.12.16.15",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "prepared",
@@ -74,5 +74,6 @@
     ],
     "notes": "No guest, transaction, message or contact fields; no write-back to inventory."
   },
-  "reconciliation": "Use the versioned PaidHistory.sanitized projection. Union validated supplemental dates, deduplicate, exclude pending_review before publication, retain verified cancellation flags separately. Preserve cash, original transfers and inventory. Verify the pointer and prepared hash."
+  "reconciliation": "Use the versioned PaidHistory.sanitized projection. Union validated supplemental dates, deduplicate, exclude pending_review before publication, retain verified cancellation flags separately. Preserve cash, original transfers and inventory. Verify the pointer and prepared hash.",
+  "reconciliation_receipt": "1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG"
 }

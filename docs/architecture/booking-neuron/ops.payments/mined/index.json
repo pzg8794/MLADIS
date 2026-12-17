@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.4",
+  "version": "2026.12.16.5",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "mined",
@@ -19,8 +19,8 @@
     834,
     390
   ],
-  "result": "Owner payout pagination and line inspection verified. Same amounts and references. One historical stay under review. See QA for split browser runs.",
+  "result": "v5: one review cleared by exact reservation status, transfer amounts unchanged. One derived statement reference changed. Prior suite counts and widths are v4 evidence.",
   "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
   "qa": "../../../../qa/ops.payments.workspace.md",
-  "evidence_id": "1_nwiM8Pc92P_uTkzBGNNFFP_LOa9cmWs"
+  "evidence_id": "1YxtiZeiI2f8cT09paLRJqAmapHSrEu3G"
 }

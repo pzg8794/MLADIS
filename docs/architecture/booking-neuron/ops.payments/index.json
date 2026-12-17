@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.4",
+  "version": "2026.12.16.5",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -17,30 +17,30 @@
     "collected": {
       "path": "collected/index.json",
       "id": "1bqgK0QeHOdOavtrQUgSduVDsWbIZPtzN",
-      "sha": "03c40ab11057be6d2a080a5fb86d72b10d2aad4f6adf198fa4e361367f23c94a",
-      "size": 1405,
+      "sha": "4c5433599d95fc72f33e50d49eb9d71ee3b38b8660b044250f843db48a3f4989",
+      "size": 1415,
       "name": "index.json"
     },
     "prepared": {
       "path": "prepared/index.json",
       "id": "1zb3FP588fUEypn8gpF2YFoGiewyZGP2G",
-      "sha": "09f09f60912d803bedfaf3ab5ee3e96a38c6f0c25a5661f2d4dcdde45d3a4bf6",
+      "sha": "cd3e0d82fdcce178fb3208e206da1f116e8506dbb5ec591c555118c2deee44ff",
       "size": 1636,
       "name": "index.json"
     },
     "mined": {
       "path": "mined/index.json",
       "id": "1p_4KJV_ajv2Xbuf4ogOFyNxreU6rtiPl",
-      "sha": "54f90b9278f28af3c319bd189d4b34e5109b2dc78c34cbe6702820ee55f0fd74",
-      "size": 841,
+      "sha": "7885233efc28344728cc18c8c5ce51f9ed4a864d3f0c60c2f52300d7a5722349",
+      "size": 861,
       "name": "index.json"
     }
   },
   "evidence": {
-    "id": "1_nwiM8Pc92P_uTkzBGNNFFP_LOa9cmWs",
-    "sha": "43d62c57ba724dc1164d237d84f4ad4a70894b34191c34a94a85073ca46db1e0",
-    "size": 1110,
-    "name": "ops.payments.workspace-20261216-v4.json",
+    "id": "1YxtiZeiI2f8cT09paLRJqAmapHSrEu3G",
+    "sha": "467cf6f736a781fef3027733d329b894803cd7659e65a8a513043ed87edf2e2f",
+    "size": 1015,
+    "name": "ops.payments.workspace-20261216-v5.json",
     "parents": [
       "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6"
     ]

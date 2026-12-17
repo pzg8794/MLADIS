@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.4",
+  "version": "2026.12.16.5",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "collected",
@@ -21,10 +21,10 @@
   "airbnb": "Authenticated Paid / all dates, listings, earnings types and methods / USD control, 2026-12-16. No mailbox scan or raw history copy.",
   "review": {
     "storage": "owner-local:MLADIS_CALENDAR_ROOT/collected/payment-review-{sha256}.json",
-    "sha256": "e45a8ce3f916c2e6a7d0943d2297e5e6b6c23a3a6076ad16805c772538fcbde3",
+    "sha256": "db71c9dc86663429676d265ec76c16cbdc308138c2b42ba922bc335ed3fa8d18",
     "bytes": 11975,
     "pointer": "collected/payment-review-head.json",
     "sources": "Paid details, targeted payout notices, cancellation correspondence, plus Airbnb Messages for contextual corroboration only. Never import chat amounts."
   },
-  "calendar_review": "Reference ops.calendar v14 for verified date supplements and pending review. Original signed rows unchanged."
+  "calendar_review": "See ops.calendar v15. Exact host print matched to both notices. Cancellation verified, original signed rows unchanged."
 }

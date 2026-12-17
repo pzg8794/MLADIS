@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.4",
+  "version": "2026.12.16.5",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "prepared",
@@ -17,8 +17,8 @@
   "statements": {
     "command": "prepare_airbnb_settlements",
     "storage": "owner-local:MLADIS_CALENDAR_ROOT/prepared/payments-{sha256}.json",
-    "sha256": "20bca61f5f2e301b9a63bcad74b13211523a760fd5dff9ff06d26c48d1079c33",
-    "bytes": 68042,
+    "sha256": "1efe8a9b5bfe82d061d49897e0be3df7000038681eb412730066d4ce4ae2b0fa",
+    "bytes": 68008,
     "format": "host_settlements v2; optional signed parts and evidence. Private host statements only.",
     "read": "Current owner view and downloads re-project; pinned snapshots are immutable audit versions."
   },
