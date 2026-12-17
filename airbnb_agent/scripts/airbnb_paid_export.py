@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
@@ -129,6 +130,66 @@ def next_projection(out, base, day, rows):
     return following, data
 
 
+def catch_up(root, owner):
+    """Rebuild a single current-day delta for a lagging owner, without copying the ledger."""
+    day = timezone.localdate().isoformat()
+    inbox, out = root / "incoming", root / "prepared"
+    with (root / "lock").open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        require(not Path("/run/mladis-maintenance").exists() and not os.path.lexists(inbox / "ready.json"))
+        require(set(owner) == {"as_of", "count", "anchors", "listings", "history", "projection_sha256"})
+        require(type(owner["count"]) is int and owner["count"] >= 3)
+        head = json.loads(private_bytes(inbox / "checkpoint.json"))
+        require(head["as_of"] == day and head["listings"] == owner["listings"])
+        projection(out, head)
+        cursor = head
+        rows = []
+        total = None
+        added_cents = 0
+        # Walk the receipt chain back to the precise owner checkpoint. Never
+        # sort by filename: missing links and partial runs must stop publication.
+        while True:
+            date = cursor["as_of"]
+            require(datetime.strptime(date, "%Y-%m-%d").date().isoformat() == date)
+            require(owner["as_of"] <= date <= day)
+            raw = private_bytes(out / f"verified-{date}.json")
+            require(sha256(raw).hexdigest() == cursor["receipt_sha256"])
+            receipt = json.loads(raw)
+            require(receipt["projection_sha256"] == cursor["projection_sha256"])
+            require(receipt["rows"] == cursor["count"])
+            payload = private_bytes(out / f"paid-{date}.json")
+            require(sha256(payload).hexdigest() == receipt["input_sha256"])
+            batch = json.loads(payload)
+            require(batch["as_of"] == date and type(batch["usd_cents"]) is int)
+            require(receipt["added"] == len(batch["rows"])-3 >= 0)
+            previous = receipt["previous"]
+            require(previous["count"] + receipt["added"] == cursor["count"])
+            require(previous["history"] == receipt["checkpoint"])
+            require(sha256(encoded(batch["rows"][-3:])).hexdigest() == previous["anchors"])
+            if total is None:
+                total = batch["usd_cents"]
+            require(batch["usd_cents"] + added_cents == total)
+            if cursor["count"] == owner["count"] and cursor["as_of"] == owner["as_of"]:
+                require(all(cursor[k] == owner[k] for k in ("history", "anchors", "projection_sha256")))
+                rows.extend(batch["rows"][:3])
+                break
+            require(cursor["count"] >= previous["count"] >= owner["count"])
+            added_cents += sum(row[1] for row in batch["rows"][:-3])
+            rows.extend(batch["rows"][:-3])
+            if previous["as_of"] == owner["as_of"]:
+                require(all(previous[k] == owner[k] for k in ("count", "history", "anchors", "projection_sha256")))
+                rows.extend(batch["rows"][-3:])
+                break
+            require(owner["as_of"] < previous["as_of"] < date and "receipt_sha256" in previous)
+            cursor = previous
+        require(len(rows)-3 == head["count"]-owner["count"])
+        require(sha256(encoded(rows[-3:])).hexdigest() == owner["anchors"])
+        result = dict(as_of=day, rows=rows, usd_cents=total)
+        PaidHistory.validate(result, head["listings"])
+        require(len(encoded(result)) <= 256_000 and timezone.localdate().isoformat() == day)
+        return result
+
+
 def run(root, invocation):
     require(re.fullmatch("[a-f0-9]{32}", invocation))
     inbox = root / "incoming"
@@ -150,7 +211,9 @@ def run(root, invocation):
         if base.get("last_csv") == control["csv_sha256"] and base["as_of"] == day:
             # Power loss after advancing the private head but before removing ready.json.
             projection(out, base)
-            prior = json.loads(private_bytes(out / f"verified-{day}.json"))
+            verified = private_bytes(out / f"verified-{day}.json")
+            require(sha256(verified).hexdigest() == base["receipt_sha256"])
+            prior = json.loads(verified)
             require(prior["csv_sha256"] == base["last_csv"] and prior["rows"] == base["count"])
             require(prior["projection_sha256"] == base["projection_sha256"])
             require(prior["control_sha256"] == sha256(manifest).hexdigest())
@@ -173,7 +236,9 @@ def run(root, invocation):
             following, data = next_projection(out, base, day, transfers(raw, mapping))
             following["last_csv"] = control["csv_sha256"]
             digest = following["projection_sha256"]
-            receipt.update(projection_sha256=digest, control_sha256=sha256(manifest).hexdigest())
+            keys = ("count", "as_of", "history", "anchors", "projection_sha256", "receipt_sha256")
+            receipt.update(projection_sha256=digest, control_sha256=sha256(manifest).hexdigest(),
+                           previous={k: base[k] for k in keys if k in base})
             artifacts.append((f"airbnb-paid-{digest}.json", data))
         artifacts.append((f"verified-{day}.json", encoded(receipt)))
         for name, content in artifacts:
@@ -197,6 +262,7 @@ def run(root, invocation):
         require(private_bytes(marker) == manifest and private_bytes(pointer) == original)
         if following:
             require(not Path("/run/mladis-maintenance").exists())
+            following["receipt_sha256"] = sha256(private_bytes(out / f"verified-{day}.json")).hexdigest()
             with tempfile.NamedTemporaryFile(dir=inbox, delete=False) as stream:
                 temp = Path(stream.name)
                 try:
@@ -214,6 +280,14 @@ def run(root, invocation):
 if __name__ == "__main__":
     settings.configure(USE_TZ=True, TIME_ZONE="America/New_York")
     try:
-        run(Path.home()/".mladis-jobs"/"paid-export", os.environ["INVOCATION_ID"])
+        folder = Path.home()/".mladis-jobs"/"paid-export"
+        if sys.argv[1:] == ["--catch-up"]:
+            require(stat.S_ISFIFO(os.fstat(1).st_mode) and not sys.stdin.isatty())
+            request = sys.stdin.buffer.read(4097)
+            require(len(request) <= 4096)
+            sys.stdout.buffer.write(encoded(catch_up(folder, json.loads(request))))
+        else:
+            require(not sys.argv[1:])
+            run(folder, os.environ["INVOCATION_ID"])
     except Exception as error:
         sys.exit("Paid export held: " + type(error).__name__)

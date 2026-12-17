@@ -7,7 +7,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 from django.utils import timezone
 
-from scripts.airbnb_paid_export import checkpoint, run, validate
+from scripts.airbnb_paid_export import catch_up, checkpoint, run, validate
 from .calendar_paid import PaidHistory, encoded
 
 
@@ -115,6 +115,58 @@ class PaidExportTests(SimpleTestCase):
         self.assertEqual(head["count"], 6)
         self.assertEqual(head["as_of"], tomorrow.isoformat())
         self.assertFalse(list(root.rglob("ledger-*.json")))
+
+    @staticmethod
+    def owner(head):
+        return {k: head[k] for k in ("as_of", "count", "anchors", "listings", "history", "projection_sha256")}
+
+    def test_catch_up_replays_missed_days_and_respects_acknowledged_head(self):
+        from datetime import timedelta
+        root, pointer = self.publication()
+        first = self.owner(json.loads(pointer.read_bytes()))
+        run(root, "a"*32)
+        second = self.owner(json.loads(pointer.read_bytes()))
+        advanced = PaidHistory.advance(self.ledger, self.check(), ["1"])
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        self.raw = self.raw.replace(self.payout(5), self.payout(6) + self.payout(5))
+        for name, data in [(tomorrow.isoformat()+".csv", self.raw),
+                           ("ready.json", encoded(self.control(as_of=tomorrow.isoformat(), usd_cents=600)))]:
+            (root/"incoming"/name).write_bytes(data)
+            (root/"incoming"/name).chmod(0o600)
+        with patch.object(timezone, "localdate", return_value=tomorrow):
+            with self.assertRaises(ValueError):
+                catch_up(root, first)
+            run(root, "b"*32)
+            head = json.loads(pointer.read_bytes())
+            combined = catch_up(root, first)
+            self.assertEqual(len(combined["rows"]), 5)
+            latest = PaidHistory.advance(self.ledger, combined, ["1"])
+            self.assertEqual(latest, PaidHistory.advance(advanced, catch_up(root, second), ["1"]))
+            self.assertEqual(latest, PaidHistory.advance(latest, catch_up(root, self.owner(head)), ["1"]))
+            self.assertEqual(head["projection_sha256"], sha256(encoded(PaidHistory.sanitized(latest))).hexdigest())
+            self.assertEqual(latest["canceled"], [self.line])
+            past = root/"prepared"/f"paid-{self.day}.json"
+            past.write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                catch_up(root, first)
+
+    def test_catch_up_unchanged_head_control_and_bad_history(self):
+        self.raw = self.raw.replace(self.payout(5), b"")
+        root, pointer = self.publication()
+        marker = root/"incoming/ready.json"
+        marker.write_bytes(encoded(self.control(usd_cents=400)))
+        owner = self.owner(json.loads(pointer.read_bytes()))
+        run(root, "a"*32)
+        delta = catch_up(root, owner)
+        self.assertEqual(delta["rows"], self.ledger["rows"][:3])
+        self.assertEqual(delta["usd_cents"], 400)
+        for key in ("projection_sha256", "history", "anchors"):
+            with self.assertRaises(ValueError):
+                catch_up(root, dict(owner, **{key: "0"*64}))
+        receipt = root/"prepared"/f"verified-{self.day}.json"
+        receipt.write_bytes(receipt.read_bytes()+b" ")
+        with self.assertRaises(ValueError):
+            catch_up(root, owner)
 
     def test_interrupted_before_and_after_private_head(self):
         root, pointer = self.publication()
