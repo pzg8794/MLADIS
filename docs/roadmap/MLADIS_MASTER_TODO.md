@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.guests.workspace: local Airbnb reservation sync
+
+LOCAL VERIFIED. Canonical 81f1207694382ce500e68a718d0249a265036ee6, integration 8145048a5a2a9420c27a666ff8c2a8fb8c8491cf. Existing device Guests job updated and read back; hourly Calendar and signed-in Paid remain separate. 82 integration and 59 overlapping canonical tests passed. Manual incremental sync and replay: 205/205 linked, zero duplicates or inserts, one linked name variation held. Three live feed identities matched; owner Payments and Reports agreed through Dec 16. Prior Paid receipt predates corrected ledger; next signed-in Paid run and unattended sync not attested. No new live transfer, production change or Stripe activity. No server rollout.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/4c4b4d929ce11d90dfe8fd3bc718c7ea5553b7e3/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1q15DGNwLL1HAFxlHbwGSpaWj2TFaaJrV/view)
+
 ### December 17 | ops.reports.workspace | Historical guest links reconciled
 
 LOCAL VERIFIED on unchanged d4005750f62789f5eafca76b5d00c594172bda44. Targeted Gmail calendar evidence, Airbnb host records and the reviewed Paid ledger agree. Three ready, three linked, repeat preview blocked duplicates. Calendar year 2023 now 44/44 and all current channel spans 205/205. Prior profiles, bookings, cash, inventory, rolling-year totals preserved. Backup and 1440/834/390/320 readback passed. No production deployment; Stripe HOLD.
