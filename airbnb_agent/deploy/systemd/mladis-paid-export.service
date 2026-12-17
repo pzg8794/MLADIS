@@ -1,0 +1,19 @@
+[Unit]
+Description=MLADIS private Calendar Paid export validation
+ConditionPathExists=/home/pitergarcia/.mladis-jobs/paid-export/incoming/ready.json
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/.mladis-jobs/paid-export
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -EsB -m scripts.airbnb_paid_export
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=read-only
+InaccessiblePaths=/home/pitergarcia/airbnb_agent/db.sqlite3 /home/pitergarcia/airbnb_agent/.env /home/pitergarcia/.mladis-jobs/notices
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/paid-export/prepared /home/pitergarcia/.mladis-jobs/paid-export/incoming
+TimeoutStartSec=60
