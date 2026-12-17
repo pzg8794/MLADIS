@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.14",
+  "version": "2026.12.17.16",
   "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -55,5 +55,22 @@
       "path": "airbnb_agent/bookings/calendar_reservations.py",
       "sha256": "82dbdd0153d226132d3ed902a8c530b262a1c024b356702c4c923c9143d05770"
     }
+  },
+  "linux_notices": {
+    "revision": "2191ba2f846ef8445620d930b15d91c2448a33c8",
+    "entrypoint": "airbnb_agent/scripts/airbnb_notices.py",
+    "service": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.service",
+    "timer": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.timer",
+    "schedule": "Hourly :20 and 07:46 America/New_York; persistent systemd",
+    "scope": "Private sidecar; no Django DB, no email writes, no customer or Paid mutation.",
+    "depends_on": [
+      "Calendar private reservation receipt",
+      "Reviewed guest history with pinned SHA-256",
+      "Personal, Workspace and agent Gmail read-only grants via LoadCredential"
+    ],
+    "checkpoint": "Private notices/cursor.json; independent 48-hour overlap, three mailboxes all-or-nothing, hold after 29-day outage. Never reset the local cursor.",
+    "reservations": "Confirmation digest + unique listing + exclusive date labels + original holds. Inconsistent or changed records require review, never infer contact or identity.",
+    "payouts": "Authenticated header-only notice by hashed Message-ID, unconfirmed or review. Not a transaction or proof of settlement; never promoted automatically.",
+    "health": "Compare receipt.invocation to systemd InvocationID and receipt.calendar_invocation to the upstream Calendar run. Require success and receipt timestamp, not just timer state."
   }
 }

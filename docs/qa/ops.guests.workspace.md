@@ -2,6 +2,22 @@
 
 2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 17 | v16: unattended Linux Airbnb notices
+
+[Private worker source](https://github.com/pzg8794/MLADIS/commit/2191ba2f846ef8445620d930b15d91c2448a33c8) |
+[Restricted evidence](https://drive.google.com/file/d/1TN8ZXgWR8YldHeh2DiCaIE0sp-fwxFMd/view) 7666 bytes, SHA-256 e65b7dd850602640373756ea65c3952f27f02183b1f66d3c929ceff08c091dcf.
+[Guest index](https://drive.google.com/file/d/1Dhg8EIacY5g3XH2hlhY5RR_EDP0cww9K/view) SHA-256 1757d79cdd6b2957e4ff61ae3175cb9b5efbe8307a8c9f2f5753d69294afdcec.
+
+**Scope:** Owner authorized a private Linux worker and separate unconfirmed payout notices, not a production website deployment. No primary CRM or Paid writes. This supersedes v15 only for mailbox access, reference inputs and scheduled notice checks. Leave device import and Paid fallback in place. Mail does not prove settlement. No changes to the website, sign-in code, database, payment lifecycle or Google verification status.
+
+- Existing OAuth client: three distinct owner-approved Gmail read-only grants. First exchange and refresh with profile match on Linux, no desktop grant transfer. Temporary loopback callback removed; original four origins and four callback URLs verified unchanged. Google branding verified, restricted data access not verified. Do not expand beyond authorized operators. If revoked, use separate consent for that account with verified profile and scope, not a login cookie or a full rescan.
+- Systemd: private notice-reader subtree beside existing Calendar, not in the application. Root-only 0700 credentials directory, 0600 files, LoadCredential. Service denies website SQLite and environment file access; strict filesystem, private temp and only the dedicated notices directory writable for durable outputs. Checked eight installed hashes against Git. No inbound listening port or interactive session required.
+- Calendar :05, guest history :15, notices :20 hourly; additional 07:42, 07:44, 07:46 New York slots. Verified regular December 17 UTC 07:05, 07:15 and 07:20 runs using actual trigger, exit, invocation and Calendar receipt IDs. Three reservations matched, zero pending, 202 historical stays, 55 historical exclusions. No identity inferred from legacy spans. Extra daily slot not independently observed.
+- Initial temporary systemd trigger saw two authentic Workspace notices in a bounded December window. Second trigger and regular run added zero. Three Gmail profiles checked each run; one already-seen booking skipped, no new guest during interval. Cursor inherited 117 hashed exclusion keys and the existing guest checkpoint; 48-hour overlap, independent from the local cursor. Payout headers only, deduplicated by hashed Message-ID, not unique transfers. No settlement amounts. Calendar/Payments/Reports Paid remains through Dec 16 until [actual Paid reconciliation](ops.calendar.workspace.md).
+- Verification: 96/96 each macOS and Debian; 19 focused tests also passed via isolated network-disabled timer. Includes new guest fixture, overlapping mailboxes, replay, conflicting notices and rejection without checkpoint advancement. Django checks and drift clean. Disposable static-root warning only. Original website release unchanged. Temporary timers, test trees and setup tunnel removed.
+
+**Operations:** Inspect `systemctl list-timers 'mladis-*'` and `systemctl show mladis-airbnb-notices.service -p Result -p ExecMainStatus -p InvocationID`. Compare with only the receipt in private `notices/cursor.json`; never publish the cursor. Require a fresh Calendar receipt and matching history digest. Compare the latest upstream ID within the same cycle. An auth failure, incomplete search or stale source must not be read as zero activity. Investigate before retry; preserve cursor and exclusion hashes. Over 29 days requires reviewed bounded catch-up. To withdraw, disable and stop only `mladis-airbnb-notices.timer`, wait for the oneshot, retain the private checkpoint, and revoke the scoped credentials only with owner approval. Never restore the site DB or reset the local index for this worker.
+
 ## December 17 | v15: name closed; Linux Calendar and comparison active
 
 [Worker candidate](https://github.com/pzg8794/MLADIS/commit/b7dbb204f962409bbc3b660a5f69c370c0bd375b) |

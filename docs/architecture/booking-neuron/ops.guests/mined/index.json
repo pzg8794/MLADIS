@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.15",
+  "version": "2026.12.17.16",
   "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -23,17 +23,17 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Owner review of Gmail disclosures, retention and deletion. Submit after publication and appropriate video coverage. No offline grants or Paid activation implied.",
+  "next": "Retain unconfirmed notices separately. Require an approved Paid export for amounts. Keep existing device workflow for CRM until authorized. Complete restricted Google verification after publication is authorized.",
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "Device incremental sync with validated existing Paid and fresh iCal; Paid freshness separate",
-    "status": "Canonical local: one verified name corrected, incremental replay clean. Linux Calendar and reference comparison running. Mail and Paid ingestion blocked.",
+    "status": "Linux systemd Calendar, reference comparison and read-only Airbnb notices verified. No server CRM writes or Paid export.",
     "linux": {
       "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
       "timer": "airbnb_agent/deploy/systemd/mladis-guests.timer",
       "service": "airbnb_agent/deploy/systemd/mladis-guests.service",
-      "status": "Pending confirmation triage verified in isolation; not installed. Requires bound Gmail grants, checkpoints, Paid projection and compatible runtime. No CRM write.",
+      "status": "Original full guest preview not installed. Separate Linux notices job active; CRM writes and Paid ingestion outside scope.",
       "qa": "34a27c93bea1a3397876e0d7625d0777b655b6ed",
       "latest_check": {
         "id": "1p072DZ9vfgUzSvq3enhhCE2fmfcwYlAG",
@@ -64,6 +64,18 @@
       "sha": "5860965548788ab53df0535dbc7602ff18deb33c0108c8aaedf46fc0e7be6dbb",
       "size": 4906,
       "name": "ops.guests.workspace-20261217-future-v14.json"
+    },
+    "notices": {
+      "revision": "2191ba2f846ef8445620d930b15d91c2448a33c8",
+      "schedule": "Hourly :20 and 07:46 America/New_York",
+      "prepared": "../prepared/index.json#linux_notices",
+      "status": "Three Gmail grants active. Scheduled hourly run PASS; 2 unconfirmed notifications, no new guest. No cash or CRM writes.",
+      "evidence": {
+        "id": "1TN8ZXgWR8YldHeh2DiCaIE0sp-fwxFMd",
+        "sha": "e65b7dd850602640373756ea65c3952f27f02183b1f66d3c929ceff08c091dcf",
+        "size": 7666,
+        "name": "ops.guests.workspace-20261217-notices-v16.json"
+      }
     }
   },
   "reconciliation": {
