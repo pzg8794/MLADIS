@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.reports.workspace | Historical guest links reconciled
+
+LOCAL VERIFIED on unchanged d4005750f62789f5eafca76b5d00c594172bda44. Targeted Gmail calendar evidence, Airbnb host records and the reviewed Paid ledger agree. Three ready, three linked, repeat preview blocked duplicates. Calendar year 2023 now 44/44 and all current channel spans 205/205. Prior profiles, bookings, cash, inventory, rolling-year totals preserved. Backup and 1440/834/390/320 readback passed. No production deployment; Stripe HOLD.
+
+[Reports QA](https://github.com/pzg8794/MLADIS/blob/d955dc472b5d4989b4252c392bea68b248b8754e/docs/qa/ops.reports.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1oOhZCt66G68xA0mPIwZafqadp9nr5SLF/view)
+
 ### December 17 | ops.reports.workspace | Annual guest links reconciled
 
 LOCAL VERIFIED on unchanged d4005750f62789f5eafca76b5d00c594172bda44. Both supplemental Paid stays matched targeted Gmail and Airbnb host records. Reviewed import: two ready, two loaded, both already loaded on repeat preview. Annual guest coverage 30/30, no change to bookings, money, inventory or prior guest records. Three 2023 links outside scope. Backup, desktop/tablet/mobile readback and protected index parity verified. No production deployment. Stripe HOLD.
