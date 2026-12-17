@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, Menu, Plus, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, Menu, Plus, X } from 'lucide-react';
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { OPS_NAV_ITEMS } from '../opsNavigation';
 import { getConfiguredLogoUrl } from '../helpers/brand';
@@ -166,6 +166,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             }}
           >
             <Menu size={19} />
+          </button>
+          <button className="v4-back" type="button" title="Back">
+            <ArrowLeft size={18} aria-hidden="true" /> Back
           </button>
           <div className="v4-commandbar__actions">
             {canAddBooking && pathname !== '/ops/reservations/new/' && <a className="v4-new-button" href="/ops/reservations/new/">
