@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.deposits.workspace",
+  "version": "2026.12.16.1",
+  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "stage": "collected",
+  "drive_folder_id": "1edFFsCXwJHAyxk_sgAOLQoDKUsKmI7Y3",
+  "sources": [
+    "bookings.DamageDeposit",
+    "bookings.ReservationPaymentHold"
+  ],
+  "grain": "One row per source and primary key; omit linked is_admin_test inquiries.",
+  "references": [
+    "../../ops.payments/index.json"
+  ],
+  "boundary": "Read existing direct holds, not Airbnb earnings, reservations, invoices or calendar events as deposits. No mailbox scan or personal records in this index."
+}

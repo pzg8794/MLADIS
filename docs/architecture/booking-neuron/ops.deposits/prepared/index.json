@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.deposits.workspace",
+  "version": "2026.12.16.1",
+  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "stage": "prepared",
+  "drive_folder_id": "1fBfNutYQeK1bpGcM_qrqU8Nvpif79-Y_",
+  "domain": "bookings.ops_finance.DepositHoldProjection",
+  "service": "bookings.ops_finance.DepositHoldOperationsService",
+  "input": "../collected/index.json",
+  "join": "BookingInquiry and its related stay records, item and CustomerProfile. Link payment only when identified. Never select an arbitrary sibling.",
+  "states": "Recorded authorization needs requires_capture plus the matching provider reference. Keep setup, checkout, canceled, failed, captured and unverified separate.",
+  "guards": [
+    "staff",
+    "CSRF",
+    "model permissions",
+    "version and explicit confirmation",
+    "single record claim before delivery/provider",
+    "no financial effect for review",
+    "provider gate off by default"
+  ]
+}

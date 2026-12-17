@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.deposits.workspace",
+  "version": "2026.12.16.1",
+  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "stage": "mined",
+  "drive_folder_id": "1K_jaSMDpPm-YOr8G5YtnBA0wrYH4sqkl",
+  "input": "../prepared/index.json",
+  "view": "/ops/deposits/",
+  "snapshot": "/api/ops/deposits/",
+  "indicators": [
+    "Recorded holds by currency, not collections",
+    "Stay capture scheduled through +48h including overdue, not authorization expiry",
+    "Canceled records updated during prior 7 days",
+    "Failed records"
+  ],
+  "refresh": "Project from source on load, Refresh and successful action; no separate mutable state or speculative writer job.",
+  "exports": "Staff browser only; CSV limited to filtered rows. No exported guest data in Git or evidence."
+}
