@@ -2,6 +2,15 @@
 
 2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 17 | v18: private notice reader
+
+[Calendar v20](ops.calendar.workspace.md#december-17--v20-gmail-payout-notices)
+supersedes v16 header-only payout handling. The same three read-only grants,
+GuestHistory exclusions, independent guest cursor, Calendar service and timer
+remain in use. The owner Payments inbox is separate from Guests. No auto-create,
+mailbox-wide rescan, contact changes or OAuth setup. Historical v16 receipt
+remains evidence of that run, not of the new detail parser.
+
 ## December 17 | v17: two-path Google review video
 
 [Private Calendar receipt](https://drive.google.com/file/d/17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr/view) | [Export runbook](../admin-business-calendar.md#email-route-for-the-same-paid-check-opscalendar)

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.16",
-  "application": "81f1207694382ce500e68a718d0249a265036ee6",
+  "version": "2026.12.17.18",
+  "application": "87bb45f6b73ae766d84af3746c93ea2306c32846",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "prepared",
@@ -57,7 +57,7 @@
     }
   },
   "linux_notices": {
-    "revision": "2191ba2f846ef8445620d930b15d91c2448a33c8",
+    "revision": "059d10bdb2d2b38e9de6f88c1fea133038b3d74c",
     "entrypoint": "airbnb_agent/scripts/airbnb_notices.py",
     "service": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.service",
     "timer": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.timer",
@@ -70,7 +70,8 @@
     ],
     "checkpoint": "Private notices/cursor.json; independent 48-hour overlap, three mailboxes all-or-nothing, hold after 29-day outage. Never reset the local cursor.",
     "reservations": "Confirmation digest + unique listing + exclusive date labels + original holds. Inconsistent or changed records require review, never infer contact or identity.",
-    "payouts": "Authenticated header-only notice by hashed Message-ID, unconfirmed or review. Not a transaction or proof of settlement; never promoted automatically.",
-    "health": "Compare receipt.invocation to systemd InvocationID and receipt.calendar_invocation to the upstream Calendar run. Require success and receipt timestamp, not just timer state."
+    "payouts": "Verified headers plus balanced private USD breakdowns, deduped by payout ID digest. See ../../ops.calendar/index.json#server.payout_notices. Never treated as collected.",
+    "health": "Compare receipt.invocation to systemd InvocationID and receipt.calendar_invocation to the upstream Calendar run. Require success and receipt timestamp, not just timer state.",
+    "evidence": "1lxkRx1IByDj3K_qkmIyiola1Rc9Fpk2e"
   }
 }

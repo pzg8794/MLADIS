@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.17.19",
-  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
+  "version": "2026.12.17.20",
+  "application": "87bb45f6b73ae766d84af3746c93ea2306c32846",
   "environment": "canonical-local",
   "neuron": "Booking",
   "feature_ids": [
@@ -113,6 +113,23 @@
         "automatic_order": false,
         "automatic_control_source": false,
         "automatic_owner_publication": false
+      }
+    },
+    "payout_notices": {
+      "revision": "059d10bdb2d2b38e9de6f88c1fea133038b3d74c",
+      "local_pull": "93f778e96f15c84e81e4151bb5fde7ed84cc0e5d",
+      "timer": "mladis-airbnb-notices.timer",
+      "intake": "../ops.guests/prepared/index.json#linux_notices",
+      "consumer": "../ops.payments/prepared/index.json#notices",
+      "policy": "Sent only, never counted as Paid. 30-day payout-only initialization then 48h overlap.",
+      "receipt": {
+        "id": "1lxkRx1IByDj3K_qkmIyiola1Rc9Fpk2e",
+        "sha": "23975ea81211ebcd85e1d7ca55e7458927c3f3002d9c2700114f5835873eb832",
+        "size": 3212,
+        "name": "ops.calendar-20261217-payout-inbox-v20.json",
+        "parents": [
+          "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf"
+        ]
       }
     }
   },

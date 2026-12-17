@@ -1,5 +1,35 @@
 # Calendar Workspace Restoration
 
+## December 17 | v20 Gmail payout notices
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/059d10bdb2d2b38e9de6f88c1fea133038b3d74c) |
+[Source](https://github.com/pzg8794/MLADIS/commit/93f778e96f15c84e81e4151bb5fde7ed84cc0e5d) |
+[Canonical local](https://github.com/pzg8794/MLADIS/commit/87bb45f6b73ae766d84af3746c93ea2306c32846) |
+[Runbook](../admin-business-calendar.md#payout-notices-from-gmail-v20) |
+[Restricted receipt](https://drive.google.com/file/d/1lxkRx1IByDj3K_qkmIyiola1Rc9Fpk2e/view)
+SHA-256 23975ea81211ebcd85e1d7ca55e7458927c3f3002d9c2700114f5835873eb832, 3212 bytes, five named users.
+
+Linux private notice-reader only; timer and grants unchanged. First 30 days
+of payout subjects only: four real Workspace USD payouts, four unique
+confirmation, listing, date and amount matches. One same Paid date; three
+one or two days later. Repeated incremental run: unchanged digest. Paid
+still 203 mapped owner entries, no new settlements. Calendar, Guests and
+notices scheduled receipts at 12:42 / 12:44 / 12:46 UTC checked against
+service invocations. No new money in scheduled run; initial live capture
+was an operator start of the existing oneshot. Never added to totals.
+
+124 tests each on macOS and Debian. System checks clean; no local migration
+drift. Isolated Chromium controls, repeat load and bounds at 1440/834/390
+with synthetic Gmail transport. Browser extraction separately checked on
+three real email formats from the same mailbox. No new interactive OAuth.
+Initial screenshots caught overlapping cells; final bounds and visual
+checks passed. Fixture-only static root warning and navigation disconnects.
+Mac binding first rejected due to private ancestry. Moved down to collected,
+not a permission change. Verified first mirror and no-op replay. Owner
+Django query-only render: four matches and configured Load from Gmail,
+HTTP 200 private/no-store. Both local origins health and served JS/CSS
+verified. Production site untouched, Stripe held. Keep v19 for confirmed Paid.
+
 ## December 17 | v19: owner catch-up and payout-source review
 
 [Worker](https://github.com/pzg8794/MLADIS/commit/5faccb448d492ba2e29eec24da885bf320733833) |

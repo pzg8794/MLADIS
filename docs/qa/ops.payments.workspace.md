@@ -1,5 +1,19 @@
 # Payments workspace | 2026-12-16
 
+## 2026.12.17.7 | Payout notices | LOCAL
+
+[Instructions](../admin-business-calendar.md#payout-notices-from-gmail-v20) |
+[Shared evidence](ops.calendar.workspace.md#december-17--v20-gmail-payout-notices) |
+[Local](https://github.com/pzg8794/MLADIS/commit/87bb45f6b73ae766d84af3746c93ea2306c32846)
+
+Owner-only /ops/payments/?source=notices. Manual browser and Linux inputs merge
+by payout digest; conflict is not another payment. Verified on real owner data:
+four mapped bookings, amounts agree; three Paid dates later than the sent
+notices. No additional collection, guest invoice, deposit or bank event.
+Never add the inbox to the Paid ledger. Browser interaction uses a simulated
+Google response, separately checked against real formats and private scheduled
+data. Google verification and wider access remain separate.
+
 ## 2026.12.16.6 | Direct balance and Back | LOCAL VERIFIED
 
 Canonical `a2d39f3995815568b6332dd85f4de321794ee56b`. Payments `dab9e67d285f7519aa4b32b55f2fa7b832637a41`, consecutive Back `eed35fad48eb83a32aa11ab641dc4fb5e4d7933e`. Show a numeric zero in known ledger currencies when records exist but none completed. Distinguish empty results and unresolved currency. Keep Airbnb host payouts separate; no reclassification of holds. Match compact and desktop listing labels.

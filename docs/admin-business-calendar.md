@@ -99,6 +99,64 @@ Direct guest names come only from existing direct records.
    Shared transfers count once for the whole selection; never split amounts
    among an incomplete subset. Guest searches hide earnings.
 
+### Payout notices from Gmail (v20)
+
+Open Payments > Payout notices as the verified owner. **Load from Gmail**
+uses Google's read-only account chooser. Select the mailbox receiving Airbnb
+payouts. First load: only payout subjects in the last 30 days. Subsequent
+loads use the last successful start minus 48 hours. No general mailbox scan.
+The browser sends reduced facts to the owner-only endpoint; it never submits
+the OAuth token, bank fields, guest name or full message. Each selected
+mailbox has an independent checkpoint. An incomplete page, >100 messages or
+a failed fetch must not advance it. Browser submissions are owner input,
+not authenticated settlement evidence. Do not use the Guests button for payouts.
+
+The private Linux reader uses the three existing Gmail grants, not the browser.
+No new timer: hourly :20 plus 07:46 America/New_York, after Calendar and the
+guest comparison. Only the first detail load replaces the normal overlap
+with a bounded 30-day payout window. Reservations keep their own cursor.
+Verify authenticated sender, delivered mailbox, message identity and dates.
+Store the hashed payout ID, USD integer cents, sent and estimated arrival
+dates, line cents, listing IDs, exclusive stays and hashed confirmation keys.
+Retain unrecognized or conflicting notices for review. The parser supports
+the observed Spanish USD format; English patterns are not verified against
+real messages. Adjustments, missing plain text, changed templates or currency
+require review. No MLADIS login, Google verification or consent changes.
+
+- Collected: protected Linux notices/cursor.json alongside the pre-existing
+  cursors. Inspect **only receipt** for operational status. Match invocation
+  and upstream Calendar ID to the successful systemd jobs; a running timer
+  alone proves nothing. Message counts are not transfer counts.
+- Prepared: after a successful local sync_calendar_feeds refresh, opt-in
+  collected/notice-worker.json under MLADIS_CALENDAR_ROOT (0600 in private
+  directories; only "host": the existing SSH user@host, never a key) triggers
+  a strict pinned SSH read. The Linux job needs no Mac. The Mac needs its
+  usual connectivity to display new results. Reconnect it and run the existing
+  local scheduled refresh if behind. No remote calls from web requests.
+  Only the reduced projection goes to prepared/payout-notices.json. Reject
+  transfer failures, stale (>2h), regressed or incomplete snapshots. Preserve
+  the previous display and compare **Linux** and **Browser** check times.
+  Manual loads remain separate in collected/payout-inbox.json. Neither file
+  nor any amounts belong on Drive or Git.
+- Mined: join the two sources by payout ID digest. Require unique guest
+  confirmation, listing and exact stay. For a Paid match require a single
+  ledger transfer for the same USD cents and complete set of stay lines
+  within three days of the sent date. Show the actual Paid date. This is
+  a comparison, not a new row, bank confirmation, total or settlement.
+  Missing joins or ambiguous matches remain under review. Check Airbnb
+  before acting. Keep the Paid workflow below for confirmed history.
+
+Recovery: preserve both private checkpoints and the last good projection.
+Never delete the guest cursor or reset a mailbox to resolve an error.
+To suspend the Mac pull, move only the host binding out of collected into
+owner-only custody. To revert the private reader, wait for service exit and
+under the same lock restore its eight original files and manifest from
+2191ba2f846ef8445620d930b15d91c2448a33c8, preserving cursor data. The older
+reader cannot add detail rows: reconcile the gap before resuming detail
+collection. The prior local code baseline is 81f1207694382ce500e68a718d0249a265036ee6;
+reverse only the scoped local changes if necessary, preserving owner edits.
+No website deployment or database restoration is part of this procedure.
+
 ### Email route for the same Paid check (ops.calendar)
 
 Airbnb host > Earnings > Paid: use all dates, all listings, all payout
