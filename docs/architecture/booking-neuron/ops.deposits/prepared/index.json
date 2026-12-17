@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "feature_id": "ops.deposits.workspace",
-  "version": "2026.12.16.1",
-  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "version": "2026.12.17.1",
+  "application": "abe63cf594e7dcbe9e0f4144d1d27ef7edae0183",
   "stage": "prepared",
   "drive_folder_id": "1fBfNutYQeK1bpGcM_qrqU8Nvpif79-Y_",
   "domain": "bookings.ops_finance.DepositHoldProjection",
@@ -18,5 +18,6 @@
     "single record claim before delivery/provider",
     "no financial effect for review",
     "provider gate off by default"
-  ]
+  ],
+  "reconciliation": "Stripe cs_test_ checkout sessions are historical test rows. No financial aggregation, statement, release, guest follow-up or capture schedule. No session does not establish live mode. Reject guest requests for ended stays."
 }

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "feature_id": "ops.deposits.workspace",
-  "version": "2026.12.16.1",
-  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "version": "2026.12.17.1",
+  "application": "abe63cf594e7dcbe9e0f4144d1d27ef7edae0183",
   "stage": "mined",
   "drive_folder_id": "1K_jaSMDpPm-YOr8G5YtnBA0wrYH4sqkl",
   "input": "../prepared/index.json",
@@ -15,5 +15,6 @@
     "Failed records"
   ],
   "refresh": "Project from source on load, Refresh and successful action; no separate mutable state or speculative writer job.",
-  "exports": "Staff browser only; CSV limited to filtered rows. No exported guest data in Git or evidence."
+  "exports": "Staff browser only; CSV limited to filtered rows. No exported guest data in Git or evidence.",
+  "reconciliation": "Retain test records individually with test-specific status filters. Exclude from business KPIs. A recorded checkout is neither a hold nor a verified outcome; never infer current activity from local status."
 }

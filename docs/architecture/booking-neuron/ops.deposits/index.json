@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "feature_id": "ops.deposits.workspace",
-  "version": "2026.12.16.1",
-  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "version": "2026.12.17.1",
+  "application": "abe63cf594e7dcbe9e0f4144d1d27ef7edae0183",
   "object": "ops.deposits",
   "environment": "canonical-local",
   "neuron": "Booking",
   "drive_folder_id": "13PT76xjf7p1HglqwAggu_2di8ysm-mH2",
   "branch": "codex/deposits-local-20261216",
-  "implementation": "af30fcc84a2c466154d8dc883da3fa5125b1635c",
+  "implementation": "d6c15b839065128ede94a071e0e454f4fbd0ec7c",
   "route": "/ops/deposits/",
   "controller": "bookings.views.ModernOpsDepositsView",
   "domain": "bookings.ops_finance.DepositHoldOperationsService",
@@ -17,26 +17,35 @@
     "collected": {
       "path": "collected/index.json",
       "id": "1jDKsUSEoYBy1cj1r2eRguLTyIik6ltst",
-      "sha": "459d75ba9637f80d8c2aff4682c0702c3ea573efb27384ac54af38e9583a8ec2",
-      "size": 646,
+      "sha": "29d9c7c5ae68def33d9fce8749c821e7869d2c28c8e90763ec9141ba96e687f9",
+      "size": 862,
       "name": "index.json"
     },
     "prepared": {
       "path": "prepared/index.json",
       "id": "113ycMjDmM9yexYuZY95YJvQZ-BOfAcj6",
-      "sha": "bb2fd99cbd5b664c171cc36b428c2bc301423f027585f40ce2cf06ec4c3cf10c",
-      "size": 963,
+      "sha": "38d52cd7cdbb837153f2e752f891415d8e570d1393e5abee47f5a4249cd324be",
+      "size": 1209,
       "name": "index.json"
     },
     "mined": {
       "path": "mined/index.json",
       "id": "13qFPxHtQPA5H3ezNlB35lkWKQuWbmH26",
-      "sha": "6809a9ff215663ed96f194fa2371cbc98614ca1f0cce431b847e814e98aa7ae2",
-      "size": 809,
+      "sha": "78c5ff86e759dd9f6b770aa41efbcc01b63bb86553c0a54a5ff4c5121c645c53",
+      "size": 1038,
       "name": "index.json"
     }
   },
   "evidence": {
+    "id": "1jw5GvCHRAPojMltyQ2cTfv6I6ulQK9Df",
+    "sha": "a56b5e9854333287c81b63c94015c318a05690ca4c0c4ab7b09745cc2c80fb96",
+    "size": 8767,
+    "name": "ops.deposits.workspace-20261217-reconciliation-v1.json",
+    "parents": [
+      "13PT76xjf7p1HglqwAggu_2di8ysm-mH2"
+    ]
+  },
+  "prior_evidence": {
     "id": "1GX0GBW6bsbL82oX3hc1liOiPLr1-Fe7d",
     "sha": "adf6744949a3b901c857df2c83a85d7b2e3337ee2029d26976dc636c062de8b3",
     "size": 1403,

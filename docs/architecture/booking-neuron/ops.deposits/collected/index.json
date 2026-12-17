@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "feature_id": "ops.deposits.workspace",
-  "version": "2026.12.16.1",
-  "application": "a636bb2d65b74cb137de10dcad1acedc0d4626bf",
+  "version": "2026.12.17.1",
+  "application": "abe63cf594e7dcbe9e0f4144d1d27ef7edae0183",
   "stage": "collected",
   "drive_folder_id": "1edFFsCXwJHAyxk_sgAOLQoDKUsKmI7Y3",
   "sources": [
@@ -13,5 +13,6 @@
   "references": [
     "../../ops.payments/index.json"
   ],
-  "boundary": "Read existing direct holds, not Airbnb earnings, reservations, invoices or calendar events as deposits. No mailbox scan or personal records in this index."
+  "boundary": "Read existing direct holds, not Airbnb earnings, reservations, invoices or calendar events as deposits. No mailbox scan or personal records in this index.",
+  "crosscheck": "Read-only joins: BookingInquiry, Invoice, AirbnbGuestRecord and the hash-verified PaidHistory ledger. Require stable identity and time. Historical Drive snapshots are not proof of provider status."
 }
