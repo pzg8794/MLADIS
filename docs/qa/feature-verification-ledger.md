@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.reports.workspace | Reports and Analytics
+
+LOCAL VERIFIED d4005750f62789f5eafca76b5d00c594172bda44 (implementation c77afd2bf4f412b9d2650baaef5fce8994d3aa9d). Calendar arrivals, physical unit-nights, direct demand, owner-only Airbnb Paid and guest matching now use the selected period. One exact host match loaded via reviewed Guests; default period complete, two older links still unverified. 80 Django including browser and 35 Node passed; canonical local 320-1440 and served hashes verified. No production deployment; Stripe HOLD. Independent review pending.
+
+[Reports QA](https://github.com/pzg8794/MLADIS/blob/2d74bcc0fc16aaaa74049bc23ef86ae4e076b998/docs/qa/ops.reports.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1ncBI0J-ZYbA2furlM1iXEfBb7BBHidL5/view)
+
 ### December 17 | ops.deposits.workspace | Hold reconciliation
 
 LOCAL abe63cf594e7dcbe9e0f4144d1d27ef7edae0183 (implementation d6c15b839065128ede94a071e0e454f4fbd0ec7c). All six presumed authorizations were test-mode records, not live funds. One shared intent. No verified live holds; four historic checkout starts remain provider-unverified. Test history retained outside financial totals. 64/64 including Payments and Deposits at 1440/834/390. Production untouched; Stripe HOLD. Please review. Separate recommendation: share the Deposits UI components while retaining Payments services and channel controls.
