@@ -2,6 +2,32 @@
 
 2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 17 | v20: first 07:45 Guests audit | BLOCKED
+
+New York, 2026-12-17. One-time readback only; no scan, refresh or replay.
+
+- Mac scheduler turn started 07:56:23, ended 07:58:58. One bounded
+  Workspace ID query, one hit. Personal Gmail connector unavailable;
+  agent step incomplete. No unbounded search. No additions or advancement.
+  The scheduled aggregate checked 07:58:42, Drive modified 07:58:44,
+  754 bytes, five named users; preserved in place. The private device
+  cursor still covers 01:46:01 (modified 01:46:05). Its earlier successful
+  receipt is not evidence for 07:45. The interactive cursor predates today.
+- Paid receipt 04:30:43: today's cutoff, 205 rows, zero added; source and
+  current projection agree. This does not prove a 07:15 refresh. All three
+  local feeds checked 07:44:37-39. Query-only local check: 202 historical
+  plus 3 iCal spans, 205/205 linked, no gaps, duplicate spans, name holds
+  or profile-name differences. Owner settlement entries 203/203 matched.
+- Linux journal: Calendar 07:42, reference comparison 07:44, notices 07:46
+  succeeded independently. Full Guests timer not installed. The later
+  08:20 v19 batch is not an unattended CRM write or a retrospective pass.
+- Keep the device job blocked until the personal connector is available
+  or a separately approved equivalent replaces that dependency. Do not
+  advance the cursor based on the Linux notice reader.
+- [Protected audit](https://drive.google.com/file/d/1tYmkZAiAU2LnU6MUKJMeeVYAe9Lp04MT/view),
+  2565 bytes, SHA-256 90f52b5cf8115b06069547c56fbf7c6d7e2bf92a7e925f37503a9274c55cda19.
+  See the existing daily runbook and v19 for the distinct reader.
+
 ## December 17 | v19: half-hour Airbnb Gmail pipeline
 
 [Worker](https://github.com/pzg8794/MLADIS/commit/3c7d6679fc8ce9e48f99806ad9c7024e5e5d0ab6) |

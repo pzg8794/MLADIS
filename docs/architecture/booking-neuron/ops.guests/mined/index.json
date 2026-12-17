@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.17",
-  "application": "81f1207694382ce500e68a718d0249a265036ee6",
+  "version": "2026.12.17.20",
+  "application": "0c41c5f92400e7d63735809c90f3db5388a28998",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "mined",
@@ -85,6 +85,24 @@
       "status": "REVIEW_COPY_ONLY_NOT_SUBMITTED",
       "receipt": "17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr",
       "reference": "../../ops.calendar/index.json#server.paid_export.mail"
+    },
+    "audit_20261217": {
+      "scheduled": "07:45 America/New_York",
+      "device": "07:56:23-07:58:58 BLOCKED personal connector; no advance, no additions",
+      "linked": 205,
+      "gaps": 0,
+      "duplicates": 0,
+      "name_holds": 0,
+      "linux": "Separate Calendar/reference/notices only, no full Guests timer",
+      "evidence": {
+        "id": "1tYmkZAiAU2LnU6MUKJMeeVYAe9Lp04MT",
+        "sha": "90f52b5cf8115b06069547c56fbf7c6d7e2bf92a7e925f37503a9274c55cda19",
+        "size": 2565,
+        "name": "ops.guests.workspace-20261217-0745-audit-v20.json",
+        "parents": [
+          "1HAauG6PWzHg6Us9zTOWgWBBNnBLOHHCJ"
+        ]
+      }
     }
   },
   "reconciliation": {

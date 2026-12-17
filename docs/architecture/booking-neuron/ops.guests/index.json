@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.19",
+  "version": "2026.12.17.20",
   "application": "0c41c5f92400e7d63735809c90f3db5388a28998",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -30,8 +30,8 @@
     "mined": {
       "path": "mined/index.json",
       "id": "1oWJbV4q6O1UPHirc8li9R9yOTghLPcsB",
-      "sha": "8820876d2bba09256f1e8ec7023f16027148d3835362014bfdc367ad28bd3a97",
-      "size": 7082,
+      "sha": "679fdc82a79114ff0ed4b9de4af7e53bab2b9563308023cf1f7fc4dd542760a4",
+      "size": 7743,
       "name": "index.json"
     }
   },
