@@ -1,0 +1,21 @@
+[Unit]
+Description=MLADIS retrieve signed Airbnb Paid email for Calendar
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/.mladis-jobs/paid-export
+LoadCredential=gmail-workspace:/etc/mladis/guests/gmail-workspace.json
+LoadCredential=mailboxes:/etc/mladis/guests/mailboxes.json
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -EsB -m scripts.airbnb_paid_mail
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=strict
+InaccessiblePaths=/home/pitergarcia/airbnb_agent/db.sqlite3 /home/pitergarcia/airbnb_agent/.env /home/pitergarcia/.mladis-jobs/notices
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/paid-export/incoming /home/pitergarcia/.mladis-jobs/paid-export/mail
+TimeoutStartSec=100

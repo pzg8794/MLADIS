@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Workspace for host-requested Paid exports
+
+[Timer]
+OnCalendar=*-*-* *:02/5:00
+AccuracySec=5s
+Persistent=true
+Unit=mladis-paid-mail.service
+
+[Install]
+WantedBy=timers.target
