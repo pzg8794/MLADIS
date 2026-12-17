@@ -42,7 +42,7 @@ class ReviewedPayouts:
         require(data["schema_version"] == 1 and isinstance(data["rows"], dict))
         self.rows = data["rows"]
 
-    def statement(self, row, listings, names, canceled):
+    def statement(self, row, listings, names, canceled, recovered=(), pending=()):
         review = self.rows.get(sha256(encoded(row)).hexdigest())
         if review is None:
             return None
@@ -60,9 +60,14 @@ class ReviewedPayouts:
             require((cents < 0) == (kind in {"adjustment", "resolution_adjustment", "fee"}))
             require((i >= len(row[2])) == (state == "supplement"))
             require(tuple(line["span"]) not in canceled or state in {"canceled", "conflict"})
+            note = self.states[state]
+            if state == "supplement" and tuple(line["span"]) in recovered:
+                note = "Matched to Calendar"
+            if tuple(line["span"]) in pending:
+                note = "Stay dates under review; excluded from Calendar counts"
             parts.append({
                 "listing": names[listings[listing][0]], "check_in": start, "check_out": end,
-                "kind": self.kinds[kind], "note": self.states[state], "cents": cents,
+                "kind": self.kinds[kind], "note": note, "cents": cents,
                 "amount": f"{Decimal(cents).scaleb(-2):,.2f} USD",
             })
         require(sum(part["cents"] for part in parts) == row[1])
@@ -93,6 +98,8 @@ class AirbnbSettlements:
         # Test uniqueness over the whole ledger, never just the filtered page.
         spans = Counter(tuple(line) for _, _, lines in ledger["rows"] for line in lines)
         canceled = set(map(tuple, ledger["canceled"]))
+        recovered = PaidHistory.reviewed_spans(ledger)
+        pending = set(map(tuple, ledger.get("pending_review", [])))
         mapped = []
         for row in ledger["rows"]:
             sent, cents, lines = row
@@ -114,9 +121,11 @@ class AirbnbSettlements:
             }
             span = tuple(lines[0])
             matches = guests[span]
-            statement = reviewed.statement(row, listings, names, canceled)
+            statement = reviewed.statement(row, listings, names, canceled, recovered, pending)
             if statement:
                 entry.update(statement)
+            elif any(tuple(line) in pending for line in lines):
+                entry["review"] = "Dates under review"
             elif any(tuple(line) in canceled for line in lines):
                 entry["review"] = "Cancellation"
             elif len(lines) != 1:

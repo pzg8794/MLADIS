@@ -76,7 +76,26 @@ class PaidHistory:
         return {**previous, **batch, "rows": rows}
 
     @staticmethod
-    def sanitized(ledger):
+    def reviewed_spans(ledger):
+        """Dates recovered from a truncated Paid drawer; never rewrite a transfer."""
+        additions = ledger.get("reviewed_spans", {})
+        if not additions:
+            return set()
+        require(isinstance(additions, dict))
+        anchors = {hashlib.sha256(encoded(row)).hexdigest(): row for row in ledger["rows"]}
+        spans = set()
+        for key, lines in additions.items():
+            require(key in anchors and isinstance(lines, list) and lines)
+            require(all(line[0] in ledger["listings"] for line in anchors[key][2]))
+            for listing, start, end in lines:
+                require(listing in ledger["listings"] and (listing, start, end) not in spans)
+                require(date.fromisoformat(start).isoformat() == start < end ==
+                        date.fromisoformat(end).isoformat() <= ledger["as_of"])
+                spans.add((listing, start, end))
+        return spans
+
+    @classmethod
+    def sanitized(cls, ledger):
         spans = set()
         outside = 0
         for _, _, lines in ledger["rows"]:
@@ -86,7 +105,12 @@ class PaidHistory:
                 elif end <= ledger["as_of"]:
                     spans.add((listing, start, end))
         canceled = {tuple(s) for s in ledger["canceled"]}
-        require(canceled <= spans)
+        spans.update(cls.reviewed_spans(ledger))
+        held = set(map(tuple, ledger.get("pending_review", [])))
+        require(canceled <= spans and held <= spans and not held & canceled)
+        # A disputed span is neither a cancellation nor occupancy. Keep it only
+        # in the private ledger so older projection readers cannot count it.
+        spans.difference_update(held)
         return dict(object="ops.calendar", source="airbnb.paid", schema_version=1,
                     as_of=ledger["as_of"], payout_rows=len(ledger["rows"]),
                     excluded_other_listing_lines=outside,

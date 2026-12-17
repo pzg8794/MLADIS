@@ -53,6 +53,27 @@ class PaidHistoryTests(TestCase):
         self.assertNotIn("cents", clean)
         self.assertNotIn("other\"", clean)
 
+    def test_reviewed_lines_preserve_paid_rows_and_quarantine_uncertain_status(self):
+        from hashlib import sha256
+        from .calendar_paid import encoded
+
+        row = self.anchor[0]
+        key = sha256(encoded(row)).hexdigest()
+        extra = ["123", "2022-05-08", "2022-05-09"]
+        self.old.update(canceled=[], pending_review=row[2], reviewed_spans={key: [extra]})
+        self.commit()
+        report = CalendarAnalytics.project([self.item], owner=True)
+        self.assertEqual([s["start"] for s in report["stays"]], ["2022-05-02", "2022-05-08"])
+        self.assertEqual(sum(p["cents"] for p in report["payouts"]), 1700)
+        self.assertEqual(self.store.current()["rows"], self.anchor)
+        updated = self.store.advance(self.old, self.batch, {"123"})
+        self.assertEqual(len(self.store.sanitized(updated)["stays"]), 3)
+        for change in (dict(canceled=row[2]), dict(pending_review=[self.new[2][0]]),
+                       dict(reviewed_spans={"wrong": [extra]}), dict(reviewed_spans={key: [extra, extra]}),
+                       dict(reviewed_spans={key: [["other", *extra[1:]]]})):
+            with self.assertRaises(ValueError):
+                self.store.sanitized({**self.old, **change})
+
     def test_only_verified_named_owner_receives_uncached_amounts(self):
         self.commit()
         with self.settings(MLADIS_WORKBOARD_OWNER_USERNAMES=["Owner"],

@@ -4,7 +4,7 @@
 {% block title %}Payments & Transactions · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-payments.css' %}?v=ops-payments-v5">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-payments.css' %}?v=ops-payments-v6">
 {% endblock %}
 
 {% block content %}
@@ -27,29 +27,75 @@
   {% if payouts %}
     <section class="ops-pay-main ops-pay-payouts" aria-label="Airbnb Paid">
       {% if payouts.available %}
+        {% with pager=payouts.pagination %}
+        <div class="payout-summary">
+          {% if payouts.filter_error %}<span role="alert">{{ payouts.filter_error }}</span>{% else %}
+            <strong>{{ payouts.total }}</strong>
+            <span>{{ pager.total_results }} payout{{ pager.total_results|pluralize }}</span>
+            <span>{{ payouts.statements }} matched statement{{ payouts.statements|pluralize }}</span>
+          {% endif %}
+          <span>As of {{ payouts.as_of }}</span>
+        </div>
         <form class="ops-pay-toolbar" method="get">
           <input type="hidden" name="source" value="airbnb">
-          {% if payouts.filter_error %}<span role="alert">{{ payouts.filter_error }}</span>
-          {% else %}<strong>{{ payouts.total }} &middot; {{ payouts.rows|length }} payout{{ payouts.rows|length|pluralize }}</strong>{% endif %}
+          <input class="ops-pay-select" type="search" name="payout_search" aria-label="Search Airbnb payouts" placeholder="Listing, date or amount" value="{{ payouts.query }}">
           {% include "bookings/payment_range.html" with filters=payouts.dates %}
-          {% if not payouts.filter_error %}<span>{{ payouts.statements }} matched statement{{ payouts.statements|pluralize }}</span>{% endif %}
-          <span>As of {{ payouts.as_of }}</span>
-          <input class="ops-pay-select" type="search" name="payout_search" aria-label="Search Airbnb payouts" placeholder="Listing or amount" value="{{ payouts.query }}">
+          <select class="ops-pay-select" name="page_size" aria-label="Rows per page">
+            {% for size in page_sizes %}<option value="{{ size }}"{% if pager.page_size == size %} selected{% endif %}>{{ size }} rows</option>{% endfor %}
+          </select>
           <button class="ops-pay-btn ops-pay-btn--primary">Search</button>
           <a class="ops-pay-clear" href="?source=airbnb">Clear</a>
         </form>
         <div class="ops-pay-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Airbnb payouts">
           <table class="ops-pay-table">
-            <thead><tr><th>Sent</th><th>Listing</th><th>Paid</th><th>Host statement</th></tr></thead>
-            <tbody>{% for row in payouts.rows %}
-              <tr><td data-label="Sent">{{ row.sent }}</td><td data-label="Listing">{{ row.listing }}</td><td data-label="Paid">{{ row.amount }}</td>
+            <thead><tr><th scope="col">Sent</th><th scope="col">Listing &amp; stay</th><th scope="col">Paid</th><th scope="col">Host statement</th></tr></thead>
+            <tbody>{% for row in payouts.visible %}
+              <tr>
+                <td data-label="Sent"><time datetime="{{ row.sent }}">{{ row.sent }}</time></td>
+                <td data-label="Listing">
+                  {% if row.parts %}
+                    <details>
+                      <summary>{{ row.listing }} <small>{{ row.parts|length }} line{{ row.parts|length|pluralize }}</small></summary>
+                      {% for part in row.parts %}
+                        <div class="payout-part">{{ part.listing }}<br>{{ part.check_in }} &ndash; {{ part.check_out }}<br>
+                          {{ part.kind }} &middot; <b>{{ part.amount }}</b>
+                          {% if part.note %}<br><em>{{ part.note }}</em>{% endif %}</div>
+                      {% endfor %}
+                    </details>
+                  {% else %}
+                    {{ row.listing }}
+                    {% if row.check_in %}<small>{{ row.check_in }} &ndash; {{ row.check_out }}</small>{% endif %}
+                  {% endif %}
+                </td>
+                <td data-label="Paid"><strong>{{ row.amount }}</strong></td>
                 <td data-label="Host statement">{% if row.reference %}
-                  {% if row.parts %}<span>Reconciled &middot; {{ row.parts|length }} line{{ row.parts|pluralize }}</span> {% endif %}
                   <a class="ops-pay-link-sm" href="?source=airbnb&amp;statement={{ row.reference }}" title="Download MLADIS settlement statement">Download</a>
-                {% else %}Review: {{ row.review }}{% endif %}</td></tr>
+                {% else %}Review: {{ row.review }}{% endif %}</td>
+              </tr>
             {% empty %}<tr><td colspan="4">No matching payouts.</td></tr>{% endfor %}</tbody>
           </table>
         </div>
+        {% if pager %}
+        <footer class="ops-pay-footer">
+          <span>{{ pager.start }}&ndash;{{ pager.end }} of {{ pager.total_results_display }}</span>
+          {% if pager.total_pages > 1 %}
+          <nav class="ops-pay-pagination" aria-label="Payout pages">
+            {% if pager.has_previous %}
+              <a href="{{ pager.first_url }}" aria-label="First page">&laquo;</a>
+              <a href="{{ pager.previous_url }}" aria-label="Previous page">&lsaquo;</a>
+            {% endif %}
+            {% for item in pager.pages %}
+              <a href="{{ item.url }}"{% if item.is_current %} class="is-active" aria-current="page"{% endif %}>{{ item.number }}</a>
+            {% endfor %}
+            {% if pager.has_next %}
+              <a href="{{ pager.next_url }}" aria-label="Next page">&rsaquo;</a>
+              <a href="{{ pager.last_url }}" aria-label="Last page">&raquo;</a>
+            {% endif %}
+          </nav>
+          {% endif %}
+        </footer>
+        {% endif %}
+        {% endwith %}
       {% else %}<p role="alert">Verified Airbnb Paid history unavailable. Check the Calendar source.</p>{% endif %}
     </section>
   {% else %}
@@ -414,7 +460,12 @@
   </section>
   {% endif %}
 </main>
-{% if not payouts %}
+{% if payouts %}
+<script>
+  const payoutSize = document.querySelector('.ops-pay-payouts select[name="page_size"]');
+  payoutSize?.addEventListener('change', () => payoutSize.form.requestSubmit());
+</script>
+{% else %}
 <script>
   const filterToggle = document.getElementById('payment-filter-toggle');
   filterToggle.addEventListener('click', () => {

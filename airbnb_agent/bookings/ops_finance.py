@@ -1334,7 +1334,7 @@ class PaymentsTransactionsService:
         selected_key = selected.key if selected else ""
         rows = [transaction.to_row_payload() for transaction in page_transactions]
         payment_transactions = [transaction.to_payload() for transaction in page_transactions]
-        pagination = self._pagination_payload(page, page_size, total_results, request, parsed_filters)
+        pagination = self._pagination_payload(page, page_size, total_results, parsed_filters.to_payload() if request else None)
         if request:
             rows = [self._with_toggle_url(row, page_size, parsed_filters, page, selected_key) for row in rows]
 
@@ -1381,7 +1381,15 @@ class PaymentsTransactionsService:
             if query.casefold() in f"{entry['listing']} {entry['sent']} {entry['amount']}".casefold():
                 payments.append(entry)
         total = sum(p["cents"] for p in payments)
+        size = self._positive_int(params.get("page_size"), 10)
+        if size not in (10, 25, 50, 100):
+            size = 10
+        page = min(self._positive_int(params.get("page"), 1), max(1, ceil(len(payments) / size)))
+        page_filters = {"source": "airbnb", "payout_search": query, **dates.to_payload()}
+        pagination = self._pagination_payload(page, size, len(payments), page_filters)
+        # Downloads resolve against all filtered entries, not just the visible slice.
         return {"available": True, "as_of": data["as_of"], "rows": payments, "query": query, "dates": dates.to_payload(),
+                "visible": payments[(page - 1) * size:page * size], "pagination": pagination,
                 "total": f"{Decimal(total).scaleb(-2):,.2f} USD",
                 "statements": sum("reference" in row for row in payments)}
 
@@ -1542,15 +1550,15 @@ class PaymentsTransactionsService:
         row["toggle_url"] = f"{reverse('bookings:ops-payments')}?{query}" if query else reverse("bookings:ops-payments")
         return row
 
-    def _pagination_payload(self, page, page_size, total_results, request, filters):
+    def _pagination_payload(self, page, page_size, total_results, filters):
         total_pages = max(ceil(total_results / page_size), 1)
         start = ((page - 1) * page_size) + 1 if total_results else 0
         end = min(page * page_size, total_results)
 
         def page_url(number):
-            if not request:
+            if filters is None:
                 return ""
-            params = filters.to_payload()
+            params = dict(filters)
             params["page_size"] = page_size
             params["page"] = number
             params = {key: value for key, value in params.items() if value}
@@ -1569,6 +1577,8 @@ class PaymentsTransactionsService:
             "has_next": page < total_pages,
             "previous_page": page - 1 if page > 1 else None,
             "next_page": page + 1 if page < total_pages else None,
+            "first_url": page_url(1),
+            "last_url": page_url(total_pages),
             "previous_url": page_url(page - 1) if page > 1 else "",
             "next_url": page_url(page + 1) if page < total_pages else "",
             "pages": [
