@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.7",
-  "application": "790e41a754a5de1b09f1d995d3063adaaeec335c",
+  "version": "2026.12.16.14",
+  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "prepared",
   "drive_folder_id": "1UPXMknSQMmOezf1_GuWS7pcNwrwNOOfF",
@@ -74,5 +74,5 @@
     ],
     "notes": "No guest, transaction, message or contact fields; no write-back to inventory."
   },
-  "reconciliation": "Drop only matching reviewed canceled spans; never apply a paid-history change to booking or availability objects. Keep unrelated physical overlaps excluded. Verify prepared hash against status and collected pointer before Paid success."
+  "reconciliation": "Use the versioned PaidHistory.sanitized projection. Union validated supplemental dates, deduplicate, exclude pending_review before publication, retain verified cancellation flags separately. Preserve cash, original transfers and inventory. Verify the pointer and prepared hash."
 }

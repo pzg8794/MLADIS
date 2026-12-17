@@ -1,5 +1,17 @@
 # Calendar Workspace Restoration
 
+## December 16 | v14: historical dates and cancellation evidence
+
+[Canonical local](https://github.com/pzg8794/MLADIS/commit/8e7fa3034af63d8ac3d8fe9104dcd29209636d56) |
+[Feature source](https://github.com/pzg8794/MLADIS/commit/4cf04cab8fad4dbb7cd8ab61c8fbed7d25f19f98) |
+[Protected evidence](https://drive.google.com/file/d/171KahXj4d4Xrj0apgBsMs70SOqfkv1ZQ/view)
+SHA-256 e039bc7c14904a246a424b70063e2a61b3dd102a819e01ac5c270362ecff2421, 3148 bytes.
+
+- Compared the two truncated Paid transfers against their complete private reviewed parts. One also matched an original Gmail notice; no independent second notice for the other. Applied five positive reservation spans, not five new payouts. No change to cash, real reservations or availability. No customer or payout data copied to Git.
+- Supersedes one v6 classification: the archived Airbnb cancellation is a different thread. The exact email-linked reservation and host detail support the payment but not cancellation or continuous occupancy. Two separately paid spans overlap. Keep that one range pending, not canceled or occupied. Require an exact reservation amendment or cancellation before resolving.
+- Under paid.lock, verify prior head, private statement review and prefix, signed sums and listing/date scope. Key reviewed_spans by SHA-256 of the original encoded transfer. Move ambiguous spans from canceled to pending_review, preserving review provenance in the immutable prior ledger. Do not rewrite source transfers. Validate on private copy before PaidHistory.commit, prepare_airbnb_settlements and CalendarMirror.drain. Verify the immutable dates, both current.json hashes, original references and UI. The v14 receipt records this manual correction, not a scheduled invocation. Recovery: restore the previous verified pointer under paid.lock and mirror before reverting the scoped code; do not restore old bookings. See [runbook](../admin-business-calendar.md#paid-refresh-and-recovery-opscalendar).
+- Feature Calendar tests 14 passed. Canonical snapshot suite: 76 passed and one conditional Guests browser case subsequently passed separately. Corrected isolated test import, synthetic OAuth fixture and temporary date comparison before applying. Local backup SQLite integrity OK. Isolated copy lacked live iCal binding; verified both signed-feed records on actual local. Read back Calendar Analytics and owner payout line notes. Drive source, prepared projection and receipt verified. Local only. No Stripe, provider transactions or production release.
+
 ## December 16 | v13: interrupted Paid delivery
 
 [Candidate](https://github.com/pzg8794/MLADIS/commit/aeecc08354fd58a7c1f6fa30ee35946ef0f65d35) |
