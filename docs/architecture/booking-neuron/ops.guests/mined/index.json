@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.14",
+  "version": "2026.12.17.15",
   "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -27,14 +27,21 @@
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "Device incremental sync with validated existing Paid and fresh iCal; Paid freshness separate",
-    "status": "Manual sync and replay PASS; one linked name held. First scheduled verification pending.",
+    "status": "Canonical local: one verified name corrected, incremental replay clean. Linux Calendar and reference comparison running. Mail and Paid ingestion blocked.",
     "linux": {
       "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
       "timer": "airbnb_agent/deploy/systemd/mladis-guests.timer",
       "service": "airbnb_agent/deploy/systemd/mladis-guests.service",
-      "status": "Three read-only grants required. Tested on Linux in isolation, not installed.",
-      "qa": "34a27c93bea1a3397876e0d7625d0777b655b6ed"
+      "status": "Pending confirmation triage verified in isolation; not installed. Requires bound Gmail grants, checkpoints, Paid projection and compatible runtime. No CRM write.",
+      "qa": "34a27c93bea1a3397876e0d7625d0777b655b6ed",
+      "latest_check": {
+        "id": "1p072DZ9vfgUzSvq3enhhCE2fmfcwYlAG",
+        "sha": "f91b8c7ee589040aef1ff3b7b988bcebf66895b8acc9af9fa16e2f7221cd9bd8",
+        "size": 4935,
+        "name": "ops.guests.workspace-20261217-linux-v15.json"
+      },
+      "review_candidate": "b7dbb204f962409bbc3b660a5f69c370c0bd375b"
     },
     "calendar": {
       "revision": "1767d2c1299f238f89aec2b966758ad7ce031ec5",
