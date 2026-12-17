@@ -14876,6 +14876,14 @@ svg.modern-admin-rail-icon:not([stroke]) {
   transform: translateX(-102%);
 }
 
+/* Keyboard focus must reach the first link as soon as the menu opens. */
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell[data-sidebar-controlled="true"] > .v4-command-sidebar,
+  .dashboard-shell[data-sidebar-controlled="true"] > .v4-command-sidebar * {
+    transition-duration: 0s !important;
+  }
+}
+
 @media (hover: none) and (pointer: coarse) {
   .v4-sidebar-hover-zone { display: none; }
 }
