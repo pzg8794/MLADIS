@@ -6,7 +6,12 @@ from decimal import Decimal
 from math import ceil
 from urllib.parse import urlencode
 
-from django.core.exceptions import ValidationError
+from django.conf import settings
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils.crypto import salted_hmac
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
@@ -16,6 +21,7 @@ from django.utils.dateparse import parse_date
 
 from .models import (
     BookingInquiry,
+    BookingStatus,
     DamageDeposit,
     DepositProvider,
     DepositStatus,
@@ -128,7 +134,7 @@ def _status_tone(status):
         return "released"
     if status == DepositStatus.CAPTURED:
         return "approved"
-    if status == DepositStatus.REQUIRES_CONFIGURATION:
+    if status in {DepositStatus.REQUIRES_CONFIGURATION, DepositStatus.NEW, DepositStatus.CHECKOUT_CREATED, "authorization_unverified"}:
         return "review"
     return "on-hold"
 
@@ -232,6 +238,19 @@ def _risk_for_hold(record):
     return {"label": "Low", "tone": "low", "has_warning": False}
 
 
+DEPOSIT_RECORD_STATES = {
+    DepositStatus.NEW: ("New", "review"),
+    DepositStatus.REQUIRES_CONFIGURATION: ("Payment setup required", "review"),
+    DepositStatus.CHECKOUT_CREATED: ("Checkout created", "review"),
+    DepositStatus.REQUIRES_CAPTURE: ("Authorization recorded", "on-hold"),
+    "authorization_unverified": ("Authorization unverified", "review"),
+    DepositStatus.CAPTURED: ("Marked captured", "review"),
+    DepositStatus.CANCELED: ("Canceled", "review"),
+    DepositStatus.FAILED: ("Marked failed", "failed"),
+}
+HOLD_GUEST_MESSAGE = "Please sign in to MLADIS and review your reservation. Contact your host if you need help. Do not send payment information by email."
+
+
 @dataclass(frozen=True)
 class DepositHoldProjection:
     record: DamageDeposit | ReservationPaymentHold
@@ -267,58 +286,99 @@ class DepositHoldProjection:
 
     @property
     def linked_invoice(self):
-        if not self.inquiry:
-            return None
-        return next(iter(self.inquiry.invoices.all()), None)
+        invoices = list(self.inquiry.invoices.all()) if self.inquiry else []
+        return invoices[0] if len(invoices) == 1 else None
 
     @property
-    def expires_at(self):
-        capture_after = getattr(self.record, "capture_after", None)
-        return capture_after or self.record.created_at + timedelta(days=2)
+    def payment_key(self):
+        if self.linked_invoice:
+            return f"invoice-{self.linked_invoice.pk}"
+        if self.inquiry and list(self.inquiry.invoices.all()):
+            return ""
+        if self.source == "stay":
+            return f"payment-hold-{self.record.pk}"
+        holds = list(self.inquiry.payment_holds.all()) if self.inquiry else []
+        return f"payment-hold-{holds[0].pk}" if len(holds) == 1 else ""
+
+    @property
+    def capture_due(self):
+        # A scheduled stay capture is not a provider authorization expiry.
+        if self.has_recorded_authorization and self.source == "stay" and self.record.payment_provider == DepositProvider.STRIPE and (
+            not self.inquiry or self.inquiry.status not in {BookingStatus.CANCELED, BookingStatus.DECLINED}
+        ):
+            return self.record.capture_after
+        return None
 
     @property
     def time_left(self):
-        remaining = self.expires_at - timezone.now()
-        if remaining.total_seconds() <= 0:
-            return "Expired"
-        days = remaining.days
-        hours = remaining.seconds // 3600
-        minutes = (remaining.seconds % 3600) // 60
-        if days:
-            return f"{days}d {hours}h"
-        if hours:
-            return f"{hours}h {minutes}m"
-        return f"{minutes}m"
+        if not self.capture_due:
+            return ""
+        minutes = int((self.capture_due - timezone.now()).total_seconds() // 60)
+        if minutes < 0:
+            return "Past due"
+        return f"{minutes // 60}h {minutes % 60}m"
 
     @property
     def status_label(self):
-        if self.status_key == "authorization_unverified":
-            return "Authorization unverified"
-        if self.record.status == DepositStatus.CANCELED:
-            return "Released"
-        if self.record.status == DepositStatus.REQUIRES_CAPTURE:
-            return "On Hold"
-        return self.record.get_status_display()
+        return DEPOSIT_RECORD_STATES.get(self.status_key, ("Unknown", "review"))[0]
 
     @property
-    def can_approve(self):
-        return self.record.status in {
-            DepositStatus.NEW,
-            DepositStatus.REQUIRES_CONFIGURATION,
-            DepositStatus.CHECKOUT_CREATED,
-            DepositStatus.REQUIRES_CAPTURE,
-        }
+    def status_tone(self):
+        return DEPOSIT_RECORD_STATES.get(self.status_key, ("Unknown", "review"))[1]
 
     @property
-    def can_release(self):
-        return self.record.status in ACTIVE_HOLD_STATUSES
+    def reviewed(self):
+        return "[ops:reviewed]" in (self.record.notes or "")
 
     @property
-    def can_request_guest_action(self):
-        return self.record.status in {
-            DepositStatus.NEW,
-            DepositStatus.REQUIRES_CONFIGURATION,
-            DepositStatus.FAILED,
+    def followup_sent(self):
+        return "[ops:guest-request]" in (self.record.notes or "")
+
+    @property
+    def version(self):
+        fields = (self.key, self.record.updated_at, self.record.status, self.record.amount_cents,
+                  self.record.currency, self.record.email, self.record.payment_provider,
+                  self.record.stripe_payment_intent_id, getattr(self.record, "paypal_authorization_id", ""),
+                  self.record.inquiry_id, getattr(self.inquiry, "updated_at", None),
+                  getattr(self.profile, "updated_at", None), getattr(self.profile, "email", None))
+        return salted_hmac("ops.hold", repr(fields), algorithm="sha256").hexdigest()
+
+    def action_options(self, actor):
+        from .guest_services import GuestMessageService, Guest
+        permitted = actor.has_perm(f"bookings.change_{self.record._meta.model_name}")
+        release_reason = ""
+        if not permitted:
+            release_reason = "Hold change permission required."
+        elif not self.has_recorded_authorization:
+            release_reason = "No recorded authorization to release."
+        elif "[ops:release-pending]" in self.record.notes:
+            release_reason = "Check the previous release with the provider before retrying."
+        elif not getattr(settings, "OPS_HOLD_RELEASE_ENABLED", False):
+            release_reason = "Provider releases are on hold."
+        elif self.source == "stay" and self.record.payment_provider != DepositProvider.STRIPE:
+            release_reason = "Unsupported stay provider."
+
+        guest_reason = ""
+        if not permitted or not actor.has_perm("bookings.change_customerprofile"):
+            guest_reason = "Hold and guest change permissions required."
+        elif self.status_key not in {DepositStatus.FAILED, DepositStatus.NEW, DepositStatus.CHECKOUT_CREATED}:
+            guest_reason = "Guest action is not required in this state."
+        elif "[ops:guest-pending]" in self.record.notes:
+            guest_reason = "Verify the previous request before retrying."
+        elif self.followup_sent:
+            guest_reason = "A guest request was already sent."
+        elif not self.profile or self.inquiry.status in {BookingStatus.CANCELED, BookingStatus.DECLINED}:
+            guest_reason = "An active reservation and linked guest are required."
+        elif not all(email.casefold() == self.profile.email.casefold() for email in (self.record.email, self.inquiry.email)):
+            guest_reason = "Review the guest email mismatch first."
+        else:
+            guest_reason = GuestMessageService.unavailable_reason(Guest(self.profile))
+        return {
+            "can_approve": False, "can_review": permitted and not self.reviewed,
+            "can_release": not release_reason, "release_reason": release_reason,
+            "can_request_guest_action": not guest_reason, "guest_reason": guest_reason,
+            "guest_message": HOLD_GUEST_MESSAGE if not guest_reason else "",
+            "reviewed": self.reviewed,
         }
 
     @property
@@ -340,96 +400,32 @@ class DepositHoldProjection:
         return False
 
     def timeline(self):
-        provider = self.record.get_payment_provider_display()
-        items = [
-            {
-                "title": "Hold requested",
-                "timestamp": _datetime_label(self.record.created_at),
-                "note": f"Hold initiated via {provider}",
-                "tone": "blue",
-            }
-        ]
-        if self.record.status in {DepositStatus.REQUIRES_CAPTURE, DepositStatus.CAPTURED, DepositStatus.CANCELED}:
-            items.append(
-                {
-                    "title": "Authorization approved",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": f"Approved for {self.money.with_currency}",
-                    "tone": "green",
-                }
-            )
-        if self.record.status == DepositStatus.CAPTURED:
-            items.append(
-                {
-                    "title": "Deposit captured",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Captured after documented review.",
-                    "tone": "green",
-                }
-            )
-        elif self.record.status == DepositStatus.CANCELED:
-            items.append(
-                {
-                    "title": "Hold released",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Released or canceled without capture.",
-                    "tone": "green",
-                }
-            )
-        elif self.record.status == DepositStatus.FAILED:
-            items.append(
-                {
-                    "title": "Authorization failed",
-                    "timestamp": _datetime_label(self.record.updated_at),
-                    "note": "Guest or provider action is required.",
-                    "tone": "red",
-                }
-            )
-        else:
-            items.append(
-                {
-                    "title": "Hold expires",
-                    "timestamp": _datetime_label(self.expires_at),
-                    "note": "Auto-release unless extended or captured through the provider.",
-                    "tone": "orange",
-                }
-            )
+        items = [{
+            "title": "Hold created", "timestamp": _datetime_label(timezone.localtime(self.record.created_at)),
+            "note": self.kind_label, "tone": "blue",
+        }, {
+            "title": self.status_label, "timestamp": "Record updated " + _datetime_label(timezone.localtime(self.record.updated_at)),
+            "note": "Recorded status, not a live provider check.",
+            "tone": "red" if self.status_key in {DepositStatus.FAILED, "authorization_unverified"} else "blue",
+        }]
+        if self.capture_due:
+            items.append({"title": "Scheduled capture", "timestamp": _datetime_label(timezone.localtime(self.capture_due)),
+                          "note": "Schedule only, not proof of collection.", "tone": "orange"})
         return items
 
     def payment_attempts(self):
         provider = self.record.get_payment_provider_display()
-        linked_invoice = self.linked_invoice
-        auth_id = (
-            getattr(self.record, "stripe_payment_intent_id", "")
-            or getattr(self.record, "paypal_authorization_id", "")
-            or getattr(self.record, "paypal_order_id", "")
-            or getattr(self.record, "stripe_checkout_session_id", "")
-            or "provider-record-pending"
-        )
-        return [
-            {
-                "provider": provider,
-                "brand": "VISA" if self.record.payment_provider == DepositProvider.STRIPE else "PayPal",
-                "method": "Card authorization" if self.record.payment_provider == DepositProvider.STRIPE else "PayPal authorization",
-                "status": self.status_label,
-                "status_tone": _status_tone(self.record.status),
-                "auth_id": auth_id,
-                "amount": self.money.to_payload(),
-                "timestamp": _datetime_label(self.record.updated_at),
-                "payment_url": (
-                    f"{reverse('bookings:ops-payments')}?"
-                    f"{urlencode({'transaction': f'invoice-{linked_invoice.pk}'})}"
-                    if linked_invoice
-                    else reverse("bookings:ops-payments")
-                ),
-                "can_open_payment": bool(linked_invoice),
-                "disabled_reason": (
-                    ""
-                    if linked_invoice
-                    else "No specific payment transaction is linked to this hold."
-                ),
-            }
-        ]
+        ref = self.record.stripe_payment_intent_id if self.record.payment_provider == DepositProvider.STRIPE else getattr(self.record, "paypal_authorization_id", "")
+        key = self.payment_key
+        return [{
+            "provider": provider, "brand": provider, "method": self.kind_label,
+            "status": self.status_label, "status_tone": self.status_tone,
+            "auth_id": f"...{ref[-4:]}" if ref else "",
+            "amount": self.money.to_payload(), "timestamp": _datetime_label(timezone.localtime(self.record.updated_at)),
+            "payment_url": reverse("bookings:ops-payments") + ("?" + urlencode({"transaction": key, "from_hold": 1}) if key else ""),
+            "can_open_payment": bool(key),
+            "disabled_reason": "" if key else "No unique payment is linked to this hold.",
+        }]
 
     def guest_projection(self):
         profile = self.profile
@@ -438,7 +434,7 @@ class DepositHoldProjection:
             "name": self.record.guest_name,
             "email": self.record.email,
             "phone": getattr(self.inquiry, "phone", "") if self.inquiry else "",
-            "repeat_guest": bool(profile),
+            "repeat_guest": False,
             "view_url": (
                 reverse("admin:bookings_customerprofile_change", args=[profile.pk])
                 if profile
@@ -447,21 +443,28 @@ class DepositHoldProjection:
         }
 
     def receipt_projection(self):
+        inquiry = self.inquiry
+        receipt = _payment_receipt(
+            inquiry, list(inquiry.payment_holds.all()), list(inquiry.damage_deposits.all()),
+            invoice=self.linked_invoice,
+        ) if inquiry and self.payment_key else {}
+        url = receipt.get("url", "")
         return {
-            "view_url": "",
-            "download_url": "",
-            "can_generate": False,
-            "disabled_reason": (
-                "Deposit receipt generation will be implemented in a dedicated "
-                "receipt-document pass."
-            ),
+            "view_url": url, "download_url": url + "?download=1" if url else "",
+            "can_generate": bool(url),
+            "disabled_reason": receipt.get("unavailable_reason", "" if url else "No unique stay payment is linked."),
         }
 
     def to_row_payload(self, request):
         risk = _risk_for_hold(self.record)
+        due = timezone.localtime(self.capture_due) if self.capture_due else None
+        requested = timezone.localtime(self.record.created_at)
+        amount = f"{Decimal(self.record.amount_cents).scaleb(-2):,.2f}"
+        code = self.record.currency.upper()
+        money = dict(self.money.to_payload(), display=amount, with_currency=f"{amount} {code}")
         inquiry = self.inquiry
         item = self.item
-        reservation_key = inquiry.request_key if inquiry else f"D-{self.record.pk}"
+        reservation_key = inquiry.request_key if inquiry else self.key
         stay_name = item.business_display_name if item else "Flexible MLADIS stay"
         admin_url = request.build_absolute_uri(
             reverse(
@@ -487,7 +490,7 @@ class DepositHoldProjection:
             "email": self.record.email,
             "initials": _guest_initials(self.record.guest_name),
             "phone": getattr(inquiry, "phone", "") if inquiry else "",
-            "repeat_guest": bool(getattr(inquiry, "customer_profile_id", None)),
+            "repeat_guest": False,
             "guest": self.guest_projection(),
             "stay_name": stay_name,
             "listing": stay_name,
@@ -495,7 +498,7 @@ class DepositHoldProjection:
                 "id": inquiry.pk if inquiry else None,
                 "key": reservation_key,
                 "request_key": reservation_key,
-                "number": f"#{self.record.pk}",
+                "number": inquiry.request_key if inquiry else "Unlinked",
                 "listing": stay_name,
                 "date_range": _reservation_date_range(inquiry),
                 "nights": _reservation_nights(inquiry),
@@ -503,50 +506,31 @@ class DepositHoldProjection:
                 "admin_url": inquiry_admin_url,
                 "selectable_url": (
                     f"{reverse('bookings:ops-reservations')}?"
-                    f"{urlencode({'reservation': inquiry.pk})}"
+                    f"{urlencode({'reservation': inquiry.pk, 'selected': inquiry.request_key, 'search': inquiry.request_key})}"
                     if inquiry
                     else ""
                 ),
                 "image_url": _item_image_url(item),
             },
-            "amount": self.money.with_currency,
-            "money": self.money.to_payload(),
-            "amount_cents": self.record.amount_cents,
-            "currency": self.record.currency.upper(),
+            "amount": money["with_currency"], "money": money,
+            "amount_cents": self.record.amount_cents, "currency": code,
             "provider": self.record.get_payment_provider_display(),
-            "status": self.record.status,
-            "status_label": self.status_label,
-            "status_tone": _status_tone(self.record.status),
-            "checkout_url": self.record.checkout_url,
-            "notes": (self.record.notes or "")[:300],
-            "admin_url": admin_url,
-            "inquiry_admin_url": inquiry_admin_url,
-            "created_at": self.record.created_at.isoformat(),
-            "created_label": _date_label(self.record.created_at),
-            "requested": {
-                "date": _date_label(self.record.created_at),
-                "time": _time_label(self.record.created_at),
-                "label": _datetime_label(self.record.created_at),
-            },
-            "expires_at": self.expires_at.isoformat(),
-            "expiration": {
-                "date": _date_label(self.expires_at),
-                "time": _time_label(self.expires_at),
-                "label": _datetime_label(self.expires_at),
-                "time_left": self.time_left,
-            },
+            "status": self.record.status, "status_key": self.status_key,
+            "status_label": self.status_label, "status_tone": self.status_tone,
+            "checkout_url": "", "notes": "", "admin_url": admin_url, "inquiry_admin_url": inquiry_admin_url,
+            "created_at": requested.isoformat(), "created_label": _date_label(requested),
+            "requested": {"date": _date_label(requested), "time": _time_label(requested), "label": _datetime_label(requested)},
+            "expires_at": "", "expiration": {"date": "", "time": "", "label": "", "time_left": ""},
+            "scheduled_capture": {"date": _date_label(due), "time": _time_label(due),
+                                  "label": _datetime_label(due), "time_left": self.time_left},
             "risk": risk["label"],
             "risk_tone": risk["tone"],
             "has_warning": risk["has_warning"],
-            "updated_at": self.record.updated_at.isoformat(),
+            "updated_at": self.record.updated_at.isoformat(), "version": self.version,
             "timeline": self.timeline(),
             "payment_attempts": self.payment_attempts(),
             "receipt": self.receipt_projection(),
-            "actions": {
-                "can_approve": self.can_approve,
-                "can_release": self.can_release,
-                "can_request_guest_action": self.can_request_guest_action,
-            },
+            "actions": self.action_options(request.user),
         }
 
 
@@ -1326,6 +1310,10 @@ class PaymentsTransactionsService:
         total_results = len(filtered_rows)
         total_pages = max(ceil(total_results / page_size), 1)
         page = min(page, total_pages)
+        if selected_id and filters and filters.get("from_hold") == "1":
+            index = next((i for i, row in enumerate(filtered_transactions) if row.key == selected_id), None)
+            if index is not None:
+                page = index // page_size + 1
         start_index = (page - 1) * page_size
         end_index = start_index + page_size
         page_transactions = filtered_transactions[start_index:end_index]
@@ -1624,148 +1612,114 @@ class PaymentsTransactionsService:
 class DepositHoldOperationsService:
     """DepositHold aggregate service for the operations deposits page."""
 
-    @staticmethod
-    def _money(cents):
-        return f"${(cents or 0) / 100:,.2f}"
+    sources = {"damage": DamageDeposit, "stay": ReservationPaymentHold}
+
+    def queryset(self, source):
+        return self.sources[source].objects.exclude(inquiry__is_admin_test=True).select_related(
+            "item", "inquiry__item", "inquiry__customer_profile",
+        ).prefetch_related("inquiry__invoices", "inquiry__payment_holds", "inquiry__damage_deposits")
 
     def projections(self):
-        damage = [
-            DepositHoldProjection(record=record, source="damage")
-            for record in DamageDeposit.objects.select_related(
-                "item",
-                "inquiry__item",
-                "inquiry__customer_profile",
-            ).prefetch_related("inquiry__invoices").order_by("-created_at")
-        ]
-        stay = [
-            DepositHoldProjection(record=record, source="stay")
-            for record in ReservationPaymentHold.objects.select_related(
-                "item",
-                "inquiry__item",
-                "inquiry__customer_profile",
-            ).prefetch_related("inquiry__invoices").order_by("-created_at")
-        ]
-        return sorted([*damage, *stay], key=lambda item: item.record.created_at, reverse=True)
+        holds = (DepositHoldProjection(record, source) for source in self.sources for record in self.queryset(source))
+        return sorted(holds, key=lambda item: (item.record.created_at, item.key), reverse=True)
 
     def snapshot_payload(self, request):
         holds = self.projections()
         rows = [hold.to_row_payload(request) for hold in holds]
-        active = [hold for hold in holds if hold.record.status in ACTIVE_HOLD_STATUSES]
-        expiring = [hold for hold in active if hold.expires_at <= timezone.now() + timedelta(days=2)]
-        week_ago = timezone.now() - timedelta(days=7)
-        released = [
-            hold
-            for hold in holds
-            if hold.record.status == DepositStatus.CANCELED
-            and hold.record.updated_at >= week_ago
-        ]
-        failed = [hold for hold in holds if hold.record.status == DepositStatus.FAILED]
-        active_cents = sum(hold.record.amount_cents for hold in active)
+        active = [hold for hold in holds if hold.has_recorded_authorization]
+        now = timezone.now()
+        due = sorted((h for h in active if h.capture_due and h.capture_due <= now + timedelta(hours=48)),
+                     key=lambda h: h.capture_due)
+        canceled = sum(h.record.status == DepositStatus.CANCELED and
+                       now - timedelta(days=7) <= h.record.updated_at <= now for h in holds)
+        failed = sum(h.record.status == DepositStatus.FAILED for h in holds)
+        balance = PaymentsTransactionsService._currency_summary_card(
+            "Authorized", "records", "green", ((h.record.currency, h.record.amount_cents) for h in active)
+        )
         return {
             "summary_cards": [
-                self._metric(
-                    "Active Holds",
-                    len(active),
-                    f"{self._money(active_cents)} currently authorized",
-                    "green",
-                ),
-                self._metric(
-                    "Expiry Attention",
-                    len(expiring),
-                    "Expired or due within the next 48 hours",
-                    "orange",
-                ),
-                self._metric(
-                    "Released This Week",
-                    len(released),
-                    "Released during the last 7 days",
-                    "blue",
-                ),
-                self._metric(
-                    "Failed Holds",
-                    len(failed),
-                    "Provider failures requiring review",
-                    "red",
-                ),
+                self._metric("Recorded holds", len(active), balance["value"] if active else "No authorizations", "green"),
+                self._metric("Capture due", len(due), "Overdue or within 48 hours", "orange"),
+                self._metric("Canceled", canceled, "Updated in the past 7 days", "blue"),
+                self._metric("Failed holds", failed, "Review required", "red"),
             ],
-            "status_options": self.status_options(rows),
-            "rows": rows,
-            "expiring_holds": [
-                {
-                    "id": hold.key,
-                    "guest": hold.record.guest_name,
-                    "listing": hold.item.business_display_name if hold.item else "Flexible MLADIS stay",
-                    "time_left": hold.time_left,
-                }
-                for hold in sorted(expiring or active[:3], key=lambda item: item.expires_at)[:7]
+            "status_options": self.status_options(rows), "rows": rows,
+            "expiring_holds": [],  # No verified provider expiration timestamps.
+            "scheduled_captures": [
+                {"id": h.key, "guest": h.record.guest_name, "listing": h.item.business_display_name if h.item else "Unlinked",
+                 "time_left": h.time_left} for h in due
             ],
             "admin_url": reverse("admin:bookings_damagedeposit_changelist"),
-            "generated_at": timezone.now().isoformat(),
+            "generated_at": now.isoformat(),
         }
 
     def status_options(self, rows):
         counts = {}
         for row in rows:
-            counts[row["status"]] = counts.get(row["status"], 0) + 1
-        return [
-            {"value": "", "label": "All", "count": len(rows)},
-            *[
-                {"value": value, "label": label, "count": counts.get(value, 0)}
-                for value, label in DepositStatus.choices
-            ],
-        ]
-
-    def apply_action(self, hold_key, action, actor=None):
-        projection = self.get_projection(hold_key)
-        record = projection.record
-        if action == "approve":
-            if not projection.can_approve:
-                raise ValidationError("This hold cannot be approved from its current status.")
-            record.status = DepositStatus.REQUIRES_CAPTURE
-        elif action == "release":
-            if not projection.can_release:
-                raise ValidationError("This hold cannot be released from its current status.")
-            record.status = DepositStatus.CANCELED
-        elif action == "request-guest-action":
-            if not projection.can_request_guest_action:
-                raise ValidationError("Guest action is not available for this hold.")
-            stamp = timezone.now().strftime("%Y-%m-%d %H:%M")
-            note = f"Guest action requested by {actor.get_username() if actor and actor.is_authenticated else 'staff'} at {stamp}."
-            record.notes = f"{record.notes}\n{note}".strip()
-            if record.status == DepositStatus.NEW:
-                record.status = DepositStatus.REQUIRES_CONFIGURATION
-        else:
-            raise ValidationError("Unsupported deposit hold action.")
-        record.save(update_fields=["status", "notes", "updated_at"])
-        return self.get_projection(hold_key)
+            key = row["status_key"]
+            counts[key] = counts.get(key, 0) + 1
+        labels = {key: state[0] for key, state in DEPOSIT_RECORD_STATES.items()}
+        for key in counts:
+            labels.setdefault(key, "Unknown")
+        return [{"value": "", "label": "All", "count": len(rows)}, *[
+            {"value": key, "label": label, "count": counts[key]}
+            for key, label in labels.items() if key in counts
+        ]]
 
     def get_projection(self, hold_key):
         source, _, raw_id = hold_key.partition("-")
-        if source == "damage":
-            return DepositHoldProjection(
-                record=get_object_or_404(
-                    DamageDeposit.objects.select_related(
-                        "item",
-                        "inquiry__item",
-                        "inquiry__customer_profile",
-                    ).prefetch_related("inquiry__invoices"),
-                    pk=raw_id,
-                ),
-                source="damage",
+        if source not in self.sources or not raw_id.isascii() or not raw_id.isdigit() or len(raw_id) > 18:
+            raise ValidationError("Unknown deposit hold record.")
+        return DepositHoldProjection(get_object_or_404(self.queryset(source), pk=raw_id), source)
+
+    def apply_action(self, hold_key, action, actor, payload, request):
+        from .guest_services import GuestMessageService
+        from .services import DamageDepositService, PayPalDamageDepositService, ReservationPaymentHoldService
+
+        projection = self.get_projection(hold_key)
+        record = projection.record
+        if not actor.has_perm(f"bookings.change_{record._meta.model_name}"):
+            raise PermissionDenied
+        if not isinstance(payload, dict) or payload.get("confirm") != action or payload.get("version") != projection.version:
+            raise ValidationError("Confirm the current record. Refresh if it has changed.")
+        options = projection.action_options(actor)
+        if action == "review" and options["can_review"]:
+            marker = "[ops:reviewed]"
+        elif action == "release" and options["can_release"]:
+            marker = "[ops:release-pending]"
+        elif action == "request-guest-action" and options["can_request_guest_action"]:
+            marker = "[ops:guest-pending]"
+        else:
+            raise ValidationError("Action unavailable for this hold.")
+
+        # Claim a single revision before any external side effect. Ambiguous outcomes
+        # leave the pending marker in place for reconciliation, never automatic retry.
+        with transaction.atomic():
+            updated = type(record).objects.filter(
+                pk=record.pk, updated_at=record.updated_at, status=record.status, notes=record.notes,
+            ).update(notes=f"{record.notes}\n{marker}".strip(), updated_at=timezone.now())
+            if not updated:
+                raise ValidationError("This hold changed. Refresh before continuing.")
+            LogEntry.objects.create(user=actor, content_type=ContentType.objects.get_for_model(record),
+                                    object_id=str(record.pk), object_repr=hold_key, action_flag=CHANGE,
+                                    change_message=f"Deposit hold: {action} confirmed")
+        record.refresh_from_db()
+        if action == "release":
+            if projection.source == "stay":
+                ReservationPaymentHoldService().release_hold(record)
+            elif record.payment_provider == DepositProvider.PAYPAL:
+                PayPalDamageDepositService().release_deposit(record)
+            else:
+                DamageDepositService().release_deposit(record)
+        elif action == "request-guest-action":
+            GuestMessageService().send_message(projection.profile, {
+                "body": options["guest_message"],
+                "confirmed": True, "version": projection.profile.updated_at.isoformat(),
+            }, actor=actor, request=request)
+            type(record).objects.filter(pk=record.pk, notes=record.notes).update(
+                notes=record.notes.replace(marker, "[ops:guest-request]"), updated_at=timezone.now(),
             )
-        if source == "stay":
-            return DepositHoldProjection(
-                record=get_object_or_404(
-                    ReservationPaymentHold.objects.select_related(
-                        "item",
-                        "inquiry__item",
-                        "inquiry__customer_profile",
-                    ).prefetch_related("inquiry__invoices"),
-                    pk=raw_id,
-                ),
-                source="stay",
-            )
-        raise ValidationError("Unknown deposit hold record.")
+        return self.get_projection(hold_key)
 
     @staticmethod
     def _metric(label, value, trend, tone, points=""):

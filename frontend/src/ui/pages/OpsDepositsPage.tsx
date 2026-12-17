@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BadgeAlert,
   BadgeCheck,
@@ -64,23 +64,24 @@ function DepositMetricCard({ metric }: { metric: DepositMetric }) {
 }
 
 function csvCell(value: string | number): string {
-  const normalized = String(value ?? '');
+  const raw = String(value ?? '').replace(/\r/g, ' ');
+  const normalized = /^\s*[=+@-]|^[\t\n]/.test(raw) ? "'" + raw : raw;
   return /[",\n]/.test(normalized) ? `"${normalized.replace(/"/g, '""')}"` : normalized;
 }
 
 function exportDepositLedger(rows: DepositHold[]) {
-  const headings = ['Hold', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Status', 'Requested', 'Expiration'];
+  const headings = ['Hold', 'Type', 'Guest', 'Email', 'Reservation', 'Listing', 'Amount', 'Currency', 'Status', 'Requested', 'Scheduled capture'];
   const body = rows.map((row) => [
-    row.holdNumber,
+    row.holdDisplayNumber, row.kindLabel,
     row.guestName,
     row.email,
     row.reservation.requestKey || row.reservation.number,
     row.reservation.listing,
-    row.money.display,
+    (row.money.cents / 100).toFixed(2),
     row.money.currency,
     row.statusLabel,
     `${row.requestedDate} ${row.requestedTime}`.trim(),
-    `${row.expirationDate} ${row.expirationTime}`.trim(),
+    `${row.captureDate} ${row.captureTime}`.trim(),
   ]);
   const csv = [headings, ...body].map((line) => line.map(csvCell).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -127,6 +128,7 @@ function DepositsTable({
   onQueryChange,
   onStatusChange,
   onPageChange,
+  onClear, onSize, size, kind, onKind, dueOnly,
 }: {
   selectedId: string;
   onSelect: (id: string) => void;
@@ -142,8 +144,17 @@ function DepositsTable({
   onQueryChange: (query: string) => void;
   onStatusChange: (status: string) => void;
   onPageChange: (page: number) => void;
+  dueOnly: boolean;
+  onClear: () => void;
+  onSize: (size: number) => void;
+  size: number;
+  kind: string;
+  onKind: (kind: string) => void;
 }) {
-  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  const pageNumbers = Array.from({ length: Math.min(5, totalPages) }, (_, index) => index + start);
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => { scroll.current?.scrollTo(0, 0); }, [page, size, status, query, kind]);
 
   return (
     <section className="deposit-v4-table-card">
@@ -156,8 +167,12 @@ function DepositsTable({
             placeholder="Search by guest name, email, reservation #..."
             value={query}
           />
-          <kbd>⌘ F</kbd>
         </label>
+        <select aria-label="Hold type" value={kind} onChange={e => onKind(e.target.value)}>
+          <option value="">All types</option>
+          <option value="damage">Damage deposits</option>
+          <option value="stay">Stay payments</option>
+        </select>
         <label className="deposit-v4-status-filter">
           <SlidersHorizontal size={15} />
           <select
@@ -173,9 +188,10 @@ function DepositsTable({
             ))}
           </select>
         </label>
+        <button type="button" className="deposit-v4-filter-button" onClick={onClear} disabled={!query && !status && !kind && !dueOnly}>Clear</button>
       </div>
 
-      <div className="deposit-v4-table-scroll ops-data-pane" tabIndex={0} role="region" aria-label="Deposits table">
+      <div ref={scroll} className="deposit-v4-table-scroll ops-data-pane" tabIndex={0} role="region" aria-label="Deposits table">
         <table>
           <colgroup>
             <col style={{ width: '34px' }} />
@@ -190,22 +206,23 @@ function DepositsTable({
           </colgroup>
           <thead>
             <tr>
-              <th className="deposit-v4-check-cell"><span className="deposit-v4-check" /></th>
+              <th className="deposit-v4-check-cell" aria-label="Details" />
               <th>Guest</th>
-              <th>Reservation</th>
+              <th>Hold / stay</th>
               <th>Listing</th>
               <th>Hold Amount</th>
               <th>Requested Date <span aria-hidden="true">↓</span></th>
-              <th>Expiration</th>
+              <th>Scheduled capture</th>
               <th>Risk</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
+            {!rows.length && <tr><td colSpan={9}>No matching holds.</td></tr>}
             {rows.map((row) => (
               <tr className={row.id === selectedId ? 'is-selected' : ''} key={row.id} onClick={() => onSelect(row.id)}>
                 <td className="deposit-v4-check-cell">
-                  <button className={`deposit-v4-check ${row.id === selectedId ? 'is-checked' : ''}`} type="button" aria-label={`Select ${row.guestName}`}>
+                  <button className={`deposit-v4-check ${row.id === selectedId ? 'is-checked' : ''}`} type="button" aria-pressed={row.id === selectedId} aria-label={`Details ${row.holdDisplayNumber}`}>
                     {row.id === selectedId && <CheckCircle2 size={13} />}
                   </button>
                 </td>
@@ -215,11 +232,11 @@ function DepositsTable({
                     <span><strong>{row.guestName}</strong><small>{row.email}</small></span>
                   </div>
                 </td>
-                <td data-label="Reservation"><strong title={row.fullHoldLabel}>{row.holdDisplayNumber}</strong><small>{row.reservation.number}</small></td>
+                <td data-label="Hold / stay"><strong>{row.holdDisplayNumber} / {row.source === 'damage' ? 'Damage' : 'Stay'}</strong><small>{row.reservation.number}</small></td>
                 <td data-label="Listing">{row.reservation.listing}</td>
                 <td data-label="Hold Amount"><strong>{row.money.display}</strong><small>{row.money.currency}</small></td>
                 <td data-label="Requested Date">{row.requestedDate}<small>{row.requestedTime}</small></td>
-                <td data-label="Expiration">{row.expirationDate}<small>{row.expirationTime}</small>{row.hasWarning && <i className="deposit-v4-warning">!</i>}</td>
+                <td data-label="Scheduled capture">{row.captureDate || 'Not scheduled'}<small>{row.captureTime}</small></td>
                 <td data-label="Risk"><RiskBadge label={row.risk} tone={row.riskTone} /></td>
                 <td data-label="Status"><StatusBadge label={row.statusLabel} tone={row.statusTone} /></td>
               </tr>
@@ -229,7 +246,10 @@ function DepositsTable({
       </div>
 
       <footer className="deposit-v4-table-footer">
-        <span>Showing {pageStart} to {pageEnd} of {totalRows} results</span>
+        <span>{pageStart} to {pageEnd} of {totalRows}</span>
+        <select aria-label="Rows per page" value={size} onChange={e => onSize(Number(e.target.value))}>
+          {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n} rows</option>)}
+        </select>
         {totalPages > 1 && (
           <nav aria-label="Deposit pagination">
             <button
@@ -243,7 +263,7 @@ function DepositsTable({
             {pageNumbers.map((pageNumber) => (
               <button
                 className={pageNumber === page ? 'is-active' : ''}
-                key={pageNumber}
+                key={pageNumber} aria-current={pageNumber === page ? 'page' : undefined}
                 type="button"
                 onClick={() => onPageChange(pageNumber)}
               >
@@ -265,21 +285,22 @@ function DepositsTable({
   );
 }
 
-function ExpiringSoonPanel({ holds, onSelect }: { holds: ExpiringDepositHold[]; onSelect: (id: string) => void }) {
+function ExpiringSoonPanel({ holds, onSelect, onAll }: { holds: ExpiringDepositHold[]; onSelect: (id: string) => void; onAll: () => void }) {
   const visibleHolds = holds.slice(0, 3);
   return (
     <section className="deposit-v4-expiring">
       <header>
-        <h2><Clock3 size={17} /> Expiry Attention</h2>
-        <a href="/ops/deposits/">View all ({holds.length})</a>
+        <h2><Clock3 size={17} /> Scheduled captures</h2>
+        <button type="button" disabled={!holds.length} onClick={onAll}>View all ({holds.length})</button>
       </header>
       <div>
+        {!holds.length && <small>None due within 48 hours.</small>}
         {visibleHolds.map((item) => (
-          <article key={item.id} onClick={() => onSelect(item.id)}>
+          <button type="button" key={item.id} onClick={() => onSelect(item.id)}>
             <i />
             <span><strong>{item.guest}</strong><small>{item.listing}</small></span>
             <em>{item.timeLeft}</em>
-          </article>
+          </button>
         ))}
       </div>
     </section>
@@ -298,11 +319,24 @@ function SelectedDepositPanel({
   busyAction: DepositHoldAction | '';
 }) {
   const firstAttempt = selected.paymentAttempts[0];
-  const actionDisabledReason = `This action is unavailable while the hold is ${selected.statusLabel.toLowerCase()}.`;
+  const [pending, setPending] = useState<DepositHoldAction | ''>('');
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollTo(0, 0);
+    panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [selected.id]);
+  const options = selected.actions;
+  const explanations = {
+    review: 'Record a staff review only. This does not authorize or collect funds.',
+    release: 'Release this authorization through the provider. This cannot be undone and may notify the guest.',
+    'request-guest-action': 'Email ' + selected.email + ': ' + options.guest_message,
+  };
   return (
-    <aside className="deposit-v4-detail">
+    <aside className="deposit-v4-detail" tabIndex={-1} ref={panel} aria-label="Hold details"
+      onKeyDown={e => { if (e.key === 'Escape' && !busyAction) pending ? setPending('') : onClose(); }}>
       <section className="deposit-v4-person-card">
-        <button className="deposit-v4-close" onClick={onClose} type="button" aria-label="Close selected deposit"><X size={17} /></button>
+        <button className="deposit-v4-close" disabled={!!busyAction} onClick={onClose} type="button" aria-label="Close selected deposit"><X size={17} /></button>
         <div className="deposit-v4-person-head">
           <Avatar initials={selected.initials} tone={avatarTone(selected)} />
           <div>
@@ -311,7 +345,7 @@ function SelectedDepositPanel({
             <span>
               <Phone size={13} />
               {selected.phone || 'Phone not on file'}
-              {selected.repeatGuest && <b>Repeat guest</b>}
+              <b>{selected.holdDisplayNumber}</b>
             </span>
           </div>
         </div>
@@ -321,20 +355,21 @@ function SelectedDepositPanel({
             src={selected.reservation.displayImageUrl}
             alt={selected.reservation.listing}
             onError={(event) => {
-              event.currentTarget.src = selected.reservation.imageFallbackUrl;
+              event.currentTarget.hidden = true;
             }}
           />
           <div>
-            <small>Reservation <strong title={selected.fullHoldLabel}>{selected.holdDisplayNumber}</strong></small>
+            <small>{selected.kindLabel}</small>
+            {selected.reservation.selectableUrl && <a href={selected.reservation.selectableUrl}>Reservation {selected.reservation.requestKey}</a>}
             <h3>{selected.reservation.listing}</h3>
-            <p>{selected.reservation.dateRange} • {selected.reservation.nightsLabel}</p>
+            <p>{selected.reservation.dateRange}{selected.reservation.nights > 0 && ' / ' + selected.reservation.nightsLabel}</p>
           </div>
         </article>
 
         <section className="deposit-v4-hold-facts">
           <div><small>Hold Amount</small><strong>{selected.money.withCurrency}</strong><StatusBadge label={selected.statusLabel} tone={selected.statusTone} /></div>
           <div><small>Requested</small><span>{selected.requestedDate} at {selected.requestedTime}</span></div>
-          <div><small>Expires</small><span>{selected.expirationDate} at {selected.expirationTime} <em>({selected.expirationTimeLeft})</em></span></div>
+          <div><small>Scheduled capture</small><span>{selected.captureDate ? selected.captureDate + ' ' + selected.captureTime : 'Not scheduled'} <em>{selected.captureTimeLeft}</em></span></div>
         </section>
 
         <section className="deposit-v4-timeline">
@@ -352,7 +387,7 @@ function SelectedDepositPanel({
 
         <section className="deposit-v4-payment">
           <header>
-            <h3>Linked Payment Attempts</h3>
+            <h3>Payment record</h3>
             {firstAttempt && (
               <a href={firstAttempt.paymentUrl}>
                 {firstAttempt.canOpenPayment ? 'View payment' : 'View payments workspace'}
@@ -364,59 +399,44 @@ function SelectedDepositPanel({
               <span className="deposit-v4-card-brand">{firstAttempt.brand}</span>
               <div><strong>{firstAttempt.method}</strong><StatusBadge label={firstAttempt.status} tone={firstAttempt.statusTone} /></div>
               <time>{firstAttempt.timestamp}</time>
-              <small>Auth ID: {firstAttempt.authId} <b>{firstAttempt.amount.withCurrency}</b></small>
+              <small>{firstAttempt.authId ? 'Reference ' + firstAttempt.authId : 'No authorization reference'}</small>
             </article>
           ) : (
             <p className="deposit-v4-muted">No provider attempt has been linked yet.</p>
           )}
         </section>
 
-        <section className="deposit-v4-note">
-          <h3>Guest Note</h3>
-          <p>{selected.notes || 'No guest note recorded for this hold.'}</p>
-        </section>
-
         <section className="deposit-v4-actions">
-          <button
-            className="deposit-v4-primary"
-            disabled={!selected.canApprove || busyAction === 'approve'}
-            onClick={() => onAction('approve')}
-            title={!selected.canApprove ? actionDisabledReason : ''}
-            type="button"
-          >
-            {busyAction === 'approve' ? 'Approving...' : 'Approve hold'}
-          </button>
-          <div>
-            <button
-              disabled={!selected.canRelease || busyAction === 'release'}
-              onClick={() => onAction('release')}
-              title={!selected.canRelease ? actionDisabledReason : ''}
-              type="button"
-            >
-              {busyAction === 'release' ? 'Releasing...' : 'Release hold'}
-            </button>
-            <button
-              disabled={!selected.canRequestGuestAction || busyAction === 'request-guest-action'}
-              onClick={() => onAction('request-guest-action')}
-              title={!selected.canRequestGuestAction ? actionDisabledReason : ''}
-              type="button"
-            >
-              Request guest action
-            </button>
-          </div>
-          {selected.receipt.canGenerate && selected.receipt.viewUrl ? (
-            <a className="deposit-v4-action-link" href={selected.receipt.viewUrl}>
-              <FileText size={14} /> Generate receipt
-            </a>
+          {pending ? (
+            <>
+              <p>{selected.holdDisplayNumber} / {selected.money.withCurrency}: {explanations[pending]}</p>
+              <div>
+                <button type="button" disabled={!!busyAction} onClick={() => setPending('')}>Cancel</button>
+                <button type="button" className="deposit-v4-primary" disabled={!!busyAction}
+                  onClick={() => { onAction(pending); setPending(''); }}>Confirm {pending === 'request-guest-action' ? 'email' : pending}</button>
+              </div>
+            </>
           ) : (
-            <button
-              className="deposit-v4-action-link"
-              disabled
-              title={selected.receipt.disabledReason}
-              type="button"
-            >
-              <FileText size={14} /> Generate receipt
-            </button>
+            <>
+              <button className="deposit-v4-primary" disabled={!options.can_review || !!busyAction}
+                onClick={() => setPending('review')} type="button">
+                {busyAction ? 'Updating...' : options.reviewed ? 'Reviewed' : 'Record review'}
+              </button>
+              <div>
+                <button disabled={!selected.canRelease || !!busyAction} onClick={() => setPending('release')}
+                  title={options.release_reason} type="button">Release hold</button>
+                <button disabled={!selected.canRequestGuestAction || !!busyAction}
+                  onClick={() => setPending('request-guest-action')} title={options.guest_reason} type="button">Request guest action</button>
+              </div>
+              <small>{[options.release_reason, options.guest_reason].filter(Boolean).join(' ')}</small>
+              {selected.receipt.canGenerate && selected.receipt.viewUrl ? (
+                <div>
+                  <a className="deposit-v4-action-link" href={selected.receipt.viewUrl}><FileText size={14}/>Stay statement</a>
+                    <small>Not proof of deposit release or refund.</small>
+                  <a className="deposit-v4-action-link" href={selected.receipt.downloadUrl}><Download size={14}/>Download</a>
+                </div>
+              ) : <small>Stay statement unavailable: {selected.receipt.disabledReason}</small>}
+            </>
           )}
         </section>
       </section>
@@ -435,38 +455,57 @@ export function OpsDepositsPage() {
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState<DepositHoldAction | ''>('');
 
-  const pageSize = 8;
+  const [pageSize, setPageSize] = useState(10);
+  const [kind, setKind] = useState('');
+  const [dueOnly, setDueOnly] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const table = useRef<HTMLDivElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error || message) notice.current?.scrollIntoView({block: 'nearest'});
+  }, [error, message]);
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams(window.location.search);
+    setLoading(true);
+    setError('');
     service.loadDeposits()
       .then((nextSnapshot) => {
         if (!active) return;
         setSnapshot(nextSnapshot);
         // Resolve incoming Payments links only after the filtered rows exist.
+        if (refresh) return;
         const hold = params.get('hold')?.trim();
         if (!hold) return;
         const rows = service.filterDeposits(nextSnapshot.rows, params.get('search')?.trim() || '', params.get('status')?.trim() || '');
         const index = rows.findIndex(row => row.id === hold);
+        if (index < 0) setError('Hold not found in this view.');
         if (index >= 0) {
           setPage(Math.floor(index / pageSize) + 1);
           setSelectedId(hold);
         }
       })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'Could not load deposits.'); });
+      .catch(() => { if (active) setError('Could not refresh holds. Check your sign-in and try again.'); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [service]);
+  }, [service, refresh]);
 
-  const visibleRows = useMemo(() => (
-    snapshot ? service.filterDeposits(snapshot.rows, query, status) : []
-  ), [query, service, snapshot, status]);
+  const visibleRows = useMemo(() => {
+    if (!snapshot) return [];
+    const due = new Set(snapshot.expiringHolds.map(hold => hold.id));
+    return service.filterDeposits(snapshot.rows, query, status).filter(row =>
+      (!kind || row.source === kind) && (!dueOnly || due.has(row.id)));
+  }, [query, service, snapshot, status, kind, dueOnly]);
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageStart = visibleRows.length ? ((safePage - 1) * pageSize) + 1 : 0;
   const pageEnd = Math.min(safePage * pageSize, visibleRows.length);
   const pagedRows = useMemo(
     () => visibleRows.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [safePage, visibleRows],
+    [safePage, pageSize, visibleRows],
   );
 
   useEffect(() => {
@@ -481,12 +520,26 @@ export function OpsDepositsPage() {
   const selected = snapshot?.rows.find((row) => row.id === selectedId) || null;
 
   function toggleSelected(id: string) {
-    setSelectedId((current) => (current === id ? '' : id));
+    if (busyAction) return;
+    opener.current = document.activeElement as HTMLElement;
+    setSelectedId(current => current === id ? '' : id);
+  }
+
+  function clearFilters() {
+    setPage(1);
+    setKind('');
+    setDueOnly(false);
+    setQuery('');
+    setStatus('');
+    setSelectedId('');
   }
 
   function selectVisibleHold(id: string) {
-    const index = visibleRows.findIndex((row) => row.id === id);
-    if (index >= 0) setPage(Math.floor(index / pageSize) + 1);
+    if (!snapshot || busyAction) return;
+    const index = snapshot.rows.findIndex(row => row.id === id);
+    if (index < 0) return;
+    clearFilters();
+    setPage(Math.floor(index / pageSize) + 1);
     toggleSelected(id);
   }
 
@@ -501,7 +554,7 @@ export function OpsDepositsPage() {
   }
 
   async function applyAction(action: DepositHoldAction) {
-    if (!selected) return;
+    if (!selected || busyAction || loading) return;
     setBusyAction(action);
     setMessage('');
     setError('');
@@ -509,7 +562,8 @@ export function OpsDepositsPage() {
       const nextSnapshot = await service.applyAction(selected, action);
       setSnapshot(nextSnapshot);
       setSelectedId(selected.id);
-      setMessage(`${selected.holdNumber} updated.`);
+      const result = { review: 'Review recorded. No money moved.', release: 'Authorization released.', 'request-guest-action': 'Email accepted for delivery.' };
+      setMessage(selected.holdDisplayNumber + ': ' + result[action]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update that deposit hold.');
     } finally {
@@ -520,7 +574,7 @@ export function OpsDepositsPage() {
   if (error && !snapshot) {
     return (
       <main tabIndex={0} aria-label="Deposits" className="dashboard-content deposit-v4-page">
-        <section className="dashboard-error">{error}</section>
+        <section className="dashboard-error" role="alert">{error} <button onClick={() => setRefresh(refresh + 1)}>Retry</button></section>
       </main>
     );
   }
@@ -541,13 +595,13 @@ export function OpsDepositsPage() {
           <p>Manage security deposits, authorization holds, releases, and exceptions.</p>
         </div>
         <div className="deposit-v4-title-actions">
-          <button
-            onClick={() => document.getElementById('deposit-status-filter')?.focus()}
-            type="button"
-          >
-            <SlidersHorizontal size={16} /> Filters
+          <button type="button" disabled={!!busyAction || loading} onClick={() => {setMessage(''); setRefresh(refresh + 1);}}>
+            {loading ? 'Refreshing...' : 'Refresh'}
           </button>
-          <button
+          <button aria-expanded={advanced} aria-controls="hold-filters" onClick={() => setAdvanced(!advanced)} type="button">
+            <SlidersHorizontal size={16} /> {dueOnly ? "Filters (due)" : "Filters"}
+          </button>
+          <button disabled={!visibleRows.length}
             onClick={() => exportDepositLedger(visibleRows)}
             title={`Export ${visibleRows.length} visible deposit holds`}
             type="button"
@@ -557,18 +611,27 @@ export function OpsDepositsPage() {
         </div>
       </section>
 
-      {message && <div className="deposit-v4-alert deposit-v4-alert--success">{message}</div>}
-      {error && <div className="deposit-v4-alert deposit-v4-alert--error">{error}</div>}
+      {(message || error) && <div ref={notice} role={error ? 'alert' : 'status'}
+        className={'deposit-v4-alert deposit-v4-alert--' + (error ? 'error' : 'success')}>{error || message}</div>}
 
       <section className="deposit-v4-summary-row">
         <div className="deposit-v4-metric-grid">
           {snapshot.summaryCards.map((metric) => <DepositMetricCard metric={metric} key={metric.label} />)}
         </div>
-        <ExpiringSoonPanel holds={snapshot.expiringHolds} onSelect={selectVisibleHold} />
+        <ExpiringSoonPanel holds={snapshot.expiringHolds} onSelect={selectVisibleHold} onAll={() => {
+          clearFilters(); setDueOnly(true); setAdvanced(true);
+          table.current?.scrollIntoView({block:'nearest'});
+        }} />
       </section>
 
       <section className={`deposit-v4-workspace ${selected ? 'deposit-v4-workspace--detail-open' : 'deposit-v4-workspace--no-detail'}`}>
+        <div className="deposit-ledger" ref={table}>
+        <div id="hold-filters" hidden={!advanced}>
+          <label><input type="checkbox" checked={dueOnly} onChange={e => {setDueOnly(e.target.checked); setPage(1);}}/> Capture due within 48 hours or overdue</label>
+        </div>
         <DepositsTable
+          dueOnly={dueOnly} kind={kind} onKind={value => {setKind(value); setPage(1);}}
+          onClear={clearFilters} size={pageSize} onSize={n => {setPageSize(n); setPage(1);}}
           selectedId={selectedId}
           onSelect={toggleSelected}
           rows={pagedRows}
@@ -584,10 +647,11 @@ export function OpsDepositsPage() {
           onStatusChange={updateStatus}
           onPageChange={setPage}
         />
+        </div>
         {selected && (
-          <SelectedDepositPanel
+          <SelectedDepositPanel key={selected.version}
             selected={selected}
-            onClose={() => setSelectedId('')}
+            onClose={() => {setSelectedId(''); (opener.current?.isConnected ? opener.current : table.current?.querySelector<HTMLInputElement>('input[aria-label]'))?.focus();}}
             onAction={applyAction}
             busyAction={busyAction}
           />

@@ -1,7 +1,7 @@
 export type DepositHoldTone = 'green' | 'orange' | 'blue' | 'red' | 'purple';
 export type DepositRiskTone = 'low' | 'medium';
 export type DepositStatusTone = 'on-hold' | 'approved' | 'released' | 'failed' | 'review';
-export type DepositHoldAction = 'approve' | 'release' | 'request-guest-action';
+export type DepositHoldAction = 'review' | 'release' | 'request-guest-action';
 
 export interface DepositMoneyPayload {
   amount_cents: number;
@@ -71,9 +71,13 @@ export interface DepositReceiptPayload {
 }
 
 export interface DepositHoldActionsPayload {
-  can_approve: boolean;
+  can_review: boolean;
+  reviewed: boolean;
+  release_reason: string;
+  guest_reason: string;
   can_release: boolean;
   can_request_guest_action: boolean;
+  guest_message: string;
 }
 
 export interface DepositHoldPayload {
@@ -107,8 +111,9 @@ export interface DepositHoldPayload {
   created_at: string;
   created_label: string;
   requested: { date: string; time: string; label: string };
-  expires_at: string;
-  expiration: { date: string; time: string; label: string; time_left: string };
+  version: string;
+  status_key: string;
+  scheduled_capture: { date: string; time: string; label: string; time_left: string };
   risk: string;
   risk_tone: DepositRiskTone;
   has_warning: boolean;
@@ -136,7 +141,7 @@ export interface DepositHoldsSnapshotPayload {
   summary_cards: DepositMetricPayload[];
   status_options: DepositStatusOptionPayload[];
   rows: DepositHoldPayload[];
-  expiring_holds: ExpiringHoldPayload[];
+  scheduled_captures: ExpiringHoldPayload[];
   admin_url: string;
   generated_at: string;
 }
@@ -343,16 +348,17 @@ export class DepositHold {
     public readonly inquiryAdminUrl: string,
     public readonly requestedDate: string,
     public readonly requestedTime: string,
-    public readonly expirationDate: string,
-    public readonly expirationTime: string,
-    public readonly expirationTimeLeft: string,
+    public readonly captureDate: string,
+    public readonly captureTime: string,
+    public readonly captureTimeLeft: string,
     public readonly risk: string,
     public readonly riskTone: DepositRiskTone,
     public readonly hasWarning: boolean,
     public readonly timeline: DepositTimelineItem[],
     public readonly paymentAttempts: DepositPaymentAttempt[],
     public readonly receipt: DepositReceipt,
-    public readonly canApprove: boolean,
+    public readonly version: string,
+    public readonly actions: DepositHoldActionsPayload,
     public readonly canRelease: boolean,
     public readonly canRequestGuestAction: boolean,
   ) {}
@@ -374,7 +380,7 @@ export class DepositHold {
       DepositReservation.fromPayload(payload.reservation),
       DepositMoney.fromPayload(payload.money),
       payload.provider,
-      payload.status,
+      payload.status_key,
       payload.status_label,
       payload.status_tone,
       payload.checkout_url,
@@ -383,16 +389,17 @@ export class DepositHold {
       payload.inquiry_admin_url,
       payload.requested.date,
       payload.requested.time,
-      payload.expiration.date,
-      payload.expiration.time,
-      payload.expiration.time_left,
+      payload.scheduled_capture.date,
+      payload.scheduled_capture.time,
+      payload.scheduled_capture.time_left,
       payload.risk,
       payload.risk_tone,
       payload.has_warning,
       payload.timeline.map(DepositTimelineItem.fromPayload),
       payload.payment_attempts.map(DepositPaymentAttempt.fromPayload),
       DepositReceipt.fromPayload(payload.receipt),
-      payload.actions.can_approve,
+      payload.version,
+      payload.actions,
       payload.actions.can_release,
       payload.actions.can_request_guest_action,
     );
@@ -406,6 +413,9 @@ export class DepositHold {
       this.email,
       this.phone,
       this.holdNumber,
+      this.holdDisplayNumber,
+      this.id,
+      this.provider,
       this.reservation.requestKey,
       this.reservation.number,
       this.reservation.listing,
@@ -415,13 +425,13 @@ export class DepositHold {
   }
 
   can(action: DepositHoldAction): boolean {
-    if (action === 'approve') return this.canApprove;
+    if (action === 'review') return this.actions.can_review;
     if (action === 'release') return this.canRelease;
     return this.canRequestGuestAction;
   }
 
   get holdDisplayNumber(): string {
-    return `D-${String(this.recordId).padStart(4, '0')}`;
+    return `${this.source === 'stay' ? 'S' : 'D'}-${String(this.recordId).padStart(4, '0')}`;
   }
 
   get fullHoldLabel(): string {
@@ -469,7 +479,7 @@ export class DepositHoldsSnapshot {
       payload.summary_cards.map(DepositMetric.fromPayload),
       payload.status_options.map(DepositStatusOption.fromPayload),
       payload.rows.map(DepositHold.fromPayload),
-      payload.expiring_holds.map(ExpiringDepositHold.fromPayload),
+      payload.scheduled_captures.map(ExpiringDepositHold.fromPayload),
       payload.admin_url,
       payload.generated_at,
     );

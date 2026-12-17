@@ -29,7 +29,7 @@ export class ApiOpsDepositHoldsRepository implements OpsDepositHoldsRepository {
   async applyAction(hold: DepositHold, action: DepositHoldAction): Promise<DepositHoldsSnapshot> {
     const data = await this.http.post<DepositHoldActionResponse>(
       `/api/ops/deposit-holds/${encodeURIComponent(hold.id)}/${action}/`,
-      {},
+      { confirm: action, version: hold.version },
     );
     return DepositHoldsSnapshot.fromPayload(data.snapshot);
   }
