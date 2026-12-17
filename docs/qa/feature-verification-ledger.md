@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.payments.workspace | Airbnb host statements v2
+
+LOCAL VERIFIED a217d6f1c893344f65636099b1442aae7c5f04a4 (feature b5948f1534c32266c39c857dbff2139f27b41bef). Separated direct collections and mapped Airbnb Paid. Matched internal host statements only, not official invoices or guest charges. Unresolved rows remain flagged. Identical private rerun; 71 tests passed including downloads 1440/834/390; signed-in local totals, counts and fit 1440/835/390 verified. No guest contact or financial mutations. Independent review requested; production and Stripe HOLD.
+
+[Payments QA](https://github.com/pzg8794/MLADIS/blob/627a191783ba033e139bc4e6fded37fbf1d03a7b/docs/qa/ops.payments.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1DRmBcfXrL1CxJx385sJzNxE_hRR-FiYG/view) SHA-256 397b3534b774d9c94a22f6120158898a04d39ab79e14459de3cbc42945330c8f
+
 ### December 16 | ops.payments.workspace | Local verification complete, review requested
 
 Canonical local 392bb3bbdb3163fd0334aef298f518e3c5446d84 (codex/payments-local-20261216). Direct filtered currency totals, reviewed invoice actions, CSV and HTML downloads, linked deposits, responsive dates, owner-only Airbnb Paid and existing guest import. 70 isolated tests passed including 1440/834/390; actual local GETs, December Paid reconciliation and linked hold selection verified. No live writes to financial records or mail. Production, Stripe and Google submission remain on hold.
