@@ -56,6 +56,7 @@
       status.textContent = guests
         ? `Gmail · ${time} · ${data.count} matched · ${data.review} to review`
         : `Gmail checked · ${time}`;
+      if (data.queued) status.textContent += ' · Drive pending';
     } catch {
       status.textContent = 'Refresh not confirmed. Retry Load from Gmail.';
     } finally {

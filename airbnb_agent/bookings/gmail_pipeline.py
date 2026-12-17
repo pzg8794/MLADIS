@@ -55,4 +55,4 @@ def refresh(start=False):
     require(last.get("ok"))
     data, batch = snapshot()
     require(data["through"] == last["through"])
-    return {"at": last["at"], "through": data["through"], "review": batch["review"], "count": len(batch["rows"])}
+    return {"at": last["at"], "through": data["through"], "queued": len(data.get("queue", {})), "review": batch["review"], "count": len(batch["rows"])}
