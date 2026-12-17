@@ -207,18 +207,37 @@ pinned v16 validator and v17 mail reader with their original manifests
 and the last reconciled checkpoint, verify hashes, then resume. Never
 roll back bookings or owner cash data. No website deployment.
 
+**Owner catch-up (v19):** For newly validated batches, the Linux worker
+pins each verified receipt hash in the checkpoint. Receipt.previous binds the
+prior count, date, three anchors, history, projection and preceding receipt
+hash if one exists. Keep the reviewed base and all unacknowledged private
+deltas and receipts. The pre-v19 checkpoint is a valid starting boundary,
+not a v19 output. Do not rewrite old receipts. To roll back, wait for both
+jobs to be idle, check for pending markers and restore just the v18 validator
+and its pinned source manifest; preserve evidence and reconcile any gap.
+
+Under the existing owner read locks, take checkpoint(ledger) plus just
+projection_sha256 = SHA256(encoded(PaidHistory.sanitized(ledger))). Send
+this JSON (no amounts) via the existing authenticated private pipe to the
+worker's `python -EsB -m scripts.airbnb_paid_export --catch-up` in
+~/.mladis-jobs/paid-export. The worker requires stdout to be a pipe;
+never send it to a terminal or log. Check both exit codes. It walks backward
+from today's verified head until the exact owner checkpoint, checks links,
+amounts, anchors and input hashes, and returns one bounded private delta.
+If stale, partial, interrupted or unbound, do not change the ledger. Reconcile
+against a fresh full export and independent control. A matching previous
+day does not demonstrate new earnings.
+
 **Canonical publication:** only canonical local can publish to the owner
-ledger and Drive. If the Mac missed days, replay against its own current
-anchors using a fresh complete CSV and control; do not assume the newest
-Linux delta alone spans the gap. For matching prior heads transfer
-the verified delta privately and check its digest and original checkpoint
-again. Follow steps 3-5 below under the existing locks with SQLite
+ledger and Drive. Check PaidHistory.advance and the resulting projection
+against the pinned worker hash before any application. Do not assume the
+latest daily delta alone covers missed days. Follow steps 3-5 below under the existing locks with SQLite
 query_only. Refresh prepare_airbnb_settlements, compare owner entries,
 and verify remote immutable dates and both current pointers. Keep the
 original owner history and device job. Never copy owner amounts to Drive.
 After verification remove only this input CSV, marker if still present
-for a rejected batch after inspection, and transient delta; retain
-hashes, receipt and binding. Refresh the checkpoint when the head changes.
+for a rejected batch after inspection. Retain receipts, links and private
+deltas until owner readback; never rebase a newer worker on an older ledger.
 
 **Recovery:** on invalid input no canonical write is allowed. Preserve
 the prior ledger, verify the failed stage and correct only the source.
@@ -246,6 +265,23 @@ The existing Linux timer cannot write to a sleeping Mac. Fully independent
 owner publication requires a separately approved owner-only Linux publisher,
 scoped Drive access, one authoritative head, and a read-side sync on Mac
 startup. Do not enable the web-root paid.service as a shortcut.
+
+**Source review, December 17 (v19):** [Host Tools](https://docs.hosttools.com/reference/get_api-getpayouts)
+is a separate rental-management service, not GCP hosting. No connection
+verified. It documents a daily read, 12-month initial history and possible
+stale results. Booking rows do not specify stay boundaries; require a unique
+reservation join and explicit treatment of unlinked transfers, the outside
+listing and adjustments. Use only owner-scoped paid transfers, never pending,
+with channel-reported amounts and a separate independent control.
+[Pricing](https://hosttools.com/pricing/) depends on billable listings;
+do not assume a three-listing plan covers the fourth account history.
+[Hospitable Essentials](https://help.hospitable.com/en/articles/8609392-accessing-the-public-api-with-a-personal-access-token-pat)
+excludes API access, [HostPayout](https://www.hostpayout.com/) consumes
+existing exports and [Zapier](https://zapier.com/apps/airbnb/integrations)
+does not supply a native Paid connector. [Direct Airbnb access](https://www.airbnb.com/help/article/3418)
+requires partner approval and appropriate scopes. No new account, grant,
+billing or listing sync changes. A bank feed or payout notice is not an
+all-dates Airbnb control. No recurring upstream verified.
 
 ### Paid refresh and recovery (ops.calendar)
 

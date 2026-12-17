@@ -1,5 +1,27 @@
 # Calendar Workspace Restoration
 
+## December 17 | v19: owner catch-up and payout-source review
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/5faccb448d492ba2e29eec24da885bf320733833) |
+[Source review and recovery](../admin-business-calendar.md#private-linux-paid-export-check-opscalendar) |
+[Protected evidence](https://drive.google.com/file/d/1lUXU4XC0VIi-c9Rzkm-Cook13AlbsYmm/view) SHA-256 87104120dbfcaba6abb2c0d353a489401c15e0238b8392344a11f291c9b5220c, 4301 bytes.
+
+Scheduled Gmail read 10:57 UTC: already_checked. Not a new Paid import.
+The actual signed message had no USD control in either body and no attachment.
+Isolated Linux replay: held until independently reviewed control supplied,
+then staged, validated, projected and deduplicated. Private SSH pipe from a
+prior owner checkpoint through --catch-up to canonical PaidHistory.advance
+with SQLite query_only reproduced the existing owner ledger and Drive dates.
+No publication, customer changes or provider connection.
+
+Initial focused run: 20 pass, one wrong rejection path for a mismatched
+owner checkpoint. Corrected before activation. Final 21 focused; 117/117
+each on Mac and Debian, checks clean, no migration drift, fixture static
+directory warning. New money and multiple missed days are synthetic only.
+Separate worker validator and manifest updated, ten hashes and modes verified.
+Owner-only publisher remains local. Automated report order and independent
+control still require a supported upstream. No website deploy.
+
 ## December 17 | v18: private Linux Paid projection
 
 [Worker](https://github.com/pzg8794/MLADIS/commit/0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2) |

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.17.18",
+  "version": "2026.12.17.19",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -70,15 +70,15 @@
       "name": "ops.calendar-20261216-v10.json"
     },
     "paid_export": {
-      "revision": "0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2",
+      "revision": "5faccb448d492ba2e29eec24da885bf320733833",
       "status": "LINUX_DATES_ACTIVE_UPSTREAM_AND_OWNER_PUBLICATION_OPEN",
       "unit": "mladis-paid-export.timer",
       "website_deployed": false,
       "receipt": {
-        "id": "1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2",
-        "sha256": "c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f",
-        "bytes": 4608,
-        "name": "ops.calendar-20261217-auto-v18.json"
+        "id": "1lUXU4XC0VIi-c9Rzkm-Cook13AlbsYmm",
+        "name": "ops.calendar-20261217-paid-v19.json",
+        "sha256": "87104120dbfcaba6abb2c0d353a489401c15e0238b8392344a11f291c9b5220c",
+        "bytes": 4301
       },
       "mail": {
         "revision": "0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2",
@@ -92,7 +92,7 @@
           "sha256": "9c9973185cce43821eae17123dac97205b1ebc01e40e2366d61ee409d1e25176"
         }
       },
-      "previous_revision": "c19981bfdffb67bcc77d4513d097acd202185e0d",
+      "previous_revision": "0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2",
       "private_projection": {
         "checkpoint": "incoming/checkpoint.json#projection_sha256",
         "output": "prepared/airbnb-paid-<sha256>.json",
@@ -102,10 +102,17 @@
         "bytes": 4608
       },
       "previous_receipt": {
-        "id": "1fPLuqvV2VcOoDyczAI3VWxO-_E6uXnO0",
-        "sha256": "ae17ef90ba6740f62a592aa48987233df5d15b1f97f7e50ec37b58c12a3ea5b2",
-        "bytes": 8888,
-        "name": "ops.calendar-20261217-v16.json"
+        "id": "1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2",
+        "sha256": "c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f",
+        "bytes": 4608,
+        "name": "ops.calendar-20261217-auto-v18.json"
+      },
+      "catch_up": {
+        "entrypoint": "scripts.airbnb_paid_export --catch-up",
+        "status": "LINUX_RECEIPT_CHAIN_ENABLED_OWNER_VALIDATION_REPLAY_ONLY",
+        "automatic_order": false,
+        "automatic_control_source": false,
+        "automatic_owner_publication": false
       }
     }
   },
@@ -156,5 +163,5 @@
     "workspace_resize": "PASS_LOCAL_MATRIX_LIST_ANALYTICS_ROOMS_RESERVATIONS_ENTRY",
     "historical_review": "LOCAL_VERIFIED_NO_PENDING"
   },
-  "next": "Qualify authorized transfer feed and independent control; keep owner ledger and Drive on canonical local until separate publisher approval."
+  "next": "Verify owner-authorized recurring Paid source and independent control before enabling owner publication. Website hosting is not a reporting account."
 }
