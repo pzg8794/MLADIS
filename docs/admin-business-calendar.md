@@ -121,10 +121,15 @@ payment notification. No web session or browser is needed on Linux.
   host, fields, currency or control must not be treated as Paid success.
   Missing mail may also mean a changed subject; check the mailbox.
 - Read systemctl status and journal for mladis-paid-mail.service. A
-  control_required receipt under paid-export/mail means no import; supply
-  the verified control before expiry. The worker then retrieves again
-  and compares the hash. If expired, request a fresh report. Do not
-  forward a signed URL. No automatic inference or old-day replay.
+  control_required receipt under paid-export/mail means no import. Since
+  v18 a matching private .csv contains only the checked eight columns.
+  Supply the verified control before the New York day ends. The next
+  successful poll checks the owner, cached digest and unseen message IDs;
+  the link need not remain valid. A different unseen report while waiting
+  blocks promotion. No signed URL storage. A later day's successful poll
+  discards an intact expired cache and records expired_unverified. For
+  a missing cache, request again if the link expired; inspect ambiguous
+  receipts before retrying. Invalid or altered files require review.
 - staged means the original offline validator still must run. Verify its
   receipt below before any local handoff. verified_replay means the
   exact prior CSV, already confirmed. already_checked means no unread
@@ -180,7 +185,32 @@ anchors. Never count the adjustment lines a second time. Detecting a
 change to a historical line's individual allocation or type with unchanged
 net amount and spans requires separate statement evidence.
 
-**Publication:** only canonical local can publish this projection. Transfer
+**Private Linux publication (v18):** incoming/checkpoint.json also pins
+projection_sha256 and the reviewed pending exclusions. This is the only
+worker pointer. Read prepared/airbnb-paid-<projection_sha256>.json with
+private_bytes, verify its digest, date and row count. Only the pointer,
+not the presence of a dated receipt, means the worker advanced. The
+worker compares the previous date projection from the historical CSV
+suffix, preserves reviewed cancellations and exclusions, then publishes
+the new sanitized Calendar dates using PaidHistory. The private delta
+does not authorize guest, occupancy, payment or website changes.
+Receipt published=false still means no owner publication. A skipped
+timer, cached export, or unchanged old head does not prove current data.
+
+Bootstrap only from an independently reconciled owner checkpoint and
+matching sanitized projection. Never copy the owner ledger to Linux.
+Keep v16/v17 receipts. After an interruption inspect the lock, marker,
+immutable verified receipt, delta and pointer. Retry only identical
+same-day inputs; do not reset a newer checkpoint. To revert the worker
+pause its two timers between jobs, preserve pending input, restore the
+pinned v16 validator and v17 mail reader with their original manifests
+and the last reconciled checkpoint, verify hashes, then resume. Never
+roll back bookings or owner cash data. No website deployment.
+
+**Canonical publication:** only canonical local can publish to the owner
+ledger and Drive. If the Mac missed days, replay against its own current
+anchors using a fresh complete CSV and control; do not assume the newest
+Linux delta alone spans the gap. For matching prior heads transfer
 the verified delta privately and check its digest and original checkpoint
 again. Follow steps 3-5 below under the existing locks with SQLite
 query_only. Refresh prepare_airbnb_settlements, compare owner entries,
@@ -197,7 +227,25 @@ must be reviewed. If the ledger advanced but the mirror failed, use
 the existing recovery below. To pause intake stop and disable only
 mladis-paid-export.timer and let any running oneshot exit. Do not touch
 the website, Gmail or Calendar services. Enabling the timer automates
-validation, not upstream sourcing or owner publication.
+validation and the private dates projection, not upstream sourcing or owner publication.
+
+**Removing the remaining manual steps:** [Airbnb](https://www.airbnb.com/help/article/3632)
+documents PDF statements and on-demand spreadsheet exports. The observed
+Paid workflow has no recurrence. Do not automate browser clicks or store
+host sessions ([terms](https://www.airbnb.com/help/article/2908)).
+A possible alternative to a CSV request is a separately authorized
+[transaction feed](https://docs.hosttools.com/reference/get_api-getpayouts).
+No connection or spend approved here. First verify provider authorization,
+full owner scope and fresh successful sync. A 12-month initial import cannot
+establish an all-time total. Reconcile overlap to the retained ledger, use
+unique payout references, handle paging, late changes, fees and reversals,
+and exclude estimates, pending, deleted or incomplete rows. Require a
+separate authoritative all-dates USD control or an explicitly reviewed
+replacement control before using it. Mail notices are never Paid evidence.
+The existing Linux timer cannot write to a sleeping Mac. Fully independent
+owner publication requires a separately approved owner-only Linux publisher,
+scoped Drive access, one authoritative head, and a read-side sync on Mac
+startup. Do not enable the web-root paid.service as a shortcut.
 
 ### Paid refresh and recovery (ops.calendar)
 

@@ -1,5 +1,29 @@
 # Calendar Workspace Restoration
 
+## December 17 | v18: private Linux Paid projection
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2) |
+[Runbook](../admin-business-calendar.md#private-linux-paid-export-check-opscalendar) |
+[Restricted receipt](https://drive.google.com/file/d/1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2/view) SHA-256 c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f, 4608 bytes.
+
+115/115 on macOS and 115/115 on Debian, Django checks clean, no local migration drift.
+Isolated static directory warning. Fixtures exercise delayed and invalid controls,
+late second mail, altered and expired input, interruptions on both sides of
+pointer advancement, cancellations and consecutive days including new transfers.
+
+Separate Linux systemd replay at 10:41 UTC: actual signed report held without
+control, staged after supplying the previously verified independent total, offline
+validator reconstructed the owner-reviewed Calendar dates byte-for-byte from
+the prior checkpoint. No added payout. Repeated mail skipped. Worker checkpoint
+bound to matching Drive and local SHA. Both installed timers active and enabled,
+ten hashes verified; manual start of the installed mail service at 10:42:20 UTC
+returned already_checked. Not a new scheduled payout. Private test files removed.
+
+No new grant, web release, database writes, owner ledger transfer or change to
+notices. Still open: authorized recurring upstream source, independent control
+delivery and owner publication while Mac is off. Worker dates are not web or
+payment publication.
+
 ## December 17 | v17: host-requested export via Gmail
 
 [Worker](https://github.com/pzg8794/MLADIS/commit/0516c69d867d6411f9994f4746db2fff3c6c4331) |

@@ -82,7 +82,7 @@
     "integrity": "Verify named grants, hash in filename, prepared.analytics.source_sha256 and prepared bytes/hash against collected/current.json",
     "private_source": "Owner-local ledger only. No amounts or guest data mirrored. Retain review classifications across refreshes.",
     "run_receipt": "Local paid-refresh.json. Match checked_at to device invocation; verify remote hashes separately.",
-    "review": "v16 full check; v15 reviewed spans and cancellations retained. Linux validates. Only canonical local publishes."
+    "review": "v16 full check; v15 reviewed spans and cancellations retained. Linux v18 validates and advances a private dates projection. Only canonical local publishes to owner ledger and Drive."
   },
   "paid_history_v5": {
     "name": "airbnb-paid-20261216.json",

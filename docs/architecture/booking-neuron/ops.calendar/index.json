@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.17.17",
+  "version": "2026.12.17.18",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -70,22 +70,42 @@
       "name": "ops.calendar-20261216-v10.json"
     },
     "paid_export": {
-      "revision": "c19981bfdffb67bcc77d4513d097acd202185e0d",
-      "status": "TIMER_VERIFIED_OWNER_INPUT_REQUIRED",
+      "revision": "0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2",
+      "status": "LINUX_DATES_ACTIVE_UPSTREAM_AND_OWNER_PUBLICATION_OPEN",
       "unit": "mladis-paid-export.timer",
       "website_deployed": false,
       "receipt": {
+        "id": "1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2",
+        "sha256": "c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f",
+        "bytes": 4608,
+        "name": "ops.calendar-20261217-auto-v18.json"
+      },
+      "mail": {
+        "revision": "0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2",
+        "status": "SAME_DAY_CACHE_ACTIVE_REAL_REPLAY_PASS",
+        "timer": "mladis-paid-mail.timer",
+        "receipt": "1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2",
+        "sha256": "c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f",
+        "previous_revision": "0516c69d867d6411f9994f4746db2fff3c6c4331",
+        "previous_receipt": {
+          "id": "17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr",
+          "sha256": "9c9973185cce43821eae17123dac97205b1ebc01e40e2366d61ee409d1e25176"
+        }
+      },
+      "previous_revision": "c19981bfdffb67bcc77d4513d097acd202185e0d",
+      "private_projection": {
+        "checkpoint": "incoming/checkpoint.json#projection_sha256",
+        "output": "prepared/airbnb-paid-<sha256>.json",
+        "owner_published": false,
+        "receipt": "1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2",
+        "sha256": "c5a85feaefacbec59fbc8887b59508da3343bec9ac5c0e0aac7e1515ff98be1f",
+        "bytes": 4608
+      },
+      "previous_receipt": {
         "id": "1fPLuqvV2VcOoDyczAI3VWxO-_E6uXnO0",
         "sha256": "ae17ef90ba6740f62a592aa48987233df5d15b1f97f7e50ec37b58c12a3ea5b2",
         "bytes": 8888,
         "name": "ops.calendar-20261217-v16.json"
-      },
-      "mail": {
-        "revision": "0516c69d867d6411f9994f4746db2fff3c6c4331",
-        "status": "SCHEDULED_REAL_REPLAY_PASS_NEW_BATCH_FIXTURE_ONLY",
-        "timer": "mladis-paid-mail.timer",
-        "receipt": "17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr",
-        "sha256": "9c9973185cce43821eae17123dac97205b1ebc01e40e2366d61ee409d1e25176"
       }
     }
   },
@@ -136,5 +156,5 @@
     "workspace_resize": "PASS_LOCAL_MATRIX_LIST_ANALYTICS_ROOMS_RESERVATIONS_ENTRY",
     "historical_review": "LOCAL_VERIFIED_NO_PENDING"
   },
-  "next": "Keep owner-controlled CSV initiation, independent total and canonical-local publication until recurring delivery and publisher are approved."
+  "next": "Qualify authorized transfer feed and independent control; keep owner ledger and Drive on canonical local until separate publisher approval."
 }
