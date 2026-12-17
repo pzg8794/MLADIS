@@ -68,6 +68,81 @@ class PaidExportTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def publication(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name).resolve()
+        (root/"lock").touch(mode=0o600)
+        for sub in ["incoming", "prepared"]:
+            (root/sub).mkdir(mode=0o700)
+        history = encoded(PaidHistory.sanitized(self.ledger))
+        sha = sha256(history).hexdigest()
+        base = dict(checkpoint(self.ledger), projection_sha256=sha, pending_review=[])
+        for name, data in [(f"prepared/airbnb-paid-{sha}.json", history),
+                           ("incoming/checkpoint.json", encoded(base)),
+                           ("incoming/listings.json", encoded(self.mapping)),
+                           ("incoming/ready.json", encoded(self.control())),
+                           (f"incoming/{self.day}.csv", self.raw)]:
+            (root/name).write_bytes(data)
+            (root/name).chmod(0o600)
+        return root, root/"incoming/checkpoint.json"
+
+    def test_linux_publishes_only_reviewed_dates_and_advances_continuity(self):
+        root, pointer = self.publication()
+        run(root, "a"*32)
+        head = json.loads(pointer.read_bytes())
+        new = PaidHistory.advance(self.ledger, self.check(), ["1"])
+        self.assertEqual(head["history"], checkpoint(new)["history"])
+        data = (root/"prepared"/f"airbnb-paid-{head['projection_sha256']}.json").read_bytes()
+        self.assertEqual(data, encoded(PaidHistory.sanitized(new)))
+        self.assertNotIn(b"usd_cents", data)
+        self.assertTrue(json.loads(data)["stays"][0]["canceled"])
+        self.assertEqual(pointer.stat().st_mode & 0o777, 0o600)
+
+    def test_next_day_uses_worker_head_without_owner_ledger(self):
+        from datetime import timedelta
+        root, pointer = self.publication()
+        run(root, "a"*32)
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        self.raw = self.raw.replace(self.payout(5), self.payout(6) + self.payout(5))
+        for name, data in [(tomorrow.isoformat()+".csv", self.raw),
+                           ("ready.json", encoded(self.control(as_of=tomorrow.isoformat(), usd_cents=600)))]:
+            (root/"incoming"/name).write_bytes(data)
+            (root/"incoming"/name).chmod(0o600)
+        with patch.object(timezone, "localdate", return_value=tomorrow):
+            run(root, "b"*32)
+        head = json.loads(pointer.read_bytes())
+        self.assertEqual(head["count"], 6)
+        self.assertEqual(head["as_of"], tomorrow.isoformat())
+        self.assertFalse(list(root.rglob("ledger-*.json")))
+
+    def test_interrupted_before_and_after_private_head(self):
+        root, pointer = self.publication()
+        before = pointer.read_bytes()
+        with patch("scripts.airbnb_paid_export.os.replace", side_effect=OSError), self.assertRaises(OSError):
+            run(root, "a"*32)
+        self.assertEqual(pointer.read_bytes(), before)
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            run(root, "b"*32)
+        after = pointer.read_bytes()
+        self.assertNotEqual(after, before)
+        run(root, "c"*32)
+        self.assertEqual(after, pointer.read_bytes())
+        self.assertFalse((root/"incoming/ready.json").exists())
+
+    def test_tampered_projection_or_total_never_advanced(self):
+        for file in ["projection", "total"]:
+            root, pointer = self.publication()
+            before = pointer.read_bytes()
+            if file == "projection":
+                next((root/"prepared").glob("airbnb-paid-*.json")).write_bytes(b"{}")
+            else:
+                (root/"incoming/ready.json").write_bytes(encoded(self.control(usd_cents=499)))
+            with self.assertRaises(ValueError):
+                run(root, "a"*32)
+            self.assertEqual(pointer.read_bytes(), before)
+            self.assertTrue((root/"incoming/ready.json").exists())
+
     def test_interrupted_receipt_retry_and_replay(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

@@ -19,7 +19,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from bookings.calendar_paid import encoded, private_bytes, require
-from scripts.airbnb_paid_export import transfers, validate
+from scripts.airbnb_paid_export import checked_rows, validate
 from scripts.refresh_airbnb_guests import verify_sender
 from scripts.refresh_guests_linux import GmailReader
 
@@ -88,8 +88,7 @@ def stage(folder, raw, day):
         prior = json.loads(private_bytes(verified))
         require(prior["csv_sha256"] == digest)
         return "verified_replay", prior["rows"]
-    rows = transfers(raw, listing)
-    require(len(rows) >= 3)
+    rows = checked_rows(raw, day, json.loads(private_bytes(inbox/"checkpoint.json")), listing)
     ticket = inbox/f"control-{day}.json"
     if not ticket.exists():
         return "control_required", len(rows)
@@ -106,6 +105,46 @@ def stage(folder, raw, day):
     return "staged", len(rows)
 
 
+def resume(folder, day, invocation, unseen, owner):
+    """Only authenticated, shape-checked reports are cached. Never cache the URL."""
+    state = folder/"mail"
+    with (folder/"lock").open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(timezone.localdate().isoformat() == day and not Path("/run/mladis-maintenance").exists())
+        pending = list(state.glob("*.waiting"))
+        require(len(pending) <= 1)
+        if not pending:
+            return None
+        waiting = pending[0]
+        require(re.fullmatch("[a-f0-9]{64}", waiting.stem))
+        receipt = json.loads(private_bytes(waiting))
+        if "as_of" not in receipt:  # Legacy receipt: still needs a fresh signed download.
+            return None
+        cache = waiting.with_suffix(".csv")
+        marker = waiting.with_suffix("")
+        require(receipt["as_of"] <= day and receipt["owner_sha256"] == owner)
+        if cache.exists():
+            raw = private_bytes(cache)
+            require(sha256(raw).hexdigest() == receipt["csv_sha256"])
+        if marker.exists():
+            require(json.loads(private_bytes(marker))["csv_sha256"] == receipt["csv_sha256"])
+        elif receipt["as_of"] == day:
+            require(unseen <= {marker.name})
+            if not cache.exists():
+                return None  # interrupted before saving; retry the original authenticated message
+            if not (folder/"incoming"/f"control-{day}.json").exists():
+                return "control_required"
+            status, count = stage(folder, raw, day)
+            require(status in {"staged", "verified_replay"} and count == receipt["rows"])
+            publish(marker, encoded(dict(receipt, status=status, invocation=invocation,
+                                          checked_at=timezone.now().isoformat())))
+        else:
+            publish(marker, encoded(dict(receipt, status="expired_unverified")))
+        cache.unlink(missing_ok=True)
+        waiting.unlink()
+        return json.loads(private_bytes(marker))["status"]
+
+
 def run(folder, reader, address, invocation):
     require(re.fullmatch("[a-f0-9]{32}", invocation))
     now = int(time.time())
@@ -119,15 +158,17 @@ def run(folder, reader, address, invocation):
     state = folder/"mail"
     owner = private_bytes(state/"owner.sha256").decode().strip()
     pending = [k for k in ids if not (state/sha256(k.encode()).hexdigest()).exists()]
+    require(ids or results.get("resultSizeEstimate") == 0)
+    resumed = resume(folder, day, invocation, {sha256(k.encode()).hexdigest() for k in pending}, owner)
+    if resumed:
+        return resumed
     if not pending:
-        require(ids or results.get("resultSizeEstimate") == 0)
         return "already_checked" if ids else "no_export"
     require(len(pending) == 1)
     key = pending[0]
     marker = state/sha256(key.encode()).hexdigest()
     waiting = marker.with_suffix(".waiting")
-    if waiting.exists() and not (folder/"incoming"/f"control-{day}.json").exists():
-        return "control_required"
+    require(not list(state.glob("*.waiting")) or waiting.exists())
     record = reader.get("messages/" + key, format="raw")
     require(record["id"] == key)
     url = report_link(record, address, owner, now)
@@ -138,11 +179,14 @@ def run(folder, reader, address, invocation):
         if waiting.exists():
             require(json.loads(private_bytes(waiting))["csv_sha256"] == sha256(raw).hexdigest())
         status, count = stage(folder, raw, day)
-        receipt = dict(invocation=invocation, checked_at=timezone.now().isoformat(), status=status,
+        receipt = dict(as_of=day, owner_sha256=owner, invocation=invocation,
+                       checked_at=timezone.now().isoformat(), status=status,
                        rows=count, csv_sha256=sha256(raw).hexdigest(), published=False)
         if status == "control_required":
             if not waiting.exists():
                 publish(waiting, encoded(receipt))
+            if "as_of" in json.loads(private_bytes(waiting)):
+                publish(waiting.with_suffix(".csv"), raw)
         else:
             publish(marker, encoded(receipt))
             waiting.unlink(missing_ok=True)

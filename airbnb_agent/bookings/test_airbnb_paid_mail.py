@@ -1,5 +1,5 @@
 import base64
-from datetime import datetime, timezone as utc
+from datetime import datetime, timedelta, timezone as utc
 from email.message import EmailMessage
 from hashlib import sha256
 import json
@@ -71,7 +71,51 @@ class ExportMailTests(SimpleTestCase):
         self.assertEqual(receipt["added"], 1)
         self.assertFalse(receipt["published"])
         self.assertEqual(self.read(), "already_checked")
-        self.assertEqual(download.call_count, 2)
+        self.assertEqual(download.call_count, 1)
+        self.assertFalse(list((self.root/"mail").glob("*.csv")))
+
+    @patch.object(worker, "download")
+    def test_delayed_control_after_link_expiry(self, download):
+        download.return_value = self.csv
+        self.assertEqual(self.read(), "control_required")
+        self.put(f"incoming/control-{self.day}.json", encoded(dict(as_of=self.day, usd_cents=400)))
+        self.mail.get.side_effect = [dict(emailAddress=self.address), dict(resultSizeEstimate=0)]
+        self.assertEqual(worker.run(self.root, self.mail, self.address, "2"*32), "staged")
+        self.assertEqual(download.call_count, 1)
+        self.assertEqual((self.root/"incoming"/(self.day+".csv")).read_bytes(), self.csv)
+
+    @patch.object(worker, "download")
+    def test_cached_change_or_bad_control_cannot_advance(self, download):
+        download.return_value = self.csv
+        self.assertEqual(self.read(), "control_required")
+        cache = next((self.root/"mail").glob("*.csv"))
+        self.assertEqual(cache.stat().st_mode & 0o777, 0o600)
+        self.put(f"incoming/control-{self.day}.json", encoded(dict(as_of=self.day, usd_cents=399)))
+        with self.assertRaises(ValueError):
+            self.read()
+        cache.write_bytes(self.csv + b"bad")
+        with self.assertRaises(ValueError):
+            self.read()
+        self.assertFalse((self.root/"incoming/ready.json").exists())
+
+    @patch.object(worker, "download")
+    def test_second_report_while_waiting_cannot_take_control(self, download):
+        download.return_value = self.csv
+        self.assertEqual(self.read(), "control_required")
+        self.put(f"incoming/control-{self.day}.json", encoded(dict(as_of=self.day, usd_cents=400)))
+        self.mail.get.side_effect = [dict(emailAddress=self.address), dict(messages=[dict(id="def")])]
+        with self.assertRaises(ValueError):
+            worker.run(self.root, self.mail, self.address, "2"*32)
+        self.assertFalse((self.root/"incoming/ready.json").exists())
+
+    @patch.object(worker, "download")
+    def test_new_day_expires_cache_without_import(self, download):
+        download.return_value = self.csv
+        self.assertEqual(self.read(), "control_required")
+        with patch.object(timezone, "localdate", return_value=timezone.localdate()+timedelta(days=1)):
+            self.assertEqual(self.read(), "expired_unverified")
+        self.assertFalse(list((self.root/"mail").glob("*.csv")))
+        self.assertFalse((self.root/"incoming/ready.json").exists())
 
     @patch.object(worker, "download")
     def test_wrong_control_and_guest_fields_rejected(self, download):

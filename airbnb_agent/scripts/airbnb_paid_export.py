@@ -1,7 +1,8 @@
 """Validate a private Airbnb Paid export before the existing calendar import.
 
 The control and reviewed history digest are independent of the CSV. Linux
-only stages a delta; the canonical PaidHistory writer owns final publication.
+also publishes an amount-free private projection. Only canonical local
+can advance the owner's ledger and Drive.
 """
 import csv
 from datetime import datetime
@@ -79,20 +80,53 @@ def transfers(raw, mapping):
     return rows
 
 
-def validate(raw, control, base, mapping):
-    require(set(control) == {"as_of", "usd_cents", "csv_sha256"})
-    require(control["csv_sha256"] == sha256(raw).hexdigest())
+def checked_rows(raw, day, base, mapping):
+    """Check shape, balance and continuity before holding a report. Not a Paid decision."""
     require(sorted(mapping.values()) == sorted([*base["listings"], "other"]))
     rows = transfers(raw, mapping)
-    full = dict(as_of=control["as_of"], usd_cents=control["usd_cents"], rows=rows)
+    full = dict(as_of=day, usd_cents=sum(row[1] for row in rows), rows=rows)
     PaidHistory.validate(full, base["listings"])
     added = len(rows) - base["count"]
     require(added >= 0 and base["count"] >= 3 and full["as_of"] >= base["as_of"])
     require(history_hash(rows[added:]) == base["history"])
     require(sha256(encoded(rows[added:added+3])).hexdigest() == base["anchors"])
-    require(sum(row[1] for row in rows) == full["usd_cents"])
     require(len(set(map(encoded, rows))) == len(rows))
-    return dict(full, rows=rows[:added+3])
+    return rows
+
+
+def validate(raw, control, base, mapping):
+    require(set(control) == {"as_of", "usd_cents", "csv_sha256"})
+    require(control["csv_sha256"] == sha256(raw).hexdigest())
+    rows = checked_rows(raw, control["as_of"], base, mapping)
+    total = control["usd_cents"]
+    require(type(total) is int and sum(row[1] for row in rows) == total)
+    return dict(as_of=control["as_of"], usd_cents=total, rows=rows[:len(rows)-base["count"]+3])
+
+
+def projection(out, base):
+    digest = base["projection_sha256"]
+    require(re.fullmatch("[0-9a-f]{64}", digest))
+    data = private_bytes(out / f"airbnb-paid-{digest}.json")
+    require(sha256(data).hexdigest() == digest)
+    prior = json.loads(data)
+    require(prior["object"] == "ops.calendar" and prior["source"] == "airbnb.paid"
+            and prior["schema_version"] == 1 and prior["as_of"] == base["as_of"]
+            and prior["payout_rows"] == base["count"])
+    return prior
+
+
+def next_projection(out, base, day, rows):
+    # CSV includes the reviewed supplemental spans. Carry only reviewed
+    # classifications from the previous projection, never infer occupancy.
+    prior = projection(out, base)
+    flags = [[r["listing_id"], r["check_in"], r["check_out"]] for r in prior["stays"] if r["canceled"]]
+    ledger = dict(canceled=flags, pending_review=base["pending_review"], listings=base["listings"])
+    require(PaidHistory.sanitized(dict(ledger, as_of=base["as_of"], rows=rows[-base["count"]:])) == prior)
+    ledger.update(as_of=day, rows=rows, usd_cents=sum(r[1] for r in rows))
+    data = encoded(PaidHistory.sanitized(ledger))
+    following = dict(checkpoint(ledger), projection_sha256=sha256(data).hexdigest(),
+                     pending_review=ledger["pending_review"])
+    return following, data
 
 
 def run(root, invocation):
@@ -109,8 +143,23 @@ def run(root, invocation):
         source = inbox / (day + ".csv")
         require(source.is_file() and source.stat().st_size <= 8_000_000)
         raw = private_bytes(source)
-        base = json.loads(private_bytes(inbox / "checkpoint.json"))
-        batch = validate(raw, control, base, json.loads(private_bytes(inbox / "listings.json")))
+        pointer = inbox / "checkpoint.json"
+        original = private_bytes(pointer)
+        base = json.loads(original)
+        mapping = json.loads(private_bytes(inbox / "listings.json"))
+        if base.get("last_csv") == control["csv_sha256"] and base["as_of"] == day:
+            # Power loss after advancing the private head but before removing ready.json.
+            projection(out, base)
+            prior = json.loads(private_bytes(out / f"verified-{day}.json"))
+            require(prior["csv_sha256"] == base["last_csv"] and prior["rows"] == base["count"])
+            require(prior["projection_sha256"] == base["projection_sha256"])
+            require(prior["control_sha256"] == sha256(manifest).hexdigest())
+            require(prior["input_sha256"] == sha256(private_bytes(out / f"paid-{day}.json")).hexdigest())
+            validate(raw, control, base, mapping)
+            require(private_bytes(marker) == manifest)
+            marker.unlink()
+            return
+        batch = validate(raw, control, base, mapping)
         payload = encoded(batch)
         require(len(payload) <= 256_000)
         receipt = dict(invocation=invocation, checked_at=timezone.now().isoformat(),
@@ -118,11 +167,20 @@ def run(root, invocation):
                        input_sha256=sha256(payload).hexdigest(), added=len(batch["rows"])-3,
                        rows=base["count"]+len(batch["rows"])-3, published=False)
         require(not Path("/run/mladis-maintenance").exists() and private_bytes(marker) == manifest)
-        for name, content in [(f"paid-{day}.json", payload), (f"verified-{day}.json", encoded(receipt))]:
+        artifacts = [(f"paid-{day}.json", payload)]
+        following = None
+        if "projection_sha256" in base:
+            following, data = next_projection(out, base, day, transfers(raw, mapping))
+            following["last_csv"] = control["csv_sha256"]
+            digest = following["projection_sha256"]
+            receipt.update(projection_sha256=digest, control_sha256=sha256(manifest).hexdigest())
+            artifacts.append((f"airbnb-paid-{digest}.json", data))
+        artifacts.append((f"verified-{day}.json", encoded(receipt)))
+        for name, content in artifacts:
             target = out / name
             if target.exists() or target.is_symlink():
                 existing = private_bytes(target)
-                if name.startswith("paid-"):
+                if not name.startswith("verified-"):
                     require(existing == content)
                 else:
                     previous = json.loads(existing)
@@ -136,7 +194,20 @@ def run(root, invocation):
                 os.fsync(stream.fileno())
                 os.link(stream.name, target)
             require(private_bytes(target) == content)
-        require(private_bytes(marker) == manifest)
+        require(private_bytes(marker) == manifest and private_bytes(pointer) == original)
+        if following:
+            require(not Path("/run/mladis-maintenance").exists())
+            with tempfile.NamedTemporaryFile(dir=inbox, delete=False) as stream:
+                temp = Path(stream.name)
+                try:
+                    stream.write(encoded(following))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                    os.replace(temp, pointer)
+                finally:
+                    temp.unlink(missing_ok=True)
+            require(private_bytes(pointer) == encoded(following))
+            projection(out, following)
         marker.unlink()
 
 
