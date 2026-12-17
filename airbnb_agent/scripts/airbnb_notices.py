@@ -61,7 +61,7 @@ def classify(row, key, active, held):
     return "review"
 
 
-def collect(readers, accounts, state, active, held, now, stays=None):
+def collect(readers, accounts, state, active, held, now, stays=None, *, cipher=None):
     """Commit all three mailboxes together, never exposing email or amounts in logs."""
     daily.check(state["bindings"] == {role: daily.digest(accounts[role]) for role in daily.ROLES}, "binding")
     through = state["through"]
@@ -70,6 +70,11 @@ def collect(readers, accounts, state, active, held, now, stays=None):
     details = deepcopy(state.get("payout_details", {}))
     first = "payout_details" not in state
     reservations = dict(state["reservations"])
+    envelopes = dict(state.get("envelopes", {}))
+    # One authenticated, minimized source object per Gmail delivery. Never retain MIME.
+    if envelopes:
+        daily.check(cipher is not None and all(json.loads(cipher.decrypt(token.encode()))["id"] == key
+                    for key, token in envelopes.items()), "mail key")
     seen = {}
     totals = {}
     for role in daily.ROLES:
@@ -87,7 +92,8 @@ def collect(readers, accounts, state, active, held, now, stays=None):
             for mid in page["ids"]:
                 ident = daily.digest(str(int(mid, 16)) if role == "agent" else mid)
                 current.add(ident)
-                if ident in old and not (first and kind == "payouts"):
+                event = daily.digest(role + ":" + kind + ":" + ident)
+                if (event in envelopes if cipher else ident in old) and not (first and kind == "payouts"):
                     continue
                 if kind == "payouts":
                     notice = reader.payout_notice(mid)
@@ -97,10 +103,16 @@ def collect(readers, accounts, state, active, held, now, stays=None):
                     ref = daily.digest(notice["reference"].strip())
                     supported = payout_notices.SUBJECT.match(daily.clean(notice["subject"]))
                     payouts.setdefault(ref, "unconfirmed" if supported else "review")
+                    payload = {"kind": "payout", "reference": ref}
                     if supported:
                         body = reader.notice(mid, payout=True)
                         daily.check(body["reference"].strip() == notice["reference"].strip(), "payout reference")
-                        payout_notices.ingest(details, ref, body["text"], notice["received"])
+                        transfer = {}
+                        payout_notices.ingest(transfer, ref, body["text"], notice["received"])
+                        key, facts = next(iter(transfer.items()))
+                        payload.update(key=key, facts=facts)
+                        if details.setdefault(key, facts) != facts:
+                            details[key] = dict(details[key], review=True)
                 else:
                     notice = reader.notice(mid)
                     daily.verify_sender(notice, address)
@@ -109,22 +121,28 @@ def collect(readers, accounts, state, active, held, now, stays=None):
                     except (ValueError, IndexError, KeyError):
                         # Keep changes and cancellations for review. Absence never cancels a booking.
                         reservations["notice-" + daily.digest(role + ident)] = {"review": True}
-                        continue
-                    key = "host-" + daily.digest(row["confirmation_code"])
-                    fields = {k: row[k] for k in ("listing_id", "arrival_label", "departure_label")}
-                    fields["name_hash"] = daily.digest(row["guest_name"])
-                    prior = reservations.get(key)
-                    if prior and any(prior.get(k) != v for k, v in fields.items()):
-                        reservations[key] = {"review": True}
+                        codes = re.findall(r"\bHM[A-Z0-9]{8}\b", notice["subject"] + " " + notice["text"])
+                        payload = {"kind": "review", "holds": sorted({"host-" + daily.digest(c) for c in codes})}
                     else:
-                        reservations.setdefault(key, dict(fields, received=row["received"]))
+                        key = "host-" + daily.digest(row["confirmation_code"])
+                        payload = {"kind": "reservation", "key": key, "row": row}
+                        fields = {k: row[k] for k in ("listing_id", "arrival_label", "departure_label")}
+                        fields["name_hash"] = daily.digest(row["guest_name"])
+                        prior = reservations.get(key)
+                        if prior and any(prior.get(k) != v for k, v in fields.items()):
+                            reservations[key] = {"review": True}
+                        else:
+                            reservations.setdefault(key, dict(fields, received=row["received"]))
+                if cipher:
+                    payload.update(id=event, received=notice["received"])
+                    envelopes[event] = cipher.encrypt(encoded(payload)).decode()
             seen[role][kind] = sorted(current)
             totals[role][kind] = {"hits": len(current), "new": len(current-old)}
     for key, row in reservations.items():
         row["match"] = "review" if row.get("review") else classify(row, key, active, held)
     matched = sum(payout_notices.matches(row, stays or {}, held) for row in details.values())
     return dict(state, through=now, payout_through=now, seen=seen, payouts=payouts, reservations=reservations,
-                payout_details=details,
+                payout_details=details, envelopes=envelopes,
                 receipt=dict(mailboxes=totals, reservations=dict(Counter(v["match"] for v in reservations.values())),
                              payout_details=dict(matched=matched, review=len(details)-matched),
                              payout_notices=dict(Counter(payouts.values())), paid_updated=False, crm_updated=False))
@@ -146,11 +164,13 @@ def run(jobs, secrets, session):
         now = datetime.now(timezone.utc)
         history = GuestHistory(json.loads(raw), current, release, listings, now)
         accounts = json.loads((secrets / "mailboxes").read_bytes())
+        from cryptography.fernet import Fernet
+        cipher = Fernet(private_bytes(folder / "pipeline.key"))
         state = read(folder / "cursor.json")
         daily.check(set(accounts) == set(daily.ROLES) and len(set(accounts.values())) == 3, "roles")
         readers = {role: GmailReader(session, role) for role in daily.ROLES}
         update = collect(readers, accounts, state, candidates(current, listings),
-                         history.held | set(state["held"]), int(now.timestamp()), history.rows)
+                         history.held | set(state["held"]), int(now.timestamp()), history.rows, cipher=cipher)
         daily.check(not Path("/run/mladis-maintenance").exists() and time.time()-now.timestamp() < 540, "window")
         update["receipt"].update(invocation=invocation, checked_at=now.isoformat(),
                                   calendar_invocation=history.upstream, calendar_unresolved=history.unresolved)

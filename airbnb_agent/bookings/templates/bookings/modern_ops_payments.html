@@ -36,9 +36,16 @@
       </div>
       <div class="ops-pay-toolbar">
         {% csrf_token %}
+        {% if gmail_pipeline %}
+        <button type="button" class="ops-pay-btn ops-pay-btn--primary" id="payout-load"
+                data-pipeline="notices" data-auto="yes" data-through="{{ worker_timestamp|default:0 }}"
+                aria-describedby="payout-state">Load from Gmail</button>
+        <small id="payout-state" role="status"></small>
+        {% else %}
         <button type="button" class="ops-pay-btn ops-pay-btn--primary" id="payout-load" data-client="{{ gmail_client }}"
                 aria-describedby="payout-state" {% if not gmail_client %}disabled{% endif %}>Load from Gmail</button>
         <small id="payout-state" role="status">{% if gmail_client %}Read-only · Airbnb notices only. First load: 30 days. Payout details saved privately.{% else %}Google is not configured.{% endif %}</small>
+        {% endif %}
       </div>
       <div class="ops-pay-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Sent payouts">
         <div class="payout-lines">
@@ -492,7 +499,11 @@
   {% endif %}
 </main>
 {% if inbox %}
+{% if gmail_pipeline %}
+<script src="{% static 'bookings/gmail-pipeline.js' %}?v=1" defer></script>
+{% else %}
 <script src="{% static 'bookings/payout-gmail.js' %}?v=1" defer></script>
+{% endif %}
 {% elif payouts %}
 <script>
   const payoutSize = document.querySelector('.ops-pay-payouts select[name="page_size"]');
