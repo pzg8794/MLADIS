@@ -1,4 +1,4 @@
-"""Local Guests heartbeat. Read-only calendar and mail; commit only a private cursor."""
+"""Guests heartbeat. Only local sync may add cross-verified reservation links."""
 import argparse
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -105,10 +105,11 @@ def agent_mail(address, after, seen):
         return result
 
 
-def calendar(private_feed_ids=()):
+def calendar(private_feed_ids=(), *, require_today=True):
     from bookings.guest_intake import ReviewedGuestImport
     from bookings.models import AirbnbGuestRecord, CalendarFeed
     from bookings.calendar_mirror import CalendarAnalytics, CalendarMirror
+    from bookings.calendar_paid import PaidHistory
     from bookings.management.commands.refresh_calendar_paid import Command as Paid
 
     mirror = CalendarMirror()
@@ -116,11 +117,14 @@ def calendar(private_feed_ids=()):
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         receipt = json.loads((mirror.root / "paid-refresh.json").read_bytes())
         cutoff, sha, _ = CalendarAnalytics.history()
-        check(not mirror.pending.exists() and receipt["status"] in ("updated", "unchanged")
-              and localdate(datetime.fromisoformat(receipt["checked_at"])) == localdate()
-              and receipt["as_of"] == cutoff == localdate().isoformat()
-              and receipt["source_sha256"] == sha and Paid.projection_hash(mirror, sha), "Paid or mirror stale")
-        listings, spans, as_of = ReviewedGuestImport.calendar_matches(private_feed_ids=private_feed_ids)
+        check(not mirror.pending.exists() and sha and Paid.projection_hash(mirror, sha), "mirror stale")
+        current = (receipt["status"] in ("updated", "unchanged")
+                   and localdate(datetime.fromisoformat(receipt["checked_at"])) == localdate()
+                   and receipt["as_of"] == cutoff == localdate().isoformat()
+                   and receipt["source_sha256"] == sha)
+        check(current or not require_today, "Paid stale")
+        kwargs = {"private_feed_ids": private_feed_ids} if private_feed_ids else {}
+        listings, spans, as_of = ReviewedGuestImport.calendar_matches(**kwargs)
         check(as_of == cutoff and listings and "" not in listings and all(len(v) == 1 for v in listings.values()),
               "Calendar listing")
         feeds = CalendarFeed.objects.filter(is_active=True, last_checked_at__gte=now() - timedelta(hours=2),
@@ -129,8 +133,11 @@ def calendar(private_feed_ids=()):
                  else feeds.exclude(airbnb_ical_url=""))
         check({v[0].pk for v in listings.values()} == set(feeds.values_list("item_id", flat=True)), "feed stale")
         rows = AirbnbGuestRecord.objects.filter(source_message_id__startswith="host-", customer_profile__isnull=False)
-        counts = Counter((pk, a.isoformat(), b.isoformat()) for pk, a, b in rows.values_list("item_id", "check_in", "check_out"))
-        return dict(feeds=len(listings), payouts=receipt["rows"], paid=list(spans.values()).count("paid"),
+        counts = Counter((pk, a.isoformat(), b.isoformat())
+                         for pk, a, b, listing in rows.values_list("item_id", "check_in", "check_out", "airbnb_listing_id")
+                         if a and b and listing in listings and listings[listing][0].pk == pk)
+        return dict(feeds=len(listings), payouts=len(PaidHistory(mirror.root).current()["rows"]),
+                    paid_current=current, paid=list(spans.values()).count("paid"),
                     ical=list(spans.values()).count("ical"), linked=len(counts.keys() & spans.keys()),
                     gaps=len(spans.keys() - counts.keys()), historical=len(counts.keys() - spans.keys()),
                     duplicates=sum(n > 1 for n in counts.values()))
@@ -143,7 +150,8 @@ def review_notices(rows, held_names, private_feed_ids=()):
     if not rows:
         return {}
     importer = ReviewedGuestImport()
-    report = importer.preview(json.dumps(rows), private_feed_ids=private_feed_ids)["rows"]
+    kwargs = {"private_feed_ids": private_feed_ids} if private_feed_ids else {}
+    report = importer.preview(json.dumps(rows), **kwargs)["rows"]
     outcomes = Counter()
     for row, item in zip(rows, report, strict=True):
         status = item["result"]
@@ -163,9 +171,69 @@ def review_notices(rows, held_names, private_feed_ids=()):
     return dict(outcomes)
 
 
+def backup_local():
+    """Take the existing private runtime backup only for a nonempty verified import."""
+    import sqlite3
+    import subprocess
+    import tarfile
+    import tempfile
+
+    base = Path(settings.BASE_DIR)
+    db = base / "db.sqlite3"
+    check(Path.cwd() == base and Path(connection.settings_dict["NAME"]) == db == db.resolve()
+          and db.is_file() and not settings.RUNNING_TESTS, "canonical database")
+    root = Path.home() / ".mladis-private-backups"
+    check(root.is_dir() and root == root.resolve() and root.stat().st_uid == os.getuid()
+          and not root.stat().st_mode & 0o077, "private backup directory")
+    folder = Path(tempfile.mkdtemp(dir=root, prefix="guest-sync."))
+    subprocess.run(["bash", str(base / "scripts/backup_runtime_state.sh"), str(folder)],
+                   check=True, timeout=180, umask=0o077, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, env={"PYTHON_BIN": sys.executable, "PATH": os.defpath})
+    archive, = folder.glob("mladis-runtime-*.tar.gz")
+    check(not archive.stat().st_mode & 0o077, "backup mode")
+    with tarfile.open(archive) as tar:
+        path = archive.name.removesuffix(".tar.gz")
+        check(tar.getmember(path + "/media").isdir()
+              and f"db_path={db}" in tar.extractfile(path + "/manifest.txt").read().decode().splitlines(),
+              "backup contents")
+        copy = sqlite3.connect(":memory:")
+        try:
+            copy.deserialize(tar.extractfile(path + "/db.sqlite3").read())
+            check(copy.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "backup integrity")
+        finally:
+            copy.close()
+
+
+def sync_ready(box, rows, coverage):
+    from bookings.calendar_reservations import ReservationRefresh
+    from bookings.guest_intake import ReviewedGuestImport
+
+    check(not coverage["duplicates"], "duplicate guest span")
+    service = ReviewedGuestImport()
+    raw = json.dumps(rows)
+    report, ready, _ = service.review(raw)
+    check(ready and all(r["result"] in {"Ready", "Duplicate", "Already loaded"} for r in report),
+          "review required")
+    proposed = {key: [item.airbnb_listing_id, start.isoformat(), end.isoformat()]
+                for key, _, item, start, end, source in ready if source == "ical"}
+    check(len(proposed) == len(ready), "require current reserved dates")
+    snapshot = ReservationRefresh(box.root)
+    snapshot.local_snapshot()
+    check(proposed.items() <= snapshot.local_references().items(), "reservation mismatch")
+    backup_local()
+    with transaction.atomic():
+        check(proposed.items() <= snapshot.local_references().items(), "reservation changed")
+        added = service.apply(raw, service.digest(report, ready))
+        check(added == len(ready), "guest count")
+    return added
+
+
 def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()):
     from bookings.calendar_paid import private_bytes
     from bookings.guest_gmail import GuestMailbox
+
+    sync = mode == "sync"
+    check(not sync or (not initialize and not private_feed_ids and agent_reader is None), "local sync only")
 
     box = GuestMailbox()
     cursor = box.folder / "daily-private.json"
@@ -215,7 +283,7 @@ def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()
         if mode == "select":
             return fresh
         messages["agent"] = (agent_reader or agent_mail)(addresses["agent"], after["agent"], seen["agent"])
-        coverage = calendar(private_feed_ids)
+        coverage = calendar(require_today=False) if sync else calendar(private_feed_ids)
         result = dict(coverage)
         rows = []
         for role in ROLES:
@@ -225,12 +293,20 @@ def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()
                 rows.append(confirmation(messages[role][key], addresses[role], after[role], base["held"]))
         held_names = set(saved["held_names"])
         outcomes = review_notices(rows, held_names, private_feed_ids)
+        if sync:
+            result["added"] = 0
+            if outcomes.get("Ready"):
+                result["added"] = sync_ready(box, rows, coverage)
+                coverage = calendar(require_today=False)
+                result.update(coverage)
+                outcomes = review_notices(rows, held_names)
         result["name_reviews"] = len(held_names)
         result["outcomes"] = outcomes
         result["advanced"] = False
         if result["gaps"] or result["duplicates"] or outcomes.keys() - {"Already loaded", "Duplicate", "Linked; name held"}:
             return result
-        check(calendar(private_feed_ids) == coverage, "calendar changed")
+        check((calendar(require_today=False) if sync else calendar(private_feed_ids)) == coverage,
+              "calendar changed")
         result["advanced"] = True
         box._save(cursor, dict(through=start, bindings=bindings, seen={r: sorted(messages[r]) for r in ROLES},
                                held_names=sorted(held_names), receipt=result))
@@ -241,7 +317,7 @@ if __name__ == "__main__":
     import django
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "select", "record"))
+    parser.add_argument("mode", choices=("plan", "select", "record", "sync"))
     parser.add_argument("--initialize", action="store_true", help="First bounded Workspace check only")
     args = parser.parse_args()
     sys.path.insert(0, str(Path.cwd()))
@@ -251,9 +327,20 @@ if __name__ == "__main__":
         db = Path.cwd() / "db.sqlite3"
         check(connection.vendor == "sqlite" and db.is_file() and db == db.resolve()
               and Path(connection.settings_dict["NAME"]) == db, "local only")
-        with connection.cursor() as c:
-            c.execute("PRAGMA query_only=ON")
-        output = run(args.mode, {} if args.mode == "plan" else json.load(sys.stdin), args.initialize)
+        batch = {} if args.mode == "plan" else json.load(sys.stdin)
+        if args.mode != "sync":
+            with connection.cursor() as c:
+                c.execute("PRAGMA query_only=ON")
+            output = run(args.mode, batch, args.initialize)
+        else:
+            app = Path.cwd()
+            control = app / ".mladis-code-only"
+            check(app == settings.BASE_DIR == Path(__file__).resolve().parents[1]
+                  and not settings.MLADIS_DATASTORE_ROOT and control.resolve() == control, "local only")
+            with (control / "lock").open("rb") as lock:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                check(not os.path.lexists(control / "pending.json"), "local maintenance")
+                output = run("sync", batch, args.initialize)
         print(json.dumps(output))
         if output.get("advanced") is False:
             sys.exit(2)
