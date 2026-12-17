@@ -67,6 +67,7 @@ interface ApiOpsReportsSnapshot {
   report_until: string;
   legacy_url: string;
   calendar_url: string;
+  guest_import_url?: string;
 }
 
 interface ApiOpsAdminRoleOption {
@@ -528,7 +529,7 @@ export interface OpsCalendarPriceInput {
 export interface OpsWorkspaceRepository {
   getWorkboard(): Promise<OpsWorkboardSnapshot>;
   setWorkItemCompletion(id: number, completed: boolean): Promise<OpsWorkItem>;
-  getReports(): Promise<OpsReportsSnapshot>;
+  getReports(query?: string): Promise<OpsReportsSnapshot>;
   getAdmin(): Promise<OpsAdminSnapshot>;
   getSettings(): Promise<OpsSettingsSnapshot>;
   getCustomers(): Promise<OpsCustomersSnapshot>;
@@ -579,8 +580,8 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
     return toWorkItem(data.item);
   }
 
-  async getReports(): Promise<OpsReportsSnapshot> {
-    const data = await this.http.get<ApiOpsReportsSnapshot>('/api/ops/reports/');
+  async getReports(query = ''): Promise<OpsReportsSnapshot> {
+    const data = await this.http.get<ApiOpsReportsSnapshot>('/api/ops/reports/' + query);
     return new OpsReportsSnapshot(
       data.summary_cards.map(toMetric),
       data.charts.map((chart) => new OpsChart(
@@ -594,6 +595,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
       data.report_until,
       data.legacy_url,
       data.calendar_url,
+      data.guest_import_url,
     );
   }
 

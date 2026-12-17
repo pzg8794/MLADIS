@@ -611,6 +611,7 @@ export class OpsReportsSnapshot {
     public readonly reportUntil: string,
     public readonly legacyUrl: string,
     public readonly calendarUrl: string,
+    public readonly guestImportUrl = '',
   ) {}
 }
 

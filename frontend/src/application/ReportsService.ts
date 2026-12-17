@@ -8,7 +8,7 @@ export class ReportsService {
     return this.repository.fallback();
   }
 
-  async loadWorkspace(): Promise<ReportWorkspace> {
-    return this.repository.getWorkspace();
+  async loadWorkspace(query = ''): Promise<ReportWorkspace> {
+    return this.repository.getWorkspace(query);
   }
 }

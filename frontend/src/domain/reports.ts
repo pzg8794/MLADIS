@@ -15,14 +15,13 @@ export class ReportMetric {
   ) {}
 }
 
-export class ReportRevenueSeries {
+export class ReportPeriodSeries {
   constructor(
     public readonly title: string,
     public readonly current: number[],
     public readonly previous: number[],
     public readonly labels: string[],
-    public readonly valuePrefix: string = '',
-    public readonly valueSuffix: string = '',
+    public readonly priorLabels: string[],
   ) {}
 }
 
@@ -31,7 +30,6 @@ export class ReportChannelRow {
     public readonly label: string,
     public readonly pct: number,
     public readonly bookings: number,
-    public readonly widthClass: string,
   ) {}
 }
 
@@ -47,7 +45,8 @@ export class ReportListingShare {
 
 export class ReportHeatDay {
   constructor(
-    public readonly day: number,
+    public readonly date: string,
+    public readonly count: number,
     public readonly intensity: number,
   ) {}
 }
@@ -64,41 +63,48 @@ export class ReportInsight {
 export class ReportStayRow {
   constructor(
     public readonly listing: string,
-    public readonly sub: string,
-    public readonly revenue: string,
-    public readonly occ: string,
-    public readonly adr: string,
-    public readonly rating: string,
-    public readonly delta: string,
-    public readonly toneClass: string,
-    public readonly imgSrc: string,
+    public readonly totals: number[],
   ) {}
 }
 
 export class ReportWorkspace {
   constructor(
     public readonly metrics: ReportMetric[],
-    public readonly revenueSeries: ReportRevenueSeries,
+    public readonly series: ReportPeriodSeries[],
     public readonly channels: ReportChannelRow[],
     public readonly listings: ReportListingShare[],
     public readonly heatDays: ReportHeatDay[],
     public readonly insights: ReportInsight[],
     public readonly stays: ReportStayRow[],
     public readonly dateRangeLabel: string,
-    public readonly heroSubtitle: string,
-    public readonly channelTitle: string,
-    public readonly listingTitle: string,
-    public readonly listingTotalLabel: string,
-    public readonly listingNote: string,
-    public readonly heatmapTitle: string,
-    public readonly heatmapPeriodLabel: string,
-    public readonly staysTitle: string,
-    public readonly stayColumnLabels: readonly [string, string, string, string, string, string],
-    public readonly staysCountLabel: string,
-    public readonly insightsTitle: string,
+    public readonly listingTotal: number,
     public readonly sourceSnapshot: OpsReportsSnapshot | null,
     public readonly metadata: WorkspaceObjectMetadata = createWorkspaceMetadata('fallback'),
   ) {}
+
+  exportFile(format: 'csv' | 'json') {
+    const source = this.sourceSnapshot;
+    if (!source) throw new Error('Report unavailable');
+    if (format === 'json') return new Blob([JSON.stringify({
+      report_since: source.reportSince, report_until: source.reportUntil,
+      summary_cards: source.summaryCards, charts: source.charts.map(({maxTotal, ...chart}) => ({ ...chart, max_total: maxTotal })),
+      calendar_url: source.calendarUrl, legacy_url: source.legacyUrl,
+    }, null, 2)], {type: 'application/json'});
+
+    const quote = (v: string | number) => {
+      const value = String(v);
+      const safe = /^[\s\uFEFF]*[=+@-]/.test(value) ? "'" + value : value;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    };
+    const rows = [
+      ['Section', 'Label', 'Value', 'Notes'],
+      ['Period', 'Start', source.reportSince, 'Inclusive'],
+      ['Period', 'End', source.reportUntil, 'Inclusive'],
+      ...source.summaryCards.map(m => ['Summary', m.label, m.value, m.caption]),
+      ...source.charts.flatMap(c => c.rows.map(r => [c.title, r.label, r.total, c.id])),
+    ];
+    return new Blob(['\uFEFF' + rows.map(row => row.map(quote).join(',')).join('\r\n')], {type:'text/csv;charset=utf-8'});
+  }
 
   get source() {
     return this.metadata.source;
