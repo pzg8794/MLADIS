@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.calendar v19: Linux Paid catch-up
+
+Worker 5faccb448d492ba2e29eec24da885bf320733833 adds verified missed-batch catch-up. Isolated actual report replay with prior independent control reproduced canonical ledger read-only; 117/117 on each Mac and Linux. Scheduled mail deduped; new money fixture only. No verified free recurring Paid source, automatic independent total or unattended owner publication. Host Tools is a separate rental service, not website hosting; no integration or spending authorized. No production deploy. Stripe HOLD.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/152a4b820fbe2d588b87a4a71eb63abacd9923aa/docs/qa/ops.calendar.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1lUXU4XC0VIi-c9Rzkm-Cook13AlbsYmm/view)
+
 ### December 17 | ops.calendar v18: private Linux Paid projection
 
 Worker 0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2: private same-day cache, verified dates checkpoint and crash replay. Real Workspace export replay with existing independent control matched canonical/Drive; new payout fixtures only. 115/115 each macOS and Linux. Not fully unattended: authorized recurring payouts source, independent control delivery and canonical owner publisher still open. No notices counted as settled. No website deployment. Stripe HOLD.
