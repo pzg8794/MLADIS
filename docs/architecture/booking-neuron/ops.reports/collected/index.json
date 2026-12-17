@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.reports.workspace",
+  "version": "2026.12.17.1",
+  "application": "d4005750f62789f5eafca76b5d00c594172bda44",
+  "implementation": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+  "object": "ops.reports",
+  "neuron": "Booking",
+  "environment": "canonical-local",
+  "stage": "collected",
+  "drive_folder_id": "1yV6OwKxpxI2g6S2etq7X7b_pMG5hzQGH",
+  "sources": [
+    {
+      "path": "docs/architecture/booking-neuron/ops.calendar/index.json",
+      "sha": "d71e4803ce8c36e4c087f544bbb6748b564913b7e05244cc2a618d0476f41ba8",
+      "revision": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+      "version": "2026.12.16.15",
+      "drive_folder_id": "11bvTYnq4YwShrQ0YSml5GeR_ik0ksxyf"
+    },
+    {
+      "path": "docs/architecture/booking-neuron/ops.guests/index.json",
+      "sha": "06a62248940c5c1d425f296a749eb21bcbd65c5ad85af8e2a5c7ce87b74a26fb",
+      "revision": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+      "version": "2026.12.16.13",
+      "drive_folder_id": "1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0"
+    },
+    {
+      "path": "docs/architecture/booking-neuron/ops.payments/index.json",
+      "sha": "0f0434ebabb9a8167dcd66a93108e9eab813c4c400b9afbab64db77d7257b190",
+      "revision": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+      "version": "2026.12.16.6",
+      "drive_folder_id": "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6"
+    },
+    {
+      "path": "docs/architecture/booking-neuron/ops.deposits/index.json",
+      "sha": "f264a696d2b297f0e5990419515c8463bc8fb1fc03824be11e18777554569644",
+      "revision": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+      "version": "2026.12.17.1",
+      "drive_folder_id": "13PT76xjf7p1HglqwAggu_2di8ysm-mH2"
+    }
+  ],
+  "policy": "Reference existing protected inputs in place. No raw pages, guest identifiers, booking details, messages, provider references or statement copies in Git."
+}

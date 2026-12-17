@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.reports.workspace",
+  "version": "2026.12.17.1",
+  "application": "d4005750f62789f5eafca76b5d00c594172bda44",
+  "implementation": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+  "object": "ops.reports",
+  "neuron": "Booking",
+  "environment": "canonical-local",
+  "stage": "prepared",
+  "drive_folder_id": "18IHqqOqCJnz67SwzaeMdT1FisZHzy2-N",
+  "service": "bookings.reports.OperationalReport",
+  "period": "ReportPeriod, inclusive 1..366 days; same number of preceding days",
+  "sources": [
+    "CalendarAnalytics.project",
+    "PaymentsTransactionsService.live_transactions + summary_cards",
+    "PaymentsTransactionsService.payout_report",
+    "ReviewedGuestImport.required"
+  ],
+  "grain": "Arrival, physical unit x night, direct request, matched guest span, and sent payout are separate observations."
+}

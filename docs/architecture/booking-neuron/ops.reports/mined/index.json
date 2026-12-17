@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "feature_id": "ops.reports.workspace",
+  "version": "2026.12.17.1",
+  "application": "d4005750f62789f5eafca76b5d00c594172bda44",
+  "implementation": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+  "object": "ops.reports",
+  "neuron": "Booking",
+  "environment": "canonical-local",
+  "stage": "mined",
+  "drive_folder_id": "16VchsSKYpqz1OdDMQWDSemYQoRvZmD06",
+  "view": "OpsReportsPage",
+  "api": "/api/ops/reports/",
+  "outputs": [
+    "owner-scoped workspace",
+    "applied-snapshot CSV",
+    "applied-snapshot JSON"
+  ],
+  "evidence": {
+    "id": "1ncBI0J-ZYbA2furlM1iXEfBb7BBHidL5",
+    "sha": "2b60a68b1421f6b66d85402a885ac6131ccda5b38cfe2f4351c36509b0fa2d46",
+    "size": 4267,
+    "name": "ops.reports.workspace-20261217-v1.json",
+    "parents": [
+      "1U5UlCBz1P2NUnzw54HTk9Y-t-UhkEB5D"
+    ]
+  },
+  "state": "LOCAL_VERIFIED",
+  "remaining": "Retain unverified historical guest links for targeted review. No production release."
+}
