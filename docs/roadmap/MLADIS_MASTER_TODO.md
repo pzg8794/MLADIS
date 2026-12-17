@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.guests.workspace: Linux notice monitoring active
+
+Separate private worker 2191ba2f846ef8445620d930b15d91c2448a33c8: real hourly systemd sequence 07:05 Calendar (3/3), 07:15 comparison, 07:20 notices UTC verified by trigger, invocation and receipt. Three read-only Gmail grants checked. Two unconfirmed payout notices; replay added zero. No new guest during run. 96/96 macOS and Debian each, 19 scheduled isolated checks. Google callback removed, original URLs restored. Restricted verification outstanding. No production app deployment or CRM writes. Paid still needs actual export; notices are not settlement. Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/5ee1f802f9484b5d9db4465e885ed8f20ef01278/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1TN8ZXgWR8YldHeh2DiCaIE0sp-fwxFMd/view)
+
 ### December 17 | ops.guests.workspace: name resolved, Linux sync partial
 
 Canonical 81f1207: targeted roster and authenticated notice matched, backed up and corrected one linked name; 205/205 stays linked, no duplicates or name holds. Linux Calendar and comparison timers active. Updated private reference inputs, retained 55 mail holds; read-only recomputation 3/3 current, not a new scheduled receipt or guest import. Review candidate b7dbb204f962409bbc3b660a5f69c370c0bd375b isolated PASS 90/90 macOS and 90/90 Debian, not installed. Unattended ingestion still needs compatible worker and authorized writes, server Gmail grants, Paid feed and Drive access. Paid through Dec 16. No production deploy. Stripe HOLD.
