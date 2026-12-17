@@ -52,7 +52,7 @@
             <tbody>{% for row in payouts.visible %}
               <tr>
                 <td data-label="Sent"><time datetime="{{ row.sent }}">{{ row.sent }}</time></td>
-                <td data-label="Listing">
+                <td data-label="Listing &amp; stay">
                   {% if row.parts %}
                     <details>
                       <summary>{{ row.listing }} <small>{{ row.parts|length }} line{{ row.parts|length|pluralize }}</small></summary>

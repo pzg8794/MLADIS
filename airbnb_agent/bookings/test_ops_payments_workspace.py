@@ -144,7 +144,10 @@ class PaymentWorkspaceTests(TestCase):
         with patch.object(CalendarAnalytics, "can_view_payouts", return_value=True):
             home = self.client.get(self.url)
             self.assertContains(home, "23.00 USD")
-            self.assertContains(home, "No payments collected")
+            self.assertNotContains(home, "No payments collected")
+            direct = home.context["summary_cards"][0]
+            self.assertEqual(direct["value"], "0.00 USD")
+            self.assertEqual(direct["trend"], "0 completed direct payments")
             self.assertContains(self.client.get(self.url, {"date_to": "2022-05-03"}), "6.00 USD")
             rows = home.context["channel_summary"]["rows"]
             self.assertEqual([row.get("review") for row in rows], ["Cancellation", "Multiple lines", None])

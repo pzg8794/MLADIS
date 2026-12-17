@@ -1462,7 +1462,9 @@ class PaymentsTransactionsService:
         # Count each projected invoice or standalone stay hold once. A hold
         # linked to multiple invoices is still a single authorization.
         collected, pending, released, authorized = [], [], [], {}
+        currencies = set()
         for item in self.live_transactions() if transactions is None else transactions:
+            currencies.add((item.money.currency or "").strip().upper())
             if isinstance(item, PaymentTransactionProjection):
                 invoice = item.invoice
                 if invoice.status == InvoiceStatus.PAID:
@@ -1484,31 +1486,42 @@ class PaymentsTransactionsService:
                 if hold.status == DepositStatus.REQUIRES_CAPTURE:
                     authorized[hold.pk] = (hold.currency, hold.amount_cents)
         return [
-            self._currency_summary_card("Direct collections", "completed records", "green", collected, empty="No payments collected"),
+            self._currency_summary_card("Direct collections", "completed records", "green", collected,
+                                        zero_currencies=currencies),
             self._currency_summary_card("Pending Payments", "open records", "blue", pending),
             self._currency_summary_card("Released Holds", "released authorizations", "orange", released),
             self._currency_summary_card("Authorized Holds", "awaiting capture", "violet", authorized.values()),
         ]
 
     @staticmethod
-    def _currency_summary_card(label, record_label, tone, sources, *, empty="No records"):
+    def _currency_summary_card(label, record_label, tone, sources, *, zero_currencies=()):
+        def valid(code):
+            return len(code) == 3 and code.isascii() and code.isalpha() and code != "XXX"
+
         totals = {}
         count = unknown_count = 0
         for currency, cents in sources:
             count += 1
             code = (currency or "").strip().upper()
-            if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "XXX":
+            if not valid(code):
                 unknown_count += 1
                 continue
             totals[code] = totals.get(code, 0) + cents
 
-        value = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
         trend = f"{count} {record_label}"
+        # Only show a zero balance for known currencies in the filtered ledger.
+        if not count and zero_currencies:
+            if all(valid(code) for code in zero_currencies):
+                totals = dict.fromkeys(zero_currencies, 0)
+            else:
+                return dict(label=label, value="Currency unresolved", trend=trend, tone=tone)
+            trend = "0 completed direct payments"
+        value = ", ".join(f"{Decimal(cents).scaleb(-2):,.2f} {code}" for code, cents in sorted(totals.items()))
         if unknown_count:
             trend += f"; currency unresolved on {unknown_count}"
         return {
             "label": label,
-            "value": value or ("Currency unresolved" if unknown_count else empty),
+            "value": value or ("Currency unresolved" if unknown_count else "No records"),
             "trend": trend,
             "tone": tone,
         }

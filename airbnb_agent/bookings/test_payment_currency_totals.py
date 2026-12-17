@@ -60,6 +60,20 @@ class PaymentCurrencyTotalsTests(TestCase):
         self.assertEqual(cards["Authorized Holds"]["value"], "0.00 USD")
         self.assertEqual(cards["Released Holds"]["value"], "No records")
 
+    def test_empty_direct_balance_uses_filtered_currencies_without_counting_holds(self):
+        self.assertEqual(self.summary()["Direct collections"]["value"], "No records")
+        self.hold(DepositStatus.REQUIRES_CAPTURE, "eur", 1500)
+        self.hold(DepositStatus.CANCELED, "USD", 1900)
+        self.invoice(InvoiceStatus.SENT, "usd", 1000)
+        direct = self.summary()["Direct collections"]
+        self.assertEqual(direct["value"], "0.00 EUR, 0.00 USD")
+        self.assertEqual(direct["trend"], "0 completed direct payments")
+        self.assertEqual(PaymentsTransactionsService().summary_cards([])[0]["value"], "No records")
+
+    def test_unknown_pending_currency_is_not_a_verified_zero(self):
+        self.invoice(InvoiceStatus.SENT, "XXX", 5000)
+        self.assertEqual(self.summary()["Direct collections"]["value"], "Currency unresolved")
+
     def test_unresolved_currency_does_not_turn_into_a_dollar_total(self):
         self.invoice(InvoiceStatus.PAID, "", 4100)
         self.invoice(InvoiceStatus.PAID, "XXX", 7200)
