@@ -1359,34 +1359,31 @@ class PaymentsTransactionsService:
     def payout_report(self, user, params):
         """Read the same owner-only history as Calendar. Never create invoice rows."""
         from .calendar_mirror import CalendarAnalytics
-        from .models import BookableItem, BookingCategory
+        from .payment_settlements import AirbnbSettlements
 
         if not CalendarAnalytics.can_view_payouts(user):
             return None
-        stays = list(BookableItem.objects.filter(is_active=True, category=BookingCategory.STAY)
-                     .prefetch_related("physical_components"))
-        data = CalendarAnalytics.project(stays, owner=True)
-        if "payouts" not in data:
+        try:
+            data = AirbnbSettlements.project()
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
             return {"available": False}
-        names = {stay.pk: stay.business_display_name for stay in stays}
         query = params.get("payout_search", "").strip()
         try:
             dates = PaymentTransactionFilters.from_params(params)
         except ValidationError as error:
             return {"available": True, "filter_error": error.messages[0], "query": query, "as_of": data["as_of"]}
         payments = []
-        for entry in data["payouts"]:
+        for entry in data["entries"]:
             if dates.date_from and entry["sent"] < dates.date_from.isoformat():
                 continue
             if dates.date_to and entry["sent"] > dates.date_to.isoformat():
                 continue
-            listing = " + ".join(names[i] for i in entry["items"])
-            amount = f"{Decimal(entry['cents']).scaleb(-2):,.2f} USD"
-            if query.casefold() in f"{listing} {entry['sent']} {amount}".casefold():
-                payments.append({"listing": listing, "sent": entry["sent"], "amount": amount, "cents": entry["cents"]})
+            if query.casefold() in f"{entry['listing']} {entry['sent']} {entry['amount']}".casefold():
+                payments.append(entry)
         total = sum(p["cents"] for p in payments)
         return {"available": True, "as_of": data["as_of"], "rows": payments, "query": query, "dates": dates.to_payload(),
-                "total": f"{Decimal(total).scaleb(-2):,.2f} USD"}
+                "total": f"{Decimal(total).scaleb(-2):,.2f} USD",
+                "statements": sum("reference" in row for row in payments)}
 
     def live_transactions(self):
         invoices = list(
@@ -1479,14 +1476,14 @@ class PaymentsTransactionsService:
                 if hold.status == DepositStatus.REQUIRES_CAPTURE:
                     authorized[hold.pk] = (hold.currency, hold.amount_cents)
         return [
-            self._currency_summary_card("Total Collected", "completed records", "green", collected),
+            self._currency_summary_card("Direct collections", "completed records", "green", collected, empty="No payments collected"),
             self._currency_summary_card("Pending Payments", "open records", "blue", pending),
             self._currency_summary_card("Released Holds", "released authorizations", "orange", released),
             self._currency_summary_card("Authorized Holds", "awaiting capture", "violet", authorized.values()),
         ]
 
     @staticmethod
-    def _currency_summary_card(label, record_label, tone, sources):
+    def _currency_summary_card(label, record_label, tone, sources, *, empty="No records"):
         totals = {}
         count = unknown_count = 0
         for currency, cents in sources:
@@ -1503,7 +1500,7 @@ class PaymentsTransactionsService:
             trend += f"; currency unresolved on {unknown_count}"
         return {
             "label": label,
-            "value": value or ("Currency unresolved" if unknown_count else "No records"),
+            "value": value or ("Currency unresolved" if unknown_count else empty),
             "trend": trend,
             "tone": tone,
         }

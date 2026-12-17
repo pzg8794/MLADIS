@@ -47,11 +47,11 @@ class PaymentCurrencyTotalsTests(TestCase):
         self.hold(DepositStatus.REQUIRES_CAPTURE, "usd", 8300, pending)
 
         cards = self.summary()
-        self.assertEqual(cards["Total Collected"]["value"], "50.99 EUR, 120.00 USD")
+        self.assertEqual(cards["Direct collections"]["value"], "50.99 EUR, 120.00 USD")
         self.assertEqual(cards["Pending Payments"]["value"], "34.50 EUR, 75.00 USD")
         self.assertEqual(cards["Released Holds"]["value"], "20.00 EUR, 30.00 USD")
         self.assertEqual(cards["Authorized Holds"]["value"], "12.55 EUR, 83.00 USD")
-        self.assertEqual(cards["Total Collected"]["trend"], "3 completed records")
+        self.assertEqual(cards["Direct collections"]["trend"], "3 completed records")
 
     def test_single_currency_zero_and_empty_are_distinct(self):
         self.hold(DepositStatus.REQUIRES_CAPTURE, "usd", 0)
@@ -63,10 +63,10 @@ class PaymentCurrencyTotalsTests(TestCase):
     def test_unresolved_currency_does_not_turn_into_a_dollar_total(self):
         self.invoice(InvoiceStatus.PAID, "", 4100)
         self.invoice(InvoiceStatus.PAID, "XXX", 7200)
-        self.assertEqual(self.summary()["Total Collected"]["value"], "Currency unresolved")
+        self.assertEqual(self.summary()["Direct collections"]["value"], "Currency unresolved")
         self.hold(DepositStatus.CAPTURED, "EUR", 1000)
 
-        card = self.summary()["Total Collected"]
+        card = self.summary()["Direct collections"]
         self.assertEqual(card["value"], "10.00 EUR")
         self.assertEqual(card["trend"], "3 completed records; currency unresolved on 2")
 

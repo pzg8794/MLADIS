@@ -130,11 +130,61 @@ class PaymentWorkspaceTests(TestCase):
             self.assertContains(self.client.get(self.url, {"source": "airbnb"}), "history unavailable")
         self.assertEqual(Invoice.objects.count(), 1)
 
+    def test_private_settlement_snapshot_and_download(self):
+        from .calendar_mirror import CalendarAnalytics
+        from .payment_settlements import AirbnbSettlements
+
+        history, guest = matched_history(self)
+        first = AirbnbSettlements.save_snapshot()
+        self.assertEqual(first[1:], (3, 1))
+        self.assertEqual(first, AirbnbSettlements.save_snapshot())
+        path = history.mirror.root / f"prepared/payments-{first[0]}.json"
+        self.assertFalse(path.stat().st_mode & 0o077)
+        self.assertNotIn(guest.guest_name, path.read_text())
+        with patch.object(CalendarAnalytics, "can_view_payouts", return_value=True):
+            home = self.client.get(self.url)
+            self.assertContains(home, "23.00 USD")
+            self.assertContains(home, "No payments collected")
+            self.assertContains(self.client.get(self.url, {"date_to": "2022-05-03"}), "6.00 USD")
+            rows = home.context["channel_summary"]["rows"]
+            self.assertEqual([row.get("review") for row in rows], ["Cancellation", "Multiple lines", None])
+            params = {"source": "airbnb", "statement": rows[-1]["reference"]}
+            statement = self.client.get(self.url, params)
+            self.assertIn("attachment", statement["Content-Disposition"])
+            self.assertIn("no-store", statement["Cache-Control"])
+            self.assertContains(statement, "6.00 USD")
+            self.assertContains(statement, "not an Airbnb invoice")
+            self.assertNotContains(statement, guest.guest_name)
+            guest.pk = None
+            guest.source_message_id = "host-duplicate"
+            guest.save()
+            self.assertEqual(self.client.get(self.url, params).status_code, 404)
+            self.assertEqual(AirbnbSettlements.save_snapshot()[1:], (3, 0))
+        self.assertEqual(self.client.get(self.url, params).status_code, 403)
+        self.assertEqual(Invoice.objects.count(), 1)
+
     def test_ordinary_staff_cannot_see_airbnb_amounts(self):
         self.assertEqual(self.client.get(self.url, {"source": "airbnb"}).status_code, 403)
         self.assertNotContains(self.client.get(self.url), "Airbnb Paid")
         self.assertEqual(Client().get(reverse("bookings:invoice-print", args=[self.invoice.public_token]),
                                       {"download": "1"}).status_code, 403)
+
+
+def matched_history(case):
+    from .models import AirbnbGuestRecord
+    from .test_calendar_paid import PaidHistoryTests
+
+    history = PaidHistoryTests()
+    history.setUp()
+    case.addCleanup(history.doCleanups)
+    history.old["rows"].append(["2022-05-03", 600, [["123", "2022-04-01", "2022-04-03"]]])
+    history.old["usd_cents"] += 600
+    history.commit()
+    guest = AirbnbGuestRecord.objects.create(
+        guest_name="Private test name", airbnb_listing_id="123", item=history.item,
+        source_message_id="host-test", check_in="2022-04-01", check_out="2022-04-03",
+    )
+    return history, guest
 
 
 @skipUnless(os.environ.get("MLADIS_PAYMENT_BROWSER") == "1", "Isolated browser only")
@@ -146,16 +196,11 @@ class PaymentBrowser(StaticLiveServerTestCase):
     @override_settings(MLADIS_WORKBOARD_OWNER_USERNAMES=["guest-manager"],
                        MLADIS_WORKBOARD_OWNER_EMAILS=["staff@example.test"])
     def test_controls(self):
-        from .test_calendar_paid import PaidHistoryTests
-
         owner = finance_manager()
         owner.is_superuser = True
         owner.save()
         EmailAddress.objects.create(user=owner, email=owner.email, verified=True)
-        history = PaidHistoryTests()
-        history.setUp()
-        self.addCleanup(history.doCleanups)
-        history.commit()
+        matched_history(self)
         item = calendar_stay("qa-payment", bedrooms=3)
         for i in range(30):
             sample(i)

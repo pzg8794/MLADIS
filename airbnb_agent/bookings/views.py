@@ -3145,11 +3145,36 @@ class ModernOpsPaymentsView(TemplateView):
         ctx["can_import"] = self.request.user.has_perms(ReviewedGuestImport.required)
         ctx["page_sizes"] = sorted({10, 25, 50, 100, payload["pagination"]["page_size"]})
         ctx["can_view_payouts"] = CalendarAnalytics.can_view_payouts(self.request.user)
-        if self.request.GET.get("source") == "airbnb":
-            ctx["payouts"] = PaymentsTransactionsService().payout_report(self.request.user, self.request.GET)
-            if ctx["payouts"] is None:
+        show_paid = self.request.GET.get("source") == "airbnb"
+        if show_paid and not ctx["can_view_payouts"]:
+            raise PermissionDenied
+        if ctx["can_view_payouts"]:
+            dates = {key: self.request.GET.get(key, "") for key in ("date_from", "date_to")}
+            report = PaymentsTransactionsService().payout_report(
+                self.request.user, self.request.GET if show_paid else dates
+            )
+            if not report:
                 raise PermissionDenied
+            if show_paid:
+                ctx["payouts"] = report
+            else:
+                ctx["channel_summary"] = report
+            ctx["channel_dates"] = urlencode({key: value for key, value in dates.items() if value})
         return ctx
+
+    def render_to_response(self, context, **response_kwargs):
+        if "statement" not in self.request.GET:
+            return super().render_to_response(context, **response_kwargs)
+        reference = self.request.GET["statement"]
+        report = context.get("payouts", {})
+        row = next((entry for entry in report.get("rows", []) if entry.get("reference") == reference), None)
+        if not row:
+            raise Http404
+        response = render(self.request, "bookings/airbnb_settlement.html", {
+            "row": row, "as_of": report["as_of"],
+        })
+        response["Content-Disposition"] = f'attachment; filename="MLADIS-settlement-{reference[:16]}.html"'
+        return response
 
 
 @method_decorator(ops_staff_required, name="dispatch")

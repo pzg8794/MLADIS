@@ -4,7 +4,7 @@
 {% block title %}Payments & Transactions · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-payments.css' %}?v=ops-payments-v4">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-payments.css' %}?v=ops-payments-v5">
 {% endblock %}
 
 {% block content %}
@@ -12,12 +12,12 @@
   <header class="ops-pay-header">
     <div>
       <h1>Payments &amp; Transactions</h1>
-      <p>{% if payouts %}Paid payouts for mapped listings only. Not included in direct collections.{% else %}Direct invoices and stay payments. Authorizations are not collections.{% endif %}</p>
+      <p>{% if payouts %}Host payouts for mapped listings only. Not guest invoices.{% else %}Direct invoices and stay payments. Authorizations are not collections.{% endif %}</p>
     </div>
     <div class="ops-pay-header-actions">
       {% if can_view_payouts %}
         <a class="ops-pay-btn" href="{% url 'bookings:ops-payments' %}" {% if not payouts %}aria-current="page"{% endif %}>Direct</a>
-        <a class="ops-pay-btn" href="?source=airbnb" {% if payouts %}aria-current="page"{% endif %}>Airbnb Paid</a>
+        <a class="ops-pay-btn" href="?source=airbnb{% if channel_dates %}&amp;{{ channel_dates }}{% endif %}" {% if payouts %}aria-current="page"{% endif %}>Airbnb Paid</a>
       {% endif %}
       <a class="ops-pay-btn" href="{% url 'bookings:calendar-ops-analytics' %}">Calendar Analytics</a>
       {% if can_import %}<a class="ops-pay-btn" href="{% url 'bookings:ops-guests' %}?editor=airbnb">Load Airbnb guests</a>{% endif %}
@@ -32,6 +32,7 @@
           {% if payouts.filter_error %}<span role="alert">{{ payouts.filter_error }}</span>
           {% else %}<strong>{{ payouts.total }} &middot; {{ payouts.rows|length }} payout{{ payouts.rows|length|pluralize }}</strong>{% endif %}
           {% include "bookings/payment_range.html" with filters=payouts.dates %}
+          {% if not payouts.filter_error %}<span>{{ payouts.statements }} matched statement{{ payouts.statements|pluralize }}</span>{% endif %}
           <span>As of {{ payouts.as_of }}</span>
           <input class="ops-pay-select" type="search" name="payout_search" aria-label="Search Airbnb payouts" placeholder="Listing or amount" value="{{ payouts.query }}">
           <button class="ops-pay-btn ops-pay-btn--primary">Search</button>
@@ -39,10 +40,13 @@
         </form>
         <div class="ops-pay-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Airbnb payouts">
           <table class="ops-pay-table">
-            <thead><tr><th>Sent</th><th>Listing</th><th>Paid</th></tr></thead>
+            <thead><tr><th>Sent</th><th>Listing</th><th>Paid</th><th>Host statement</th></tr></thead>
             <tbody>{% for row in payouts.rows %}
-              <tr><td data-label="Sent">{{ row.sent }}</td><td data-label="Listing">{{ row.listing }}</td><td data-label="Paid">{{ row.amount }}</td></tr>
-            {% empty %}<tr><td colspan="3">No matching payouts.</td></tr>{% endfor %}</tbody>
+              <tr><td data-label="Sent">{{ row.sent }}</td><td data-label="Listing">{{ row.listing }}</td><td data-label="Paid">{{ row.amount }}</td>
+                <td data-label="Host statement">{% if row.reference %}
+                  <a class="ops-pay-link-sm" href="?source=airbnb&amp;statement={{ row.reference }}" title="Download MLADIS settlement statement">Download</a>
+                {% else %}Review: {{ row.review }}{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="4">No matching payouts.</td></tr>{% endfor %}</tbody>
           </table>
         </div>
       {% else %}<p role="alert">Verified Airbnb Paid history unavailable. Check the Calendar source.</p>{% endif %}
@@ -51,6 +55,15 @@
   <section class="ops-pay-layout" aria-label="Payments content">
     <div class="ops-pay-left">
       <section class="ops-pay-summary" aria-label="Payment summary cards">
+        {% if channel_summary %}
+          <a class="ops-pay-kpi ops-pay-kpi--green" href="?source=airbnb{% if channel_dates %}&amp;{{ channel_dates }}{% endif %}">
+            <p class="ops-pay-kpi-label">Airbnb host payouts</p>
+            {% if channel_summary.available and not channel_summary.filter_error %}
+              <strong class="ops-pay-kpi-value">{{ channel_summary.total }}</strong>
+              <p class="ops-pay-kpi-trend">{{ channel_summary.rows|length }} payouts &middot; {% if channel_dates %}Selected dates{% else %}Through {{ channel_summary.as_of }}{% endif %}</p>
+            {% else %}<strong class="ops-pay-kpi-value">{% if channel_summary.filter_error %}Check dates{% else %}History unavailable{% endif %}</strong>{% endif %}
+          </a>
+        {% endif %}
         {% for card in summary_cards %}
           <article class="ops-pay-kpi ops-pay-kpi--{{ card.tone }}">
             <div class="ops-pay-kpi-body">
