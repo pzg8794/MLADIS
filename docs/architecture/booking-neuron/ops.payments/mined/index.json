@@ -2,12 +2,12 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.3",
-  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
+  "version": "2026.12.16.4",
+  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "mined",
   "verification": "2026-12-16",
-  "tests": 72,
+  "tests": 77,
   "failures": 0,
   "isolated_css_widths": [
     1440,
@@ -16,11 +16,11 @@
   ],
   "canonical_css_widths": [
     1440,
-    835,
+    834,
     390
   ],
-  "result": "All previously flagged transfers tied to posted totals. Original statement entries identical. Additional line and cancellation conflicts left for Calendar review. Local search and clear verified.",
+  "result": "Owner payout pagination and line inspection verified. Same amounts and references. One historical stay under review. See QA for split browser runs.",
   "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
   "qa": "../../../../qa/ops.payments.workspace.md",
-  "evidence_id": "1b1VfG1QupB9L7TBb8nzvsbCygt1yY-ax"
+  "evidence_id": "1_nwiM8Pc92P_uTkzBGNNFFP_LOa9cmWs"
 }

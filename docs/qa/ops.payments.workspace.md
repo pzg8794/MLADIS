@@ -1,5 +1,16 @@
 # Payments workspace | 2026-12-16
 
+## 2026.12.16.4 | Airbnb Paid navigation | LOCAL VERIFIED
+
+[Local](https://github.com/pzg8794/MLADIS/commit/8e7fa3034af63d8ac3d8fe9104dcd29209636d56) |
+[Source](https://github.com/pzg8794/MLADIS/commit/65c4bf619ec437f2f7538707979daed94d572fb4) |
+[Protected QA](https://drive.google.com/file/d/1_nwiM8Pc92P_uTkzBGNNFFP_LOa9cmWs/view)
+SHA-256 43d62c57ba724dc1164d237d84f4ad4a70894b34191c34a94a85073ca46db1e0, 1110 bytes.
+
+- Owner-only statement view: search by listing, sent date or amount. Sent-date range and search apply before totals and pagination. Change row count to reapply filters from page one. Use the persistent footer, expand grouped transfers in place, or download any valid statement regardless of displayed page. Same data permissions as before. [Calendar v14](ops.calendar.workspace.md) supplies date disposition only. No invoice, account or inventory writes.
+- Browser: 1440/834/390 isolated and canonical-local; first, next, last, size, two grouped transfers, held note, search, clear, Analytics return, no console errors or outer overflow. Django check clean. Canonical snapshot Calendar/Payments/Guests suite 76 passed + gated Guests browser separately passed using a synthetic OAuth client after an initial missing-fixture timeout. Earlier missing test import corrected. Totals and references stable; prepared statement snapshot differs only in Calendar notes and source hash.
+- Verified backup, private lake versions, owner modes and original edits. Prior local 857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c. Reloaded verified local Gunicorn, health 200. CSS source, served asset and tracked copy SHA-256 486af21c02d175af5c82c52d502483f3c7417d9ae29ae67d18758f80879dfeb1. Restore the prior Calendar pointer before any code rollback. No production or Stripe work.
+
 ## 2026.12.16.3 | Host payout reconciliation | LOCAL VERIFIED
 
 - [Local revision](https://github.com/pzg8794/MLADIS/commit/857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c) from a217d6f1c893344f65636099b1442aae7c5f04a4, same four Payments files as feature revision 553355639aaafaf5fba829d877360386dc91f458. [Protected evidence](https://drive.google.com/file/d/1b1VfG1QupB9L7TBb8nzvsbCygt1yY-ax/view), SHA-256 3568b6ba6e0ae5c957ffbddf817db5d8f04de345b27f13f313ad9c7fa5c438ac (2410 bytes). Existing [dictionary](../architecture/booking-neuron/ops.payments/index.json) and matching Drive stages reference the private artifacts. No monetary rows, guest names, provider identifiers or raw messages in Git/Drive.

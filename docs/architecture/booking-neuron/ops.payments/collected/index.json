@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.3",
-  "application": "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
+  "version": "2026.12.16.4",
+  "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "collected",
   "models": [
@@ -25,5 +25,6 @@
     "bytes": 11975,
     "pointer": "collected/payment-review-head.json",
     "sources": "Paid details, targeted payout notices, cancellation correspondence, plus Airbnb Messages for contextual corroboration only. Never import chat amounts."
-  }
+  },
+  "calendar_review": "Reference ops.calendar v14 for verified date supplements and pending review. Original signed rows unchanged."
 }
