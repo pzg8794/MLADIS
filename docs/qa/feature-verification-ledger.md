@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.guests.workspace: name resolved, Linux sync partial
+
+Canonical 81f1207: targeted roster and authenticated notice matched, backed up and corrected one linked name; 205/205 stays linked, no duplicates or name holds. Linux Calendar and comparison timers active. Updated private reference inputs, retained 55 mail holds; read-only recomputation 3/3 current, not a new scheduled receipt or guest import. Review candidate b7dbb204f962409bbc3b660a5f69c370c0bd375b isolated PASS 90/90 macOS and 90/90 Debian, not installed. Unattended ingestion still needs compatible worker and authorized writes, server Gmail grants, Paid feed and Drive access. Paid through Dec 16. No production deploy. Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/fd545b1048d7c656223eb3883a7bf230d50fc9b0/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1p072DZ9vfgUzSvq3enhhCE2fmfcwYlAG/view)
+
 ### December 17 | ops.guests.workspace: local Airbnb reservation sync
 
 LOCAL VERIFIED. Canonical 81f1207694382ce500e68a718d0249a265036ee6, integration 8145048a5a2a9420c27a666ff8c2a8fb8c8491cf. Existing device Guests job updated and read back; hourly Calendar and signed-in Paid remain separate. 82 integration and 59 overlapping canonical tests passed. Manual incremental sync and replay: 205/205 linked, zero duplicates or inserts, one linked name variation held. Three live feed identities matched; owner Payments and Reports agreed through Dec 16. Prior Paid receipt predates corrected ledger; next signed-in Paid run and unattended sync not attested. No new live transfer, production change or Stripe activity. No server rollout.
