@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.calendar and ops.payments.workspace | Cancellation reconciled
+
+LOCAL VERIFIED. Exact Airbnb printable status matched both targeted Gmail notices. Zero pending; unchanged transfers and counted ranges, one corrected payout note and derived reference. Local browser and protected mirror verified. No inventory or application change. Production and Stripe HOLD.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/90c44b47a180aee32acd94390556960cc83a4055/docs/qa/ops.calendar.workspace.md) | [Payments QA](https://github.com/pzg8794/MLADIS/blob/90c44b47a180aee32acd94390556960cc83a4055/docs/qa/ops.payments.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG/view) SHA-256 48068c81d027bf2e8a9e2e8df091c77c4f51ce7de68d68f383a6f6f65309cd47
+
 ### December 16 | ops.calendar and ops.payments.workspace | LOCAL VERIFIED
 
 Canonical local 8e7fa3034af63d8ac3d8fe9104dcd29209636d56: five missing spans from two reviewed transfers restored. One unsupported cancellation reclassified as pending, excluded from occupancy until the exact host record confirms its disposition. All amounts and statement references unchanged. Owner-only search, fixed pagination, page size and expandable line notes verified at 1440/834/390. Isolated suite 76 passed + gated Guests browser passed separately. Production and Stripe HOLD. Independent review requested.
