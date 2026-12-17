@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.calendar.workspace v17 and ops.guests.workspace consent video
+
+0516c69d867d6411f9994f4746db2fff3c6c4331 separate Linux worker. Airbnb manual Paid CSV via Workspace gave a signed link. Scheduled 10:12 UTC verified_replay against existing CSV; 10:17 already_checked. No duplicates. 107 tests passed each macOS/Linux. Fresh additions isolated only; request, independent total and local publication still required. Protected 149-second English Google demo verified; temporary callback removed and original settings restored. Review updated offline disclosures before submission. No production website release. Stripe HOLD.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/403c64739bcf0f7f3cbc09e1b9eba2accb06ff66/docs/qa/ops.calendar.workspace.md) | [Guest QA](https://github.com/pzg8794/MLADIS/blob/403c64739bcf0f7f3cbc09e1b9eba2accb06ff66/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr/view)
+
 ### December 17 | ops.calendar.workspace v16: real Paid validation, publication still local
 
 c19981bfdffb67bcc77d4513d097acd202185e0d private worker only. Scheduled Linux 09:30 UTC validated a manually supplied all-dates Paid CSV and independent control. Canonical local dry run, apply and Drive readback PASS through Dec 17. All owner entries matched, no new transfers. 102 tests each macOS/Linux. Three mailbox checks PASS; payout notices remain unconfirmed. OPEN: supported automatic export and control, authorized publication handoff, background-use disclosure and complete Google demo. Verification not submitted. No website deploy. Stripe HOLD.
