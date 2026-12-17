@@ -1,0 +1,25 @@
+[Unit]
+Description=MLADIS incremental Airbnb notices (no settlement or CRM writes)
+After=network-online.target mladis-calendar.service mladis-guest-reconciliation.service
+Wants=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/.mladis-jobs/notice-reader
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/calendar.conf
+EnvironmentFile=/home/pitergarcia/.mladis-jobs/guest-history.conf
+LoadCredential=gmail-agent:/etc/mladis/guests/gmail-agent.json
+LoadCredential=gmail-personal:/etc/mladis/guests/gmail-personal.json
+LoadCredential=gmail-workspace:/etc/mladis/guests/gmail-workspace.json
+LoadCredential=mailboxes:/etc/mladis/guests/mailboxes.json
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -EsB -m scripts.airbnb_notices
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+InaccessiblePaths=/home/pitergarcia/airbnb_agent/db.sqlite3 /home/pitergarcia/airbnb_agent/.env
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/notices
+TimeoutStartSec=10min

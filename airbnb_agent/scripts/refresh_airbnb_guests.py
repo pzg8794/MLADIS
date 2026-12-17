@@ -54,11 +54,15 @@ def labels(body):
             for d, n, m, en, day in dates]
 
 
-def confirmation(notice, address, after, held):
+def verify_sender(notice, address):
     auth = notice["authentication"]
     check(re.search(r"@(?:[\w-]+\.)*airbnb\.com>?\s*$", notice["sender"], re.I)
           and re.match(r"^\s*mx\.google\.com;[\s\S]*?\bdmarc=pass\b[^;]*?\bheader\.from=(?:[\w-]+\.)*airbnb\.com(?=[\s;]|$)", auth, re.I)
           and notice["delivered"].lower() == address, "sender or recipient")
+
+
+def confirmation(notice, address, after, held):
+    verify_sender(notice, address)
     subject = clean(notice["subject"])
     match = re.match(r"^(?:reservation confirmed|reserva(?:ci[oó]n)? confirmada)\s*[-:–]\s*(.+?)\s+(?:arrives|llega)\b", subject, re.I)
     check(match, "amendment, cancellation or unsupported notice")

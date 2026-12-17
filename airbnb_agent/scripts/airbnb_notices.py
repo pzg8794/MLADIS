@@ -1,0 +1,154 @@
+"""Private mailbox projection only. No Django setup, DB, Paid or outgoing mail."""
+from collections import Counter
+from datetime import date, datetime, timezone
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+
+import requests
+
+from bookings.calendar_paid import encoded, private_bytes
+from scripts import refresh_airbnb_guests as daily
+from scripts.reconcile_guest_history import GuestHistory
+from scripts.refresh_guests_linux import GmailReader, PAYOUT_QUERY
+
+PAYOUT = re.compile(r"^(?:te enviamos un cobro|we sent you a payout|(?:your )?payout (?:(?:was|has been) )?sent)\b", re.I)
+OVERLAP = 48 * 3600
+
+
+def read(path):
+    return json.loads(private_bytes(path))
+
+
+def save(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(encoded(data))
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+    daily.check(read(path) == data, "checkpoint")
+
+
+def candidates(calendar, listings):
+    """Exclude collisions even when the duplicate is not a reviewed stay."""
+    rows = calendar["active"]
+    keys = Counter(row["key"] for row in rows)
+    spans = Counter(tuple(row["span"]) for row in rows)
+    return {r["key"]: r["span"] for r in rows
+            if r["status"] in {"review", "reviewed_reference", "server_link"}
+            and r["span"][0] in listings and re.fullmatch("host-[0-9a-f]{64}", r["key"] or "")
+            and keys[r["key"]] == spans[tuple(r["span"])] == 1}
+
+
+def classify(row, key, active, held):
+    if key in held or key not in active:
+        return "review"
+    listing, start, end = active[key]
+    a, b = date.fromisoformat(start), date.fromisoformat(end)
+    labels = [f"{d:%a, %b} {d.day}" for d in (a, b)]
+    if (a < b and listing == row["listing_id"] and -1 <= (a-date.fromisoformat(row["received"])).days <= 365
+            and labels == [row["arrival_label"], row["departure_label"]]):
+        return "calendar_match"
+    return "review"
+
+
+def collect(readers, accounts, state, active, held, now):
+    """Commit all sources together. Store only digests, date labels and review states."""
+    daily.check(state["bindings"] == {role: daily.digest(accounts[role]) for role in daily.ROLES}, "binding")
+    through = state["through"]
+    daily.check(now-29*86400 <= through <= now, "outage")
+    payouts = dict(state["payouts"])
+    reservations = dict(state["reservations"])
+    seen = {}
+    totals = {}
+    for role in daily.ROLES:
+        reader, address = readers[role], accounts[role]
+        seen[role] = {}
+        totals[role] = {}
+        for kind, query in (("guests", daily.QUERY), ("payouts", PAYOUT_QUERY)):
+            after = through-OVERLAP if kind == "guests" else state["payout_through"]-OVERLAP
+            daily.check(now-31*86400 <= after < now, "window")
+            page = reader.search(f"{query} after:{after}", address, payouts=kind == "payouts")
+            old = set(state["seen"][role][kind])
+            current = set()
+            for mid in page["ids"]:
+                ident = daily.digest(str(int(mid, 16)) if role == "agent" else mid)
+                current.add(ident)
+                if ident in old:
+                    continue
+                if kind == "payouts":
+                    notice = reader.payout_notice(mid)
+                    daily.verify_sender(notice, address)
+                    daily.check(after <= notice["received"] <= now+60 and notice["reference"].strip(),
+                                "payout window")
+                    ref = daily.digest(notice["reference"].strip())
+                    payouts.setdefault(ref, "unconfirmed" if PAYOUT.match(daily.clean(notice["subject"])) else "review")
+                else:
+                    notice = reader.notice(mid)
+                    daily.verify_sender(notice, address)
+                    try:
+                        row = daily.confirmation(notice, address, after, [])
+                    except (ValueError, IndexError, KeyError):
+                        # Keep changes and cancellations for review. Absence never cancels a booking.
+                        reservations["notice-" + daily.digest(role + ident)] = {"review": True}
+                        continue
+                    key = "host-" + daily.digest(row["confirmation_code"])
+                    fields = {k: row[k] for k in ("listing_id", "arrival_label", "departure_label")}
+                    fields["name_hash"] = daily.digest(row["guest_name"])
+                    prior = reservations.get(key)
+                    if prior and any(prior.get(k) != v for k, v in fields.items()):
+                        reservations[key] = {"review": True}
+                    else:
+                        reservations.setdefault(key, dict(fields, received=row["received"]))
+            seen[role][kind] = sorted(current)
+            totals[role][kind] = {"hits": len(current), "new": len(current-old)}
+    for key, row in reservations.items():
+        row["match"] = "review" if row.get("review") else classify(row, key, active, held)
+    return dict(state, through=now, payout_through=now, seen=seen, payouts=payouts, reservations=reservations,
+                receipt=dict(mailboxes=totals, reservations=dict(Counter(v["match"] for v in reservations.values())),
+                             payout_notices=dict(Counter(payouts.values())), paid_updated=False, crm_updated=False))
+
+
+def run(jobs, secrets, session):
+    folder = jobs / "notices"
+    prepared = jobs / "prepared"
+    with (folder / "lock").open("rb") as guard, (jobs / "calendar.lock").open("rb") as cal:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(cal, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        invocation = os.environ["INVOCATION_ID"]
+        daily.check(re.fullmatch("[a-f0-9]{32}", invocation), "invocation")
+        listings = set(os.environ["MLADIS_LISTINGS"].split(","))
+        release = os.environ["MLADIS_WORKER_RELEASE"]
+        current = read(prepared / "reservations.json")
+        raw = private_bytes(prepared / "guest-history.json")
+        daily.check(daily.digest(raw.decode()) == os.environ["MLADIS_GUEST_HISTORY_SHA256"], "history")
+        now = datetime.now(timezone.utc)
+        history = GuestHistory(json.loads(raw), current, release, listings, now)
+        accounts = json.loads((secrets / "mailboxes").read_bytes())
+        state = read(folder / "cursor.json")
+        daily.check(set(accounts) == set(daily.ROLES) and len(set(accounts.values())) == 3, "roles")
+        readers = {role: GmailReader(session, role) for role in daily.ROLES}
+        update = collect(readers, accounts, state, candidates(current, listings),
+                         history.held | set(state["held"]), int(now.timestamp()))
+        daily.check(not Path("/run/mladis-maintenance").exists() and time.time()-now.timestamp() < 540, "window")
+        update["receipt"].update(invocation=invocation, checked_at=now.isoformat(),
+                                  calendar_invocation=history.upstream, calendar_unresolved=history.unresolved)
+        save(folder / "cursor.json", update)
+        print(json.dumps(update["receipt"]))
+
+
+if __name__ == "__main__":
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            run(Path.home()/".mladis-jobs", Path(os.environ["CREDENTIALS_DIRECTORY"]), session)
+    except Exception as exc:
+        sys.exit("Airbnb notice scan incomplete: " + type(exc).__name__)

@@ -15,6 +15,10 @@ import requests
 from scripts import refresh_airbnb_guests as daily
 
 
+PAYOUT_QUERY = ('from:airbnb.com {subject:"te enviamos un cobro" subject:"payout was sent" '
+                'subject:"we sent you a payout" subject:"payout has been sent" subject:"payout sent"}')
+
+
 class GmailReader:
     """Access one Gmail account via its independently authorized systemd credential."""
 
@@ -40,9 +44,10 @@ class GmailReader:
         daily.check(response.status_code == 200, "Gmail")
         return response.json()
 
-    def search(self, query, expected):
+    def search(self, query, expected, *, payouts=False):
+        prefix = PAYOUT_QUERY if payouts else daily.QUERY
         address = self.get("profile")["emailAddress"].lower()
-        daily.check(address == expected and re.fullmatch(re.escape(daily.QUERY) + r" after:[1-9][0-9]{9}", query),
+        daily.check(address == expected and re.fullmatch(re.escape(prefix) + r" after:[1-9][0-9]{9}", query),
                     "source")
         result = self.get("messages", q=query, maxResults=100)
         daily.check(not result.get("nextPageToken") and ("messages" in result or
@@ -61,6 +66,18 @@ class GmailReader:
             digest = daily.digest(str(int(key, 16)))
             messages[digest] = None if digest in seen else self.notice(key)
         return messages
+
+    def payout_notice(self, key):
+        data = self.get("messages/" + key, format="metadata",
+                        metadataHeaders=["From", "Delivered-To", "Authentication-Results", "Subject", "Message-ID"])
+        daily.check(data["id"] == key, "payout id")
+        headers = {}
+        # Preserve the first receiving-server authentication header.
+        for header in data["payload"]["headers"]:
+            headers.setdefault(header["name"].lower(), header["value"])
+        return dict(sender=headers["from"], delivered=headers["delivered-to"],
+                    authentication=headers["authentication-results"], subject=headers["subject"],
+                    received=int(data["internalDate"]) // 1000, reference=headers["message-id"])
 
     def notice(self, key):
         record = self.get("messages/" + key, format="raw")

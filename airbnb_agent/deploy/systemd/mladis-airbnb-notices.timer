@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Airbnb mail after Calendar and guest comparison
+
+[Timer]
+OnCalendar=*-*-* *:20:00 America/New_York
+OnCalendar=*-*-* 07:46:00 America/New_York
+Persistent=true
+AccuracySec=15s
+Unit=mladis-airbnb-notices.service
+
+[Install]
+WantedBy=timers.target
