@@ -1,5 +1,15 @@
 # ops.reports.workspace | December 17, 2026
 
+## v3 | Historical guest reconciliation | LOCAL VERIFIED
+
+[Restricted receipt](https://drive.google.com/file/d/1oOhZCt66G68xA0mPIwZafqadp9nr5SLF/view) SHA-256 81bb746ae0d94af66d3f9879e34b8b55b8dad8f69fd36805ec4d5bd50448f4c4, 2931 bytes. [Composition](../architecture/booking-neuron/ops.reports/index.json) and [Drive mirror](https://drive.google.com/file/d/1-6ZBCAImMwaqlxgwSI3MPwTLx6us5JFJ/view) SHA-256 6cb9e315607bb3f69201cf836f430acff1ce975e87dc4140c8caa04ae6ba80fb. Original collected and prepared indexes verified unchanged. Prior v2 is pinned [here](https://github.com/pzg8794/MLADIS/blob/9fb74d9249fa06bce5bfb3b5b7a303b9f44335a8/docs/qa/ops.reports.workspace.md).
+
+- Source: three supplemental 2023 reservation lines on one grouped transfer. Compared validated PaidHistory, ReviewedPayouts and GuestCalendarEvidence against existing host hashes, listing IDs and exact date spans. No existing host keys or overlapping guest records for these listings.
+- Targeted historical Gmail calendar invitations, not a mailbox rescan. Confirm each active reference in the Airbnb host reservation and its print view: primary booker only, exact year, listing, check-in and checkout. Calendar notices list occupied nights, not exclusive checkout. Preserve the combined listing's numeric identity despite a nickname shared with another unit. Reject distinct canceled references even where dates overlap.
+- Canonical local d4005750f62789f5eafca76b5d00c594172bda44, verified owner-only runtime backup before import. Reports > Load Airbnb guests > Preview matches: three ready. Applied once. Repeat preview: three already loaded, no apply action. No signing into customer accounts, contact collection, marketing grant or outreach.
+- Reports custom year: 41/44 to 44/44. Current channel projection: 205/205 exact single links. Rolling-year coverage unchanged. No effect on previous guest rows or profiles, bookings, financial records, Calendar, inventory or paid ledger (read-only pre/post digest comparison). Signed-in local readback 1440/834/390/320 without horizontal overflow or console errors; a narrower 312px probe encountered the 320px minimum. No production deployment, application changes or Stripe activity.
+- Future reconciliation: rerun the span comparison after new data arrives. For corrections compare the exact affected host hashes and profiles to the protected backup and later dependencies before any scoped repair. Never rewind the database to correct a guest link.
+
 ## v2 | Annual guest links reconciled locally
 
 [Protected verification](https://drive.google.com/file/d/1Lx4jY7ROuRb3LdMu1-asdfbFb6cqjIko/view) SHA-256 abda5e34767c0295b98517de505182d95e4645a90a8a69330795a657448ed0d8, 2405 bytes. [Current composition](../architecture/booking-neuron/ops.reports/index.json) and its restricted Drive mirror: SHA-256 c30a11ca251a2c0cfbe0d93ed25fe9db3a959e522404054f91736019cc5257a8. Previous collected and prepared references remain pinned. This supersedes the annual gap in v1, not the underlying data cutoff.
