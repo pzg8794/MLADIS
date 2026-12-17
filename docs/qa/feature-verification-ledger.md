@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.calendar v20 / ops.payments.workspace: Gmail payout inbox
+
+Private Linux reader 059d10bdb2d2b38e9de6f88c1fea133038b3d74c plus local 87bb45f6b73ae766d84af3746c93ea2306c32846; source 93f778e96f15c84e81e4151bb5fde7ed84cc0e5d. Calendar 12:42, guest comparison 12:44 and Gmail 12:46 UTC autonomous PASS. Three read-only grants, four unique real notices matched to stays and Paid amounts on bounded initial pull; no new money during timer run. Local hourly catch-up verified. Sent and Paid dates kept separate, no settlement writes. Payments > Payout notices > Load from Gmail. 124/124 Mac + Debian each, 1440/834/390 controlled Gmail transport; real owner render four matches. No new browser OAuth consent tested. No production site deploy, Stripe HOLD. Confirmed Paid reporting remains separate. Receipt SHA-256 23975ea81211ebcd85e1d7ca55e7458927c3f3002d9c2700114f5835873eb832.
+
+[QA and operator instructions](https://github.com/pzg8794/MLADIS/blob/3534ca4517d685836ab360be0cef539dee9256ff/docs/qa/ops.calendar.workspace.md) | [Protected receipt](https://drive.google.com/file/d/1lxkRx1IByDj3K_qkmIyiola1Rc9Fpk2e/view)
+
 ### December 17 | ops.calendar v19: Linux Paid catch-up
 
 Worker 5faccb448d492ba2e29eec24da885bf320733833 adds verified missed-batch catch-up. Isolated actual report replay with prior independent control reproduced canonical ledger read-only; 117/117 on each Mac and Linux. Scheduled mail deduped; new money fixture only. No verified free recurring Paid source, automatic independent total or unattended owner publication. Host Tools is a separate rental service, not website hosting; no integration or spending authorized. No production deploy. Stripe HOLD.
