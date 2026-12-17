@@ -143,7 +143,7 @@ class NoticeTests(SimpleTestCase):
             mirror = CalendarMirror()
             self.assertIsNone(pull(mirror))
             ssh.assert_not_called()
-            mirror._write("notice-worker.json", {"host": "owner@fixture.test"})
+            mirror._write("collected/notice-worker.json", {"host": "owner@fixture.test"})
             dest = Path(folder)/"prepared/payout-notices.json"
             dest.parent.mkdir(mode=0o700)
             key, row = job.payout_notices.parse(PAYOUT_TEXT, self.now)

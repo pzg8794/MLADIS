@@ -48,7 +48,7 @@ def validate(data):
 
 
 def pull(mirror):
-    binding = mirror.root / "notice-worker.json"
+    binding = mirror.root / "collected" / "notice-worker.json"
     if not binding.exists() and not binding.is_symlink():
         return None
     config = json.loads(private_bytes(binding))
