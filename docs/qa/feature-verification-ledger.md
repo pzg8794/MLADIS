@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.calendar v18: private Linux Paid projection
+
+Worker 0bbdac13fc5bb6ae7fdacc833e98f22b47ea7ad2: private same-day cache, verified dates checkpoint and crash replay. Real Workspace export replay with existing independent control matched canonical/Drive; new payout fixtures only. 115/115 each macOS and Linux. Not fully unattended: authorized recurring payouts source, independent control delivery and canonical owner publisher still open. No notices counted as settled. No website deployment. Stripe HOLD.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/ed51afbe3c4c913bb0137942cd997cc1d7c1d74f/docs/qa/ops.calendar.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1Oi8y4M_ZQ5_-B1Sh8Zlo1aiP9pp-NPa2/view)
+
 ### December 17 | ops.calendar.workspace v17 and ops.guests.workspace consent video
 
 0516c69d867d6411f9994f4746db2fff3c6c4331 separate Linux worker. Airbnb manual Paid CSV via Workspace gave a signed link. Scheduled 10:12 UTC verified_replay against existing CSV; 10:17 already_checked. No duplicates. 107 tests passed each macOS/Linux. Fresh additions isolated only; request, independent total and local publication still required. Protected 149-second English Google demo verified; temporary callback removed and original settings restored. Review updated offline disclosures before submission. No production website release. Stripe HOLD.
