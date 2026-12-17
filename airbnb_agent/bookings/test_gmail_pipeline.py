@@ -70,15 +70,20 @@ class PipelineTests(SimpleTestCase):
         events = self.scan()["envelopes"]
         data = dict(through=int(time.time()), records={})
         first = sync.Publisher(self.box)
+        first(data, events, {})
+        first.commit()
         send.side_effect = OSError
         with self.assertRaises(OSError):
-            first(data, events, {})
-        self.assertFalse(first.head.exists())
-        send.side_effect = None
-        first(data, events, {})
-        self.assertEqual(send.call_args_list[0], send.call_args_list[1])
-        first.commit()
+            first.mirror()
         self.assertFalse(gmail_pipeline.snapshot()[1]["settled"])
+        self.assertEqual(len(gmail_pipeline.snapshot()[0]["queue"]), 8)
+        send.side_effect = None
+        retry = sync.Publisher(self.box)
+        retry(data, events, {})
+        retry.commit()
+        retry.mirror()
+        self.assertEqual(send.call_args_list[0], send.call_args_list[1])
+        self.assertEqual(gmail_pipeline.snapshot()[0]["queue"], [])
         self.assertNotIn("Example Guest", str(send.call_args_list))
         send.reset_mock()
         sync.Publisher(self.box)(data, events, {})

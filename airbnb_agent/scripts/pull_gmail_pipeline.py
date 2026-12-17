@@ -52,6 +52,7 @@ class Publisher:
         self.head = box.folder / "pipeline.json"
         self.prev = json.loads(private_bytes(self.head)) if self.head.exists() else {}
         self.objects = self.prev.get("objects", {}).copy()
+        self.queue = dict(self.prev.get("queue", {}))
 
     def publish(self, stage, value):
         from bookings.calendar_paid import encoded, private_bytes
@@ -67,7 +68,7 @@ class Publisher:
         if json.loads(self.cipher.decrypt(json.loads(payload)["sealed"].encode())) != {"stage": stage, "data": value}:
             raise ValueError("invalid pending object")
         name = sha256(payload).hexdigest() + ".json"
-        transfer(self.folders[stage], name, payload)
+        self.queue[digest] = stage
         self.objects[digest] = name
         return name
 
@@ -92,9 +93,23 @@ class Publisher:
                          snapshot=self.cipher.encrypt(json.dumps(batch).encode()).decode())
 
     def commit(self):
+        self.next["queue"] = list(self.queue.items())
         self.box._save(self.head, self.next)
-        for digest in self.objects.keys() - self.prev.get("objects", {}).keys():
-            (self.box.folder / ("pending-" + digest + ".json")).unlink(missing_ok=True)
+
+    def mirror(self):
+        from bookings.calendar_paid import private_bytes
+        # Persist the verified local batch first. Drive availability is independent.
+        stages = ("raw", "prepared", "mined")
+        for digest in sorted(self.queue, key=lambda k: stages.index(self.queue[k])):
+            pending = self.box.folder / ("pending-" + digest + ".json")
+            payload = private_bytes(pending)
+            name = self.objects[digest]
+            if sha256(payload).hexdigest() + ".json" != name:
+                raise ValueError("changed upload")
+            transfer(self.folders[self.queue[digest]], name, payload)
+            del self.queue[digest]
+            self.commit()
+            pending.unlink()
 
 
 def main():
@@ -118,6 +133,10 @@ def main():
         except Exception:
             box._save(status, dict(at=time.time(), ok=False))
             raise SystemExit("Gmail projection incomplete; check worker and private Drive bindings.") from None
+        try:
+            publisher.mirror()
+        except (OSError, subprocess.SubprocessError):
+            raise SystemExit("Private Drive upload pending; local snapshot ready.") from None
 
 
 if __name__ == "__main__":
