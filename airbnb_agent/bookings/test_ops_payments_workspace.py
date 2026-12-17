@@ -244,6 +244,59 @@ class PaymentWorkspaceTests(TestCase):
             end = self.client.get(self.url, dict(params, page=900, page_size=999)).context["payouts"]
             self.assertEqual((end["pagination"]["page"], len(end["visible"])), (3, 6))
 
+    def test_inbox_access_and_no_post_without_csrf(self):
+        url = self.url+"?source=notices"
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertNotContains(self.client.get(self.url), "Payout notices")
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        with patch("bookings.calendar_mirror.CalendarAnalytics.can_view_payouts", return_value=True):
+            self.assertEqual(csrf.post(url).status_code, 403)
+
+    def test_inbox_joins_without_counting_or_advancing_on_partial_mail(self):
+        import json
+        from .payout_notices import digest
+        history, guest = matched_history(self)
+        guest.source_message_id = "host-" + digest("HM12345678")
+        guest.save()
+        url = self.url+"?source=notices"
+        stamp = 1797453042
+        text = """Hoy tramitamos el pago de USD $6.00
+Tu dinero se envió el 16 de diciembre y debería llegarte a más tardar el21 de diciembre de 2026.
+ID de cobro
+M-Test000000
+Fixture Guest $6.00 USD
+Alojamiento • 01/04/2022 - 03/04/2022
+Stay (123)
+HM12345678
+Total pagado: $6.00 USD"""
+        def post(**data):
+            return self.client.post(url, {"scan": json.dumps(dict(mailbox="a"*64, **data))})
+        before = history.store.current()
+        with patch("bookings.calendar_mirror.CalendarAnalytics.can_view_payouts", return_value=True), \
+                patch("bookings.payment_inbox.time.time", return_value=stamp):
+            window = post().json()
+            batch = dict(through=stamp, ids=["ab"], messages={})
+            self.assertEqual(post(batch=batch).status_code, 409)
+            self.assertEqual(post().json(), window)
+            batch["messages"]["ab"] = dict(reference="b"*64, received=stamp, facts=text)
+            self.assertEqual(post(batch=batch).json()["checked"], 1)
+            self.assertEqual(post(batch=batch).status_code, 409)
+            self.assertEqual(post().json()["seen"], ["ab"])
+            from .payment_inbox import PayoutInbox
+            backend = PayoutInbox()
+            history.mirror._write("prepared/payout-notices.json", {
+                "through": stamp, "records": backend.read()["records"]})
+            self.assertEqual(len(backend.report()["rows"]), 1)
+            page = self.client.get(url)
+            self.assertContains(page, "6.00 USD")
+            self.assertContains(page, "Review date")
+            self.assertNotContains(page, "Fixture Guest")
+            self.assertIn("no-store", page["Cache-Control"])
+            self.assertEqual(history.store.current(), before)
+            self.assertEqual(Invoice.objects.count(), 1)
+
     def test_ordinary_staff_cannot_see_airbnb_amounts(self):
         self.assertEqual(self.client.get(self.url, {"source": "airbnb"}).status_code, 403)
         self.assertNotContains(self.client.get(self.url), "Airbnb Paid")

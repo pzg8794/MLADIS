@@ -1745,3 +1745,25 @@
   .ops-pay-page .ops-pay-summary { max-height: 20dvh; overflow: auto; }
   .ops-pay-page .ops-pay-layout, .ops-pay-page .ops-pay-payouts { min-height: 360px; }
 }
+
+.ops-notice-list :is(.payout-head, .payout-line) {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr) 108px 160px;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #dbe5f0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ops-notice-list .payout-head { position: sticky; top: 0; background: #f5f8fb; font-weight: 700; color: #405776; }
+.ops-notice-list .payout-line:hover { background: #f6fbff; }
+.ops-notice-list .payout-line span { color: #155473; }
+@container console (max-width: 760px) {
+  .ops-notice-list .payout-head { display: none; }
+  .ops-notice-list .payout-line { grid-template-columns: minmax(0,1fr) auto; }
+  .ops-notice-list .payout-line strong { grid-column: 2; grid-row: 1; }
+  .ops-notice-list .payout-line :is(div + div, span) { grid-column: 1 / -1; }
+}

@@ -27,6 +27,15 @@ class Command(BaseCommand):
                 or Path(database["NAME"]).resolve() != expected):
             raise CommandError("Unexpected Calendar database; no feeds requested.")
         self.refresh(set(options["listing"]))
+        if CalendarMirror.enabled():
+            import subprocess
+            from bookings.calendar_notice_sync import pull
+            try:
+                result = pull(CalendarMirror())
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+                raise CommandError("Calendar refreshed; payout notice sync unverified. Check the private worker.") from None
+            if result:
+                self.stdout.write("Payout notices: " + result)
 
     def refresh(self, listings):
         feeds = list(CalendarFeed.objects.select_related("item").filter(
