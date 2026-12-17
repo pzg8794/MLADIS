@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.deposits.workspace | Hold reconciliation
+
+LOCAL abe63cf594e7dcbe9e0f4144d1d27ef7edae0183 (implementation d6c15b839065128ede94a071e0e454f4fbd0ec7c). All six presumed authorizations were test-mode records, not live funds. One shared intent. No verified live holds; four historic checkout starts remain provider-unverified. Test history retained outside financial totals. 64/64 including Payments and Deposits at 1440/834/390. Production untouched; Stripe HOLD. Please review. Separate recommendation: share the Deposits UI components while retaining Payments services and channel controls.
+
+[Reconciliation QA](https://github.com/pzg8794/MLADIS/blob/f5bb213c9ca8b752f97b14ee2cb44fbdcd2dc3fb/docs/qa/ops.deposits.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1jw5GvCHRAPojMltyQ2cTfv6I6ulQK9Df/view)
+
 ### December 16 | ops.deposits.workspace | Deposits and Holds
 
 LOCAL VERIFIED a636bb2d65b74cb137de10dcad1acedc0d4626bf (implementation af30fcc84a2c466154d8dc883da3fa5125b1635c). Direct records only; no invented approvals, expiry, refunds or Airbnb holds. Django 62/62, frontend 35/35, focused rerun with Retry 10/10. Signed-in list and detail at 1440/834/390 passed. Provider release simulated only, email in memory. Production untouched. Stripe HOLD. Independent review requested.
