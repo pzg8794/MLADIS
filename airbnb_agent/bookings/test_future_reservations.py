@@ -2,17 +2,19 @@
 from datetime import timedelta
 import io
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.core.management import call_command, CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from scripts import refresh_airbnb_guests as daily
+from scripts import refresh_airbnb_guests as daily, refresh_guests_linux as linux
+from .calendar_reservations import ReservationRefresh
 from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarMirror, CalendarAnalytics
 from .calendar_paid import PaidHistory
@@ -112,6 +114,42 @@ class FutureReservations(TestCase):
         self.assertEqual(AirbnbGuestRecord.objects.count(), 1)
         self.assertEqual(CustomerProfile.objects.filter(name="Example Guest").count(), 1)
         self.assertEqual((BookingInquiry.objects.count(), Invoice.objects.count()), (0, 0))
+
+    @patch.dict(os.environ, MLADIS_WORKER_RELEASE="a"*40, INVOCATION_ID="1"*32, MLADIS_LISTINGS="123")
+    def test_linux_pending_confirmation_can_be_checked_but_not_consumed(self):
+        self.box._save(self.box.folder / "reviewed.json", {})
+        ReservationRefresh(self.box.root).run({"123": LINK}, "a"*40)
+        with self.assertRaises(ValueError):
+            linux.verified_feeds(self.box.root)
+        ids, pending = linux.verified_feeds(self.box.root, review=True)
+        self.assertEqual(list(pending), ["host-" + daily.digest("HM12345678")])
+        with self.assertRaises(ValueError):
+            daily.calendar(ids)  # No current Paid receipt for a normal checkpoint.
+        addresses = dict(personal="staff@example.test", workspace="host@example.test", agent="agent@example.test")
+        readers = {r: Mock() for r in addresses}
+        for role in ("personal", "workspace"):
+            readers[role].search.side_effect = lambda q, a: dict(
+                email=a, query=q, complete=True, ids=["abc"] if a == addresses["workspace"] else [], notices={})
+        for code, count in (("HM87654321", 0), ("HM12345678", 1), ("HM12345678", 1)):
+            msg = self.notice | dict(text=self.notice["text"].replace("HM12345678", code))
+            readers["workspace"].notice.return_value = msg
+            readers["agent"].agent_mail.return_value = {"other": msg | dict(delivered=addresses["agent"])}
+            result = linux.collect(readers, addresses, ids, pending=pending)
+            self.assertEqual((result["pending"], result["exact_candidates"]), (1, count))
+            self.assertTrue(result["review_required"])
+            self.assertFalse(result["advanced"] or result["paid_current"])
+            self.assertNotIn(code, json.dumps(result))
+            self.assertNotIn("Example Guest", json.dumps(result))
+            self.assertEqual(self.cursor.read_bytes(), self.saved)
+            self.assertFalse(AirbnbGuestRecord.objects.exists())
+        self.backup.assert_not_called()
+        path = self.box.folder / "reservations.json"
+        payload = json.loads(path.read_bytes())
+        for status in ("ambiguous", "changed", "server_link"):
+            payload["active"][0]["status"] = status
+            self.box._save(path, payload)
+            with self.assertRaises(ValueError):
+                linux.verified_feeds(self.box.root, review=True)
 
     def test_replay_across_sources_then_anchored_payment_and_checkout(self):
         self.refresh(self.event)

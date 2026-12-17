@@ -148,10 +148,10 @@ def review_notices(rows, held_names, private_feed_ids=()):
     from bookings.models import AirbnbGuestRecord
 
     if not rows:
-        return {}
+        return {}, []
     importer = ReviewedGuestImport()
     kwargs = {"private_feed_ids": private_feed_ids} if private_feed_ids else {}
-    report = importer.preview(json.dumps(rows), **kwargs)["rows"]
+    report, ready, _ = importer.review(json.dumps(rows), **kwargs)
     outcomes = Counter()
     for row, item in zip(rows, report, strict=True):
         status = item["result"]
@@ -168,7 +168,7 @@ def review_notices(rows, held_names, private_feed_ids=()):
                 held_names.add(key)
                 status = "Linked; name held"
         outcomes[status] += 1
-    return dict(outcomes)
+    return dict(outcomes), ready
 
 
 def backup_local():
@@ -228,11 +228,14 @@ def sync_ready(box, rows, coverage):
     return added
 
 
-def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()):
+def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=(), pending=None):
     from bookings.calendar_paid import private_bytes
     from bookings.guest_gmail import GuestMailbox
 
     sync = mode == "sync"
+    review = mode == "review"
+    check(review == bool(pending) and (not review or (private_feed_ids and agent_reader and not initialize)),
+          "review binding")
     check(not sync or (not initialize and not private_feed_ids and agent_reader is None), "local sync only")
 
     box = GuestMailbox()
@@ -283,7 +286,8 @@ def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()
         if mode == "select":
             return fresh
         messages["agent"] = (agent_reader or agent_mail)(addresses["agent"], after["agent"], seen["agent"])
-        coverage = calendar(require_today=False) if sync else calendar(private_feed_ids)
+        coverage = calendar(private_feed_ids, require_today=False) if review else (
+            calendar(require_today=False) if sync else calendar(private_feed_ids))
         result = dict(coverage)
         rows = []
         for role in ROLES:
@@ -292,17 +296,25 @@ def run(mode, batch, initialize=False, *, agent_reader=None, private_feed_ids=()
             for key in sorted(keys):
                 rows.append(confirmation(messages[role][key], addresses[role], after[role], base["held"]))
         held_names = set(saved["held_names"])
-        outcomes = review_notices(rows, held_names, private_feed_ids)
+        outcomes, ready = review_notices(rows, held_names, private_feed_ids)
         if sync:
             result["added"] = 0
             if outcomes.get("Ready"):
                 result["added"] = sync_ready(box, rows, coverage)
                 coverage = calendar(require_today=False)
                 result.update(coverage)
-                outcomes = review_notices(rows, held_names)
+                outcomes, _ = review_notices(rows, held_names)
         result["name_reviews"] = len(held_names)
         result["outcomes"] = outcomes
         result["advanced"] = False
+        if review:
+            # Count exact three-way matches only. Do not persist identities, issue approval or consume mail.
+            matched = 0
+            if not coverage["duplicates"] and not outcomes.keys() - {"Ready", "Duplicate", "Already loaded"}:
+                matched = sum(source == "ical" and pending.get(key) == [
+                    item.airbnb_listing_id, a.isoformat(), b.isoformat()
+                ] for key, _, item, a, b, source in ready)
+            return dict(result, pending=len(pending), exact_candidates=matched, review_required=True)
         if result["gaps"] or result["duplicates"] or outcomes.keys() - {"Already loaded", "Duplicate", "Linked; name held"}:
             return result
         check((calendar(require_today=False) if sync else calendar(private_feed_ids)) == coverage,

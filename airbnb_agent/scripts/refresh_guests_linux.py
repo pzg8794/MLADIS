@@ -73,7 +73,7 @@ class GmailReader:
                     text=msg.get_body(preferencelist=("plain",)).get_content())
 
 
-def collect(readers, addresses, private_feed_ids):
+def collect(readers, addresses, private_feed_ids, *, pending=None):
     plan = daily.run("plan", {})
     batch = dict(start=plan["start"], version=plan["version"])
     for role, query in plan["queries"].items():
@@ -83,28 +83,50 @@ def collect(readers, addresses, private_feed_ids):
         for index in positions:
             key = batch[role]["ids"][index]
             batch[role]["notices"][key] = readers[role].notice(key)
+    if pending:
+        return daily.run("review", batch, agent_reader=readers["agent"].agent_mail,
+                         private_feed_ids=private_feed_ids, pending=pending)
     return daily.run("record", batch, agent_reader=readers["agent"].agent_mail, private_feed_ids=private_feed_ids)
 
 
-def verified_feeds(jobs):
+def verified_feeds(jobs, *, review=False):
     """Under the Calendar lock, bind private feeds to this release and DB refresh."""
     from bookings.calendar_paid import private_bytes
     from bookings.models import CalendarFeed
 
-    receipt = json.loads(private_bytes(jobs / "prepared/reservations.json"))["receipt"]
+    from scripts.reconcile_guest_history import span
+
+    payload = json.loads(private_bytes(jobs / "prepared/reservations.json"))
+    receipt = payload["receipt"]
     checked = datetime.fromisoformat(receipt["checked_at"])
     current = datetime.now(timezone.utc)
     daily.check(current - timedelta(hours=2) <= checked <= current and
                 receipt["release"] == os.environ["MLADIS_WORKER_RELEASE"] and
                 re.fullmatch("[0-9a-f]{32}", receipt["invocation"]) and
-                receipt["pending"] == receipt["absent"] == 0, "calendar receipt")
+                receipt["absent"] == 0 and payload["missing"] == [], "calendar receipt")
     expected = os.environ["MLADIS_LISTINGS"].split(",")
     feeds = list(CalendarFeed.objects.filter(is_active=True, item__is_active=True,
                  last_checked_at__range=(checked - timedelta(seconds=150), checked))
                  .values_list("item_id", "item__airbnb_listing_id"))
     daily.check(len(feeds) == len(set(expected)) == receipt["feeds"] > 0 and
                 sorted(k for _, k in feeds) == sorted(expected), "calendar identity")
-    return frozenset(pk for pk, _ in feeds)
+    pending, keys, stays = {}, set(), set()
+    for row in payload["active"]:
+        key, stay = row["key"], span(row["span"], expected)
+        daily.check(row["status"] in {"review", "server_link", "reviewed_reference"}
+                    and re.fullmatch("host-[0-9a-f]{64}", key or "")
+                    and key not in keys and stay not in stays, "ambiguous calendar")
+        keys.add(key)
+        stays.add(stay)
+        if row["status"] == "review":
+            pending[key] = list(stay)
+    daily.check(len(keys) == receipt["reserved"] and len(pending) == receipt["pending"]
+                and len(keys) - len(pending) == receipt["matched"], "calendar counts")
+    ids = frozenset(pk for pk, _ in feeds)
+    if review:
+        return ids, pending
+    daily.check(not pending, "pending reservations")
+    return ids
 
 
 def main():
@@ -126,17 +148,19 @@ def main():
     with (box.folder / "daily.lock").open("a") as lock, (jobs / "calendar.lock").open("rb") as feeds:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         fcntl.flock(feeds, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        feed_ids = verified_feeds(jobs)
+        feed_ids, pending = verified_feeds(jobs, review=True)
         saved = json.loads(private_bytes(box.folder / "daily-private.json"))
         owners = {daily.digest(a.lower()): a.lower() for a in settings.MLADIS_WORKBOARD_OWNER_EMAILS}
         addresses = {role: owners[saved["bindings"][role]] for role in ("personal", "workspace")}
         addresses["agent"] = settings.EMAIL_HOST_USER.lower()
         daily.check(addresses["agent"] and len(set(addresses.values())) == 3 and
                     daily.digest(addresses["agent"]) == saved["bindings"]["agent"], "agent binding")
-        daily.calendar(feed_ids)  # No Gmail calls if today's Paid or iCal prerequisites failed.
+        # A new reservation can precede payout. Only read-only triage may use older Paid data.
+        daily.calendar(feed_ids, require_today=not pending)
         with requests.Session() as session:
             session.trust_env = False
-            result = collect({r: GmailReader(session, r) for r in addresses}, addresses, feed_ids)
+            result = collect({r: GmailReader(session, r) for r in addresses}, addresses, feed_ids,
+                             pending=pending)
         receipt = dict(feature_id="ops.guests.workspace", version=1, mode="linux",
                        checked_at=datetime.now(timezone.utc).isoformat(),
                        invocation=os.getenv("INVOCATION_ID"), **result)
