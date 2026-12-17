@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.guests.workspace | 07:45 New York audit: BLOCKED
+
+Device heartbeat 07:56:23-07:58:58: personal Gmail connector unavailable, no advance or adds. Earlier cursor 01:46:01. Current Paid source and three fresh feeds; 205/205 linked, zero gaps, duplicate spans or name holds. Linux Calendar, reference comparison and notices succeeded separately; no full Guests timer. Keep scheduled success unclaimed. No refresh, search, rescan, backfill or runtime changes by audit.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/4c5e23ca7758999d59187b048b82c43401e3ccf6/docs/qa/ops.guests.workspace.md) | [Protected audit](https://drive.google.com/file/d/1tYmkZAiAU2LnU6MUKJMeeVYAe9Lp04MT/view)
+
 ### December 17 | ops.guests.workspace and ops.payments.workspace | Gmail pipeline
 
 Linux reader 3c7d6679fc8ce9e48f99806ad9c7024e5e5d0ab6 :20/:50 ET, three existing read-only grants. Actual scheduled 13:20 UTC PASS; local 0c41c5f92400e7d63735809c90f3db5388a28998 consumed that checkpoint on demand. One already linked confirmation; four notices; 203/203 Paid unchanged. Private MLADIS-Gmail raw/prepared/mined bindings verified. Drive throttled; external connector readback completed, local queue zero. Mac 130/130; Linux 129 pass, Mac browser skipped. Local owner page pulls; no production site deployment or automatic CRM/settlement. Stripe HOLD.
