@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.13",
-  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
+  "version": "2026.12.17.14",
+  "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
   "drive_folder_id": "1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0",
@@ -23,16 +23,24 @@
     "prepared": {
       "path": "prepared/index.json",
       "id": "1Y3UlJh_0pP_8IM093FjBzkGyIpYV-cZc",
-      "sha": "94a9ad2938ac4b163f00cf22389be52557060dcadc17275b604bd5204ff16f47",
-      "size": 2150,
+      "sha": "09cb0f6deccc440713ea52b74be1e0fcc3d3c79cfd8c901689bca3fad8e4248e",
+      "size": 2582,
       "name": "index.json"
     },
     "mined": {
       "path": "mined/index.json",
       "id": "1oWJbV4q6O1UPHirc8li9R9yOTghLPcsB",
-      "sha": "06dd8ad7cfe3f9c8e538e6a3ecd949666031f005c4b6653574d3078cd2e423bd",
-      "size": 5264,
+      "sha": "6851324d7ad363ba4bc2200d50a2b8925b3ecd43f4a0c4badec94ebfaeda3b4d",
+      "size": 5555,
       "name": "index.json"
     }
-  }
+  },
+  "local_branch": "codex/airbnb-refresh-local-20261217",
+  "dependencies": [
+    "../ops.calendar/index.json"
+  ],
+  "consumers": [
+    "../ops.payments/index.json",
+    "../ops.reports/index.json"
+  ]
 }

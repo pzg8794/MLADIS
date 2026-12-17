@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.13",
-  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
+  "version": "2026.12.17.14",
+  "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "mined",
@@ -26,8 +26,8 @@
   "next": "Owner review of Gmail disclosures, retention and deletion. Submit after publication and appropriate video coverage. No offline grants or Paid activation implied.",
   "refresh": {
     "schedule": "07:45 America/New_York",
-    "mode": "device heartbeat: incremental mail plus fresh Paid and iCal",
-    "status": "Device fallback active; no name holds. First scheduled proof pending.",
+    "mode": "Device incremental sync with validated existing Paid and fresh iCal; Paid freshness separate",
+    "status": "Manual sync and replay PASS; one linked name held. First scheduled verification pending.",
     "linux": {
       "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
@@ -51,6 +51,12 @@
       "revision": "06a64720c73e16c33325ee572c501592a84688ce",
       "status": "Candidate only, not serving",
       "policy": "Private checkpoint always saved. One aggregate per UTC hour for unchanged state, changes and failed uploads retry on next scan."
+    },
+    "local_sync": {
+      "id": "1q15DGNwLL1HAFxlHbwGSpaWj2TFaaJrV",
+      "sha": "5860965548788ab53df0535dbc7602ff18deb33c0108c8aaedf46fc0e7be6dbb",
+      "size": 4906,
+      "name": "ops.guests.workspace-20261217-future-v14.json"
     }
   },
   "reconciliation": {

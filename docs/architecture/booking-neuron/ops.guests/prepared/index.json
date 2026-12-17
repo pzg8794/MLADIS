@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.16.7",
-  "application": "35a44f8619a2447c758fd9c26d41911a6692f697",
+  "version": "2026.12.17.14",
+  "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "prepared",
@@ -43,11 +43,17 @@
   },
   "daily": {
     "path": "airbnb_agent/scripts/refresh_airbnb_guests.py",
-    "revision": "a4ca65dcb03fea360e20cb564ae3f9a9a7d28ad6",
-    "sha256": "004bac5f7f5a1d47467b1e0c089675408ac49513ead08d431f24540385d01003",
+    "revision": "81f1207694382ce500e68a718d0249a265036ee6",
+    "sha256": "a708a8dbc9aaa2ca9ed5775183803f870f4b5fe1c1774e5f13602b87eff89a1b",
     "overlap_seconds": 172800,
     "scope": "Three separate mailbox bindings, one all-success cursor. Local private seen hashes and name holds; original interactive checkpoint preserved.",
     "progress_id": "1LjK5k4FljHfpKuHr41RijT0Vi-tp9DGn",
-    "progress_file": "daily-progress.json"
+    "progress_file": "daily-progress.json",
+    "mode": "plan/select/sync on canonical local; record remains comparison only",
+    "require": "Authenticated notice + unique matching current reserved reference hash, listing and dates + private backup + transactional recheck. No Paid inference.",
+    "calendar_reader": {
+      "path": "airbnb_agent/bookings/calendar_reservations.py",
+      "sha256": "82dbdd0153d226132d3ed902a8c530b262a1c024b356702c4c923c9143d05770"
+    }
   }
 }
