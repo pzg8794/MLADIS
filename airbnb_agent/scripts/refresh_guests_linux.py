@@ -79,15 +79,18 @@ class GmailReader:
                     authentication=headers["authentication-results"], subject=headers["subject"],
                     received=int(data["internalDate"]) // 1000, reference=headers["message-id"])
 
-    def notice(self, key):
+    def notice(self, key, *, payout=False):
         record = self.get("messages/" + key, format="raw")
         daily.check(record["id"] == key, "message")
         raw = base64.urlsafe_b64decode(record["raw"] + "===")
         msg = BytesParser(policy=policy.default).parsebytes(raw)
+        part = msg.get_body(preferencelist=("plain",))
+        if payout:
+            return dict(reference=str(msg["Message-ID"]), text=part.get_content() if part else "")
         return dict(sender=str(msg["From"]), delivered=str(msg["Delivered-To"]),
                     authentication=str(msg["Authentication-Results"]), subject=str(msg["Subject"]),
                     received=int(record["internalDate"]) // 1000,
-                    text=msg.get_body(preferencelist=("plain",)).get_content())
+                    text=part.get_content())
 
 
 def collect(readers, addresses, private_feed_ids, *, pending=None):

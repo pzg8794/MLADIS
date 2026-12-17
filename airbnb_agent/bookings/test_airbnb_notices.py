@@ -7,6 +7,18 @@ from scripts import airbnb_notices as job
 from scripts.refresh_guests_linux import GmailReader
 
 
+PAYOUT_TEXT = """Hoy tramitamos el pago de USD $60.00
+Tu dinero se envió el 16 de diciembre y debería llegarte a más tardar el21 de diciembre de 2026.
+Bank name
+ID de cobro
+M-Test000000
+Fixture Guest $60.00 USD
+Alojamiento • 12/12/2026 - 17/12/2026
+Stay (123)
+HM12345678
+Total pagado: $60.00 USD"""
+
+
 class NoticeTests(SimpleTestCase):
     def setUp(self):
         self.now = 1797453042
@@ -23,7 +35,7 @@ class NoticeTests(SimpleTestCase):
                           authentication="mx.google.com; dmarc=pass header.from=airbnb.com;")
             reader.payout_notice.return_value = dict(notice, reference="<unique@airbnb.com>",
                                                       subject="Te enviamos un cobro de USD 60")
-            reader.notice.return_value = dict(notice, subject="Reservation confirmed: Example Guest arrives",
+            reader.notice.return_value = dict(notice, reference="<unique@airbnb.com>", subject="Reservation confirmed: Example Guest arrives",
                 text="HM12345678 airbnb.com/rooms/123 Check-in Check-out Sat, Dec 26 Mon, Dec 28")
 
     def scan(self, active=None, held=()):
@@ -41,7 +53,7 @@ class NoticeTests(SimpleTestCase):
         self.assertEqual(self.scan()["payouts"], self.state["payouts"])
         for reader in self.readers.values():
             reader.payout_notice.assert_called_once()
-            reader.notice.assert_called_once()
+            self.assertEqual(reader.notice.call_count, 2)
 
     def test_recheck_on_calendar_change_without_new_mail(self):
         self.state = self.scan({})
@@ -71,6 +83,50 @@ class NoticeTests(SimpleTestCase):
         self.now += 32*86400
         with self.assertRaises(ValueError):
             self.scan()
+
+    def test_deduplicate_transfers_and_reconcile_without_reread(self):
+        stay = {("123", "2026-12-12", "2026-12-17"): self.key}
+        for role, reader in self.readers.items():
+            reader.payout_notice.return_value["reference"] = role
+            reader.notice.return_value.update(text=PAYOUT_TEXT, reference=role)
+        self.state = self.scan()
+        self.assertEqual(len(self.state["payouts"]), 3)
+        self.assertEqual(len(self.state["payout_details"]), 1)
+        row = next(iter(self.state["payout_details"].values()))
+        self.assertEqual((row["usd_cents"], row["sent"], row["expected"]), (6000, "2026-12-16", "2026-12-21"))
+        for value in ("HM12345678", "M-Test000000", "Fixture Guest", "Bank name"):
+            self.assertNotIn(value, str(self.state))
+        self.assertNotIn("6000", str(self.state["receipt"]))
+        for reader in self.readers.values():
+            reader.notice.side_effect = AssertionError("duplicate read")
+        for held, count in ((set(), 1), ({self.key}, 0)):
+            new = job.collect(self.readers, self.accounts, self.state, {}, held, self.now+1, stay)
+            self.assertEqual(new["receipt"]["payout_details"]["matched"], count)
+            self.assertFalse(new["receipt"]["paid_updated"])
+
+    def test_rejected_or_unbalanced_messages_and_changed_replay(self):
+        for wrong in ("USD", "HM12345678", "Total pagado: $60.00", "ID de cobro", "Alojamiento"):
+            details = {}
+            job.payout_notices.ingest(details, "hash", PAYOUT_TEXT.replace(wrong, "?"), self.now)
+            self.assertEqual(details, {"review-hash": {"review": True}})
+        details = {}
+        for body in (PAYOUT_TEXT, PAYOUT_TEXT.replace("60.00", "61.00"), PAYOUT_TEXT):
+            job.payout_notices.ingest(details, "hash", body, self.now)
+        self.assertEqual(len(details), 1)
+        self.assertTrue(next(iter(details.values()))["review"])
+
+    def test_multi_line_and_december_rollover(self):
+        extra = "Other Guest $5.00 USD\nAlojamiento • 13/12/2026 - 18/12/2026\nStay (124)\nHM12345679\n"
+        body = PAYOUT_TEXT.replace("60.00", "65.00").replace("Guest $65.00", "Guest $60.00")
+        body = body.replace("Total pagado:", extra + "Total pagado:").replace("21 de diciembre de 2026", "6 de enero de 2027")
+        _, row = job.payout_notices.parse(body, self.now)
+        self.assertEqual((len(row["parts"]), row["usd_cents"], row["expected"]), (2, 6500, "2027-01-06"))
+
+    def test_message_mismatch_cannot_advance(self):
+        self.readers["workspace"].notice.return_value["reference"] = "<different>"
+        with self.assertRaises(ValueError):
+            self.scan()
+        self.assertNotIn("payout_details", self.state)
 
     def test_payout_metadata_only(self):
         reader = object.__new__(GmailReader)

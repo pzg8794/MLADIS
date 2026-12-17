@@ -1,5 +1,6 @@
 """Private mailbox projection only. No Django setup, DB, Paid or outgoing mail."""
 from collections import Counter
+from copy import deepcopy
 from datetime import date, datetime, timezone
 import fcntl
 import json
@@ -12,12 +13,12 @@ import time
 
 import requests
 
+from bookings import payout_notices
 from bookings.calendar_paid import encoded, private_bytes
 from scripts import refresh_airbnb_guests as daily
 from scripts.reconcile_guest_history import GuestHistory
 from scripts.refresh_guests_linux import GmailReader, PAYOUT_QUERY
 
-PAYOUT = re.compile(r"^(?:te enviamos un cobro|we sent you a payout|(?:your )?payout (?:(?:was|has been) )?sent)\b", re.I)
 OVERLAP = 48 * 3600
 
 
@@ -60,12 +61,14 @@ def classify(row, key, active, held):
     return "review"
 
 
-def collect(readers, accounts, state, active, held, now):
-    """Commit all sources together. Store only digests, date labels and review states."""
+def collect(readers, accounts, state, active, held, now, stays=None):
+    """Commit all three mailboxes together, never exposing email or amounts in logs."""
     daily.check(state["bindings"] == {role: daily.digest(accounts[role]) for role in daily.ROLES}, "binding")
     through = state["through"]
     daily.check(now-29*86400 <= through <= now, "outage")
     payouts = dict(state["payouts"])
+    details = deepcopy(state.get("payout_details", {}))
+    first = "payout_details" not in state
     reservations = dict(state["reservations"])
     seen = {}
     totals = {}
@@ -75,6 +78,8 @@ def collect(readers, accounts, state, active, held, now):
         totals[role] = {}
         for kind, query in (("guests", daily.QUERY), ("payouts", PAYOUT_QUERY)):
             after = through-OVERLAP if kind == "guests" else state["payout_through"]-OVERLAP
+            if kind == "payouts" and first:
+                after = now-30*86400
             daily.check(now-31*86400 <= after < now, "window")
             page = reader.search(f"{query} after:{after}", address, payouts=kind == "payouts")
             old = set(state["seen"][role][kind])
@@ -82,7 +87,7 @@ def collect(readers, accounts, state, active, held, now):
             for mid in page["ids"]:
                 ident = daily.digest(str(int(mid, 16)) if role == "agent" else mid)
                 current.add(ident)
-                if ident in old:
+                if ident in old and not (first and kind == "payouts"):
                     continue
                 if kind == "payouts":
                     notice = reader.payout_notice(mid)
@@ -90,7 +95,12 @@ def collect(readers, accounts, state, active, held, now):
                     daily.check(after <= notice["received"] <= now+60 and notice["reference"].strip(),
                                 "payout window")
                     ref = daily.digest(notice["reference"].strip())
-                    payouts.setdefault(ref, "unconfirmed" if PAYOUT.match(daily.clean(notice["subject"])) else "review")
+                    supported = payout_notices.SUBJECT.match(daily.clean(notice["subject"]))
+                    payouts.setdefault(ref, "unconfirmed" if supported else "review")
+                    if supported:
+                        body = reader.notice(mid, payout=True)
+                        daily.check(body["reference"].strip() == notice["reference"].strip(), "payout reference")
+                        payout_notices.ingest(details, ref, body["text"], notice["received"])
                 else:
                     notice = reader.notice(mid)
                     daily.verify_sender(notice, address)
@@ -112,8 +122,11 @@ def collect(readers, accounts, state, active, held, now):
             totals[role][kind] = {"hits": len(current), "new": len(current-old)}
     for key, row in reservations.items():
         row["match"] = "review" if row.get("review") else classify(row, key, active, held)
+    matched = sum(payout_notices.matches(row, stays or {}, held) for row in details.values())
     return dict(state, through=now, payout_through=now, seen=seen, payouts=payouts, reservations=reservations,
+                payout_details=details,
                 receipt=dict(mailboxes=totals, reservations=dict(Counter(v["match"] for v in reservations.values())),
+                             payout_details=dict(matched=matched, review=len(details)-matched),
                              payout_notices=dict(Counter(payouts.values())), paid_updated=False, crm_updated=False))
 
 
@@ -137,7 +150,7 @@ def run(jobs, secrets, session):
         daily.check(set(accounts) == set(daily.ROLES) and len(set(accounts.values())) == 3, "roles")
         readers = {role: GmailReader(session, role) for role in daily.ROLES}
         update = collect(readers, accounts, state, candidates(current, listings),
-                         history.held | set(state["held"]), int(now.timestamp()))
+                         history.held | set(state["held"]), int(now.timestamp()), history.rows)
         daily.check(not Path("/run/mladis-maintenance").exists() and time.time()-now.timestamp() < 540, "window")
         update["receipt"].update(invocation=invocation, checked_at=now.isoformat(),
                                   calendar_invocation=history.upstream, calendar_unresolved=history.unresolved)
