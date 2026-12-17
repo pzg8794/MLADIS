@@ -163,6 +163,56 @@ class PaymentWorkspaceTests(TestCase):
         self.assertEqual(self.client.get(self.url, params).status_code, 403)
         self.assertEqual(Invoice.objects.count(), 1)
 
+    def test_reviewed_transfer_requires_exact_source_and_signed_balance(self):
+        from hashlib import sha256
+        from .calendar_paid import encoded
+        from .calendar_mirror import CalendarAnalytics
+        from .payment_settlements import AirbnbSettlements
+
+        history, _ = matched_history(self)
+        row = history.old["rows"][0]
+        key = sha256(encoded(row)).hexdigest()
+        parts = [
+            dict(span=row[2][0], cents=-100, kind="adjustment", state="canceled"),
+            dict(span=["123", "2022-05-08", "2022-05-09"], cents=1000,
+                 kind="reservation", state="supplement"),
+        ]
+
+        def publish():
+            data = {"schema_version": 1, "rows": {key: {"source": "host", "lines": parts}}}
+            digest = sha256(encoded(data)).hexdigest()
+            history.mirror._write(f"collected/payment-review-{digest}.json", data)
+            history.mirror._write("collected/payment-review-head.json", digest)
+
+        publish()
+        with patch.object(CalendarAnalytics, "can_view_payouts", return_value=True):
+            report = self.client.get(self.url, {"source": "airbnb"}).context["payouts"]
+            self.assertEqual((report["total"], report["statements"]), ("23.00 USD", 2))
+            params = {"source": "airbnb", "statement": report["rows"][0]["reference"]}
+            doc = self.client.get(self.url, params)
+            for label in ("-1.00 USD", "10.00 USD", "9.00 USD", "Cancellation related", "Additional Paid line"):
+                self.assertContains(doc, label)
+            self.assertNotContains(doc, "MLADIS guest record")
+            self.assertNotContains(doc, "Private test name")
+        self.assertEqual(self.client.get(self.url, params).status_code, 403)
+        for field, wrong in (("state", "standard"), ("span", parts[1]["span"]),
+                             ("cents", -101), ("kind", "reservation")):
+            original = parts[0][field]
+            parts[0][field] = wrong
+            publish()
+            with self.assertRaises(ValueError):
+                AirbnbSettlements.project()
+            parts[0][field] = original
+        publish()
+        row[1] += 1
+        history.old["usd_cents"] += 1
+        history.commit()
+        self.assertEqual(AirbnbSettlements.project()["entries"][0]["review"], "Cancellation")
+        history.mirror._write("collected/payment-review-head.json", "0" * 64)
+        with self.assertRaises(OSError):
+            AirbnbSettlements.project()
+        self.assertEqual(Invoice.objects.count(), 1)
+
     def test_ordinary_staff_cannot_see_airbnb_amounts(self):
         self.assertEqual(self.client.get(self.url, {"source": "airbnb"}).status_code, 403)
         self.assertNotContains(self.client.get(self.url), "Airbnb Paid")
