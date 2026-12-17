@@ -1,8 +1,20 @@
 # ops.reports.workspace | December 17, 2026
 
+## v2 | Annual guest links reconciled locally
+
+[Protected verification](https://drive.google.com/file/d/1Lx4jY7ROuRb3LdMu1-asdfbFb6cqjIko/view) SHA-256 abda5e34767c0295b98517de505182d95e4645a90a8a69330795a657448ed0d8, 2405 bytes. [Current composition](../architecture/booking-neuron/ops.reports/index.json) and its restricted Drive mirror: SHA-256 c30a11ca251a2c0cfbe0d93ed25fe9db3a959e522404054f91736019cc5257a8. Previous collected and prepared references remain pinned. This supersedes the annual gap in v1, not the underlying data cutoff.
+
+- CHECK: compare the annual active channel spans with GuestCalendarEvidence by listing ID, exact arrival and exclusive departure. The two missing links were supplemental lines from one grouped Paid transfer, not new payouts. Both are absent from the old confirmation keys and occupied spans.
+- Confirmed by targeted historical Gmail notices and signed-in Airbnb reservation detail plus print view. Match the unique host code, listing, dates and full primary booker; do not use the abbreviated host card. No full scan or mailbox state change.
+- Verified private pre-import backup, SQLite integrity, media and revision. On unchanged local application d4005750f62789f5eafca76b5d00c594172bda44, used Reports > Load Airbnb guests > Preview matches. Applied only the two ready paid matches. A second preview returned both already loaded. No duplicate submission.
+- Signed-in annual Reports and read-only linkage check agree: 30 of 30 channel arrivals linked, none ambiguous. Verified at desktop, tablet and mobile widths. No new marketing consent or contact details. Existing guest rows, booking, hold, deposit, invoice, availability, Calendar and paid-ledger digests unchanged. Older history outside the requested window was not changed.
+- Data-only work. No application change, deployment, Stripe action, customer message or notification. If a correction is needed, recheck the two linked records against the protected pre-import snapshot and current references, never overwrite later activity with the backup.
+
+## v1 | Original workspace verification
+
 **LOCAL VERIFIED.** [Local revision](https://github.com/pzg8794/MLADIS/commit/d4005750f62789f5eafca76b5d00c594172bda44) on abe63cf594e7dcbe9e0f4144d1d27ef7edae0183; [implementation](https://github.com/pzg8794/MLADIS/commit/c77afd2bf4f412b9d2650baaef5fce8994d3aa9d) on the integration line. The same twelve paths were compared byte for byte. No deployment, Stripe activity, migration or changes to bookings, funds or provider settings.
 
-- [Composition](../architecture/booking-neuron/ops.reports/index.json) / [restricted mirror](https://drive.google.com/file/d/1-6ZBCAImMwaqlxgwSI3MPwTLx6us5JFJ/view), SHA-256 07a6aa0dfed4017123c38288572b24f3a4cc04382de707e1ef9bfe0c86e8068a. Collected, prepared and mined indexes have identical local/Drive bytes and five named grants. The collected index pins the existing four source dictionaries; it is not another data store.
+- [Composition](../architecture/booking-neuron/ops.reports/index.json) / [restricted mirror, v1 hash at capture](https://drive.google.com/file/d/1-6ZBCAImMwaqlxgwSI3MPwTLx6us5JFJ/view), SHA-256 07a6aa0dfed4017123c38288572b24f3a4cc04382de707e1ef9bfe0c86e8068a. Collected, prepared and mined indexes have identical local/Drive bytes and five named grants. The collected index pins the existing four source dictionaries; it is not another data store.
 - [Restricted verification](https://drive.google.com/file/d/1ncBI0J-ZYbA2furlM1iXEfBb7BBHidL5/view) SHA-256 2b60a68b1421f6b66d85402a885ac6131ccda5b38cfe2f4351c36509b0fa2d46, 4267 bytes. Aggregate readback, controls, asset and backup hashes only. Keep exports private. Do not commit business figures, personal information, messages, raw account data or confirmation references.
 - Scope: prior dashboard mixed all-time requests with rolling traffic and sliced one period into two. Date and interval labels were static. Replaced projection only, retaining Django staff authorization, existing React workspace classes, Calendar, Guests and Payments boundaries.
 

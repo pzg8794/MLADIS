@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "feature_id": "ops.reports.workspace",
-  "version": "2026.12.17.1",
+  "version": "2026.12.17.2",
   "application": "d4005750f62789f5eafca76b5d00c594172bda44",
   "implementation": "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
   "object": "ops.reports",
@@ -17,6 +17,17 @@
     "applied-snapshot JSON"
   ],
   "evidence": {
+    "id": "1Lx4jY7ROuRb3LdMu1-asdfbFb6cqjIko",
+    "sha": "abda5e34767c0295b98517de505182d95e4645a90a8a69330795a657448ed0d8",
+    "size": 2405,
+    "name": "ops.reports.workspace-20261217-annual-v2.json",
+    "parents": [
+      "1U5UlCBz1P2NUnzw54HTk9Y-t-UhkEB5D"
+    ]
+  },
+  "state": "LOCAL_VERIFIED",
+  "remaining": "Annual guest links reconciled locally. Earlier history outside this window not included. No production release.",
+  "prior_evidence": {
     "id": "1ncBI0J-ZYbA2furlM1iXEfBb7BBHidL5",
     "sha": "2b60a68b1421f6b66d85402a885ac6131ccda5b38cfe2f4351c36509b0fa2d46",
     "size": 4267,
@@ -25,6 +36,5 @@
       "1U5UlCBz1P2NUnzw54HTk9Y-t-UhkEB5D"
     ]
   },
-  "state": "LOCAL_VERIFIED",
-  "remaining": "Retain unverified historical guest links for targeted review. No production release."
+  "validation": "Confirmed exact listing, dates, code and full primary booker by host and Gmail evidence. Duplicate-safe replay preview and preservation checks passed."
 }
