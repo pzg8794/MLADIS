@@ -1,5 +1,19 @@
 # Calendar Workspace Restoration
 
+## December 17 | v16: real Paid CSV and scheduled Linux validation
+
+[Worker c19981b](https://github.com/pzg8794/MLADIS/commit/c19981bfdffb67bcc77d4513d097acd202185e0d) |
+[Operator procedure](../admin-business-calendar.md#private-linux-paid-export-check-opscalendar) |
+[Mailbox integration](ops.guests.workspace.md)
+
+- Signed-in host, Paid, all dates, listings, methods and USD. Actual minimized eight-column download; no guest, reference or bank columns. No supported recurring CSV control found in Paid or Reports. No new PMS, browser session copy or scraping.
+- Matched all transfers and detail spans, including repeats, two historical reviewed suffixes, and the outside listing. Six historical positions differ in order only. Matched full dashboard control independently of the file and all three prior anchors. No new transfer. Not proof of occupancy or verification of old per-line allocation.
+- Tests: 6 focused isolated tests on macOS and 102 including focused on each of macOS and Debian (temporary static directory warning only); Django checks clean, local migration drift none. Linux unit verification passed. No production web release, site DB changes, Gmail changes, financial operations or Stripe.
+- Unattended source and publication remain OPEN. The timer performs private validation only on fresh input. Empty inbox is not evidence of updated income. A signed-in host or approved source must deliver both current file and control. Keep device fallback; canonical local remains sole publisher. Only a separate reviewed handoff should enable automated publication with restricted Drive access.
+- Google: branding verified, data access not verified, demonstration missing. Current public policy does not describe Gmail use, reviewer footage covers interactive access only. Protected receipt includes proposed scope explanation and server disclosure. Need accurate disclosures, reviewed retention/deletion, and consent-to-result demonstration for both paths before submission; no verification claim. [Google requirements](https://support.google.com/cloud/answer/13464321?hl=en) | [Demo](https://support.google.com/cloud/answer/13804565?hl=en).
+
+[Restricted evidence and Google draft](https://drive.google.com/file/d/1fPLuqvV2VcOoDyczAI3VWxO-_E6uXnO0/view), 8888 bytes, SHA-256 ae17ef90ba6740f62a592aa48987233df5d15b1f97f7e50ec37b58c12a3ea5b2. Five named users, no broad grant. Scheduled Linux validation 09:30 UTC, matched own invocation and payload. Local dry run and apply 09:30 UTC, query-only DB, prior owner entries hash unchanged. New immutable dates and both Drive pointers verified. Local maintenance note: idle locks verified, device schedules not paused during manual refresh. Drive quota recovered before update; scratch path corrected to meet owner-only ancestry checks. Previous history retained.
+
 ## December 16 | v15: disputed cancellation resolved locally
 
 [Protected receipt](https://drive.google.com/file/d/1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG/view) SHA-256 `48068c81d027bf2e8a9e2e8df091c77c4f51ce7de68d68f383a6f6f65309cd47`, 2860 bytes.

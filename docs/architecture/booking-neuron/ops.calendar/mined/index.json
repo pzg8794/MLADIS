@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.15",
+  "version": "2026.12.17.16",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "mined",
@@ -33,5 +33,6 @@
     "receipt": "1f7SRwdGPZgMYVoePdozYJvgRs7gWkmAG",
     "status": "CANCELLATION_VERIFIED_NO_PENDING",
     "rule": "Paid spans are not proof of occupancy. Do not infer cancellations from unrelated threads or calendar notices."
-  }
+  },
+  "paid_control": "Verified through 2026-12-17. All-account controls include the separately excluded listing. See ../collected/index.json#paid_history. No notice may be counted as cash."
 }

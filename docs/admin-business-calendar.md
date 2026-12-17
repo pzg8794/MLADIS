@@ -99,6 +99,69 @@ Direct guest names come only from existing direct records.
    Shared transfers count once for the whole selection; never split amounts
    among an incomplete subset. Guest searches hide earnings.
 
+### Private Linux Paid export check (ops.calendar)
+
+**Source:** Airbnb Hosting > Earnings > Paid, all dates, all listings, all
+payout methods, USD. Read the total on that page independently in integer
+cents. Use Export CSV > Download CSV > Deselect all. Select only Date,
+Type, Start date, End date, Listing, Currency, Amount, Paid out, then
+Export CSV. Do not send statements, browser cookies, bank or guest fields.
+Download and email are on demand; the timer does not request an export.
+No approved upstream schedule was found. Never relabel old input as new.
+
+**Prepare the batch** privately on the owner device. Use the pinned
+[scripts.airbnb_paid_export](../airbnb_agent/scripts/airbnb_paid_export.py)
+with the existing application Python and New York date. Resolve the
+current ledger with PaidHistory.current and call checkpoint(ledger).
+Use the mapping verified against the current host and BookableItem IDs
+below. Export titles must be exact, not fuzzy: verify changed titles
+against the host before changing listings.json. Check validate(raw,
+control, checkpoint, mapping), then PaidHistory.advance against the
+same ledger. Stop on disagreement, ambiguous membership, unknown
+adjustments, missing cancellation evidence or an updated local head.
+
+**Worker:** separate ~/.mladis-jobs/paid-export on the authorized Linux
+worker. Deliver files over the existing authenticated SSH route only.
+Use 0700 directories, 0600 files; never overwrite pending or processed
+input. In incoming/ place checkpoint.json, listings.json (title to ID or
+other), YYYY-MM-DD.csv and LAST atomically rename a control into ready.json.
+Control: as_of (today in New York), usd_cents (independent host control),
+csv_sha256 (lowercase hash of exact bytes). These fields do not
+authenticate the sender; only the owner or an approved connector may
+deliver. One verified snapshot per day. No mail, network, CRM or DB access.
+The timer checks every five minutes. A skipped unit is not a refresh.
+
+**Verify:** check systemctl list-timers mladis-paid-export.timer and
+systemctl show mladis-paid-export.service -p Result -p InvocationID.
+Match the initial invocation, control, prior history digest and prepared/
+verified-YYYY-MM-DD.json to the private prepared/paid-YYYY-MM-DD.json.
+A replay preserves the first receipt; the delta alone is not success.
+Signed details must balance each transfer. Historical order may differ:
+compare the entire multiset of transfers and all spans (including repeated
+lines and reviewed recoveries), then require the exact first three old
+anchors. Never count the adjustment lines a second time. Detecting a
+change to a historical line's individual allocation or type with unchanged
+net amount and spans requires separate statement evidence.
+
+**Publication:** only canonical local can publish this projection. Transfer
+the verified delta privately and check its digest and original checkpoint
+again. Follow steps 3-5 below under the existing locks with SQLite
+query_only. Refresh prepare_airbnb_settlements, compare owner entries,
+and verify remote immutable dates and both current pointers. Keep the
+original owner history and device job. Never copy owner amounts to Drive.
+After verification remove only this input CSV, marker if still present
+for a rejected batch after inspection, and transient delta; retain
+hashes, receipt and binding. Refresh the checkpoint when the head changes.
+
+**Recovery:** on invalid input no canonical write is allowed. Preserve
+the prior ledger, verify the failed stage and correct only the source.
+After interruption, replay identical input; different same-day output
+must be reviewed. If the ledger advanced but the mirror failed, use
+the existing recovery below. To pause intake stop and disable only
+mladis-paid-export.timer and let any running oneshot exit. Do not touch
+the website, Gmail or Calendar services. Enabling the timer automates
+validation, not upstream sourcing or owner publication.
+
 ### Paid refresh and recovery (ops.calendar)
 
 Use the [collected dictionary](architecture/booking-neuron/ops.calendar/collected/index.json).

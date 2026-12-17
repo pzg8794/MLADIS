@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "object": "ops.calendar",
-  "version": "2026.12.16.15",
+  "version": "2026.12.17.16",
   "application": "8e7fa3034af63d8ac3d8fe9104dcd29209636d56",
   "environment": "canonical-local",
   "stage": "collected",
@@ -72,17 +72,17 @@
     "rule": "Only signed, active imports with explicit Reserved status become reporting observations. Google Calendar is a second reader."
   },
   "paid_history": {
-    "name": "airbnb-paid-50ef4a0bf49059fc4ea7be63d17574f43336573d4187a75a7e18f237fff3165d.json",
-    "id": "1NfkNtWw4AB_qziaj8_1E-oaSp-PxranF",
-    "sha256": "50ef4a0bf49059fc4ea7be63d17574f43336573d4187a75a7e18f237fff3165d",
+    "name": "airbnb-paid-d8d9b05977f15c7dcec0f88583029daa9408e8da377a4a2511621e7e56b48e4d.json",
+    "id": "1PnIQdTfqLs743JfFZOkmKMOzw8QdeU0x",
+    "sha256": "d8d9b05977f15c7dcec0f88583029daa9408e8da377a4a2511621e7e56b48e4d",
     "bytes": 21056,
-    "as_of": "2026-12-16",
-    "refresh": "daily_anchor_and_all_dates_control",
+    "as_of": "2026-12-17",
+    "refresh": "full_paid_csv_and_all_dates_control",
     "latest": "collected/current.json#paid_history",
     "integrity": "Verify named grants, hash in filename, prepared.analytics.source_sha256 and prepared bytes/hash against collected/current.json",
     "private_source": "Owner-local ledger only. No amounts or guest data mirrored. Retain review classifications across refreshes.",
     "run_receipt": "Local paid-refresh.json. Match checked_at to device invocation; verify remote hashes separately.",
-    "review": "v15 exact reservation print status matched to targeted notices. No pending span. Manual classification, not a scheduled refresh."
+    "review": "v16 full check; v15 reviewed spans and cancellations retained. Linux validates. Only canonical local publishes."
   },
   "paid_history_v5": {
     "name": "airbnb-paid-20261216.json",
