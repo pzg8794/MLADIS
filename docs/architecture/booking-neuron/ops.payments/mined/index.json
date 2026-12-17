@@ -2,12 +2,12 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.16.1",
-  "application": "392bb3bbdb3163fd0334aef298f518e3c5446d84",
+  "version": "2026.12.16.2",
+  "application": "a217d6f1c893344f65636099b1442aae7c5f04a4",
   "environment": "canonical-local",
   "stage": "mined",
   "verification": "2026-12-16",
-  "tests": 70,
+  "tests": 71,
   "failures": 0,
   "isolated_css_widths": [
     1440,
@@ -19,7 +19,8 @@
     835,
     390
   ],
-  "result": "Paid all-dates control and December subtotal matched. Owner only. Direct page, paging and linked hold selection verified on canonical local. Mail and settlement exercised in isolation only.",
+  "result": "Authenticated all-dates control reconciled. Owner view shows separate direct collections and mapped payouts. Download links and review counts matched the prepared snapshot. Statement download and stale-link rejection tested in isolation.",
   "limitations": "No live charges, capture, refunds, email, production or Stripe. Data as of Calendar snapshot, not an unattended refresh claim.",
-  "qa": "../../../../qa/ops.payments.workspace.md"
+  "qa": "../../../../qa/ops.payments.workspace.md",
+  "evidence_id": "1DRmBcfXrL1CxJx385sJzNxE_hRR-FiYG"
 }
