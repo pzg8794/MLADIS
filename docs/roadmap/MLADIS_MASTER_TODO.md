@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 16 | ops.deposits.workspace | Deposits and Holds
+
+LOCAL VERIFIED a636bb2d65b74cb137de10dcad1acedc0d4626bf (implementation af30fcc84a2c466154d8dc883da3fa5125b1635c). Direct records only; no invented approvals, expiry, refunds or Airbnb holds. Django 62/62, frontend 35/35, focused rerun with Retry 10/10. Signed-in list and detail at 1440/834/390 passed. Provider release simulated only, email in memory. Production untouched. Stripe HOLD. Independent review requested.
+
+[Deposits QA](https://github.com/pzg8794/MLADIS/blob/08723274eebd4ccdd6c85378ae1547c48ee42f95/docs/qa/ops.deposits.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1GX0GBW6bsbL82oX3hc1liOiPLr1-Fe7d/view)
+
 ### December 16 | ops.console.layout and ops.payments.workspace | In-app Back and direct balances
 
 LOCAL VERIFIED `a2d39f3995815568b6332dd85f4de321794ee56b` (feature `3f5062da14251e525815ee235be67e136cb07e3e`). Shared Back returns through marked console GETs or safe parent. Confirmed Analytics -> payout page 2 -> page 1 -> Direct at 1440/834/390 in the signed-in local pane. Direct numeric zero when currency is known and records exist but none completed; Airbnb payouts separate. Fixed second-Back marker loss and reduced-motion sidebar keyboard timing. Final 21 Django/browser + 35 Node passed. Protected Payments v6 read back. Owner edits preserved. No production or provider activity. Stripe HOLD.
