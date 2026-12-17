@@ -1,5 +1,10 @@
 # Payments workspace | 2026-12-16
 
+## 2026.12.17.8 | On-demand owner pull | LOCAL
+
+See [shared Gmail verification](ops.guests.workspace.md#december-17--v19-half-hour-airbnb-gmail-pipeline).
+No browser consent for configured owner. No change to settlement or financial totals.
+
 ## 2026.12.17.7 | Payout notices | LOCAL
 
 [Instructions](../admin-business-calendar.md#payout-notices-from-gmail-v20) |

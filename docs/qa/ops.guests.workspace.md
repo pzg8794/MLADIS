@@ -2,6 +2,70 @@
 
 2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 17 | v19: half-hour Airbnb Gmail pipeline
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/3c7d6679fc8ce9e48f99806ad9c7024e5e5d0ab6) |
+[Reader and local queue](https://github.com/pzg8794/MLADIS/commit/a4e24937525d44d8e855d5b33b1de2eee5be5300) |
+[Canonical local](https://github.com/pzg8794/MLADIS/commit/0c41c5f92400e7d63735809c90f3db5388a28998) |
+[Private stage registry](https://github.com/pzg8794/MLADIS-Gmail)
+
+[Protected receipt](https://drive.google.com/file/d/1nx1d4NsnDfH47Bz-CoD2MRhR8MBbZ-uX/view):
+acb04c6b2219758586253483e9d85a1b2267ec058800b6a82c2a88756f1ce423, 3752 bytes.
+Actual timer: 2026-12-17 13:20 UTC, success at 13:20:03, next 13:50.
+Worker invocation and upstream Calendar matched. Canonical local pulled
+through 13:20:01 UTC with no new objects. Query-only owner context confirmed
+both controls enabled; no real guest session needed for this check.
+
+Supersedes v18 timing and browser-only load for the configured owner. This is an
+Airbnb pipeline, not mailbox backup. Linux collects without the Mac. Opening
+Guests or Payments > Payout notices requests the latest completed batch; Load
+from Gmail repeats that request, not a Gmail scan. Requests within 15 seconds
+reuse the checkpoint. Guests opens a signed review; applying requires both
+permissions, the same mined version and current local Calendar validation.
+Unconfigured clients keep browser OAuth. Ordinary staff cannot pull owner mail.
+
+- Linux: existing private systemd reader, :20 and :50 America/New_York, no
+  production application or DB changes. Reuse three gmail.readonly grants;
+  check account binding, delivery address, DMARC, message identity and 48h
+  overlap. First pipeline run only revisits that overlap. Historical notices
+  are retained as prepared details, not invented raw mail. Partial pages,
+  expired grants, stale Calendar or >29-day outage stop advancement.
+- Raw: one sealed minimum-facts envelope per authenticated delivery. Prepared:
+  receipt order then deterministic digest tie-break, Calendar dispositions,
+  separate USD breakdowns. Mined: held or conflicting confirmations excluded,
+  verified rows deduplicated; sent does not mean paid. Never merge on name.
+- Owner Mac: on-demand com.mladis.gmail-pull launchd job using the private
+  registry template with @APP_ROOT@ bound to the local airbnb_agent directory.
+  Existing pinned Calendar SSH route only from this job. No Gmail grant, SSH
+  parameters or file locations supplied by browser. No unattended Git writes.
+  Keep the matching 0600 pipeline.key files off Git/Drive in the Linux notices
+  and local Guests prepared directories. Preserve both across recovery; never
+  reset to clear errors. Private pipeline-folders.json pins three restricted
+  folders. Verify named-user ACLs before binding. Never mirror mailbox bodies,
+  bank details, plain working files, cursors or encryption keys.
+- On demand, validate Linux invocation and age (2h), reject regression, then
+  atomically checkpoint encrypted content and ordered upload queue. Content
+  names are SHA-256 of sealed bytes. Only changed objects are uploaded. Drive
+  retries reuse exact bytes and require readback. If throttled, local remains
+  usable; retry on next pull. Do not overwrite a different object. Consult
+  pull.json and pipeline.json queue length privately; a successful local read
+  is not proof of remote sync. Linux extraction is independent; new Drive
+  publication requires the local bridge, not a new Google grant on Linux.
+- Recovery: preserve cursor, holds and key; retry the same successful batch.
+  For a rejected receipt check systemd result, invocation, Calendar time and
+  private file modes first. The first Drive upload was rate-limited during
+  readback. Verified existing ciphertext by Drive API, uploaded only missing
+  objects through that connector, matched permissions, SHA-256 and bytes,
+  acknowledged under the local lock. Repeat launchd pulls exited 0, queue 0.
+- QA: focused Django suites 130/130 on macOS; 129 pass on Linux, one Mac
+  browser test skipped. No schema drift. Fixed an initial browser test address,
+  reload loop and retry ordering before final pass. Chromium synthetic owner
+  tested page and button at 1440/834/390; real data checked via query-only local
+  projection separately: 1 existing guest, 4 notices, unchanged 203/203 Paid.
+  Both local health checks 200 and JS SHA-256
+  743b95efdf13aa855f7d2b9fba05e4551d7ebc6fbe5b7bd1de4ed5ee09aafd7d.
+  No CRM writes, outbound mail, website deployment, settlement or Stripe.
+
 ## December 17 | v18: private notice reader
 
 [Calendar v20](ops.calendar.workspace.md#december-17--v20-gmail-payout-notices)

@@ -101,7 +101,10 @@ Direct guest names come only from existing direct records.
 
 ### Payout notices from Gmail (v20)
 
-Open Payments > Payout notices as the verified owner. **Load from Gmail**
+Open Payments > Payout notices as the verified owner. On canonical local,
+opening the page and **Load from Gmail** fetch the most recent completed
+[Linux batch](qa/ops.guests.workspace.md#december-17--v19-half-hour-airbnb-gmail-pipeline).
+On installations without the local pipeline, **Load from Gmail**
 uses Google's read-only account chooser. Select the mailbox receiving Airbnb
 payouts. First load: only payout subjects in the last 30 days. Subsequent
 loads use the last successful start minus 48 hours. No general mailbox scan.
@@ -112,8 +115,7 @@ a failed fetch must not advance it. Browser submissions are owner input,
 not authenticated settlement evidence. Do not use the Guests button for payouts.
 
 The private Linux reader uses the three existing Gmail grants, not the browser.
-No new timer: hourly :20 plus 07:46 America/New_York, after Calendar and the
-guest comparison. Only the first detail load replaces the normal overlap
+Existing timer: :20 and :50 America/New_York. Only the first detail load replaces the normal overlap
 with a bounded 30-day payout window. Reservations keep their own cursor.
 Verify authenticated sender, delivered mailbox, message identity and dates.
 Store the hashed payout ID, USD integer cents, sent and estimated arrival
@@ -137,7 +139,7 @@ require review. No MLADIS login, Google verification or consent changes.
   transfer failures, stale (>2h), regressed or incomplete snapshots. Preserve
   the previous display and compare **Linux** and **Browser** check times.
   Manual loads remain separate in collected/payout-inbox.json. Neither file
-  nor any amounts belong on Drive or Git.
+  nor plaintext amounts belong on Drive or Git. Only sealed pipeline objects go to restricted Drive.
 - Mined: join the two sources by payout ID digest. Require unique guest
   confirmation, listing and exact stay. For a Paid match require a single
   ledger transfer for the same USD cents and complete set of stay lines

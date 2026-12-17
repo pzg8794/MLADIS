@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.17.7",
-  "application": "87bb45f6b73ae766d84af3746c93ea2306c32846",
+  "version": "2026.12.17.8",
+  "application": "0c41c5f92400e7d63735809c90f3db5388a28998",
   "environment": "canonical-local",
   "stage": "prepared",
   "projection": "bookings.ops_finance.PaymentsTransactionsService",
@@ -28,6 +28,7 @@
     "view": "bookings.payment_inbox.PayoutInbox",
     "server": "../../ops.calendar/index.json#server.payout_notices",
     "collected": "Owner Gmail facts and private worker projection; no paid posting.",
-    "mined": "Deduplicate by payout digest. Compare unique confirmation, listing and stay, balanced amounts, complete line spans and separate Paid date within 3 days. No contribution to any total."
+    "mined": "Deduplicate by payout digest. Compare unique confirmation, listing and stay, balanced amounts, complete line spans and separate Paid date within 3 days. No contribution to any total.",
+    "pipeline": "../../ops.guests/prepared/index.json#linux_notices"
   }
 }

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.payments",
   "feature_id": "ops.payments.workspace",
-  "version": "2026.12.17.7",
-  "application": "87bb45f6b73ae766d84af3746c93ea2306c32846",
+  "version": "2026.12.17.8",
+  "application": "0c41c5f92400e7d63735809c90f3db5388a28998",
   "environment": "canonical-local",
   "neuron": "Booking",
   "drive_folder_id": "1NnttrssnP4fa4a7tcAGQYW16I7-MjlO6",
@@ -24,8 +24,8 @@
     "prepared": {
       "path": "prepared/index.json",
       "id": "1zb3FP588fUEypn8gpF2YFoGiewyZGP2G",
-      "sha": "01d59be75236472de9429d06ccc6f3b7b4020a2068b8959aa7f1c552dadafb49",
-      "size": 2372,
+      "sha": "35544fff246ec6573e6b3e61cd4c3d546e74b4c839c6b8e05607e1c9701036fc",
+      "size": 2442,
       "name": "index.json"
     },
     "mined": {
