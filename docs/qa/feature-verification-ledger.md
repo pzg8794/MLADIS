@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.reports.workspace | Annual guest links reconciled
+
+LOCAL VERIFIED on unchanged d4005750f62789f5eafca76b5d00c594172bda44. Both supplemental Paid stays matched targeted Gmail and Airbnb host records. Reviewed import: two ready, two loaded, both already loaded on repeat preview. Annual guest coverage 30/30, no change to bookings, money, inventory or prior guest records. Three 2023 links outside scope. Backup, desktop/tablet/mobile readback and protected index parity verified. No production deployment. Stripe HOLD.
+
+[Reports QA](https://github.com/pzg8794/MLADIS/blob/9fb74d9249fa06bce5bfb3b5b7a303b9f44335a8/docs/qa/ops.reports.workspace.md) | [Protected evidence](https://drive.google.com/file/d/1Lx4jY7ROuRb3LdMu1-asdfbFb6cqjIko/view)
+
 ### December 17 | ops.reports.workspace | Reports and Analytics
 
 LOCAL VERIFIED d4005750f62789f5eafca76b5d00c594172bda44 (implementation c77afd2bf4f412b9d2650baaef5fce8994d3aa9d). Calendar arrivals, physical unit-nights, direct demand, owner-only Airbnb Paid and guest matching now use the selected period. One exact host match loaded via reviewed Guests; default period complete, two older links still unverified. 80 Django including browser and 35 Node passed; canonical local 320-1440 and served hashes verified. No production deployment; Stripe HOLD. Independent review pending.
