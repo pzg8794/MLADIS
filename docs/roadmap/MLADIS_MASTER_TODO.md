@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 17 | ops.guests.workspace and ops.payments.workspace | Gmail pipeline
+
+Linux reader 3c7d6679fc8ce9e48f99806ad9c7024e5e5d0ab6 :20/:50 ET, three existing read-only grants. Actual scheduled 13:20 UTC PASS; local 0c41c5f92400e7d63735809c90f3db5388a28998 consumed that checkpoint on demand. One already linked confirmation; four notices; 203/203 Paid unchanged. Private MLADIS-Gmail raw/prepared/mined bindings verified. Drive throttled; external connector readback completed, local queue zero. Mac 130/130; Linux 129 pass, Mac browser skipped. Local owner page pulls; no production site deployment or automatic CRM/settlement. Stripe HOLD.
+
+[Guests QA](https://github.com/pzg8794/MLADIS/blob/57a9146b0d87af485477934f03fefbf8f5a05acf/docs/qa/ops.guests.workspace.md) | [Private registry](https://github.com/pzg8794/MLADIS-Gmail/tree/e1fc0bc5c68a37bfe61edfaa48129b94f558f49e) | [Protected evidence](https://drive.google.com/file/d/1nx1d4NsnDfH47Bz-CoD2MRhR8MBbZ-uX/view)
+
 ### December 17 | ops.calendar v20 / ops.payments.workspace: Gmail payout inbox
 
 Private Linux reader 059d10bdb2d2b38e9de6f88c1fea133038b3d74c plus local 87bb45f6b73ae766d84af3746c93ea2306c32846; source 93f778e96f15c84e81e4151bb5fde7ed84cc0e5d. Calendar 12:42, guest comparison 12:44 and Gmail 12:46 UTC autonomous PASS. Three read-only grants, four unique real notices matched to stays and Paid amounts on bounded initial pull; no new money during timer run. Local hourly catch-up verified. Sent and Paid dates kept separate, no settlement writes. Payments > Payout notices > Load from Gmail. 124/124 Mac + Debian each, 1440/834/390 controlled Gmail transport; real owner render four matches. No new browser OAuth consent tested. No production site deploy, Stripe HOLD. Confirmed Paid reporting remains separate. Receipt SHA-256 23975ea81211ebcd85e1d7ca55e7458927c3f3002d9c2700114f5835873eb832.
