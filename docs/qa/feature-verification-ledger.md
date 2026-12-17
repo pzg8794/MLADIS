@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 16 | ops.calendar and ops.payments.workspace | LOCAL VERIFIED
+
+Canonical local 8e7fa3034af63d8ac3d8fe9104dcd29209636d56: five missing spans from two reviewed transfers restored. One unsupported cancellation reclassified as pending, excluded from occupancy until the exact host record confirms its disposition. All amounts and statement references unchanged. Owner-only search, fixed pagination, page size and expandable line notes verified at 1440/834/390. Isolated suite 76 passed + gated Guests browser passed separately. Production and Stripe HOLD. Independent review requested.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/f7722da95bb11881ecff91eb6c814adfec699d5d/docs/qa/ops.calendar.workspace.md) | [Payments QA](https://github.com/pzg8794/MLADIS/blob/f7722da95bb11881ecff91eb6c814adfec699d5d/docs/qa/ops.payments.workspace.md) | [Restricted evidence](https://drive.google.com/file/d/1_nwiM8Pc92P_uTkzBGNNFFP_LOa9cmWs/view) SHA-256 43d62c57ba724dc1164d237d84f4ad4a70894b34191c34a94a85073ca46db1e0 (includes Calendar receipt reference).
+
 ### December 16 | ops.payments.workspace | Host reconciliation v3
 
 LOCAL VERIFIED 857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c (feature 553355639aaafaf5fba829d877360386dc91f458). All previously flagged transfers balanced to posted signed components. Original statements unchanged. Targeted Gmail, Airbnb Paid and Messages; no customer contact. Separate Calendar review needed for extra lines and cancellation discrepancies; no guest, inventory or invoice edits. 72 tests passed including browser 1440/834/390. Local 1440/835/390 totals, fit, search and clear verified. Independent review requested. Production and Stripe HOLD.
