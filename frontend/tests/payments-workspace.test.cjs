@@ -88,7 +88,9 @@ const output = process.argv[2];
       }
       await page.goto(base);
       await link('Airbnb Paid').click();
-      await page.getByText(/17.00 USD/).waitFor();
+      await page.getByText(/23.00 USD/).waitFor();
+      const statement = await download(link('Download'));
+      assert.ok(statement.includes('6.00 USD') && !statement.includes('Private test name'));
       await fit('payouts');
       await page.getByLabel('Search Airbnb payouts').fill('Synthetic');
       await page.locator('[name=date_from]').fill('2022-05-08');

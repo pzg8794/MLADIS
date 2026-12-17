@@ -1559,6 +1559,26 @@
   gap: 8px;
 }
 .ops-pay-page .ops-pay-kpi { padding: 10px; min-height: auto; }
+.ops-pay-page .ops-pay-summary > a.ops-pay-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  border-color: #7fb8bc;
+}
+.ops-pay-page .ops-pay-summary > a.ops-pay-kpi:hover { background: #effafa; }
+.ops-pay-page .ops-pay-summary > a.ops-pay-kpi > p { margin: 0; }
+@container console (max-width: 925px) {
+  .ops-pay-page .ops-pay-summary > a.ops-pay-kpi {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+  }
+}
 .ops-pay-page .ops-pay-kpi-value { font-size: 16px; white-space: normal; }
 .ops-pay-page .ops-pay-kpi-body > div { min-width: 0; }
 .ops-pay-page .ops-pay-main {

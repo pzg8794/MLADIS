@@ -1,0 +1,14 @@
+{% extends "bookings/invoice_file.html" %}
+{% block title %}MLADIS | Airbnb host settlement{% endblock %}
+{% block content %}
+<header><strong>MLADIS Bookings</strong><span>Internal record</span></header>
+<h1>Airbnb host settlement</h1>
+<p>{{ row.listing }}</p>
+<p>Matched reservation dates: {{ row.check_in }} to {{ row.check_out }}</p>
+<p>MLADIS guest record #{{ row.guest_record_id }}</p>
+<p>Sent by Airbnb: {{ row.sent }}</p>
+<h2>{{ row.amount }}</h2>
+<p>Source: Airbnb Paid as of {{ as_of }}. Matched by listing and reservation dates.</p>
+<p>This is an internal MLADIS record of a host payout, not an Airbnb invoice, a guest receipt or confirmation of the gross amount paid by a guest.</p>
+<small>Reference: {{ row.reference }}</small>
+{% endblock %}
