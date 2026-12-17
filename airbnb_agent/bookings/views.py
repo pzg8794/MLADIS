@@ -3132,6 +3132,16 @@ class ModernOpsCustomersView(TemplateView):
 class ModernOpsPaymentsView(TemplateView):
     template_name = "bookings/modern_ops_payments.html"
 
+    def post(self, request):
+        if request.GET.get("source") != "notices" or not CalendarAnalytics.can_view_payouts(request.user):
+            raise PermissionDenied
+        from .payment_inbox import PayoutInbox
+        try:
+            data = json.loads(request.POST["scan"])
+            return JsonResponse(PayoutInbox().scan(data["mailbox"], data.get("batch")))
+        except (KeyError, ValueError, TypeError, OSError, AttributeError):
+            return JsonResponse({"error": "Gmail checkpoint unavailable. Retry the load."}, status=409)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         payload = PaymentsTransactionsService().page_payload(
@@ -3146,6 +3156,16 @@ class ModernOpsPaymentsView(TemplateView):
         ctx["can_import"] = self.request.user.has_perms(ReviewedGuestImport.required)
         ctx["page_sizes"] = sorted({10, 25, 50, 100, payload["pagination"]["page_size"]})
         ctx["can_view_payouts"] = CalendarAnalytics.can_view_payouts(self.request.user)
+        if self.request.GET.get("source") == "notices":
+            if not ctx["can_view_payouts"]:
+                raise PermissionDenied
+            from .payment_inbox import PayoutInbox
+            try:
+                ctx["inbox"] = PayoutInbox().report()
+                ctx["gmail_client"] = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+            except (OSError, ValueError, KeyError, TypeError):
+                ctx["inbox"] = {"error": True}
+            return ctx
         show_paid = self.request.GET.get("source") == "airbnb"
         if show_paid and not ctx["can_view_payouts"]:
             raise PermissionDenied
@@ -3165,7 +3185,10 @@ class ModernOpsPaymentsView(TemplateView):
 
     def render_to_response(self, context, **response_kwargs):
         if "statement" not in self.request.GET:
-            return super().render_to_response(context, **response_kwargs)
+            response = super().render_to_response(context, **response_kwargs)
+            if context.get("gmail_client"):
+                response["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
+            return response
         reference = self.request.GET["statement"]
         report = context.get("payouts", {})
         row = next((entry for entry in report.get("rows", []) if entry.get("reference") == reference), None)

@@ -147,6 +147,52 @@ const output = process.argv[2];
           await fit('resize-' + resized);
         }
       }
+      await link('Payout notices').click();
+      const day = new Date();
+      const date = day.getUTCDate() + ' de ' + day.toLocaleString('es', {month:'long',timeZone:'UTC'});
+      const sample = [
+        'Hoy tramitamos el pago de USD $6.00',
+        'Tu dinero se envió el ' + date + ' y debería llegarte a más tardar el' + date + ' de ' + day.getUTCFullYear() + '.',
+        'Private Bank', 'ID de cobro', 'M-Test000000', 'Private Name $6.00 USD',
+        'Alojamiento • 1/4/2022 - 3/4/2022', 'Stay (123)', 'HM12345678', 'Total pagado: $6.00 USD'
+      ].join('\r\n');
+      let reads = 0;
+      const headers = Object.entries({'From':'test@airbnb.com','Delivered-To':'owner@example.test',
+        'Authentication-Results':'mx.google.com; dmarc=pass header.from=airbnb.com;', 'Message-ID':'test-notice',
+        Subject:'Te enviamos un cobro'}).map(([name,value])=>({name,value}));
+      await context.route('https://gmail.googleapis.com/**', async route => {
+        const url = new URL(route.request().url());
+        assert.equal(route.request().headers().authorization,'Bearer private-test-only');
+        if (url.pathname.endsWith('/profile')) return route.fulfill({json:{emailAddress:'owner@example.test'}});
+        if (url.pathname.endsWith('/messages')) {
+          assert.match(url.searchParams.get('q'),/payout sent.* after:\d+/);
+          return route.fulfill({json:{messages:[{id:'abc'}]}});
+        }
+        reads++;
+        await route.fulfill({json:{id:'abc',internalDate:String(Date.now()),payload:{
+          mimeType:'text/plain',headers,body:{data:Buffer.from(sample).toString('base64url')}}}});
+      });
+      const posts = [];
+      page.on('request', req=>{
+        if (req.method()==='POST' && req.url().startsWith(base)) posts.push(decodeURIComponent(req.postData().replaceAll('+',' ')));
+      });
+      await page.evaluate(()=>{ window.google={accounts:{oauth2:{initTokenClient:opts=>({
+        requestAccessToken:()=>opts.callback({scope:opts.scope,access_token:'private-test-only'})
+      })}}}; });
+      await Promise.all([page.waitForNavigation(),button('Load from Gmail').click()]);
+      await page.locator('.payout-line strong').filter({hasText:'6.00 USD'}).waitFor();
+      assert.equal(await page.locator('.payout-line').count(),1);
+      assert.ok(await page.locator('.payout-line').evaluate(line => {
+        const boxes = [...line.children].map(cell=>cell.getBoundingClientRect());
+        return boxes.every((a,i) => boxes.slice(i+1).every(b =>
+          a.bottom<=b.top || b.bottom<=a.top || a.right<=b.left || b.right<=a.left));
+      }));
+      assert.equal(reads,width===1440?1:0);
+      assert.equal(posts.length,2);
+      assert.doesNotMatch(posts.join(' '),/Private Name|Private Bank|private-test-only|owner@example.test/);
+      await fit('gmail-notices');
+      await link('Airbnb Paid').click();
+      await page.getByText(/23.00 USD/).waitFor();
       assert.deepEqual(errors, []);
       results.push(width);
       await context.close();
