@@ -2,6 +2,14 @@
 
 2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 17 | v17: two-path Google review video
+
+[Private Calendar receipt](https://drive.google.com/file/d/17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr/view) | [Export runbook](../admin-business-calendar.md#email-route-for-the-same-paid-check-opscalendar)
+
+Protected mined video referenced by ID in mined/index.json. Verified SHA-256 6b71a62867d1f27feabecd618be826e7b6762df9333ed925696f5b93c3bd38aa, 2454609 bytes, 149 seconds, 1920x1080, 3576 frames. Original interactive English consent and preview followed by an actual Workspace offline re-consent using a temporary review-only setup screen. Callback state checked and code discarded, not exchanged. Separate real scheduled output from existing grants, including the host-requested report replay. Temporary listener stopped, all original Google origins and callbacks read back unchanged after removal.
+
+Not published or submitted. Before review, reconcile public and in-product disclosures with actual offline checks and signed report retrieval, retention and deletion. Use the current reviewed video rather than the interactive-only link. No new scopes or guest writes. [Google demo requirements](https://support.google.com/cloud/answer/13804565?hl=en).
+
 ## December 17 | v16: unattended Linux Airbnb notices
 
 [Private worker source](https://github.com/pzg8794/MLADIS/commit/2191ba2f846ef8445620d930b15d91c2448a33c8) |

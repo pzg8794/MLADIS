@@ -2,7 +2,7 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.17.16",
+  "version": "2026.12.17.17",
   "application": "81f1207694382ce500e68a718d0249a265036ee6",
   "environment": "canonical-local",
   "neuron": "Booking",
@@ -27,7 +27,7 @@
   "refresh": {
     "schedule": "07:45 America/New_York",
     "mode": "Device incremental sync with validated existing Paid and fresh iCal; Paid freshness separate",
-    "status": "Linux systemd Calendar, reference comparison and read-only Airbnb notices verified. No server CRM writes or Paid export.",
+    "status": "Linux Calendar, reference comparison and notices active. Host-requested Paid email verified as a replay via separate Calendar worker. No unattended publication or CRM writes.",
     "linux": {
       "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
@@ -76,6 +76,15 @@
         "size": 7666,
         "name": "ops.guests.workspace-20261217-notices-v16.json"
       }
+    },
+    "verification_video": {
+      "id": "1LiGLzcYA0QBkE6WiEAD9giTWRkVZkDzQ",
+      "sha": "6b71a62867d1f27feabecd618be826e7b6762df9333ed925696f5b93c3bd38aa",
+      "size": 2454609,
+      "name": "MLADIS-Gmail-interactive-and-Linux-20261217.mp4",
+      "status": "REVIEW_COPY_ONLY_NOT_SUBMITTED",
+      "receipt": "17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr",
+      "reference": "../../ops.calendar/index.json#server.paid_export.mail"
     }
   },
   "reconciliation": {

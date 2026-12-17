@@ -1,5 +1,15 @@
 # Calendar Workspace Restoration
 
+## December 17 | v17: host-requested export via Gmail
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/0516c69d867d6411f9994f4746db2fff3c6c4331) |
+[Runbook](../admin-business-calendar.md#email-route-for-the-same-paid-check-opscalendar) |
+[Restricted v17 evidence](https://drive.google.com/file/d/17EJGmQ7sX_VCmU-XX4RTZJV23YiRerfr/view) SHA-256 9c9973185cce43821eae17123dac97205b1ebc01e40e2366d61ee409d1e25176, 3533 bytes.
+
+Actual host Paid > Send by email returned a 90-minute signed link, not an attachment. Eight scoped columns. Scheduled Linux 10:12 UTC verified sender, host and file hash against the v16 download (verified_replay); 10:17 already_checked. No second delta or earnings mutation. Canonical-local owner projection and Drive chain unchanged. Separate read-only Workspace credential; no browser state, site DB or changes to existing payments.
+
+Five focused mail tests; 107/107 on macOS and Debian including new transfer through both workers, missing/wrong control, unexpected fields, redirect, forgery, stale and replay. Django checks, migration drift and systemd unit verification passed. Static directory warning in isolated tests. New cash flow fixture only. Manual host request and independent control, restricted publication still required. No production website deploy. See [Google demonstration](ops.guests.workspace.md).
+
 ## December 17 | v16: real Paid CSV and scheduled Linux validation
 
 [Worker c19981b](https://github.com/pzg8794/MLADIS/commit/c19981bfdffb67bcc77d4513d097acd202185e0d) |

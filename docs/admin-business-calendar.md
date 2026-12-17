@@ -99,6 +99,43 @@ Direct guest names come only from existing direct records.
    Shared transfers count once for the whole selection; never split amounts
    among an incomplete subset. Guest searches hide earnings.
 
+### Email route for the same Paid check (ops.calendar)
+
+Airbnb host > Earnings > Paid: use all dates, all listings, all payout
+methods, USD, and the same eight fields below. Choose **Send by email**
+to the bound Workspace mailbox. No automatic reordering of reports. Use
+one request per batch; the validated source is the report, never a
+payment notification. No web session or browser is needed on Linux.
+
+- Confirm the current private checkpoint and listings first. The independent
+  operator input is incoming/control-YYYY-MM-DD.json, atomically placed
+  on the private worker with only as_of (today New York) and usd_cents
+  (integer from the unfiltered dashboard, not the CSV). Use the same
+  owner-only permissions and authenticated transport as below. Do not
+  overwrite an in-flight batch. An identical, previously verified file
+  requires no new total and cannot generate another update.
+- The systemd timer polls at :02 and every five minutes thereafter. Only
+  the bound Workspace profile is queried, for the observed Spanish Airbnb
+  report subject within the last 90 minutes. Multiple fresh results, wrong
+  recipients, unverified senders, redirects, expired links, changed locale,
+  host, fields, currency or control must not be treated as Paid success.
+  Missing mail may also mean a changed subject; check the mailbox.
+- Read systemctl status and journal for mladis-paid-mail.service. A
+  control_required receipt under paid-export/mail means no import; supply
+  the verified control before expiry. The worker then retrieves again
+  and compares the hash. If expired, request a fresh report. Do not
+  forward a signed URL. No automatic inference or old-day replay.
+- staged means the original offline validator still must run. Verify its
+  receipt below before any local handoff. verified_replay means the
+  exact prior CSV, already confirmed. already_checked means no unread
+  work in the matching window, not a new successful import. No Gmail
+  messages are marked read. A different same-day file needs review.
+- After publication remove only the processed transient CSV, delta and
+  matching dated input control. Preserve the digest receipts. For rollback,
+  disable and stop only mladis-paid-mail.timer, allow its oneshot to exit,
+  check for a pending marker and resume the direct path below. Do not
+  disable the validator, other mail jobs or alter site data.
+
 ### Private Linux Paid export check (ops.calendar)
 
 **Source:** Airbnb Hosting > Earnings > Paid, all dates, all listings, all
@@ -106,7 +143,7 @@ payout methods, USD. Read the total on that page independently in integer
 cents. Use Export CSV > Download CSV > Deselect all. Select only Date,
 Type, Start date, End date, Listing, Currency, Amount, Paid out, then
 Export CSV. Do not send statements, browser cookies, bank or guest fields.
-Download and email are on demand; the timer does not request an export.
+Download and email are on demand; neither timer requests an export.
 No approved upstream schedule was found. Never relabel old input as new.
 
 **Prepare the batch** privately on the owner device. Use the pinned
