@@ -256,14 +256,21 @@ class PaymentWorkspaceTests(TestCase):
 
     def test_inbox_joins_without_counting_or_advancing_on_partial_mail(self):
         import json
-        from .test_airbnb_notices import PAYOUT_TEXT
         from .payout_notices import digest
         history, guest = matched_history(self)
         guest.source_message_id = "host-" + digest("HM12345678")
         guest.save()
         url = self.url+"?source=notices"
         stamp = 1797453042
-        text = PAYOUT_TEXT.replace("60.00", "6.00").replace("12/12/2026 - 17/12/2026", "01/04/2022 - 03/04/2022")
+        text = """Hoy tramitamos el pago de USD $6.00
+Tu dinero se envió el 16 de diciembre y debería llegarte a más tardar el21 de diciembre de 2026.
+ID de cobro
+M-Test000000
+Fixture Guest $6.00 USD
+Alojamiento • 01/04/2022 - 03/04/2022
+Stay (123)
+HM12345678
+Total pagado: $6.00 USD"""
         def post(**data):
             return self.client.post(url, {"scan": json.dumps(dict(mailbox="a"*64, **data))})
         before = history.store.current()
