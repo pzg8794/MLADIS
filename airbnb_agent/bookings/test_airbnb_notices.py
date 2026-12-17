@@ -128,6 +128,42 @@ class NoticeTests(SimpleTestCase):
             self.scan()
         self.assertNotIn("payout_details", self.state)
 
+    def test_local_pull_is_opt_in_and_preserves_snapshot_on_failure(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import subprocess
+        from .calendar_notice_sync import pull
+        from .calendar_mirror import CalendarMirror
+        from .calendar_paid import encoded
+        with TemporaryDirectory() as folder, self.settings(
+                MLADIS_CALENDAR_ROOT=folder, MLADIS_CALENDAR_DRIVE_FOLDER_ID="test"), \
+                patch("bookings.calendar_notice_sync.time.time", return_value=self.now), \
+                patch("bookings.calendar_notice_sync.subprocess.check_output") as ssh:
+            mirror = CalendarMirror()
+            self.assertIsNone(pull(mirror))
+            ssh.assert_not_called()
+            mirror._write("notice-worker.json", {"host": "owner@fixture.test"})
+            dest = Path(folder)/"prepared/payout-notices.json"
+            dest.parent.mkdir(mode=0o700)
+            key, row = job.payout_notices.parse(PAYOUT_TEXT, self.now)
+            data = {"through": self.now-10, "records": {key: row}}
+            ssh.return_value = encoded(data)
+            self.assertEqual(pull(mirror), "updated")
+            snapshot = dest.read_bytes()
+            self.assertEqual(pull(mirror), "unchanged")
+            for bad in [dict(data, through=self.now-7300), dict(data, through=self.now-20),
+                        dict(data, extra="private"), dict(data, records={key: dict(row, usd_cents=1)}),
+                        dict(data, through=self.now, records={})]:
+                ssh.return_value = encoded(bad)
+                with self.assertRaises((KeyError, ValueError)):
+                    pull(mirror)
+            ssh.side_effect = subprocess.TimeoutExpired("ssh", 2)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                pull(mirror)
+            self.assertEqual(dest.read_bytes(), snapshot)
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o600)
+
     def test_payout_metadata_only(self):
         reader = object.__new__(GmailReader)
         reader.get = Mock(return_value=dict(id="abc", internalDate=str(self.now*1000),
