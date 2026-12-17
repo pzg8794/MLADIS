@@ -10,7 +10,10 @@
 
   function parentPage() {
     if (pathname === '/ops/payments/' && new URLSearchParams(search).get('source') === 'airbnb') {
-      return pathname;
+      const filters = new URLSearchParams(search);
+      if (!filters.has('page')) return pathname;
+      filters.delete('page');
+      return pathname + '?' + filters;
     }
     if (pathname === '/ops/reservations/new/') return '/ops/reservations/';
     if (pathname.startsWith('/ops/calendar/')) return '/ops/calendar/';
@@ -49,10 +52,11 @@
   window.addEventListener('pagehide', () => {
     if (!isRead || !document.querySelector('.ops-data-pane')) return;
     const offsets = Array.from(panes(), node => [node.scrollLeft, node.scrollTop]);
-    history.replaceState({ ...history.state, opsOffsets: offsets }, '');
+    // replaceState here discards the GET marker on multi-step Back.
+    if (nav?.currentEntry) nav.updateCurrentEntry({ state: { opsRead: true, opsOffsets: offsets } });
   });
   window.addEventListener('pageshow', () => {
-    const offsets = history.state?.opsOffsets;
+    const offsets = nav?.currentEntry?.getState()?.opsOffsets;
     if (offsets) panes().forEach((pane, index) => {
       if (offsets[index]) pane.scrollTo(...offsets[index]);
     });
