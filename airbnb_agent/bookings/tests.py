@@ -5094,7 +5094,8 @@ class OpsFinanceObjectTests(TestCase):
         self.assertEqual(selected["reservation"]["key"], self.inquiry.request_key)
         self.assertTrue(selected["timeline"])
         self.assertTrue(selected["payment_attempts"])
-        self.assertTrue(selected["actions"]["can_approve"])
+        self.assertFalse(selected["actions"]["can_approve"])
+        self.assertFalse(selected["actions"]["can_review"])
 
     def test_deposits_api_exposes_structured_relationships_and_honest_receipt_state(self):
         self.client.force_login(self.staff)
@@ -5121,55 +5122,21 @@ class OpsFinanceObjectTests(TestCase):
             payment_attempt["payment_url"],
         )
         self.assertFalse(selected["receipt"]["can_generate"])
-        self.assertEqual(
-            selected["receipt"]["disabled_reason"],
-            "Deposit receipt generation will be implemented in a dedicated receipt-document pass.",
-        )
+        self.assertEqual(selected["receipt"]["disabled_reason"], "This invoice is not marked paid.")
 
-    def test_deposit_action_approve_updates_selected_hold(self):
+    def test_invoice_permission_does_not_allow_deposit_mutations(self):
         self.client.force_login(self.staff)
-
-        response = self.client.post(
-            reverse("bookings:ops-deposit-hold-action-api", args=[f"damage-{self.deposit.pk}", "approve"])
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.deposit.refresh_from_db()
-        self.assertEqual(self.deposit.status, DepositStatus.REQUIRES_CAPTURE)
-        self.assertEqual(response.json()["hold"]["id"], f"damage-{self.deposit.pk}")
-        self.assertEqual(response.json()["hold"]["status"], DepositStatus.REQUIRES_CAPTURE)
-
-    def test_deposit_action_release_updates_selected_hold_without_money_capture(self):
-        self.client.force_login(self.staff)
-
-        response = self.client.post(
-            reverse(
-                "bookings:ops-deposit-hold-action-api",
-                args=[f"stay-{self.hold.pk}", "release"],
-            )
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.hold.refresh_from_db()
-        self.assertEqual(self.hold.status, DepositStatus.CANCELED)
-        self.assertEqual(response.json()["hold"]["status"], DepositStatus.CANCELED)
-
-    def test_deposit_action_request_guest_action_records_note(self):
-        self.deposit.status = DepositStatus.NEW
-        self.deposit.save(update_fields=["status", "updated_at"])
-        self.client.force_login(self.staff)
-
-        response = self.client.post(
-            reverse(
-                "bookings:ops-deposit-hold-action-api",
-                args=[f"damage-{self.deposit.pk}", "request-guest-action"],
-            )
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.deposit.refresh_from_db()
-        self.assertEqual(self.deposit.status, DepositStatus.REQUIRES_CONFIGURATION)
-        self.assertIn("Guest action requested by finance-ops", self.deposit.notes)
+        for record, key, action in [
+            (self.deposit, "damage", "approve"), (self.hold, "stay", "release"),
+            (self.deposit, "damage", "request-guest-action"),
+        ]:
+            before = record.status, record.notes
+            response = self.client.post(reverse(
+                "bookings:ops-deposit-hold-action-api", args=[f"{key}-{record.pk}", action],
+            ), data={}, content_type="application/json")
+            self.assertEqual(response.status_code, 403)
+            record.refresh_from_db()
+            self.assertEqual((record.status, record.notes), before)
 
 
 @override_settings(STORAGES=TEST_STORAGES)

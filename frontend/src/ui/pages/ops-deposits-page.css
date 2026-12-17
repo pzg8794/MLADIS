@@ -291,7 +291,7 @@
   color: var(--deposit-orange);
 }
 
-.deposit-v4-expiring a,
+.deposit-v4-expiring header button,
 .deposit-v4-payment a {
   color: #0c83a6;
   font-size: 11px;
@@ -306,7 +306,7 @@
   padding: 5px 14px 4px;
 }
 
-.deposit-v4-expiring article {
+.deposit-v4-expiring > div > button {
   display: grid;
   grid-template-columns: 9px minmax(0, 1fr) auto;
   gap: 8px;
@@ -315,7 +315,7 @@
   cursor: pointer;
 }
 
-.deposit-v4-expiring article i {
+.deposit-v4-expiring > div > button i {
   width: 7px;
   height: 7px;
   border-radius: 999px;
@@ -1126,4 +1126,72 @@
   .deposit-v4-timeline li p {
     grid-column: 2;
   }
+}
+
+.deposit-v4-page :is(.deposit-v4-metric, .deposit-v4-person-card, .deposit-v4-table-card, .deposit-v4-expiring) {
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deposit-v4-page .deposit-v4-expiring button {
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 2px;
+}
+.deposit-v4-page .deposit-v4-expiring button:hover:not(:disabled) { background: #eef7ff; }
+.deposit-v4-page .deposit-v4-expiring button:disabled { color: var(--deposit-muted); }
+.deposit-v4-page .deposit-v4-metric { height: auto; min-height: 108px; }
+.deposit-v4-page .deposit-v4-metric-body > div { min-width: 0; }
+.deposit-v4-page .deposit-v4-metric em { line-height: 1.35; white-space: normal; }
+.deposit-ledger { min-width: 0; }
+#hold-filters { padding: 10px; font-size: 13px; }
+.deposit-v4-table-toolbar :is(select,button), .deposit-v4-table-footer select {
+  min-width: 0;
+  border-radius: 6px;
+  background: white;
+  padding: 8px;
+  border: 1px solid var(--deposit-line-strong);
+  font: inherit;
+  font-size: 13px;
+  color: var(--deposit-ink);
+}
+.deposit-v4-table-toolbar .deposit-v4-status-filter select { border: none; padding: 0; }
+.deposit-v4-table-toolbar .deposit-v4-search { flex: 1; min-width: 0; }
+.deposit-v4-table-toolbar .deposit-v4-status-filter { min-width: 0; }
+.deposit-v4-table-footer { gap: 6px; }
+.deposit-v4-table-footer nav { gap: 4px; flex-wrap: wrap; }
+.deposit-v4-table-footer button:not(.is-active):enabled { color: #075985; }
+.deposit-v4-page .deposit-v4-actions { position: static; }
+.deposit-v4-actions :is(p,small) { margin: 0; line-height: 1.45; font-size: 12px; color: var(--deposit-muted); }
+.deposit-v4-page .deposit-v4-actions button { height: auto; white-space: normal; }
+.deposit-v4-page .deposit-v4-actions button:disabled { opacity: 1; background: #f1f5f9; color: #526377; box-shadow: none; }
+.deposit-v4-reservation-card a { color: #075985; font-size: 12px; }
+.dashboard-main .deposit-v4-payment article { grid-template-columns: 60px minmax(0, 1fr); }
+.deposit-v4-page .deposit-v4-card-brand { width: auto; }
+.deposit-v4-workspace .deposit-v4-detail { height: auto; max-height: min(72dvh, 820px); }
+.deposit-v4-table-card { display: grid; grid-template-columns: minmax(0,1fr); }
+.deposit-v4-page .deposit-v4-table-scroll { max-height: clamp(240px, 100dvh - 410px, 840px); }
+.deposit-v4-page .deposit-v4-table-card td { overflow-wrap: anywhere; }
+.deposit-v4-page .deposit-v4-status { white-space: normal; }
+@media (max-width: 1420px) {
+  .deposit-v4-workspace--detail-open .deposit-v4-detail { grid-row: 1; }
+  .deposit-v4-page .deposit-v4-expiring { min-height: 0; }
+}
+@media (max-width: 860px) {
+  .deposit-v4-page .deposit-v4-title-actions { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .deposit-v4-title-actions button { padding: 6px; }
+  .deposit-v4-table-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  .deposit-v4-table-toolbar .deposit-v4-search, .deposit-v4-status-filter { grid-column: 1 / -1; }
+  .deposit-v4-table-toolbar .deposit-v4-search { min-height: 38px; }
+  .deposit-v4-table-footer { flex-direction: row; align-items: center; }
+  .deposit-v4-page .deposit-v4-table-scroll { max-height: 48dvh; }
+  .deposit-v4-page .deposit-v4-metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .deposit-v4-page .deposit-v4-metric { padding: 9px; min-height: 0; }
+  .deposit-v4-page .deposit-v4-metric-body { grid-template-columns: minmax(0,1fr); }
+  .deposit-v4-page .deposit-v4-icon { display: none; }
+  .deposit-v4-workspace .deposit-v4-detail { max-height: none; }
+  .deposit-v4-page .deposit-v4-titlebar h1 { font-size: 24px; letter-spacing: 0; }
+  .deposit-v4-workspace .deposit-v4-close { position: sticky; grid-area: 1 / 1; justify-self: end; top: 4px; z-index: 2; }
+  .deposit-v4-workspace .deposit-v4-person-head { grid-area: 1 / 1; }
 }

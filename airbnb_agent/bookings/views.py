@@ -87,6 +87,7 @@ from .services import (
     DamageDepositService,
     MaintenanceOperationsService,
     MaintenanceService,
+    PayPalAPIError,
     OpsReservationProjection,
     OpsReservationStatusService,
     ReservationPricingService,
@@ -3753,52 +3754,22 @@ class OpsGuestTimelineAPIView(View):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class OpsDepositsAPIView(View):
     def get(self, request):
         return JsonResponse(DepositHoldOperationsService().snapshot_payload(request))
 
-    @staticmethod
-    def _metric(label, value, caption):
-        return {"label": label, "value": value, "caption": caption}
-
-    @staticmethod
-    def _money(cents):
-        return f"${(cents or 0) / 100:,.2f}"
-
-    @staticmethod
-    def _date_label(value):
-        return value.strftime("%b %-d, %Y") if value else ""
-
-    def _deposit_payload(self, request, deposit):
-        return {
-            "id": deposit.pk,
-            "guest_name": deposit.guest_name,
-            "email": deposit.email,
-            "stay_name": deposit.item.name if deposit.item else "Flexible MLADIS stay",
-            "amount": deposit.display_amount,
-            "amount_cents": deposit.amount_cents,
-            "currency": deposit.currency.upper(),
-            "provider": deposit.get_payment_provider_display(),
-            "status": deposit.status,
-            "status_label": deposit.get_status_display(),
-            "checkout_url": deposit.checkout_url,
-            "notes": deposit.notes[:180],
-            "admin_url": request.build_absolute_uri(reverse("admin:bookings_damagedeposit_change", args=[deposit.pk])),
-            "inquiry_admin_url": request.build_absolute_uri(reverse("admin:bookings_bookinginquiry_change", args=[deposit.inquiry_id])) if deposit.inquiry_id else "",
-            "created_at": deposit.created_at.isoformat(),
-            "created_label": self._date_label(deposit.created_at),
-            "updated_at": deposit.updated_at.isoformat(),
-        }
-
-
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class OpsDepositHoldActionAPIView(View):
     def post(self, request, hold_key, action):
         service = DepositHoldOperationsService()
         try:
-            hold = service.apply_action(hold_key, action, actor=request.user)
+            hold = service.apply_action(hold_key, action, request.user, _guest_json_payload(request), request)
         except ValidationError as error:
-            return JsonResponse({"ok": False, "errors": OpsMaintenanceAPIView._validation_errors(error)}, status=400)
+            return JsonResponse({"ok": False, "error": error.messages[0]}, status=400)
+        except (OperationalError, PayPalAPIError, stripe.StripeError, ValueError, OSError, requests.RequestException):
+            return JsonResponse({"ok": False, "error": "Outcome uncertain. Refresh and verify before retrying."}, status=409)
         return JsonResponse(
             {
                 "ok": True,
