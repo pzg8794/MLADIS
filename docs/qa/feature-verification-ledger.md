@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 17 | ops.calendar.workspace v16: real Paid validation, publication still local
+
+c19981bfdffb67bcc77d4513d097acd202185e0d private worker only. Scheduled Linux 09:30 UTC validated a manually supplied all-dates Paid CSV and independent control. Canonical local dry run, apply and Drive readback PASS through Dec 17. All owner entries matched, no new transfers. 102 tests each macOS/Linux. Three mailbox checks PASS; payout notices remain unconfirmed. OPEN: supported automatic export and control, authorized publication handoff, background-use disclosure and complete Google demo. Verification not submitted. No website deploy. Stripe HOLD.
+
+[Calendar QA](https://github.com/pzg8794/MLADIS/blob/a85ab21cf1bd6e7c288705edaf460028a7ce03f0/docs/qa/ops.calendar.workspace.md) | [Restricted evidence](https://drive.google.com/file/d/1fPLuqvV2VcOoDyczAI3VWxO-_E6uXnO0/view)
+
 ### December 17 | ops.guests.workspace: Linux notice monitoring active
 
 Separate private worker 2191ba2f846ef8445620d930b15d91c2448a33c8: real hourly systemd sequence 07:05 Calendar (3/3), 07:15 comparison, 07:20 notices UTC verified by trigger, invocation and receipt. Three read-only Gmail grants checked. Two unconfirmed payout notices; replay added zero. No new guest during run. 96/96 macOS and Debian each, 19 scheduled isolated checks. Google callback removed, original URLs restored. Restricted verification outstanding. No production app deployment or CRM writes. Paid still needs actual export; notices are not settlement. Stripe HOLD.
