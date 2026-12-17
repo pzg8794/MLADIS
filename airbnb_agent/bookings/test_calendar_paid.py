@@ -57,10 +57,11 @@ class PaidHistoryTests(TestCase):
         self.assertNotIn("other\"", clean)
 
     def test_reviewed_lines_preserve_paid_rows_and_quarantine_uncertain_status(self):
+        from hashlib import sha256
         from .calendar_paid import encoded
 
         row = self.anchor[0]
-        key = hashlib.sha256(encoded(row)).hexdigest()
+        key = sha256(encoded(row)).hexdigest()
         extra = ["123", "2022-05-08", "2022-05-09"]
         self.old.update(canceled=[], pending_review=row[2], reviewed_spans={key: [extra]})
         self.commit()
