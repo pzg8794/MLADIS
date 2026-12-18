@@ -11,6 +11,11 @@
         "860585d5b3adcc5281f309d4fe42d6b0082a6f8b",
         "d851cfb308b2ddcd492fcdd74147c21e11276236",
         "6ea725ecca298908a4b287265de2a640872ca7d9"
+      ],
+      "jobs": [
+        "Restore property scores and review counts",
+        "Rotate ratings in both homepage locations",
+        "Prepare cumulative release checks"
       ]
     },
     {
@@ -25,6 +30,11 @@
         "188f5ca4af309324a108ed17f09224f582aab1de",
         "d10d9cd27c9dc71362a327c881852305f417dd00",
         "5d3d8dfec4f9776ce818ef99f0e8231e8d65ef07"
+      ],
+      "jobs": [
+        "Compare stays",
+        "Select the featured property from settings",
+        "Show house rules"
       ]
     },
     {
@@ -43,6 +53,10 @@
         "fd6aa4a19fa994530975b32716fbcadc5e140d7e",
         "e84663cd057e38e6cfe0cbb9831913ea13e58cac",
         "38533041309454dc71e744d3682032f4727e8140"
+      ],
+      "jobs": [
+        "Route guest questions and preserve sign-in context",
+        "Correct payment guidance in replies and prompts"
       ]
     },
     {
@@ -57,6 +71,11 @@
         "03241b8211446a1cab648e52c7d496e7d3f9174f",
         "75b19841f54010ffa1daa1dca8397afd4a72eacc",
         "5f858fd40e6ad176574f69e7097d427302067b50"
+      ],
+      "jobs": [
+        "Check inventory before confirmation",
+        "Keep inquiries payment-free",
+        "Improve the booking button and keyboard focus"
       ]
     },
     {
@@ -85,6 +104,12 @@
         "45b14426f4a73d657e21980de0edca80685be462",
         "ad4f7f9d29a9706f5c3f0bc5aae38291af04db04",
         "515b492051e2f06d13ef44b936f36517961f1235"
+      ],
+      "jobs": [
+        "Show stay identity, history and reference",
+        "Display deposit and reservation progress",
+        "Handle edits, estimates and cancellations",
+        "Recover failed loads and route host contact"
       ]
     },
     {
@@ -104,6 +129,11 @@
         "a72237eb45ef6147204e76344b10c9276e7050f7",
         "723a6b1653b979c76678acb1552ea21280ada8b8",
         "a5bc50af6e8f2ed938ceca41e63ccd089f1575a2"
+      ],
+      "jobs": [
+        "Handle sign-in feedback and redirects",
+        "Fit tablet and mobile screens",
+        "Restore recovery help and sign-out"
       ]
     },
     {
@@ -118,6 +148,11 @@
         "d81a1261c822c3b3a6c1433ed60321c67baf8af0",
         "4dedaa7c5206906746e9a0f4cdcca8eefcc20850",
         "32673b077a4477a1fc88e60935cdd3237831a718"
+      ],
+      "jobs": [
+        "Issue and accept reviewed quotes",
+        "Protect checkout recovery",
+        "Fit quote navigation on tablets"
       ]
     },
     {
@@ -131,6 +166,10 @@
         "73976a1a9acc126e6702c7f80d3521d57dbbe061",
         "8699d7bd82a327af84d2f88eae6772b1ac47490a",
         "32673b077a4477a1fc88e60935cdd3237831a718"
+      ],
+      "jobs": [
+        "Show payment and staff confirmation separately",
+        "Reflect cancellations and deposit holds on receipts"
       ]
     },
     {
@@ -149,6 +188,11 @@
         "e07114776f8f84d54a32bda3e8046355f8b55084",
         "004df4f3c40e18decd1402a03fe3e47c313e4d25",
         "50377d53cd51de4979eb6404a9ca8baf368ceb19"
+      ],
+      "jobs": [
+        "Check reviewed checkout eligibility",
+        "Validate webhook signatures",
+        "Document the delivery hold"
       ]
     },
     {
@@ -158,6 +202,10 @@
       "revisions": [
         "00983edc8f5593578b6a539a29aec7155650a39e",
         "0bf62e7123abacbeb4d76dd8e6461873ff43aef9"
+      ],
+      "jobs": [
+        "Validate approval references",
+        "Preserve closed deposits on repeated returns"
       ]
     },
     {
@@ -170,6 +218,10 @@
         "5d184a0d6bcffb270cc589268528c8076e7442c5",
         "be6c41fa237074a83cc3b2df88ec189deeafe92e",
         "0915b352541451cb50119aaaf19a7973e2803be7"
+      ],
+      "jobs": [
+        "Deliver guest receipts",
+        "Verify staff copies and SMTP"
       ]
     },
     {
@@ -179,6 +231,10 @@
       "revisions": [
         "3163be24b65b4286c464d8c83fb6c18ba4416a07",
         "54db0ade01ed7164188367447a53d191d17252c9"
+      ],
+      "jobs": [
+        "Connect dashboard data",
+        "Restore the command center layout"
       ]
     },
     {
@@ -189,6 +245,11 @@
         "97e1ae639dabba6479fd4327b460f5ec780eeb84",
         "35d7dabe2a01d7a8bf1cc1c754ce6e4cf8cf08b0",
         "64511072e863ba6b61911bf956c282be970647a3"
+      ],
+      "jobs": [
+        "Show reservation records",
+        "Add staff booking entry",
+        "Verify the responsive workflow"
       ]
     },
     {
@@ -207,6 +268,11 @@
         "510a16a2820cd50dfb1b702d22d887cf066fa095",
         "2f172b979a05b04a2c09342f34aaeee80a7daeec",
         "1767d2c1299f238f89aec2b966758ad7ce031ec5"
+      ],
+      "jobs": [
+        "Manage reservations, blocked dates and nightly prices",
+        "Sync Airbnb calendars and reconcile reservations",
+        "Fit Rooms and Nights navigation to the available space"
       ]
     },
     {
@@ -219,6 +285,11 @@
         "7040b3c3067ee445e1b8fee8fdc6ba7c205b8e79",
         "8145048a5a2a9420c27a666ff8c2a8fb8c8491cf",
         "59c4d51f928d24ec02a287c8254ff3c352c80ec1"
+      ],
+      "jobs": [
+        "Manage guest profiles",
+        "Preview Gmail confirmations",
+        "Match incremental updates to stays"
       ]
     },
     {
@@ -228,7 +299,13 @@
       "revisions": [
         "713637889a7b73995f599c10935461f4e7f34efa",
         "4826496488b4ae4dbbef9570072e1d8133d25106",
-        "d98af152c62f61e91e3e22bc30d60be68f04b2ff"
+        "d98af152c62f61e91e3e22bc30d60be68f04b2ff",
+        "e2ce233e928e0abc7bf7d47d4540c34467adcff6"
+      ],
+      "jobs": [
+        "Manage apartment work orders and costs",
+        "Version completed orders and verify Drive backups",
+        "Group website jobs under feature orders"
       ]
     },
     {
@@ -244,6 +321,11 @@
         "789e4b07e68c06de347a56f46f6d66896d75df15",
         "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
         "8e7fa3034af63d8ac3d8fe9104dcd29209636d56"
+      ],
+      "jobs": [
+        "Open invoices and receipts",
+        "Reconcile host payouts",
+        "Page historical payment records"
       ]
     },
     {
@@ -259,6 +341,11 @@
       "revisions": [
         "88d2f980c9aa69c1bd0b34b90e25385dcf9278c4",
         "af30fcc84a2c466154d8dc883da3fa5125b1635c"
+      ],
+      "jobs": [
+        "Reconcile hold states and expiry",
+        "Guard staff actions",
+        "Explain receipt availability"
       ]
     },
     {
@@ -268,6 +355,10 @@
       "revisions": [
         "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
         "9fb74d9249fa06bce5bfb3b5b7a303b9f44335a8"
+      ],
+      "jobs": [
+        "Filter and export stay and cash reports",
+        "Reconcile annual Airbnb guest links"
       ]
     },
     {
@@ -276,6 +367,9 @@
       "covers": [],
       "revisions": [
         "713637889a7b73995f599c10935461f4e7f34efa"
+      ],
+      "jobs": [
+        "Present the operations agent dashboard"
       ]
     },
     {
@@ -287,6 +381,11 @@
         "e0a300e27d61dd7582ed27b655f9652865756753",
         "f95f71bb2433b683b279626541da9f6ec64daf82",
         "a40f9668536453d87b620979602a84743e005c81"
+      ],
+      "jobs": [
+        "Manage three independent listing records",
+        "Publish saved changes to Git and Drive",
+        "Verify retries against stored versions"
       ]
     },
     {
@@ -298,6 +397,10 @@
         "51cc14b50da6e7f7b313b4540fed675f2a6ac941",
         "268b79201a52fac21d6c4c09062a26e5981c6239",
         "0480c6be1522babd4b9ac4a0a6f7c6fb8aae1e43"
+      ],
+      "jobs": [
+        "Capture operations work items",
+        "Display the owner dashboard"
       ]
     },
     {
@@ -307,6 +410,10 @@
       "revisions": [
         "d4234f2b50801fe4c24571db289b9cd35afbfe3d",
         "55f1aa062988327560882e01aca0a1332898c924"
+      ],
+      "jobs": [
+        "Manage site settings",
+        "Resolve the configured logo"
       ]
     },
     {
@@ -316,6 +423,10 @@
       "revisions": [
         "d7849dbd8c82a01dae697190d4a4773e2e551749",
         "11600a33bd0ac097e67f2a72816461cf4fa168cc"
+      ],
+      "jobs": [
+        "Restrict administrative access",
+        "Configure the agent administrator"
       ]
     },
     {
@@ -325,6 +436,10 @@
       "revisions": [
         "6c807bb99bf11199fcb550f49ac25d04f32ebd8d",
         "594d3e7d6047defe9e1587bf8814b493b6c14758"
+      ],
+      "jobs": [
+        "Collect reservation and interaction history",
+        "Promote prepared history"
       ]
     },
     {
@@ -334,6 +449,10 @@
       "revisions": [
         "22396d42ebe632d104bbdad3d695d0b5aa6b8089",
         "eb06d5f17c34ec56831f75ee67f8569a241698a3"
+      ],
+      "jobs": [
+        "Exclude test conversations from learning",
+        "Verify the exclusion locally"
       ]
     },
     {
@@ -347,6 +466,10 @@
         "b5af36aef24aa499d3321d0d9a9040666d5dc23b",
         "19dfda4163c3d437977770d2ab4b194e456411ab",
         "ee093fdb04899a0f972378a32de9a05ae02d8e65"
+      ],
+      "jobs": [
+        "Document the host inbox workflow",
+        "Guard low-risk responses"
       ]
     },
     {
@@ -361,6 +484,11 @@
         "66caa76b1e5135423e4855d73005d95db4b84e8e",
         "c4998a127d078d8c9e1055bb476accf39adecf23",
         "76984325dfe1a47b4b25be2f444ae07c41282a0f"
+      ],
+      "jobs": [
+        "Journal code-only changes",
+        "Rehearse migration rollback and recovery",
+        "Check private readiness"
       ]
     },
     {
@@ -374,6 +502,11 @@
         "6889f5261b6cb5fbff290875b2f9e4ea00fa7bee",
         "8e9443546388ff9fad32197e0a28126f303da6b4",
         "acb4934358788bb71bc8be6236363b848179052c"
+      ],
+      "jobs": [
+        "Restore sidebar hover and normal zoom",
+        "Fit console controls",
+        "Return to the previous view"
       ]
     },
     {
@@ -384,6 +517,10 @@
         "5bb986045e3a83f06ebb19a1630510a40ac2b012",
         "f2f5cbab8731fd27b1d6e7b995fafe824c5f91dc",
         "75b19841f54010ffa1daa1dca8397afd4a72eacc"
+      ],
+      "jobs": [
+        "Capture campaign context",
+        "Limit visit tracking to active listings"
       ]
     },
     {
@@ -396,6 +533,11 @@
         "8b26cf7440286c6b5f21e09934c852be3d88a4fb",
         "869a980f659bbf034492fb31794f75a35fca5855",
         "bb44395d0d5d0a1f173397afd89392d99ad9a9af"
+      ],
+      "jobs": [
+        "Prepare encrypted batches on Linux",
+        "Publish versioned Git indexes",
+        "Verify daily Drive backups"
       ]
     }
   ]

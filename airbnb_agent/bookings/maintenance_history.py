@@ -32,6 +32,11 @@ class WebsiteHistory:
                     or len(set(ids)) != len(ids) or not row["revisions"]
                     or not all(re.fullmatch("[0-9a-f]{40}", h) for h in [self.ledger, *row["revisions"]])):
                 raise ValidationError("Ambiguous feature or invalid Git reference.")
+            jobs = row.get("jobs")
+            if (not isinstance(jobs, list) or not jobs
+                    or any(not isinstance(job, str) or not job.strip() for job in jobs)
+                    or len(set(jobs)) != len(jobs)):
+                raise ValidationError("Feature order needs distinct named jobs.")
             covered.update(ids)
             self.orders[slug] = row
 
@@ -75,7 +80,7 @@ class WebsiteHistory:
             if selected and row["id"] != selected:
                 continue
             item = items.get(slug)
-            fields = [row["title"], row["id"], *row["covers"], *row["revisions"]]
+            fields = [row["title"], row["id"], *row["covers"], *row["jobs"], *row["revisions"]]
             if item:
                 fields.extend([item.title, item.get_status_display()])
             if query.casefold() not in " ".join(fields).casefold():
