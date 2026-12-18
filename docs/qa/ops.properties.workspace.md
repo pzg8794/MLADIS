@@ -59,3 +59,13 @@ Manager writes require Django add/change permissions and CSRF; stale edits fail.
 Public URL, channel, ratings and inventory links aren't editable here. Local
 rollback: revert only the Properties delta on the matching parent, retaining
 unrelated edits, runtime files and live records. No production release.
+
+## Automatic publishing | ops.properties.workspace | 2026-12-18
+
+Scope: local Properties only. Clean codex/calendar-operational-20261215
+b46db7a08733ed549602ab7d8ca134905006d2c7; canonical local fd8330058744d587b165f268b218dd49504876f9 with unchanged
+owner edits. 31 pre-existing worktrees, zero stashes. Work limited to listing
+export, signals, queue, publisher, tests and SDLC records. No schema, production,
+calendar schedule, authentication or financial changes. Verify all three children,
+parent, permissions and backup, rollback suppression, retry, deduplication and
+local health. Stop publication on unexpected source, target, permission or identity.

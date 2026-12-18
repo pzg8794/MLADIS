@@ -39,6 +39,8 @@ def calendar_inventory_changed(sender, action, using, **kwargs):
     if action in {"post_add", "post_remove", "post_clear"}:
         from .calendar_mirror import CalendarMirror
         CalendarMirror.changed("bookings.bookableitem", using)
+        from .property_sync import PropertyQueue
+        PropertyQueue.changed(using)
 
 
 @receiver(post_save)
@@ -129,6 +131,9 @@ def _write_anonymous_interaction(instance):
 def _write_object_state(*, event_name, instance, created, using, update_fields):
     from .calendar_mirror import CalendarMirror
     CalendarMirror.changed(instance._meta.label_lower, using)
+    if instance._meta.label_lower in {"bookings.bookableitem", "bookings.staygalleryimage"}:
+        from .property_sync import PropertyQueue
+        PropertyQueue.changed(using)
     try:
         from .data_lake import DataLakeObjectStateWriter
 
