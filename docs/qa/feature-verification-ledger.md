@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.settings.workspace | Branding
+- [QA](https://github.com/pzg8794/MLADIS/blob/ad01f0d71a7ce971d0fc07dd89c16ab29881741d/docs/qa/ops.settings.workspace.md) | source 19d9fbc24922d2bf37c089b938cd1e889c6a67b8 | local 54cb81eb329583d19e7c559c63dc4177fd6f9bdd.
+- ops.settings.workspace.branding: June 13 assets, palette, typography and previews. Existing SiteSettings and SiteContentBlock; CSRF, staff permission, stale edit protection, admin history.
+- 15/15 Django/browser and 35/35 Node. Isolated 1440/834/390 uploads, discard, save, navigation, favicon removal, guest dark logo and rendered CTA color and heading font. Canonical health, bundles and signed-in view verified. No production deployment.
+
 ### December 18 | ops.settings.workspace | Business Profile
 - [QA](https://github.com/pzg8794/MLADIS/blob/0b5ffb733e357051d698d4727d2eb2993c7c4e71/docs/qa/ops.settings.workspace.md) | source de9664080a3f58362efb13865dbe4a2c765b6a25 | local ce7cf78f0395acb5442ff0b838e02d5465f68d5a.
 - Page ops.settings.workspace.business_profile on settings/business-profile. Name, contact email and public address; revision checks and Django history.
