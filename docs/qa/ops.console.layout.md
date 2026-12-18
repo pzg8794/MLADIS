@@ -1,5 +1,16 @@
 # MLADIS operations console: responsive workspace verification
 
+## 2026-12-18 | ops.navigation.sidebar / ops.console.layout | Local navigation
+
+Implementation 3f659930b360861eba12bf4a75cf6e97721cf00e; canonical local fa9df4341b6658408c8a6fdd409592ffbf0c7ab6; revert only the scoped files from 9e9ecbc0d89c42638ea47b8ff9e9f64c22c5afc7 after checking owner edits. No schema, production, or financial change. Local Gmail status-copy difference retained. Gunicorn health 200, four served script hashes matched the build.
+
+- Run bookings.test_sidebar with MLADIS_SIDEBAR_BROWSER=1 in the isolated browser environment. Start signed in at Workboard; traverse Command Center, Reservations, New reservation, Calendar (grid/List/Rooms/Analytics), Guests, Maintenance, Payments, Deposits, Reports, FairAgent, Properties, Settings and Admin. Exercise filters, property tabs, four settings sections and Back/Forward. At 1440/834/390: 60 route observations, no document requests after initial entry or uncaught JS errors, Admin offsets restored. Separate browser cases cover details, filters, downloads and editing with synthetic records.
+- On actual loopback in the existing Codex tab visited all 17, including Workboard from Maintenance. Back returned to the same order. One early pointer click on Reservations timed out during menu navigation; keyboard and expanded pointer recheck passed. Left original Administration open. Zero console warnings/errors observed.
+- Initial reused DB had stale Maintenance references; fresh run 77/78. Guests measured 1262px before settling at 390px; added load wait, same assertions passed on focused rerun across all three sizes. Separate isolated Gmail pipeline browser 1/1; frontend 35/35 after updating mixed order labels; build:django and Django check passed. Existing image resolution and size warnings remain.
+- Navigation only: authorized same-origin GET workspaces, not Django site administration, OAuth, downloads, financial writes, unsaved drafts or arbitrary POSTs. Native fallback for redirects/errors; in-memory history offsets, not persistent draft storage. No claim of frame-by-frame visual continuity or real provider verification.
+
+Evidence: MLADIS_ops_console_navigation_3f65993.json, SHA-256 a58fb8db58ea523255cad576f77589181ec0e7e995515b745c7564a1470fa8c2.
+
 ## 2026-12-16 | In-console Back | LOCAL VERIFIED
 
 Canonical local `a2d39f3995815568b6332dd85f4de321794ee56b`, implementation `3f5062da14251e525815ee235be67e136cb07e3e`. Both shells use one script. Back traverses only a marked previous same-origin console GET; otherwise it selects a parent or disables at the dashboard. Nested ledger offsets share the GET marker; pagehide replaceState lost preceding markers in the initial consecutive-Back test. No guarantee for unsaved form state.
