@@ -270,6 +270,10 @@ class MaintenanceBrowser(StaticLiveServerTestCase):
     def test_workspace(self):
         user, stay, booking = fixtures()
         user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+        # Earlier TransactionTestCases can flush the data-migration seed.
+        from operations.models import OperationsWorkItem
+        OperationsWorkItem.objects.get_or_create(slug="build-owner-only-operations-workboard",
+                                                 defaults={"title": "Workboard"})
         WebsiteHistory().register(apply=True)
         for i in range(10):
             MaintenanceEvent.objects.create(item=stay, title=f"Inspection {i}", status="draft",
