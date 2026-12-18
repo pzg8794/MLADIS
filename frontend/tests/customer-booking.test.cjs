@@ -64,7 +64,12 @@ async function login(page, username, destination) {
         await staff.getByRole('button', { name: 'Send reviewed quote', exact: true }).click();
         await staff.getByRole('status').filter({ hasText: 'Reviewed quote sent to the guest.' }).waitFor();
 
+        const summary = guest.waitForResponse(r => new URL(r.url()).pathname === '/api/account/summary/');
         await guest.goto(origin + '/accounts/');
+        const account = await summary;
+        assert.equal(account.status(), 200, 'Account summary HTTP ' + account.status());
+        const snapshot = await account.json();
+        assert.ok(snapshot.reservations.some(r => r.reviewed_quote_url), 'Issued quote absent from guest account');
         await guest.getByRole('link', { name: 'Review quote', exact: true }).click();
         await guest.getByRole('heading', { name: 'Reviewed quote', exact: true }).waitFor();
         assert((await guest.locator('body').innerText()).includes('178.25 USD'));
