@@ -57,12 +57,12 @@ const output = process.argv[2];
       await box.evaluate(el => el.scrollTop = 84);
       const offset = await box.evaluate(el => el.scrollTop);
       assert.ok(offset > 0);
-      await link('2').click();
+      await Promise.all([page.waitForNavigation(), link('2').click()]);
       await page.locator('.ops-pay-pagination a.is-active').filter({hasText:'2'}).waitFor();
       await button('Back').click();
       await page.locator('.ops-pay-pagination a.is-active').filter({hasText:'1'}).waitFor();
       await page.waitForFunction(top => document.querySelector('.ops-pay-table-shell')?.scrollTop === top, offset);
-      await link('2').click();
+      await Promise.all([page.waitForNavigation(), link('2').click()]);
       assert.equal(await page.locator('.ops-pay-pagination a.is-active').innerText(), '2');
       const filters = page.locator('#payment-filter-toggle');
       if (await filters.isVisible()) await filters.click();
@@ -73,7 +73,7 @@ const output = process.argv[2];
       await page.getByLabel('Transaction type').selectOption('stay_payment');
       await page.getByLabel('Filter by status').selectOption('Pending');
       await page.getByLabel('Filter by payment method').selectOption('Direct invoice');
-      await button('Apply').click();
+      await Promise.all([page.waitForNavigation(), button('Apply').click()]);
       await page.waitForLoadState('load');
       assert.equal(await page.locator('.ops-pay-row').count(), 25);
       if (!await page.getByLabel('Filter by payment method').isVisible()) {
@@ -83,7 +83,7 @@ const output = process.argv[2];
       await page.getByLabel('Filter by payment method').selectOption('Card on file');
       const key = 'QA-' + width;
       await page.locator('input[name="search"]').fill(key);
-      await button('Apply').click();
+      await Promise.all([page.waitForNavigation(), button('Apply').click()]);
       await link(key).click();
       await page.locator('.ops-pay-detail').waitFor();
       await fit('detail');
@@ -98,7 +98,7 @@ const output = process.argv[2];
       await page.locator('.ops-pay-detail').waitFor();
       const invoice = await download(link('Download invoice'));
       assert.ok(invoice.includes(key) && !invoice.includes('<script'));
-      await link('Close detail').click();
+      await Promise.all([page.waitForNavigation(), link('Close detail').click()]);
       assert.equal(await page.getByLabel('Rows per page').inputValue(), '25');
       await link(key).click();
       for (const [action, note] of [['Send invoice','accepted for delivery'],['Mark as paid','No funds moved']]) {
@@ -128,26 +128,27 @@ const output = process.argv[2];
       assert.equal(await page.locator('[name=date_from]').inputValue(), '2022-05-08');
       await button('Back').click();
       await page.waitForURL(unfiltered);
+      await page.waitForFunction(()=>document.querySelector('[name=date_from]')?.value !== '2022-05-08');
       await button('Back').click();
       await page.waitForURL(base);
       await link('Airbnb Paid').click();
-      await link('Clear').click();
-      await link('Direct').click();
-      await link('Load Airbnb guests').click();
+      await Promise.all([page.waitForNavigation(), link('Clear').click()]);
+      await Promise.all([page.waitForNavigation(), link('Direct').click()]);
+      await Promise.all([page.waitForNavigation(), link('Load Airbnb guests').click()]);
       await page.locator('#guest-file').waitFor();
       await button('Back').click();
       await page.waitForURL(base);
       await link('Calendar Analytics').click();
       await page.waitForURL('**/ops/calendar/analytics/');
       await page.goto(base);
-      await link('Clear filters').click();
+      await Promise.all([page.waitForNavigation(), link('Clear filters').click()]);
       if (width === 1440) {
         for (const resized of [1140, 900, 720, 500, 390, 834, 1440]) {
           await page.setViewportSize({width: resized, height: 850});
           await fit('resize-' + resized);
         }
       }
-      await link('Payout notices').click();
+      await Promise.all([page.waitForNavigation(), link('Payout notices').click()]);
       const day = new Date();
       const date = day.getUTCDate() + ' de ' + day.toLocaleString('es', {month:'long',timeZone:'UTC'});
       const sample = [

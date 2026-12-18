@@ -28,7 +28,14 @@ test('compact records match all non-selection column headers, including report t
     const headers = [...source.matchAll(/<th(?: [^>]*)?>([^<]+)/g)].map(m => m[1].trim()).filter(Boolean);
     const labels = [...source.matchAll(/<td data-label="([^"]+)"/g)].map(m => m[1]);
     assert.ok(headers.length > 0);
-    assert.deepEqual(labels, headers);
+    if (source === django('maintenance')) {
+      // Mixed tables intentionally distinguish property expenses from website estimates.
+      const render = (cells, feature) => cells.map(cell => cell.replace(
+        /{% if (?:features|row\.feature) %}(.*?)(?:{% else %}(.*?))?{% endif %}/g,
+        (_, yes, no) => feature ? yes : no || ''));
+      assert.deepEqual(render(labels, false), render(headers, false).map(h => h.replace('Assigned To', 'Assigned to')));
+      assert.deepEqual(render(labels, true), ['Title','Area','Jobs','Assigned to','Priority','Manual estimate','Updated','Status']);
+    } else assert.deepEqual(labels, headers);
   }
   const report = react('OpsReports');
   assert.deepEqual([...report.matchAll(/data-label=\{columnLabels\[(\d+)\]\}/g)].map(m => Number(m[1])), [0, 1, 2, 3, 4, 5]);

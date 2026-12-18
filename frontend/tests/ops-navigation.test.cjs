@@ -1,0 +1,87 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {chromium} = require(process.env.QA_PLAYWRIGHT);
+const origin = process.env.QA_ORIGIN;
+assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+assert(!['8000','8001'].includes(new URL(origin).port));
+const output = process.argv[2];
+fs.mkdirSync(output, {recursive:true});
+
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.QA_CHROME});
+  const results = [];
+  try {
+    for (const width of [1440,834,390]) {
+      const page = await browser.newPage({viewport:{width,height:900}, extraHTTPHeaders:{DNT:'1'}});
+      page.setDefaultTimeout(6000);
+      page.on('console', m=>{if(m.text().includes('Workspace navigation')) console.log(m.text());});
+      const errors = [];
+      page.on('pageerror', err => { console.error(err.message); errors.push(err.message); });
+      await page.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+      await page.goto(origin+'/ops/admin/');
+      await page.fill('[name=username]', 'nav-manager');
+      await page.fill('[name=password]', 'Synthetic-Nav-Only-492!');
+      await page.getByRole('button',{name:'Log in',exact:true}).click();
+      await page.locator('main').waitFor();
+      await page.goto(origin+'/ops/workboard/');
+      await page.locator('main').waitFor();
+      const start = await page.evaluate(()=>performance.timeOrigin);
+      const reloads = [];
+      page.on('request', req => { if(req.isNavigationRequest()) {console.log('reload',req.url()); reloads.push(req.url());} });
+      async function check(path) {
+        console.log(width,path);
+        await page.waitForURL(url=>url.pathname===path);
+        await page.waitForFunction(()=>document.querySelector('main')?.innerText.trim().length > 10);
+        assert.equal(await page.evaluate(()=>performance.timeOrigin),start);
+        assert.equal(await page.locator('.dashboard-error').count(),0);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+        results.push({width,path});
+      }
+      async function sidebar(name) {
+        const path = '/ops/'+name+'/';
+        await page.mouse.move(width-10,600);
+        const toggle = page.locator('.v4-commandbar button[aria-controls]');
+        if(await toggle.getAttribute('aria-expanded')!=='true') await toggle.press('Enter');
+        await page.locator('.v4-command-sidebar nav a[href="'+path+'"]').click();
+        await check(path);
+      }
+      await check('/ops/workboard/');
+      await sidebar('dashboard');
+      await sidebar('reservations');
+      await page.locator('.v4-new-button').click();
+      await check('/ops/reservations/new/');
+      await sidebar('calendar');
+      for (const id of ['list','rooms','analytics']) {
+        const path = '/ops/calendar/'+id+'/';
+        await page.locator('a[href^="'+path+'"]').first().click();
+        await check(path);
+      }
+      for (const id of ['customers','maintenance','payments','deposits','reports','agent','properties','settings']) {
+        await sidebar(id);
+        if (id==='customers') await page.locator('.ops-cx-tab').nth(1).click();
+        if (id==='payments') await page.locator('.ops-pay-toolbar button[type=submit]').click();
+        if (id==='properties') await page.locator('a[href^="?tab="]').nth(1).click();
+        if (['customers','payments','properties'].includes(id)) await page.waitForURL(u=>!!u.search);
+      }
+      const sections = page.locator('.settings-v4-tabs button');
+      await sections.nth(3).waitFor();
+      assert.equal(await sections.count(),4);
+      for (const section of await sections.all()) await section.click();
+      await sidebar('admin');
+      await page.locator('.admin-metric-card').first().waitFor();
+      const y = await page.locator('main').evaluate(el=>{el.scrollTop=500;return el.scrollTop;});
+      await sidebar('maintenance');
+      await page.goBack();
+      await check('/ops/admin/');
+      await page.locator('.admin-metric-card').first().waitFor();
+      console.log('back',y,await page.locator('main').evaluate(el=>[el.scrollTop,el.scrollHeight,el.clientHeight]));
+      await page.waitForFunction(y=>document.querySelector('main')?.scrollTop===y,y);
+      await page.goForward();
+      await check('/ops/maintenance/');
+      assert.deepEqual(reloads,[]);
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    fs.writeFileSync(output+'/navigation.json', JSON.stringify(results));
+  } finally { await browser.close(); }
+})().catch(err=>{console.error(err);process.exitCode=1;});

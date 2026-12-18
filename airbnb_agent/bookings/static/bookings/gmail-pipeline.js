@@ -4,7 +4,7 @@
   if (!button) return;
   const status = document.getElementById(button.getAttribute('aria-describedby'));
   const guests = button.dataset.pipeline === 'guests';
-  const endpoint = guests ? '?editor=airbnb' : '?source=notices';
+  const endpoint = new URL(guests ? '?editor=airbnb' : '?source=notices', location.href);
   const csrfmiddlewaretoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
   const request = async action => {
     const response = await fetch(endpoint, {
@@ -37,8 +37,10 @@
       for (let i = 0; data.pending || data.at <= after; i++) {
         if (i >= 45) throw new Error();
         await new Promise(resolve => setTimeout(resolve, 1000));
+        if (!button.isConnected) return;
         data = await request('status');
       }
+      if (!button.isConnected) return;
       if (guests && manual) return preview();
       if (!guests && data.through > Number(button.dataset.through)) {
         const response = await fetch(endpoint, {mode: 'same-origin', redirect: 'error', cache: 'no-store'});
@@ -46,6 +48,7 @@
         const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
         const stamp = Number(doc.querySelector('#payout-load')?.dataset.through);
         if (!(stamp >= data.through)) throw new Error();
+        if (!button.isConnected) return;
         const list = document.querySelector('.ops-notice-list');
         for (const selector of ['.payout-summary', '.payout-lines']) {
           list.querySelector(selector).replaceWith(doc.querySelector('.ops-notice-list ' + selector));

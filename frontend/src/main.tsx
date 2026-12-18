@@ -1,4 +1,5 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import ReactDOM from 'react-dom/client';
 import { DashboardLayout } from './ui/components/DashboardLayout';
 import { DashboardPage } from './ui/pages/DashboardPage';
@@ -18,23 +19,20 @@ import { OpsWorkboardPage } from './ui/pages/OpsWorkboardPage';
 import './styles.css';
 
 const pathname = window.location.pathname;
-const isOpsDashboard = pathname.startsWith('/ops/dashboard');
-const isOpsAdmin = pathname.startsWith('/ops/admin');
-const isOpsReservations = pathname.startsWith('/ops/reservations');
-const isOpsReports = pathname.startsWith('/ops/reports');
-const isOpsGuests = pathname.startsWith('/ops/guests');
-const isOpsCustomers = pathname.startsWith('/ops/customers');
-const isOpsDeposits = pathname.startsWith('/ops/deposits');
-const isOpsPayments = pathname.startsWith('/ops/payments');
-const isOpsMaintenance = pathname.startsWith('/ops/maintenance');
-const isOpsAgent = pathname.startsWith('/ops/agent');
-const isOpsCalendar = pathname.startsWith('/ops/calendar');
-const isOpsSettings = pathname.startsWith('/ops/settings');
-const isOpsWorkboard = pathname.startsWith('/ops/workboard');
-const isBusinessProfile = pathname.startsWith('/business');
-const isOps = isOpsDashboard || isOpsAdmin || isOpsReservations || isOpsReports || isOpsGuests || isOpsCustomers || isOpsDeposits || isOpsPayments || isOpsMaintenance || isOpsAgent || isOpsCalendar || isOpsSettings || isOpsWorkboard || isBusinessProfile;
+const isOps = pathname.startsWith('/ops/') || pathname.startsWith('/business');
 
-function renderOpsPage() {
+function renderOpsPage(pathname: string) {
+  const isOpsAdmin = pathname.startsWith('/ops/admin');
+  const isOpsReservations = pathname.startsWith('/ops/reservations');
+  const isOpsReports = pathname.startsWith('/ops/reports');
+  const isOpsGuests = pathname.startsWith('/ops/guests');
+  const isOpsCustomers = pathname.startsWith('/ops/customers');
+  const isOpsDeposits = pathname.startsWith('/ops/deposits');
+  const isOpsPayments = pathname.startsWith('/ops/payments');
+  const isOpsCalendar = pathname.startsWith('/ops/calendar');
+  const isOpsSettings = pathname.startsWith('/ops/settings');
+  const isOpsWorkboard = pathname.startsWith('/ops/workboard');
+  const isBusinessProfile = pathname.startsWith('/business');
   if (isOpsAdmin) return <AdminPage />;
   if (pathname === '/ops/reservations/new/') return <OpsReservationCreatePage />;
   if (isOpsReservations) return <OpsReservationsPage />;
@@ -50,14 +48,30 @@ function renderOpsPage() {
   return <DashboardPage />;
 }
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>
-    {isOps ? (
-      <DashboardLayout>
-        {renderOpsPage()}
+let root: ReactDOM.Root | undefined;
+
+export function unmountConsole() {
+  root?.unmount();
+  root = undefined;
+}
+
+export function renderConsole() {
+  root ??= ReactDOM.createRoot(document.getElementById('root')!);
+  root.render(
+    <React.StrictMode>
+      <DashboardLayout key={location.pathname}>
+        <React.Fragment key={location.search}>{renderOpsPage(location.pathname)}</React.Fragment>
       </DashboardLayout>
-    ) : (
-      <PublicSitePage />
-    )}
-  </React.StrictMode>,
-);
+    </React.StrictMode>,
+  );
+}
+
+if (isOps) {
+  window.addEventListener('ops:unmount', unmountConsole);
+  window.addEventListener('ops:render', () => flushSync(renderConsole));
+}
+
+if (document.getElementById('root')) {
+  if (isOps) renderConsole();
+  else ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><PublicSitePage /></React.StrictMode>);
+}
