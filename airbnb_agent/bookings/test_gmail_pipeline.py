@@ -48,6 +48,39 @@ class PipelineTests(SimpleTestCase):
         return job.collect(c.readers, c.accounts, state or c.state, {c.key: c.span}, set(), c.now,
                            cipher=sync.Publisher(self.box).cipher)
 
+    def test_linux_register_authenticates_each_snapshot(self):
+        from types import SimpleNamespace
+        from scripts import guest_pipeline
+        c, pub = self.case, sync.Publisher(self.box)
+        result = self.scan()
+        result["receipt"]["invocation"] = "1"*32
+        history = SimpleNamespace(rows={}, upstream="2"*32)
+        guest_pipeline.register(result, history, {c.key: c.span}, pub.cipher)
+        self.assertEqual(result["receipt"]["guests"]["additional"], 1)
+        self.assertNotIn("Example Guest", str(result))
+        data = dict(through=c.now, records=result["payout_details"])
+        args = (data, result["envelopes"], {c.key: "calendar_match"})
+        token = result["guest_register"]
+        pub(*args, register=token, invocation="1"*32)
+        self.assertEqual(pub.verified["spans"], {c.key: c.span})
+        for invocation, source in (("2"*32, args), ("1"*32, (data, {}, {})),
+                                   ("1"*32, (dict(data, through=c.now+1), *args[1:]))):
+            with self.assertRaises(ValueError):
+                pub(*source, register=token, invocation=invocation)
+        history.rows[tuple(c.span)] = "other"
+        guest_pipeline.register(result, history, {c.key: c.span}, pub.cipher)
+        self.assertEqual(result["receipt"]["guests"]["matched"], 0)
+
+    @patch("bookings.gmail_pipeline.subprocess.run")
+    def test_stale_receipt_while_launching(self, run):
+        self.box._save(self.box.folder / "pull.json", {"ok": False, "at": 10})
+        run.return_value.returncode = 0
+        run.return_value.stdout = b"\n  state = running\n"
+        self.assertTrue(gmail_pipeline.refresh()["pending"])
+        run.return_value.stdout = b"state = not running"
+        with self.assertRaises(ValueError):
+            gmail_pipeline.refresh()
+
     def test_incremental_replay_and_hold(self):
         c = self.case
         old = c.scan()

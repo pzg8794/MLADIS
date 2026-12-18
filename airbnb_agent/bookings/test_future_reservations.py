@@ -97,6 +97,38 @@ class FutureReservations(TestCase):
         plan["workspace"].update(ids=["mail"], notices={"mail": self.notice})
         return plan
 
+    def linux_register(self):
+        from scripts import guest_pipeline
+        row = daily.confirmation(self.notice, "host@example.test", 0, [])
+        key = guest_pipeline.reference(row)
+        return dict(through=self.clock.time.return_value, guests={"unscoped_hold": False},
+                    spans={key: ["123", self.dates["start"], self.dates["end"]]},
+                    batch={"rows": [row], "review": 0})
+
+    def test_linux_guests_insert_replay_and_reports_without_paid_or_mac_mail(self):
+        from scripts.pull_gmail_pipeline import reconcile
+        register = self.linux_register()
+        self.assertEqual(reconcile(self.box, register)["added"], 1)
+        self.assertEqual(reconcile(self.box, register)["existing"], 1)
+        self.backup.assert_called_once()
+        self.agent.assert_not_called()
+        self.assertEqual(self.cursor.read_bytes(), self.saved)
+        self.verify(0, "ical")
+
+    def test_linux_guests_refuse_held_unbound_and_backup_failure(self):
+        from scripts.pull_gmail_pipeline import reconcile
+        register = self.linux_register()
+        register["guests"]["unscoped_hold"] = True
+        self.assertEqual(reconcile(self.box, register)["deferred"], 1)
+        register = self.linux_register()
+        next(iter(register["spans"].values()))[0] = "999"
+        self.assertEqual(reconcile(self.box, register)["deferred"], 1)
+        self.backup.assert_not_called()
+        self.backup.side_effect = OSError
+        with self.assertRaises(OSError):
+            reconcile(self.box, self.linux_register())
+        self.assertFalse(AirbnbGuestRecord.objects.exists())
+
     def pay(self, batch):
         with patch.object(sys, "stdin", io.StringIO(json.dumps(batch))):
             call_command("refresh_calendar_paid", "--apply", stdout=io.StringIO())

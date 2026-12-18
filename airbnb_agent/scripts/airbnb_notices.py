@@ -16,6 +16,7 @@ import requests
 from bookings import payout_notices
 from bookings.calendar_paid import encoded, private_bytes
 from scripts import refresh_airbnb_guests as daily
+from scripts.guest_pipeline import register
 from scripts.reconcile_guest_history import GuestHistory
 from scripts.refresh_guests_linux import GmailReader, PAYOUT_QUERY
 
@@ -169,11 +170,13 @@ def run(jobs, secrets, session):
         state = read(folder / "cursor.json")
         daily.check(set(accounts) == set(daily.ROLES) and len(set(accounts.values())) == 3, "roles")
         readers = {role: GmailReader(session, role) for role in daily.ROLES}
-        update = collect(readers, accounts, state, candidates(current, listings),
+        active = candidates(current, listings)
+        update = collect(readers, accounts, state, active,
                          history.held | set(state["held"]), int(now.timestamp()), history.rows, cipher=cipher)
         daily.check(not Path("/run/mladis-maintenance").exists() and time.time()-now.timestamp() < 540, "window")
         update["receipt"].update(invocation=invocation, checked_at=now.isoformat(),
                                   calendar_invocation=history.upstream, calendar_unresolved=history.unresolved)
+        register(update, history, active, cipher)
         save(folder / "cursor.json", update)
         print(json.dumps(update["receipt"]))
 

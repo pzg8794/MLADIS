@@ -1,4 +1,5 @@
 """Headless equivalent of Update calendars for explicitly selected local stays."""
+from contextlib import chdir
 from pathlib import Path
 
 from django.conf import settings
@@ -30,6 +31,18 @@ class Command(BaseCommand):
         if CalendarMirror.enabled():
             import subprocess
             from bookings.calendar_notice_sync import pull
+            from bookings.gmail_pipeline import configured
+            if configured():
+                from scripts.pull_gmail_pipeline import refresh
+                try:
+                    # launchd starts this standalone command outside the canonical app.
+                    with chdir(settings.BASE_DIR):
+                        result = refresh(calendar_writer=True)
+                except Exception:
+                    raise CommandError("Calendar refreshed; guest catch-up incomplete. Check private worker.") from None
+                self.stdout.write(f"Linux guest catch-up: {result['added']} added, {result['review']} to review, "
+                                  f"{result.get('deferred', 0)} deferred.")
+                return
             try:
                 result = pull(CalendarMirror())
             except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
