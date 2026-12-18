@@ -21,6 +21,71 @@ from .models import (
 )
 
 
+class OpsPropertyForm(forms.ModelForm):
+    version = forms.CharField(required=False, widget=forms.HiddenInput)
+    cover = forms.ChoiceField(required=False, label="Cover photo")
+
+    class Meta:
+        model = BookableItem
+        fields = ("name", "slug", "location_label", "short_description", "description",
+                  "marketing_headline", "marketing_description", "bedrooms", "beds",
+                  "bathrooms", "bathroom_label", "max_guests", "starting_price",
+                  "image", "image_alt", "is_active", "is_featured")
+        labels = {"slug": "Public URL identifier", "location_label": "Area",
+                  "short_description": "Tagline", "starting_price": "Calendar base rate (USD)",
+                  "image": "Cover image URL", "image_alt": "Cover image description",
+                  "is_active": "Published", "is_featured": "Show on homepage"}
+        widgets = {"description": forms.Textarea(attrs={"rows": 3}),
+                   "marketing_description": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        item = self.instance
+        self.fields["is_active"].initial = False
+        self.fields["starting_price"].help_text = "Blank uses Calendar policy where available. Quote rules are separate."
+        if item.pk:
+            self.fields["slug"].disabled = True
+            self.initial["version"] = item.updated_at.isoformat()
+            self.photos = {str(photo.pk): photo for photo in item.gallery_images.filter(is_demo=False)}
+            self.fields["cover"].choices = [("", "Keep current cover")] + [
+                (pk, f"{i}. {photo.alt_text}") for i, (pk, photo) in enumerate(self.photos.items(), 1)
+                if len(photo.image_url) <= BookableItem._meta.get_field("image").max_length
+            ]
+            del self.fields["image"]
+        else:
+            del self.fields["cover"]
+            self.initial["is_active"] = False
+
+    def clean_version(self):
+        value = self.cleaned_data["version"]
+        if self.instance.pk and value != self.initial["version"]:
+            raise forms.ValidationError("This property changed. Reopen the current listing before editing.")
+        return value
+
+    def clean_image(self):
+        value = self.cleaned_data["image"]
+        if value:
+            forms.URLField().clean(value)
+            if not value.startswith("https://"):
+                raise forms.ValidationError("Use an HTTPS image URL.")
+        return value
+
+    def clean(self):
+        values = super().clean()
+        for key in ("max_guests", "beds", "starting_price"):
+            if values.get(key) is not None and values[key] <= 0:
+                self.add_error(key, "Enter a positive value.")
+        if values.get("is_active") and not values.get("max_guests"):
+            self.add_error("max_guests", "Set guest capacity before publishing.")
+        if values.get("is_featured") and not values.get("is_active"):
+            self.add_error("is_featured", "Only published properties can be featured.")
+        if values.get("cover"):
+            photo = self.photos[values["cover"]]
+            self.instance.image = photo.image_url
+            values["image_alt"] = photo.alt_text
+        return values
+
+
 class OpsGuestForm(forms.ModelForm):
     name = forms.CharField(max_length=160, label="Full name")
     version = forms.CharField(required=False, widget=forms.HiddenInput)

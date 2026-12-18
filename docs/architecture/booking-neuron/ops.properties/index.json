@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "feature": "ops.properties.workspace",
+  "registry": "pzg8794/MLADIS-Properties",
+  "revision": "b893187ef4785fb68164fec2c3ef44db442f56ac",
+  "path": "index.json",
+  "bindings": "bindings.json",
+  "stages": [
+    "collected/index.json",
+    "prepared/index.json",
+    "mined/index.json"
+  ],
+  "qa": "docs/qa/ops.properties.workspace.md"
+}

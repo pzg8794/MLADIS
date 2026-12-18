@@ -1,0 +1,26 @@
+[
+  {
+    "id": "G-101",
+    "slug": "mladis-santo-domingo-guest-home",
+    "airbnb_listing_id": "582161420407543691",
+    "components": [],
+    "repo": "pzg8794/MLADIS-Property-G-101"
+  },
+  {
+    "id": "G-102",
+    "slug": "mladis-three-bedroom-vacation-home",
+    "airbnb_listing_id": "587194328968598250",
+    "components": [],
+    "repo": "pzg8794/MLADIS-Property-G-102"
+  },
+  {
+    "id": "G-101-G-102",
+    "slug": "mladis-santo-domingo-vacation-home",
+    "airbnb_listing_id": "588632365342578374",
+    "components": [
+      "G-101",
+      "G-102"
+    ],
+    "repo": "pzg8794/MLADIS-Property-G-101-G-102"
+  }
+]

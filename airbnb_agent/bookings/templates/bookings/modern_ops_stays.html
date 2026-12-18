@@ -4,72 +4,52 @@
 {% block title %}{{ page_title|default:'Guests' }} &middot; MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-stays.css' %}?v=ops-stays-v1">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-stays.css' %}?v=ops-properties-20261218">
 {% endblock %}
 
 {% block content %}
         <main tabindex="0" class="ops-sl-page" aria-label="{{ page_title|default:'Guests' }}">
 
-          {# ── Page header ── #}
+          {% if editor %}
+            <form class="ops-sl-editor" method="post">
+              {% csrf_token %}
+              <div class="ops-sl-header">
+                <h1 class="ops-sl-h1">{% if editor.instance.pk %}Edit property{% else %}New property{% endif %}</h1>
+                <a class="btn-sl btn-sl--outline" href="?{{ selection }}">Cancel</a>
+              </div>
+              {{ editor.version }}
+              {% if editor.errors %}<div role="alert">Property not saved. Check the highlighted fields. {{ editor.version.errors }}{{ editor.non_field_errors }}</div>{% endif %}
+              <div class="ops-sl-fields">
+                {% for field in editor.visible_fields %}
+                  <div class="ops-sl-field{% if field.errors %} invalid{% endif %}">
+                    {{ field.label_tag }} {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                  </div>
+                {% endfor %}
+              </div>
+              <button type="submit" class="btn-sl btn-sl--teal">Save property</button>
+            </form>
+          {% else %}
           <div class="ops-sl-header">
             <div>
-              <h1 class="ops-sl-h1">{{ page_heading|default:'Guests' }}</h1>
-              <p class="ops-sl-subtitle">{{ page_subtitle|default:'Manage guest stays, channels, arrivals, and operational readiness.' }}</p>
+              <h1 class="ops-sl-h1">{{ page_heading }}</h1>
+              <p class="ops-sl-subtitle">{{ page_subtitle }}</p>
             </div>
-            <div class="ops-sl-header__actions">
-              <a href="{{ page_create_url }}" class="btn-sl btn-sl--teal">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                {{ page_action_label|default:"Add New Guest" }}
+            {% if can_add %}<a href="?{{ listing }}&amp;editor=new" class="btn-sl btn-sl--teal">+ Add New Property</a>{% endif %}
+          </div>
+          {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+          <nav class="ops-sl-tabs" aria-label="Property filters">
+            {% for key,label,count in tabs %}
+              <a href="?tab={{ key }}&amp;search={{ search|urlencode }}"
+                 class="ops-sl-tab{% if tab == key %} ops-sl-tab--active{% endif %}"
+                 {% if tab == key %}aria-current="page"{% endif %}>
+                 {{ label }} <span class="ops-sl-tab__badge">{{ count }}</span>
               </a>
-            </div>
-          </div>
-
-          {# ── Tab bar ── #}
-          <div class="ops-sl-tabs" role="tablist">
-            <a href="?tab=all{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'all' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'all' %}aria-selected="true"{% endif %}>
-              All
-              <span class="ops-sl-tab__badge">{{ tab_counts.all }}</span>
-            </a>
-            <a href="?tab=published{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'published' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'published' %}aria-selected="true"{% endif %}>
-              Published
-              <span class="ops-sl-tab__badge">{{ tab_counts.published }}</span>
-            </a>
-            <a href="?tab=draft{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'draft' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'draft' %}aria-selected="true"{% endif %}>
-              Draft
-              <span class="ops-sl-tab__badge">{{ tab_counts.draft }}</span>
-            </a>
-            <a href="?tab=inactive{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'inactive' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'inactive' %}aria-selected="true"{% endif %}>
-              Inactive
-              <span class="ops-sl-tab__badge">{{ tab_counts.inactive }}</span>
-            </a>
-            <a href="?tab=maintenance{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'maintenance' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'maintenance' %}aria-selected="true"{% endif %}>
-              Maintenance
-              <span class="ops-sl-tab__badge">{{ tab_counts.maintenance }}</span>
-            </a>
-            <a href="?tab=archived{% if search %}&search={{ search|urlencode }}{% endif %}"
-               class="ops-sl-tab{% if tab == 'archived' %} ops-sl-tab--active{% endif %}"
-               role="tab" {% if tab == 'archived' %}aria-selected="true"{% endif %}>
-              Archived
-              <span class="ops-sl-tab__badge">{{ tab_counts.archived }}</span>
-            </a>
-          </div>
-
-          {# ── Filter bar ── #}
-          <form class="ops-sl-filters" method="get" action="">
+            {% endfor %}
+          </nav>
+          <form class="ops-sl-filters" method="get">
             <input type="hidden" name="tab" value="{{ tab }}">
-            {% if selected_slug %}
-              <input type="hidden" name="stay" value="{{ selected_slug }}">
-            {% endif %}
             <div class="ops-sl-search">
               <svg class="ops-sl-search__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
               <input
@@ -77,33 +57,38 @@
                 type="text"
                 name="search"
                 value="{{ search }}"
-                placeholder="{{ page_search_placeholder|default:'Search by guest name, email, stay...' }}"
-                aria-label="{{ page_search_aria_label|default:'Search guests' }}"
+                placeholder="Name, area or Airbnb ID"
+                aria-label="Search properties"
               >
             </div>
             <button type="submit" class="btn-sl btn-sl--outline">Search</button>
+            {% if search %}<a class="btn-sl btn-sl--sm" href="?tab={{ tab }}">Clear</a>{% endif %}
           </form>
 
-          {# ── Two-column workspace ── #}
+          {% if comparison %}
+            <section class="ops-sl-comparison" aria-label="Comparison">
+              <a href="?{{ listing }}">Close comparison</a>
+              {% for item in comparison %}
+                <div><strong>{{ item.name }}</strong><br>
+                  {{ item.bedrooms|default_if_none:"-" }} bedrooms · {{ item.max_guests|default_if_none:"-" }} guests ·
+                  {% if item.calendar_default is not None %}${{ item.calendar_default|floatformat:2 }}/night{% else %}Rate not set{% endif %}
+                  {% if item.airbnb_rating %} · {{ item.airbnb_rating }} Airbnb{% endif %}
+                </div>
+              {% endfor %}
+            </section>
+          {% endif %}
           <div class="ops-sl-workspace{% if not detail %} ops-sl-workspace--full{% endif %}">
-
-            {# ═══ Left column: listing cards ═══ #}
-            <section class="ops-sl-list" aria-label="{{ page_list_aria_label|default:'Guest cards' }}">
-
+            <form method="get" class="ops-sl-list" aria-label="Property cards">
+              <input type="hidden" name="tab" value="{{ tab }}">
+              <input type="hidden" name="search" value="{{ search }}">
+              <input type="hidden" name="page" value="{{ page.number }}">
+              <div class="ops-sl-scroll">
               {% for card in cards %}
-                <a
-                  href="?tab={{ tab }}&stay={{ card.stay.slug }}{% if search %}&search={{ search|urlencode }}{% endif %}"
-                  class="ops-sl-card{% if card.stay.slug == selected_slug %} ops-sl-card--selected{% endif %}"
-                  aria-label="{{ card.stay.business_display_name }}"
-                >
-                  {# Checkbox #}
-                  <input
-                    type="checkbox"
-                    class="ops-sl-card__check"
-                    aria-label="Select {{ card.stay.business_display_name }}"
-                    onclick="event.stopPropagation(); event.preventDefault();"
-                  >
-
+                <div class="ops-sl-row">
+                  <input type="checkbox" class="ops-sl-card__check" name="compare" value="{{ card.stay.slug }}"
+                         aria-label="Compare {{ card.stay.business_display_name }}">
+                  <a href="?{{ listing }}&amp;stay={{ card.stay.slug }}#property-detail"
+                     class="ops-sl-card{% if card.stay.slug == selected_slug %} ops-sl-card--selected{% endif %}">
                   {# Thumbnail #}
                   <div class="ops-sl-card__thumb">
                     {% if card.cover_image %}
@@ -125,69 +110,65 @@
                       </div>
                     {% endif %}
                     <div class="ops-sl-card__stats">
-                      {% if card.stay.bedrooms is not None %}
-                        <span>{{ card.stay.bedrooms }} bed</span>
-                      {% endif %}
-                      {% if card.stay.beds is not None %}
-                        <span>{{ card.stay.beds }} beds</span>
-                      {% endif %}
-                      {% if card.stay.bathrooms is not None %}
-                        <span>{{ card.stay.bathrooms }} bath</span>
-                      {% endif %}
-                      {% if card.stay.max_guests is not None %}
-                        <span>{{ card.stay.max_guests }} guests</span>
-                      {% endif %}
+                      {% for stat in card.stay.stat_list %}<span>{{ stat }}</span>{% endfor %}
+                      {% if card.combined %}<span>Combined</span>{% endif %}
                     </div>
                     {% if card.stay.airbnb_rating %}
                       <div class="ops-sl-card__rating">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                         {{ card.stay.airbnb_rating }}
-                        <span>({{ card.stay.review_count|default:0 }} reviews)</span>
+                        <span>{% if card.stay.review_count %}({{ card.stay.review_count }} Airbnb reviews){% else %}Airbnb{% endif %}</span>
                       </div>
                     {% endif %}
-                    {% if card.tags %}
-                      <div class="ops-sl-card__tags">
-                        {% for tag_label, tag_cls in card.tags %}
-                          <span class="ops-sl-tag {{ tag_cls }}">{{ tag_label }}</span>
-                        {% endfor %}
-                      </div>
-                    {% endif %}
+
                   </div>
 
                   {# Right meta: price + status + readiness #}
                   <div class="ops-sl-card__meta">
-                    {% if card.stay.starting_price %}
+                    {% if card.price is not None %}
                       <div class="ops-sl-card__price">
-                        ${{ card.stay.starting_price|floatformat:0 }}<span class="ops-sl-card__price-unit">/{{ card.stay.price_unit }}</span>
+                        ${{ card.price|floatformat:2 }}<span class="ops-sl-card__price-unit">/{{ card.stay.price_unit }}</span>
                       </div>
                     {% endif %}
                     <span class="ops-sl-status ops-sl-status--{{ card.tab_status|lower }}">{{ card.tab_status }}</span>
                     <span class="ops-sl-readiness ops-sl-readiness--{{ card.readiness|slugify }}">{{ card.readiness }}</span>
                   </div>
-                </a>
+                  </a>
+                </div>
               {% empty %}
                 <p class="ops-sl-empty">
                   {% if search %}No results found for &ldquo;{{ search }}&rdquo;.{% else %}No results in this category.{% endif %}
                 </p>
               {% endfor %}
 
+              </div>
               {% if cards %}
                 <div class="ops-sl-list__footer">
-                  Showing 1&ndash;{{ cards|length }} of {{ tab_counts.all }} result{{ tab_counts.all|pluralize }}
+                  {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}
+                  {% if page.has_previous %}<a href="?{{ filters }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+                  {% if page.has_next %}<a href="?{{ filters }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+                  <button class="btn-sl btn-sl--sm" type="submit" disabled>Compare</button>
                 </div>
               {% endif %}
-            </section>
-
-            {# ═══ Right column: selected listing detail panel ═══ #}
+            </form>
+            <script>
+              const propertyList = document.currentScript.previousElementSibling;
+              function updateComparison() {
+                const button = propertyList.querySelector("button");
+                if (button) button.disabled = propertyList.querySelectorAll(":checked").length < 2;
+              }
+              propertyList.addEventListener("change", updateComparison);
+              window.addEventListener("pageshow", updateComparison);
+            </script>
             {% if detail %}
-              <aside class="ops-sl-detail" aria-label="{{ page_detail_aria_label|default:'Guest detail' }}: {{ detail.stay.business_display_name }}">
+              <aside id="property-detail" tabindex="-1" class="ops-sl-detail" aria-label="Property detail: {{ detail.stay.business_display_name }}">
 
                 {# Photo area with close button #}
                 <div class="ops-sl-detail__photo-wrap">
                   {% if detail.cover_image %}
-                    <img src="{{ detail.cover_image }}" alt="{{ detail.stay.name }}" loading="eager">
+                    <img src="{{ photo.object_list.0 }}" alt="{{ detail.stay.name }}" loading="eager">
                     {% if detail.gallery_total > 1 %}
-                      <span class="ops-sl-detail__photo-count">1 / {{ detail.gallery_total }}</span>
+                      <span class="ops-sl-detail__photo-count">{{ photo.number }} / {{ detail.gallery_total }}</span>
                     {% endif %}
                   {% else %}
                     <div class="ops-sl-detail__photo-placeholder">
@@ -195,7 +176,7 @@
                     </div>
                   {% endif %}
                   <a
-                    href="?tab={{ tab }}{% if search %}&search={{ search|urlencode }}{% endif %}"
+                    href="?{{ listing }}"
                     class="ops-sl-detail__close"
                     aria-label="Close detail panel"
                   >&times;</a>
@@ -203,6 +184,13 @@
 
                 {# Detail content #}
                 <div class="ops-sl-detail__content">
+                  {% if detail.gallery_total > 1 %}
+                    <nav class="ops-sl-gallery" aria-label="Property photos">
+                      {% for number in photo.paginator.page_range %}
+                        <a href="?{{ selection }}&amp;photo={{ number }}#property-detail" aria-label="Photo {{ number }}" {% if number == photo.number %}aria-current="page"{% endif %}>{{ number }}</a>
+                      {% endfor %}
+                    </nav>
+                  {% endif %}
                   <h2 class="ops-sl-detail__name">{{ detail.stay.business_display_name }}</h2>
                   {% if detail.stay.location_label %}
                     <p class="ops-sl-detail__location">
@@ -214,42 +202,51 @@
                   <div class="ops-sl-detail__badges">
                     {% if detail.stay.airbnb_rating %}
                       <span class="ops-sl-badge ops-sl-badge--star">
-                        &#9733; {{ detail.stay.airbnb_rating }} &middot; {{ detail.stay.review_count|default:0 }} Airbnb reviews
+                        &#9733; {{ detail.stay.review_label }}
                       </span>
                     {% endif %}
                     {% if detail.stay.airbnb_url %}
-                      <span class="ops-sl-badge ops-sl-badge--direct">&#10003; Airbnb listing connected</span>
+                      <span class="ops-sl-badge ops-sl-badge--direct">Airbnb {{ detail.stay.airbnb_listing_id }}</span>
                     {% endif %}
                   </div>
 
                   <div class="ops-sl-detail__actions">
-                    {% if detail.stay.airbnb_url %}
-                      <a href="{{ detail.stay.airbnb_url }}" target="_blank" rel="noopener" class="btn-sl btn-sl--sm">
-                        Preview public page &#8599;
-                      </a>
+                    {% if can_edit %}<a href="?{{ selection }}&amp;editor=edit" class="btn-sl btn-sl--teal">Edit property</a>{% endif %}
+                    {% if detail.stay.is_active %}
+                      <a href="{{ detail.stay.get_absolute_url }}" class="btn-sl btn-sl--sm">Preview public page</a>
+                      <a href="{% url 'bookings:calendar-ops' %}?item={{ detail.stay.pk }}" class="btn-sl btn-sl--sm">Open calendar</a>
                     {% endif %}
-                    <a href="{{ detail.admin_url }}" class="btn-sl btn-sl--sm">
-                      &#9998; Edit entry
-                    </a>
-                    <a href="/ops/calendar/?stay={{ detail.stay.slug }}" class="btn-sl btn-sl--sm">
-                      &#128197; Open calendar
-                    </a>
+                    {% if detail.stay.airbnb_embed_url %}<a href="{{ detail.stay.airbnb_embed_url }}" rel="noopener noreferrer" target="_blank" class="btn-sl btn-sl--sm">Airbnb ↗</a>{% endif %}
+                    {% if can_edit and request.user.is_staff %}<a href="{{ detail.admin_url }}" class="btn-sl btn-sl--sm">Advanced settings</a>{% endif %}
                   </div>
-
+                  {% if detail.components %}<p>Shared inventory: {% for unit in detail.components %}<a href="?stay={{ unit.slug }}#property-detail">{{ unit.business_display_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+                  <section class="ops-sl-section" id="linked">
+                    <h3>Linked reservations</h3>
+                    {% if linked != None %}
+                      <a href="?{{ selection }}#property-detail">Close reservations</a>
+                      {% for row in linked %}
+                        <a class="ops-sl-linked" href="{% url 'bookings:ops-reservations' %}?selected={{ row.key }}">{{ row.source }} · {{ row.start|default:"Date unavailable" }}{% if row.end %} – {{ row.end }}{% endif %} ↗</a>
+                      {% empty %}<p>No linked records.</p>{% endfor %}
+                      {% if linked.has_previous %}<a href="?{{ selection }}&amp;panel=reservations&amp;linked={{ linked.previous_page_number }}#linked">Previous records</a>{% endif %}
+                      {% if linked.has_next %}<a href="?{{ selection }}&amp;panel=reservations&amp;linked={{ linked.next_page_number }}#linked">Next records</a>{% endif %}
+                    {% else %}
+                      <a class="ops-sl-detail__link" href="?{{ selection }}&amp;panel=reservations#linked">View reservations →</a>
+                    {% endif %}
+                  </section>
                   {# ── Operational Snapshot ── #}
                   <section class="ops-sl-section">
                     <h3>Operational Snapshot</h3>
                     <div class="ops-sl-avail">
                       <div class="ops-sl-avail__metric">
                         <span class="ops-sl-avail__pct">
-                          {% if detail.stay.starting_price %}${{ detail.stay.starting_price|floatformat:0 }}{% else %}&mdash;{% endif %}
+                          {% if detail.price is not None %}${{ detail.price|floatformat:2 }}{% else %}&mdash;{% endif %}
                         </span>
-                        <span class="ops-sl-avail__label">Starting rate</span>
+                        <span class="ops-sl-avail__label">Calendar base rate</span>
                         <span class="ops-sl-avail__sub">Per {{ detail.stay.price_unit }}</span>
                       </div>
                       <div class="ops-sl-avail__metric ops-sl-avail__metric--end">
                         <span class="ops-sl-avail__pct">{{ detail.upcoming_count }}</span>
-                        <span class="ops-sl-avail__label">Upcoming reservations</span>
+                        <span class="ops-sl-avail__label">Direct arrivals · 7 days</span>
                         <span class="ops-sl-avail__sub">{{ detail.upcoming_guests }} guest{{ detail.upcoming_guests|pluralize }}</span>
                       </div>
                     </div>
@@ -265,7 +262,7 @@
                     </div>
                   </section>
 
-                  {# ── Housekeeping Readiness ── #}
+                  {# ── Open work &amp; cleaning ── #}
                   <section class="ops-sl-section">
                     <h3>Housekeeping Readiness</h3>
                     <div class="ops-sl-hk">
@@ -274,10 +271,10 @@
                         <span class="ops-sl-readiness ops-sl-readiness--{{ detail.readiness|slugify }}">{{ detail.readiness }}</span>
                       </div>
                       <div class="ops-sl-hk__row">
-                        <span>Next clean</span>
+                        <span>Cleaning reported</span>
                         <span>
-                          {% if detail.next_clean %}
-                            {{ detail.next_clean }}
+                          {% if detail.cleaning_reported %}
+                            {{ detail.cleaning_reported }}
                           {% else %}
                             &mdash;
                           {% endif %}
@@ -320,35 +317,23 @@
                         </strong>
                       </div>
                     </div>
-                    <a href="/ops/maintenance/?stay={{ detail.stay.slug }}" class="ops-sl-detail__link ops-sl-detail__link--spaced">
-                      View maintenance &rarr;
-                    </a>
+                    <details>
+                      <summary>View maintenance</summary>
+                      {% for order in detail.work_orders %}
+                        <p>{{ order.title }} · {{ order.get_status_display }}{% if perms.bookings.change_maintenanceevent %} · <a href="{% url 'admin:bookings_maintenanceevent_change' order.pk %}">Edit</a>{% endif %}</p>
+                      {% empty %}<p>No open work orders.</p>{% endfor %}
+                      {% if perms.bookings.add_maintenanceevent %}<a href="{% url 'admin:bookings_maintenanceevent_add' %}?item={{ detail.stay.pk }}">New work order</a>{% endif %}
+                    </details>
                   </section>
-
-                  {# ── Linked Reservations ── #}
                   <section class="ops-sl-section">
-                    <h3>Linked Reservations</h3>
-                    <div class="ops-sl-res__stats">
-                      <div>
-                        <strong>{{ detail.upcoming_count }}</strong>
-                        <span>Upcoming (next 7 days)</span>
-                      </div>
-                      <div>
-                        <strong>{{ detail.upcoming_guests }}</strong>
-                        <span>Total guests</span>
-                      </div>
-                    </div>
-                    <a href="/ops/reservations/?stay={{ detail.stay.slug }}" class="ops-sl-detail__link">
-                      View reservations &rarr;
-                    </a>
+                    <h3>Property rules</h3>
+                    {% for rule in detail.rules %}<details><summary>{{ rule.title }}</summary>{{ rule.description }}</details>{% empty %}<p>No listing-specific rules recorded.</p>{% endfor %}
                   </section>
-
-                  {# ── Public page tagline ── #}
                   {% if detail.stay.short_description %}
                     <section class="ops-sl-section">
                       <h3>Public page tagline</h3>
                       <p class="ops-sl-tagline">{{ detail.stay.short_description }}</p>
-                      <a href="{{ detail.admin_url }}" class="ops-sl-detail__link">Edit &rarr;</a>
+                      {% if can_edit %}<a href="?{{ selection }}&amp;editor=edit#id_short_description" class="ops-sl-detail__link">Edit tagline →</a>{% endif %}
                     </section>
                   {% endif %}
 
@@ -357,5 +342,6 @@
             {% endif %}{# /detail #}
 
           </div>{# /ops-sl-workspace #}
+        {% endif %}
         </main>
 {% endblock %}
