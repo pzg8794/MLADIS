@@ -125,9 +125,9 @@ export async function processUnreadAirbnbMessages({
         listing_id: listingId,
         listing_hint: row.preview,
       },
-      { authorizeLowStakes: send },
+      { authorizeLowStakes: send === true },
     );
-    if (decision.status !== "authorized") {
+    if (send !== true || decision.status !== "authorized") {
       summary.held += 1;
       await restoreUnread(tab);
       continue;
