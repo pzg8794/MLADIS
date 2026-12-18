@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.maintenance.workspace | Verify 17 outstanding orders
+- [Feature-by-feature results](https://github.com/pzg8794/MLADIS/blob/188266680d97866654a2e4d9bc80c2dc42a66241/docs/qa/ops.maintenance.workspace.md) | source c97c704d8c2354d7efab7c730d894915783b1eed | local dea416ba18e3a33107518e9e89958afdcda4feb1. No production deployment.
+- Seven closed locally: reviewed quote, receipt states, Command Center, FairAgent, Settings, Admin access, QA learning exclusion. Signed-in Maintenance: 21 complete / 10 open. Linux, Git and Drive matched 31/31, named releases 21/21.
+- Open: provider reply, Stripe HOLD, PayPal, real inbox delivery, four unconfirmed checkout starts, Workboard access policy, historical exceptions, inbox schedule, native release readiness and next Gmail backup rollover.
+- 251/253 Django passed plus both path-specific skips passing separately; 4 offline inbox and 10 recovery checks passed. Earlier intermittent in-memory quote load retained in QA. Protected evidence SHA-256 32c2ce7e28e37a9fb6466d49c96c504c650e3bdd5464bc1bcb75e531ff64223c.
+
 ### December 18 | ops.maintenance.workspace | Order reconciliation and in-place browsing
 - [Order-by-order evidence and tests](https://github.com/pzg8794/MLADIS/blob/aaf6ad61e5907949afdbf43b2beaaaf93abd4bd8/docs/qa/ops.maintenance.workspace.md) | implementation 6626938858785af15d57e580363396b0025b8a09 | canonical local 76a9e75ad483a3bfcc6074ccdb7a59072ea93277. No production deploy.
 - 30 open reviewed against Git and protected Drive. 13 closed for documented scope, 17 retained; 14 total done including Homepage. All 31 local snapshots, Linux receipts, Git heads and Drive object hashes/lengths matched. No financial posting.
