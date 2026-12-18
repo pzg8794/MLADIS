@@ -20,6 +20,7 @@
       .v4-sidebar-biz:hover{color:#1e293b;background:#f8fafc;}
       .v4-sidebar-biz svg{flex-shrink:0;opacity:.7;}
     </style>
+    <script defer src="{% static 'bookings/ops-views.js' %}"></script>
     <script defer src="{% static 'frontend/modern-dashboard/assets/ops-back.js' %}" data-method="{{ request.method }}"></script>
     <title>{% block title %}MLADIS{% endblock %}</title>
   </head>
@@ -197,73 +198,6 @@
 
       </div>
     </div>
-    <script>
-      (() => {
-        const shell = document.getElementById("ops-dashboard-shell");
-        const sidebar = document.getElementById("main-sidebar");
-        const hoverZone = document.getElementById("v4-sidebar-hover-zone");
-        if (!shell || !sidebar || !hoverZone) return;
-
-        const toggle = document.getElementById("ops-sidebar-toggle");
-        let keyboardFocus = false;
-        let suppressHover = false;
-        const setExpanded = (expanded) => {
-          shell.classList.toggle("is-sidebar-expanded", expanded);
-          sidebar.classList.toggle("is-expanded", expanded);
-          toggle.setAttribute("aria-expanded", String(expanded));
-          toggle.setAttribute("aria-label", expanded ? "Close navigation" : "Open navigation");
-        };
-        const reveal = (event) => { if (event.pointerType !== "touch" && !suppressHover) setExpanded(true); };
-        const leave = (event) => {
-          if (event.pointerType === "touch") return;
-          if (event.relatedTarget instanceof Node && (sidebar.contains(event.relatedTarget) || hoverZone.contains(event.relatedTarget))) return;
-          suppressHover = false;
-          if (keyboardFocus && sidebar.contains(document.activeElement)) return;
-          setExpanded(false);
-        };
-
-        window.mladisOpsSidebarToggle = () => {
-          suppressHover = false;
-          setExpanded(!sidebar.classList.contains("is-expanded"));
-        };
-
-        hoverZone.addEventListener("pointerenter", reveal);
-        hoverZone.addEventListener("pointerleave", leave);
-        sidebar.addEventListener("pointerenter", reveal);
-        sidebar.addEventListener("pointerleave", leave);
-        sidebar.addEventListener("pointerdown", () => { keyboardFocus = false; });
-        sidebar.addEventListener("focusin", (event) => {
-          if (event.target.matches(":focus-visible")) { keyboardFocus = true; setExpanded(true); }
-        });
-        sidebar.addEventListener("focusout", (event) => {
-          if (!sidebar.contains(event.relatedTarget)) {
-            keyboardFocus = false;
-            if (!sidebar.matches(":hover")) setExpanded(false);
-          }
-        });
-        toggle.addEventListener("pointerleave", leave);
-        toggle.addEventListener("keydown", (event) => {
-          if (["Enter", " ", "ArrowDown"].includes(event.key)) {
-            event.preventDefault();
-            suppressHover = false;
-            keyboardFocus = true;
-            setExpanded(true);
-            sidebar.querySelector("nav a")?.focus();
-          }
-        });
-        document.addEventListener("pointerdown", (event) => {
-          if (!sidebar.contains(event.target) && !toggle.contains(event.target)) setExpanded(false);
-        });
-        document.addEventListener("keydown", (event) => {
-          if (event.key === "Tab" && sidebar.contains(document.activeElement)) keyboardFocus = true;
-          if (event.key === "Escape" && sidebar.classList.contains("is-expanded")) {
-            keyboardFocus = false;
-            suppressHover = true;
-            setExpanded(false);
-            toggle.focus();
-          }
-        });
-      })();
-    </script>
+    <template data-ops-init="base_ops"></template>
   </body>
 </html>

@@ -151,15 +151,7 @@
                 </div>
               {% endif %}
             </form>
-            <script>
-              const propertyList = document.currentScript.previousElementSibling;
-              function updateComparison() {
-                const button = propertyList.querySelector("button");
-                if (button) button.disabled = propertyList.querySelectorAll(":checked").length < 2;
-              }
-              propertyList.addEventListener("change", updateComparison);
-              window.addEventListener("pageshow", updateComparison);
-            </script>
+            <template data-ops-init="stays"></template>
             {% if detail %}
               <aside id="property-detail" tabindex="-1" class="ops-sl-detail" aria-label="Property detail: {{ detail.stay.business_display_name }}">
 

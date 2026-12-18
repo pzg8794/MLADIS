@@ -13,14 +13,15 @@
     {% endif %}
     <link rel="icon" href="{% static 'frontend/modern-dashboard/favicon.svg' %}" type="image/svg+xml">
     <link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/app.css' %}?v=ops-back-1">
+    <script defer src="{% static 'bookings/ops-views.js' %}"></script>
     <script defer src="{% static 'frontend/modern-dashboard/assets/ops-back.js' %}" data-method="{{ request.method }}"></script>
     <title>MLADIS Command Center</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" data-ops-module="{% static 'frontend/modern-dashboard/assets/app.js' %}?v=ops-nav-2"></div>
     {{ ops_nav_public_items|json_script:"mladis-ops-nav-items" }}
     {% if reservation_entry %}{{ reservation_entry|json_script:"mladis-reservation-entry" }}{% endif %}
     {% if reservation_notice %}{{ reservation_notice|json_script:"mladis-reservation-notice" }}{% endif %}
-    <script type="module" src="{% static 'frontend/modern-dashboard/assets/app.js' %}?v=ops-back-1"></script>
+    <script type="module" src="{% static 'frontend/modern-dashboard/assets/app.js' %}?v=ops-nav-2"></script>
   </body>
 </html>

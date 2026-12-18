@@ -505,53 +505,8 @@
 <script src="{% static 'bookings/payout-gmail.js' %}?v=1" defer></script>
 {% endif %}
 {% elif payouts %}
-<script>
-  const payoutSize = document.querySelector('.ops-pay-payouts select[name="page_size"]');
-  payoutSize?.addEventListener('change', () => payoutSize.form.requestSubmit());
-</script>
+<template data-ops-init="payments"></template>
 {% else %}
-<script>
-  const filterToggle = document.getElementById('payment-filter-toggle');
-  filterToggle.addEventListener('click', () => {
-    filterToggle.setAttribute('aria-expanded', filterToggle.getAttribute('aria-expanded') !== 'true');
-  });
-  const payAll = document.querySelector('.ops-pay-table thead input');
-  const payChecks = [...document.querySelectorAll('.ops-pay-row input[type=checkbox]')];
-  const exportPayments = document.querySelector('#export-payments');
-  function updatePaymentSelection() {
-    const count = payChecks.filter(input => input.checked).length;
-    payAll.disabled = !payChecks.length;
-    payAll.checked = !!count && count === payChecks.length;
-    payAll.indeterminate = !!count && !payAll.checked;
-    exportPayments.disabled = !count;
-    exportPayments.textContent = count ? 'Export selected (' + count + ')' : 'Export selected';
-  }
-  payAll.addEventListener('change', () => {
-    payChecks.forEach(input => input.checked = payAll.checked);
-    updatePaymentSelection();
-  });
-  payChecks.forEach(input => input.addEventListener('change', updatePaymentSelection));
-  window.addEventListener('pageshow', updatePaymentSelection);
-  exportPayments.addEventListener('click', () => {
-    const rows = payChecks.filter(input => input.checked).map(input => input.closest('tr'));
-    if (!rows.length) return;
-    const cells = row => [...row.querySelectorAll('td[data-label]:not(.ops-pay-invoice-cell)')];
-    const fields = [cells(rows[0]).map(td => td.dataset.label), ...rows.map(row =>
-      cells(row).map(td => td.innerText.replace(/\s+/g, ' ').trim()))];
-    const quote = value => '"' + value.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"';
-    const csv = fields.map(row => row.map(quote).join(',')).join('\r\n');
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
-    link.download = 'payments-selected.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  });
-  document.querySelectorAll("[data-payment-toggle-url]").forEach((row) => {
-    row.addEventListener("click", (event) => {
-      if (event.target.closest("a, button, input, label, select, textarea")) return;
-      window.location.href = row.getAttribute("data-payment-toggle-url");
-    });
-  });
-</script>
+<template data-ops-init="payments1"></template>
 {% endif %}
 {% endblock %}
