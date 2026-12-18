@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "feature": "ops.maintenance.workspace",
+  "registry": "pzg8794/MLADIS-Maintenance",
+  "stage": "mined",
+  "consumer": "MaintenanceOperationsService",
+  "publisher": "WorkOrderPublisher.publish",
+  "lookup": "work-orders/<uuid>/vNNN:index.json",
+  "outputs": [
+    "metrics",
+    "filtered ledger",
+    "CSV",
+    "print report",
+    "completion releases"
+  ],
+  "policy": "Follow pinned revision and verify archive bytes and digest; never replace current records on read."
+}

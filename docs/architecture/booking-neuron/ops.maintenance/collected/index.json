@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "feature": "ops.maintenance.workspace",
+  "registry": "pzg8794/MLADIS-Maintenance",
+  "stage": "collected",
+  "source": [
+    "bookings.MaintenanceEvent",
+    "bookings.MaintenancePhoto"
+  ],
+  "references": [
+    "bookings.BookableItem",
+    "bookings.BookingInquiry"
+  ],
+  "identity": "maintenance_event_id",
+  "lake": "MAINTENANCE"
+}

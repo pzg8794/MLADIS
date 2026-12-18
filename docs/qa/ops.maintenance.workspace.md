@@ -10,6 +10,7 @@ Piter addendum: one independent branch per item and named completion releases.
 Include maintenance_sync, its maintenance-only post-commit signal, local management command,
 private publisher binding and tests. Git holds reference manifests, not order content.
 Protect snapshots separately from shared QA. No deployment or changes to other jobs.
+
 ## Staff workflow
 
 Use Properties > View maintenance > New work order for a preselected listing, or
@@ -77,3 +78,24 @@ original assertions retained. No actual AI call, print device, or production tes
 Branch/release transitions tested with isolated transport; real owner-only Drive
 QA proof is distinct from a real order. No fake branch or example release in the
 operational repository.
+
+## Local readback | 2026-12-18
+
+- Implementation 4826496488b4ae4dbbef9570072e1d8133d25106, canonical local 7737b3f44b367097f944b89cac24d5d1621f5fb1.
+  All 14 delivered paths match between those commits. Original staged and
+  unstaged owner edits retained. Gunicorn workers reloaded; loopback and local
+  HTTPS health passed. Signed-in Codex pane: empty ledger, New Work Order and
+  Cancel verified without saving. No example work orders in the real database.
+- [Feature dictionary](../architecture/booking-neuron/ops.maintenance/index.json):
+  private main base ef305606b7355dfd20863d384cd3229a3267fcf3. Do not move this base casually.
+  LaunchAgent com.mladis.maintenance-sync exited 0 with no orders to publish.
+  Owner-only Drive transport proof: 131 bytes, SHA-256
+  f5c7552a3288db6398b911987f86fc4b2e1b035ce27a0dbc4937a82373c3b367.
+  Queue/branch/tag/release/replay were tested with isolated doubles. On the
+  first genuine completion, verify the status, branch head, tag, release title,
+  archive digest and photo digests; live Git publication not yet exercised.
+- [Protected QA folder](https://drive.google.com/drive/folders/1S176xzZRuGQmHPkKjDUuiSkBYYRq_f8L),
+  ops.maintenance.workspace-4826496.zip, SHA-256
+  0c1315f6187953aa42d56f6b50d1872e17f78a86e3b1c40aa80bb41b9ac0c194.
+  Two historical references, synthetic ledger, editor, details and report at
+  each width, browser summary and implementation-time QA. No production changes.

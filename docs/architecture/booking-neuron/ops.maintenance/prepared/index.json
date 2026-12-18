@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "feature": "ops.maintenance.workspace",
+  "registry": "pzg8794/MLADIS-Maintenance",
+  "stage": "prepared",
+  "projection": "MaintenanceQueue.enqueue",
+  "storage": "WorkOrderArchive.store",
+  "validation": "Owner-only Drive; photos checked against stored SHA-256; snapshot references booking_request_id, not reservation details.",
+  "lookup": "index.json#/archive"
+}
