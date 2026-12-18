@@ -1,7 +1,8 @@
 {
-  "schema": 1,
+  "schema": 2,
   "feature": "ops.maintenance.workspace",
   "ledger": "097581aec0f971d6f2a4219af9742881742d9b35",
+  "manual_rate_usd": 50,
   "orders": [
     {
       "id": "public.stays.guest_ratings",
@@ -13,9 +14,18 @@
         "6ea725ecca298908a4b287265de2a640872ca7d9"
       ],
       "jobs": [
-        "Restore property scores and review counts",
-        "Rotate ratings in both homepage locations",
-        "Prepare cumulative release checks"
+        {
+          "title": "Restore property scores and review counts",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Rotate ratings in both homepage locations",
+          "hours": [6, 12]
+        },
+        {
+          "title": "Prepare cumulative release checks",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -32,9 +42,18 @@
         "5d3d8dfec4f9776ce818ef99f0e8231e8d65ef07"
       ],
       "jobs": [
-        "Compare stays",
-        "Select the featured property from settings",
-        "Show house rules"
+        {
+          "title": "Compare stays",
+          "hours": [6, 10]
+        },
+        {
+          "title": "Select the featured property from settings",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Show house rules",
+          "hours": [3, 6]
+        }
       ]
     },
     {
@@ -55,8 +74,14 @@
         "38533041309454dc71e744d3682032f4727e8140"
       ],
       "jobs": [
-        "Route guest questions and preserve sign-in context",
-        "Correct payment guidance in replies and prompts"
+        {
+          "title": "Route guest questions and preserve sign-in context",
+          "hours": [12, 20]
+        },
+        {
+          "title": "Correct payment guidance in replies and prompts",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -73,9 +98,18 @@
         "5f858fd40e6ad176574f69e7097d427302067b50"
       ],
       "jobs": [
-        "Check inventory before confirmation",
-        "Keep inquiries payment-free",
-        "Improve the booking button and keyboard focus"
+        {
+          "title": "Check inventory before confirmation",
+          "hours": [16, 32]
+        },
+        {
+          "title": "Keep inquiries payment-free",
+          "hours": [6, 10]
+        },
+        {
+          "title": "Improve the booking button and keyboard focus",
+          "hours": [2, 4]
+        }
       ]
     },
     {
@@ -106,10 +140,22 @@
         "515b492051e2f06d13ef44b936f36517961f1235"
       ],
       "jobs": [
-        "Show stay identity, history and reference",
-        "Display deposit and reservation progress",
-        "Handle edits, estimates and cancellations",
-        "Recover failed loads and route host contact"
+        {
+          "title": "Show stay identity, history and reference",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Display deposit and reservation progress",
+          "hours": [6, 10]
+        },
+        {
+          "title": "Handle edits, estimates and cancellations",
+          "hours": [18, 32]
+        },
+        {
+          "title": "Recover failed loads and route host contact",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -131,9 +177,18 @@
         "a5bc50af6e8f2ed938ceca41e63ccd089f1575a2"
       ],
       "jobs": [
-        "Handle sign-in feedback and redirects",
-        "Fit tablet and mobile screens",
-        "Restore recovery help and sign-out"
+        {
+          "title": "Handle sign-in feedback and redirects",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Fit tablet and mobile screens",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Restore recovery help and sign-out",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -150,9 +205,18 @@
         "32673b077a4477a1fc88e60935cdd3237831a718"
       ],
       "jobs": [
-        "Issue and accept reviewed quotes",
-        "Protect checkout recovery",
-        "Fit quote navigation on tablets"
+        {
+          "title": "Issue and accept reviewed quotes",
+          "hours": [18, 32]
+        },
+        {
+          "title": "Protect checkout recovery",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Fit quote navigation on tablets",
+          "hours": [2, 4]
+        }
       ]
     },
     {
@@ -168,8 +232,14 @@
         "32673b077a4477a1fc88e60935cdd3237831a718"
       ],
       "jobs": [
-        "Show payment and staff confirmation separately",
-        "Reflect cancellations and deposit holds on receipts"
+        {
+          "title": "Show payment and staff confirmation separately",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Reflect cancellations and deposit holds on receipts",
+          "hours": [8, 14]
+        }
       ]
     },
     {
@@ -190,9 +260,18 @@
         "50377d53cd51de4979eb6404a9ca8baf368ceb19"
       ],
       "jobs": [
-        "Check reviewed checkout eligibility",
-        "Validate webhook signatures",
-        "Document the delivery hold"
+        {
+          "title": "Check reviewed checkout eligibility",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Validate webhook signatures",
+          "hours": [8, 14]
+        },
+        {
+          "title": "Document the delivery hold",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -204,8 +283,14 @@
         "0bf62e7123abacbeb4d76dd8e6461873ff43aef9"
       ],
       "jobs": [
-        "Validate approval references",
-        "Preserve closed deposits on repeated returns"
+        {
+          "title": "Validate approval references",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Preserve closed deposits on repeated returns",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -220,8 +305,14 @@
         "0915b352541451cb50119aaaf19a7973e2803be7"
       ],
       "jobs": [
-        "Deliver guest receipts",
-        "Verify staff copies and SMTP"
+        {
+          "title": "Deliver guest receipts",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Verify staff copies and SMTP",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -233,8 +324,14 @@
         "54db0ade01ed7164188367447a53d191d17252c9"
       ],
       "jobs": [
-        "Connect dashboard data",
-        "Restore the command center layout"
+        {
+          "title": "Connect dashboard data",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Restore the command center layout",
+          "hours": [10, 18]
+        }
       ]
     },
     {
@@ -247,9 +344,18 @@
         "64511072e863ba6b61911bf956c282be970647a3"
       ],
       "jobs": [
-        "Show reservation records",
-        "Add staff booking entry",
-        "Verify the responsive workflow"
+        {
+          "title": "Show reservation records",
+          "hours": [12, 20]
+        },
+        {
+          "title": "Add staff booking entry",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Verify the responsive workflow",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -270,9 +376,18 @@
         "1767d2c1299f238f89aec2b966758ad7ce031ec5"
       ],
       "jobs": [
-        "Manage reservations, blocked dates and nightly prices",
-        "Sync Airbnb calendars and reconcile reservations",
-        "Fit Rooms and Nights navigation to the available space"
+        {
+          "title": "Manage reservations, blocked dates and nightly prices",
+          "hours": [24, 40]
+        },
+        {
+          "title": "Sync Airbnb calendars and reconcile reservations",
+          "hours": [16, 32]
+        },
+        {
+          "title": "Fit Rooms and Nights navigation to the available space",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -287,9 +402,18 @@
         "59c4d51f928d24ec02a287c8254ff3c352c80ec1"
       ],
       "jobs": [
-        "Manage guest profiles",
-        "Preview Gmail confirmations",
-        "Match incremental updates to stays"
+        {
+          "title": "Manage guest profiles",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Preview Gmail confirmations",
+          "hours": [12, 20]
+        },
+        {
+          "title": "Match incremental updates to stays",
+          "hours": [12, 24]
+        }
       ]
     },
     {
@@ -300,12 +424,22 @@
         "713637889a7b73995f599c10935461f4e7f34efa",
         "4826496488b4ae4dbbef9570072e1d8133d25106",
         "d98af152c62f61e91e3e22bc30d60be68f04b2ff",
-        "e2ce233e928e0abc7bf7d47d4540c34467adcff6"
+        "e2ce233e928e0abc7bf7d47d4540c34467adcff6",
+        "5505b6ba83ae05e2517af9ab2ce25659b51cb387"
       ],
       "jobs": [
-        "Manage apartment work orders and costs",
-        "Version completed orders and verify Drive backups",
-        "Group website jobs under feature orders"
+        {
+          "title": "Manage apartment work orders and costs",
+          "hours": [16, 32]
+        },
+        {
+          "title": "Version completed orders and verify Drive backups",
+          "hours": [16, 28]
+        },
+        {
+          "title": "Group website jobs under feature orders",
+          "hours": [10, 20]
+        }
       ]
     },
     {
@@ -323,9 +457,18 @@
         "8e7fa3034af63d8ac3d8fe9104dcd29209636d56"
       ],
       "jobs": [
-        "Open invoices and receipts",
-        "Reconcile host payouts",
-        "Page historical payment records"
+        {
+          "title": "Open invoices and receipts",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Reconcile host payouts",
+          "hours": [16, 32]
+        },
+        {
+          "title": "Page historical payment records",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -343,9 +486,18 @@
         "af30fcc84a2c466154d8dc883da3fa5125b1635c"
       ],
       "jobs": [
-        "Reconcile hold states and expiry",
-        "Guard staff actions",
-        "Explain receipt availability"
+        {
+          "title": "Reconcile hold states and expiry",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Guard staff actions",
+          "hours": [8, 16]
+        },
+        {
+          "title": "Explain receipt availability",
+          "hours": [3, 6]
+        }
       ]
     },
     {
@@ -357,8 +509,14 @@
         "9fb74d9249fa06bce5bfb3b5b7a303b9f44335a8"
       ],
       "jobs": [
-        "Filter and export stay and cash reports",
-        "Reconcile annual Airbnb guest links"
+        {
+          "title": "Filter and export stay and cash reports",
+          "hours": [16, 28]
+        },
+        {
+          "title": "Reconcile annual Airbnb guest links",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -369,7 +527,10 @@
         "713637889a7b73995f599c10935461f4e7f34efa"
       ],
       "jobs": [
-        "Present the operations agent dashboard"
+        {
+          "title": "Present the operations agent dashboard",
+          "hours": [8, 16]
+        }
       ]
     },
     {
@@ -383,9 +544,18 @@
         "a40f9668536453d87b620979602a84743e005c81"
       ],
       "jobs": [
-        "Manage three independent listing records",
-        "Publish saved changes to Git and Drive",
-        "Verify retries against stored versions"
+        {
+          "title": "Manage three independent listing records",
+          "hours": [16, 28]
+        },
+        {
+          "title": "Publish saved changes to Git and Drive",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Verify retries against stored versions",
+          "hours": [6, 12]
+        }
       ]
     },
     {
@@ -399,8 +569,14 @@
         "0480c6be1522babd4b9ac4a0a6f7c6fb8aae1e43"
       ],
       "jobs": [
-        "Capture operations work items",
-        "Display the owner dashboard"
+        {
+          "title": "Capture operations work items",
+          "hours": [6, 12]
+        },
+        {
+          "title": "Display the owner dashboard",
+          "hours": [8, 14]
+        }
       ]
     },
     {
@@ -412,8 +588,14 @@
         "55f1aa062988327560882e01aca0a1332898c924"
       ],
       "jobs": [
-        "Manage site settings",
-        "Resolve the configured logo"
+        {
+          "title": "Manage site settings",
+          "hours": [6, 12]
+        },
+        {
+          "title": "Resolve the configured logo",
+          "hours": [2, 4]
+        }
       ]
     },
     {
@@ -425,8 +607,14 @@
         "11600a33bd0ac097e67f2a72816461cf4fa168cc"
       ],
       "jobs": [
-        "Restrict administrative access",
-        "Configure the agent administrator"
+        {
+          "title": "Restrict administrative access",
+          "hours": [6, 12]
+        },
+        {
+          "title": "Configure the agent administrator",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -438,8 +626,14 @@
         "594d3e7d6047defe9e1587bf8814b493b6c14758"
       ],
       "jobs": [
-        "Collect reservation and interaction history",
-        "Promote prepared history"
+        {
+          "title": "Collect reservation and interaction history",
+          "hours": [12, 24]
+        },
+        {
+          "title": "Promote prepared history",
+          "hours": [12, 24]
+        }
       ]
     },
     {
@@ -451,8 +645,14 @@
         "eb06d5f17c34ec56831f75ee67f8569a241698a3"
       ],
       "jobs": [
-        "Exclude test conversations from learning",
-        "Verify the exclusion locally"
+        {
+          "title": "Exclude test conversations from learning",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Verify the exclusion locally",
+          "hours": [3, 6]
+        }
       ]
     },
     {
@@ -468,8 +668,14 @@
         "ee093fdb04899a0f972378a32de9a05ae02d8e65"
       ],
       "jobs": [
-        "Document the host inbox workflow",
-        "Guard low-risk responses"
+        {
+          "title": "Document the host inbox workflow",
+          "hours": [3, 6]
+        },
+        {
+          "title": "Guard low-risk responses",
+          "hours": [10, 20]
+        }
       ]
     },
     {
@@ -486,9 +692,18 @@
         "76984325dfe1a47b4b25be2f444ae07c41282a0f"
       ],
       "jobs": [
-        "Journal code-only changes",
-        "Rehearse migration rollback and recovery",
-        "Check private readiness"
+        {
+          "title": "Journal code-only changes",
+          "hours": [24, 48]
+        },
+        {
+          "title": "Rehearse migration rollback and recovery",
+          "hours": [24, 48]
+        },
+        {
+          "title": "Check private readiness",
+          "hours": [16, 32]
+        }
       ]
     },
     {
@@ -504,9 +719,18 @@
         "acb4934358788bb71bc8be6236363b848179052c"
       ],
       "jobs": [
-        "Restore sidebar hover and normal zoom",
-        "Fit console controls",
-        "Return to the previous view"
+        {
+          "title": "Restore sidebar hover and normal zoom",
+          "hours": [4, 8]
+        },
+        {
+          "title": "Fit console controls",
+          "hours": [6, 12]
+        },
+        {
+          "title": "Return to the previous view",
+          "hours": [3, 6]
+        }
       ]
     },
     {
@@ -519,8 +743,14 @@
         "75b19841f54010ffa1daa1dca8397afd4a72eacc"
       ],
       "jobs": [
-        "Capture campaign context",
-        "Limit visit tracking to active listings"
+        {
+          "title": "Capture campaign context",
+          "hours": [10, 20]
+        },
+        {
+          "title": "Limit visit tracking to active listings",
+          "hours": [4, 8]
+        }
       ]
     },
     {
@@ -535,9 +765,18 @@
         "bb44395d0d5d0a1f173397afd89392d99ad9a9af"
       ],
       "jobs": [
-        "Prepare encrypted batches on Linux",
-        "Publish versioned Git indexes",
-        "Verify daily Drive backups"
+        {
+          "title": "Prepare encrypted batches on Linux",
+          "hours": [16, 32]
+        },
+        {
+          "title": "Publish versioned Git indexes",
+          "hours": [10, 20]
+        },
+        {
+          "title": "Verify daily Drive backups",
+          "hours": [8, 16]
+        }
       ]
     }
   ]

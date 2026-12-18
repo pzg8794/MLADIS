@@ -12,6 +12,7 @@ from django.conf import settings
 from django.core.files.storage import default_storage
 from django.db import transaction
 
+from .maintenance_history import WebsiteHistory
 from .models import MaintenanceEvent, MaintenanceWorkType
 from .property_sync import Drive, GitHub, PropertyQueue, digest, encode, persist, require
 from .services import MaintenanceOperationsService
@@ -51,6 +52,53 @@ class MaintenanceQueue(PropertyQueue):
             transaction.on_commit(lambda: cls.enqueue(event_id), using=using, robust=True)
 
     @classmethod
+    def feature_archive(cls, data):
+        key = data["maintenance_event_id"]
+        if settings.RUNNING_TESTS or not (cls.root / "config.json").exists():
+            return None
+        try:
+            cls.config()
+            state = json.loads((cls.root / (key + ".json")).read_bytes())
+            if state["id"] == key and state["snapshot"] == digest(encode(data)):
+                return dict(revision=state["revision"], completion=state["completion"],
+                            url=f"https://github.com/{REPO}/commits/work-orders/{key}")
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    @classmethod
+    def feature_changed(cls, pk, using):
+        if using in (None, "default") and not settings.RUNNING_TESTS and (cls.root / "config.json").is_file():
+            transaction.on_commit(lambda: cls.capture_features(pk), using=using, robust=True)
+
+    @classmethod
+    def capture_features(cls, pk=None):
+        """Replay the catalogue on the existing timer; capture Workboard changes after commit."""
+        import fcntl
+        cls.config()
+        history = WebsiteHistory()
+        if pk is None:
+            history.register(apply=True)
+        with (cls.root / "capture.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for item in history.items().values():
+                if pk is None or pk == item.pk:
+                    cls.stage(history.snapshot(item))
+
+    @classmethod
+    def stage(cls, data):
+        key = str(UUID(data["maintenance_event_id"]))
+        pending = sorted((cls.root / "pending").glob(f"*-{key}.json"))
+        state = cls.root / (key + ".json")
+        if pending:
+            if pending[-1].read_bytes() == encode(data):
+                return
+        elif state.exists() and json.loads(state.read_bytes()).get("snapshot") == digest(encode(data)):
+            return
+        serial = max(time.time_ns(), int(pending[-1].name.split("-")[0]) + 1 if pending else 0)
+        persist(cls.root / "pending" / f"{serial:020d}-{key}.json", data)
+
+    @classmethod
     def enqueue(cls, event_id):
         import fcntl
         cls.config()
@@ -70,10 +118,7 @@ class MaintenanceQueue(PropertyQueue):
                     for picture, photo in zip(data["pictures"], event.photos.all()):
                         del picture["url"]
                         picture["source"] = photo.image.name
-                    pending = sorted((cls.root / "pending").glob(f"*-{key}.json"))
-                    if not pending or pending[-1].read_bytes() != encode(data):
-                        serial = max(time.time_ns(), int(pending[-1].name.split("-")[0]) + 1 if pending else 0)
-                        persist(cls.root / "pending" / f"{serial:020d}-{key}.json", data)
+                    cls.stage(data)
             marker.unlink()
 
     @classmethod
@@ -170,8 +215,15 @@ class WorkOrderPublisher:
         require(prior or not previous, "Lost order branch")
         version = previous.get("revision", 0) + 1
         seq = previous.get("completion", 0)
-        complete = (data["status"] in MaintenanceOperationsService.CLOSED and bool(data["pictures"])
-                    and bool(data["description"]) and (data["status"] != "archived" or previous.get("complete", False)))
+        if data["work_type"] == "website":
+            require(key == WebsiteHistory.identity(data["feature_id"]) and data["jobs"] and data["revisions"],
+                    "Missing feature identity or evidence")
+            complete = data["status"] == "done"
+            label = "Website: " + data["feature_id"]
+        else:
+            complete = (data["status"] in MaintenanceOperationsService.CLOSED and bool(data["pictures"])
+                        and bool(data["description"]) and (data["status"] != "archived" or previous.get("complete", False)))
+            label = MaintenanceWorkType(data["work_type"]).label
         if complete and not previous.get("complete"):
             seq += 1
         tag = f"{branch}/v{seq:03d}" if complete and not previous.get("complete") else ""
@@ -203,7 +255,7 @@ class WorkOrderPublisher:
             if not self.ref(ref):
                 self.git.api(REPO, "/git/refs", ref="refs/" + ref, sha=head)
             require(self.ref(ref) == head, "Conflicting completion tag")
-            title = f"WO-{key[:8].upper()} · {MaintenanceWorkType(data['work_type']).label} · {data['updated_at'][:10]} · v{seq:03d}"
+            title = f"WO-{key[:8].upper()} · {label} · {data['updated_at'][:10]} · v{seq:03d}"
             try:
                 self.git.api(REPO, "/releases/tags/" + tag)
             except subprocess.CalledProcessError as error:
