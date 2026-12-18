@@ -18,7 +18,7 @@
     </header>
     <form class="ops-mnt-filters ops-mnt-job-filters">
       <input type="hidden" name="section" value="website">
-      <label>Search work orders<input name="q" type="search" value="{{ website.query }}" placeholder="Feature, status or revision" maxlength="120"></label>
+      <label>Search work orders<input name="q" type="search" value="{{ website.query }}" placeholder="Feature, job, status or revision" maxlength="120"></label>
       <label>Feature<select name="area"><option value="">All features</option>
         {% for feature in website.areas %}<option {% if website.area == feature.id %}selected{% endif %} value="{{ feature.id }}">{{ feature.title }}</option>{% endfor %}
       </select></label>
@@ -27,17 +27,21 @@
     </form>
     <section class="ops-mnt-jobs">
       <div tabindex="0" role="region" aria-label="Website job history" class="ops-mnt-job-list">
-        {% for job in website.rows %}
+        {% for order in website.rows %}
           <article>
             <div>
-              <strong>{{ job.feature.title }}</strong>
-              <small>{{ job.feature.id }}</small>
+              <strong>{{ order.feature.title }}</strong>
+              <small>{{ order.feature.id }}</small>
             </div>
-            <span>{% if job.item %}{{ job.item.get_status_display }}{% else %}Not registered{% endif %}</span>
+            <span>{% if order.item %}{{ order.item.get_status_display }}{% else %}Not registered{% endif %}</span>
             <details>
-              <summary>History ({{ job.revisions|length }})</summary>
-              {% for sha, url in job.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub revision {{ sha }}">{{ sha }} &#8599;</a>{% endfor %}
-              {% for feature_id in job.feature.covers %}<small>{{ feature_id }}</small>{% endfor %}
+              <summary>{{ order.feature.jobs|length }} job{{ order.feature.jobs|pluralize }} &middot; History</summary>
+              <ul aria-label="Jobs for {{ order.feature.title }}">
+                {% for job in order.feature.jobs %}<li>{{ job }}</li>{% endfor %}
+              </ul>
+              <small>Git revisions</small>
+              {% for sha, url in order.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub revision {{ sha }}">{{ sha }} &#8599;</a>{% endfor %}
+              {% for feature_id in order.feature.covers %}<small>{{ feature_id }}</small>{% endfor %}
             </details>
           </article>
         {% empty %}<p>No features match this view.</p>{% endfor %}
