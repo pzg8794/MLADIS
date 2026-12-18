@@ -2,14 +2,14 @@ import { SettingsWorkspace } from '../domain/settings';
 import { createWorkspaceMetadata } from '../domain/workspaceMetadata';
 import type { OpsWorkspaceRepository } from './OpsWorkspaceRepository';
 
-import type { ProfileUpdate } from '../domain/models';
+import type { BookingUpdate, ProfileUpdate } from '../domain/models';
 
 export class SettingsRepository {
   async saveBranding(update: FormData): Promise<SettingsWorkspace> {
     return new SettingsWorkspace(await this.opsRepository.saveBranding(update));
   }
 
-  async saveProfile(update: ProfileUpdate): Promise<SettingsWorkspace> {
+  async saveProfile(update: ProfileUpdate | BookingUpdate): Promise<SettingsWorkspace> {
     return new SettingsWorkspace(await this.opsRepository.saveProfile(update));
   }
 

@@ -1,0 +1,30 @@
+.settings-v4-page .settings-v4-tabs { flex-wrap: wrap; }
+.booking-defaults { color: #475974; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.booking-defaults .settings-v4-main { align-items: stretch; }
+.booking-defaults .settings-v4-panel { align-content: start; }
+.booking-defaults h2 { margin: 0; font-size: 15px; color: #122644; }
+.booking-defaults p { margin: 0; }
+.booking-defaults a { color: #1957ba; display: inline-flex; align-items: center; gap: 5px; font-weight: 650; justify-self: start; }
+.booking-defaults a:hover { text-decoration: underline; }
+.booking-defaults .settings-v4-control { grid-template-columns: 100%; }
+.booking-defaults .settings-v4-control:focus-within { outline: 2px solid #2563eb; }
+.booking-defaults .settings-v4-side { top: 8px; grid-template-columns: minmax(0, 1fr); }
+.booking-defaults .settings-v4-side-card { display: grid; align-content: start; gap: 12px; }
+.booking-defaults [role=alert] { color: #ac162d; }
+.booking-defaults input[role=switch] { appearance: none; margin-left: auto; width: 38px; height: 22px; padding: 3px; border-radius: 12px; background: #697990; }
+.booking-defaults input[role=switch]:checked { background: #2563eb; }
+.booking-defaults input[role=switch]::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: white; }
+.booking-defaults input[role=switch]:checked::before { transform: translateX(16px); }
+.booking-summary { grid-column: span 2; }
+@container (max-width: 1160px) {
+  .booking-defaults.settings-v4-layout { grid-template-columns: minmax(0,1fr); }
+  .booking-defaults .settings-v4-side { position: static; grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 920px) {
+  .booking-defaults .settings-v4-main, .booking-defaults .settings-v4-side { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .booking-defaults .settings-v4-side-card:first-child { grid-column: 1/-1; }
+}
+@container (max-width: 640px) {
+  .booking-defaults .settings-v4-main, .booking-defaults .settings-v4-side { grid-template-columns: minmax(0,1fr); }
+  .booking-summary { grid-column: 1; }
+}
