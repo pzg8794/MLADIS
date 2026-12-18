@@ -129,6 +129,9 @@ def _write_anonymous_interaction(instance):
 
 
 def _write_object_state(*, event_name, instance, created, using, update_fields):
+    if instance._meta.label_lower in {"bookings.maintenanceevent", "bookings.maintenancephoto"}:
+        from .maintenance_sync import MaintenanceQueue
+        MaintenanceQueue.changed(getattr(instance, "event_id", instance.pk), using)
     from .calendar_mirror import CalendarMirror
     CalendarMirror.changed(instance._meta.label_lower, using)
     if instance._meta.label_lower in {"bookings.bookableitem", "bookings.staygalleryimage"}:

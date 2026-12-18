@@ -542,7 +542,7 @@
   gap: 10px;
 }
 
-.ops-mnt-assignee span {
+.ops-mnt-assignee span[aria-hidden] {
   width: 30px;
   height: 30px;
   display: grid;
@@ -1686,7 +1686,7 @@
   gap: 7px;
 }
 
-.ops-mnt-assignee span {
+.ops-mnt-assignee span[aria-hidden] {
   width: 26px;
   height: 26px;
   font-size: 9px;
@@ -1822,4 +1822,93 @@
 
 .ops-mnt-assignee {
   align-items: center;
+}
+
+/* June 20 work-order workspace: keep scrolling inside the ledger. */
+.ops-mnt-page [hidden] { display: none; }
+.ops-mnt-page :is(a,button,input,select,textarea):focus-visible { outline: 2px solid #036b89; outline-offset: 2px; }
+.ops-mnt-page .ops-mnt-btn { text-decoration: none; cursor: pointer; min-height: 36px; height: auto; }
+.ops-mnt-page button:disabled { opacity: .55; cursor: default; }
+.ops-mnt-page .ops-mnt-header, .ops-mnt-page .ops-mnt-detail-title,
+.ops-mnt-page .ops-mnt-detail-actions, .ops-mnt-page .ops-mnt-list-footer,
+.ops-mnt-page .ops-mnt-report-head { flex-wrap: wrap; gap: 10px; height: auto; }
+.ops-mnt-page .ops-mnt-list-card { min-width: 0; min-height: 0; height: auto; }
+.ops-mnt-page .ops-mnt-tabs { overflow-x: auto; }
+.ops-mnt-tabs a, .ops-mnt-pagination a {
+  display: inline-flex; justify-content: center; align-items: center; padding: 6px;
+  color: #425477; font-size: 12px; font-weight: 700; min-height: 36px; text-decoration: none;
+}
+.ops-mnt-tabs a { border-bottom: 3px solid transparent; white-space: nowrap; }
+.ops-mnt-pagination a { min-width: 30px; min-height: 30px; border: 1px solid #d4e1f4; border-radius: 6px; }
+.ops-mnt-page .ops-mnt-pagination .is-active { background: #017998; color: white; }
+.ops-mnt-page .ops-mnt-kpi { height: auto; min-width: 0; }
+.ops-mnt-page .ops-mnt-kpi-copy > div { min-width: 0; overflow-wrap: anywhere; }
+.ops-mnt-page .ops-mnt-kpi--violet strong { font-size: 17px; line-height: 1.2; }
+.ops-mnt-page .ops-mnt-table { table-layout: fixed; width: 100%; }
+.ops-mnt-page .ops-mnt-table td .ops-mnt-cell-link { overflow-wrap: anywhere; white-space: normal; }
+.ops-mnt-page .ops-mnt-table td.ops-mnt-empty { text-align: center; height: 124px; color: #53627a; }
+.ops-mnt-page .ops-mnt-table tr:not([data-work-order-url]) { cursor: default; }
+.ops-mnt-page .ops-mnt-detail-card { min-height: 0; overflow-wrap: anywhere; }
+.ops-mnt-page .ops-mnt-assignee { flex-wrap: wrap; }
+.ops-mnt-page .ops-mnt-assignee .ops-mnt-assignee-name { width: auto; height: auto; line-height: 1.4; }
+.ops-mnt-editor footer { gap: 16px; }
+.ops-mnt-page .ops-mnt-editor .ops-mnt-btn { width: auto; }
+.ops-mnt-page .ops-mnt-tabs { flex-wrap: wrap; height: auto; gap: 0 10px; }
+@container records (max-width: 960px) {
+  .ops-mnt-page .ops-mnt-table td .ops-mnt-cell-link { padding: 0; min-height: 26px; }
+  .ops-mnt-page .ops-mnt-table thead th:first-child { width: 100%; }
+  .ops-mnt-page .ops-mnt-table thead th:first-child::after { content: "Select page"; margin-left: 8px; }
+}
+@container console (max-width: 1410px) {
+  .ops-mnt-page .ops-mnt-workspace:not(.ops-mnt-workspace--no-detail) { grid-template-columns: minmax(0,1fr); }
+}
+.ops-mnt-page .ops-mnt-photos { display: flex; flex-wrap: wrap; align-items: center; }
+.ops-mnt-page .ops-mnt-photos img, .ops-mnt-preview img { width: 78px; height: 72px; object-fit: cover; border-radius: 6px; }
+.ops-mnt-page .ops-mnt-links a { height: auto; white-space: normal; overflow-wrap: anywhere; }
+.ops-mnt-page .ops-mnt-doc-preview header { display: block; }
+.ops-mnt-page .ops-mnt-stat-pill--urgent, .ops-mnt-page .ops-mnt-pill--priority-urgent { color: white; background: #b3263c; }
+.ops-mnt-page .ops-mnt-pill--status-logged, .ops-mnt-page .ops-mnt-pill--status-scheduled { color: #1749a5; background: #dcebff; }
+.ops-mnt-page .ops-mnt-pill--status-draft { color: #98430d; background: #fff0d5; }
+.ops-mnt-page .ops-mnt-stat-grid article { min-width: 0; height: auto; }
+.ops-mnt-editor, .ops-mnt-filters, .ops-mnt-document {
+  background: #fff; padding: 18px; border: 1px solid #dae5f4; color: #10233e; border-radius: 8px;
+}
+.ops-mnt-editor, .ops-mnt-document { width: min(100%, 990px); margin: 0 auto; }
+.ops-mnt-filters, .ops-mnt-fields { display: grid; align-items: end; gap: 14px; grid-template-columns: repeat(4,minmax(0,1fr)) auto auto; }
+.ops-mnt-fields { grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+.ops-mnt-filters label, .ops-mnt-field { display: grid; min-width: 0; gap: 6px; font-size: 12px; font-weight: 650; color: #3f5373; }
+.ops-mnt-page :is(.ops-mnt-filters,.ops-mnt-field) :is(input:not([type=checkbox]),select,textarea) {
+  width: 100%; min-width: 0; box-sizing: border-box; background: white; border: 1px solid #bccde1;
+  border-radius: 6px; color: #10233e; font: 400 14px system-ui; padding: 8px; min-height: 40px;
+}
+.ops-mnt-field--photos, .ops-mnt-field--use_ai_description { grid-column: 1 / -1; }
+.ops-mnt-preview { display: flex; flex-wrap: wrap; gap: 6px; }
+.ops-mnt-editor footer {
+  display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+  position: sticky; bottom: 0; margin-top: 16px; padding: 12px 0; background: white; border-top: 1px solid #dae5f4;
+}
+.ops-mnt-editor :is([role=alert], .errorlist) { color: #a61b36; margin: 6px 0; font-size: 14px; }
+.ops-mnt-document { overflow-wrap: anywhere; }
+.ops-mnt-document img { width: min(280px,100%); }
+@container console (max-width: 1060px) {
+  .ops-mnt-filters, .ops-mnt-fields, .ops-mnt-page .ops-mnt-summary { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@container console (max-width: 620px) {
+  .ops-mnt-fields, .ops-mnt-filters { grid-template-columns: minmax(0,1fr); }
+  .ops-mnt-page .ops-mnt-kpi { padding: 10px; min-height: 116px; }
+  .ops-mnt-page .ops-mnt-kpi-copy { gap: 6px; flex-wrap: wrap; }
+  .ops-mnt-page .ops-mnt-kpi-icon { flex: 0 0 26px; width: 26px; height: 26px; }
+  .ops-mnt-page .ops-mnt-header-actions { flex-wrap: wrap; gap: 6px; }
+  .ops-mnt-page .ops-mnt-btn { font-size: 12px; padding: 8px; }
+  .ops-mnt-page .ops-mnt-editor { padding: 12px; }
+}
+@container work-order (max-width: 720px) {
+  .ops-mnt-page .ops-mnt-report-body { grid-template-columns: minmax(0,1fr); }
+  .ops-mnt-page .ops-mnt-detail-title { align-items: flex-start; }
+  .ops-mnt-page .ops-mnt-doc-preview { min-width: 0; }
+  .ops-mnt-page .ops-mnt-timeline { min-height: 0; }
+}
+@media print {
+  body:has(.ops-mnt-document) :is(aside, header:not(.ops-mnt-header), .ops-mnt-header-actions, .dashboard-topbar) { display: none !important; }
+  body:has(.ops-mnt-document) :is(.dashboard-shell,.dashboard-main,.ops-mnt-page) { display: block; overflow: visible; height: auto; }
 }

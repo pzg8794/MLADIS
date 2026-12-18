@@ -320,9 +320,9 @@
                     <details>
                       <summary>View maintenance</summary>
                       {% for order in detail.work_orders %}
-                        <p>{{ order.title }} · {{ order.get_status_display }}{% if perms.bookings.change_maintenanceevent %} · <a href="{% url 'admin:bookings_maintenanceevent_change' order.pk %}">Edit</a>{% endif %}</p>
+                        <p>{{ order.title }} · {{ order.get_status_display }}{% if perms.bookings.change_maintenanceevent %} · <a href="{% url 'bookings:ops-maintenance' %}?editor=edit&amp;work_order={{ order.pk }}">Edit</a>{% endif %}</p>
                       {% empty %}<p>No open work orders.</p>{% endfor %}
-                      {% if perms.bookings.add_maintenanceevent %}<a href="{% url 'admin:bookings_maintenanceevent_add' %}?item={{ detail.stay.pk }}">New work order</a>{% endif %}
+                      {% if perms.bookings.add_maintenanceevent %}<a href="{% url 'bookings:ops-maintenance' %}?editor=new&amp;item={{ detail.stay.pk }}">New work order</a>{% endif %}
                     </details>
                   </section>
                   <section class="ops-sl-section">

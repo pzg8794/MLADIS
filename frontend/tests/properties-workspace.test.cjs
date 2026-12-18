@@ -84,12 +84,17 @@ const output = process.argv[2];
       await follow('details a:text-is("Edit")');
       await click('summary:has-text("Sample rule")');
       await navigate('Edit tagline →');
+      await page.waitForURL(/editor=edit#id_short_description/);
       await navigate('Cancel');
+      await page.locator('.ops-sl-detail__name').first().waitFor();
       await navigate('Edit property');
+      await page.waitForURL(/editor=edit$/);
       await fit('edit');
       await page.locator('#id_short_description').fill('Updated ' + width);
-      await click('.ops-sl-editor button[type=submit]');
+      await Promise.all([page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+                         click('.ops-sl-editor button[type=submit]')]);
       await page.getByText('Property saved.',{exact:true}).first().waitFor();
+      await page.locator('.ops-sl-tagline').filter({hasText: 'Updated ' + width}).waitFor({state:'attached'});
       assert.ok(await page.getByText('Updated ' + width).count());
       await navigate('Close detail panel');
       await navigate('+ Add New Property');
@@ -106,6 +111,8 @@ const output = process.argv[2];
       await navigate('Clear');
       for (const w of [390,834,1440]) {
         await page.setViewportSize({width:w, height:800});
+        await page.waitForFunction(target => innerWidth === target, w);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await fit('resize ' + w);
       }
       assert.deepEqual(errors, []);
