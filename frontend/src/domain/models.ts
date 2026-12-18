@@ -694,10 +694,21 @@ export class OpsSettingsSection {
   ) {}
 }
 
+export type ProfileUpdate = { revision: string; site_name: string; contact_email: string; public_address_label: string };
+export interface ProfileMetadata {
+  editable: boolean;
+  revision: string;
+  language: string;
+  timezone: string;
+  logo: string;
+  history: string;
+}
+
 export class OpsSettingsSnapshot {
   constructor(
     public readonly summaryCards: OpsMetric[],
     public readonly sections: OpsSettingsSection[],
+    public readonly profile: ProfileMetadata,
     public readonly adminUrls: Record<string, string>,
     public readonly generatedAt: string,
   ) {}

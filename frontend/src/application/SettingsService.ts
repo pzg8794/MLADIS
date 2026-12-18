@@ -1,7 +1,13 @@
 import type { SettingsWorkspace } from '../domain/settings';
 import type { SettingsRepository } from '../infrastructure/SettingsRepository';
 
+import type { ProfileUpdate } from '../domain/models';
+
 export class SettingsService {
+  async saveProfile(update: ProfileUpdate): Promise<SettingsWorkspace> {
+    return this.repository.saveProfile(update);
+  }
+
   constructor(private readonly repository: SettingsRepository) {}
 
   async loadWorkspace(): Promise<SettingsWorkspace> {

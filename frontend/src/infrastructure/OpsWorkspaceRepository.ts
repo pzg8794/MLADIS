@@ -135,7 +135,10 @@ interface ApiOpsSettingsSection {
   fields: ApiOpsSettingsField[];
 }
 
+import type { ProfileMetadata, ProfileUpdate } from '../domain/models';
+
 interface ApiOpsSettingsSnapshot {
+  profile: ProfileMetadata;
   summary_cards: ApiOpsMetric[];
   sections: ApiOpsSettingsSection[];
   admin_urls: Record<string, string>;
@@ -532,6 +535,7 @@ export interface OpsWorkspaceRepository {
   getReports(query?: string): Promise<OpsReportsSnapshot>;
   getAdmin(): Promise<OpsAdminSnapshot>;
   getSettings(): Promise<OpsSettingsSnapshot>;
+  saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot>;
   getCustomers(): Promise<OpsCustomersSnapshot>;
   getDeposits(): Promise<OpsDepositsSnapshot>;
   getAgent(): Promise<OpsAgentSnapshot>;
@@ -644,7 +648,14 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
   }
 
   async getSettings(): Promise<OpsSettingsSnapshot> {
-    const data = await this.http.get<ApiOpsSettingsSnapshot>('/api/ops/settings/');
+    return this.mapSettings(await this.http.get<ApiOpsSettingsSnapshot>('/api/ops/settings/'));
+  }
+
+  async saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot> {
+    return this.mapSettings(await this.http.post<ApiOpsSettingsSnapshot>('/api/ops/settings/', update));
+  }
+
+  private mapSettings(data: ApiOpsSettingsSnapshot) {
     return new OpsSettingsSnapshot(
       data.summary_cards.map(toMetric),
       data.sections.map((section) => new OpsSettingsSection(
@@ -660,6 +671,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
           field.type,
         )),
       )),
+      data.profile,
       data.admin_urls,
       data.generated_at,
     );
