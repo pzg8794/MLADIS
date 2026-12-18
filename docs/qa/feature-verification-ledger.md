@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.maintenance.workspace | Smooth navigation
+- [Local QA](https://github.com/pzg8794/MLADIS/blob/58ee997a9cbc23166b8ca8dbfd319f512e0216aa/docs/qa/ops.maintenance.workspace.md) | source 12a0035a38a10f930b5ad3e6fa028b2415dd8c4e | local 9e9ecbc0d89c42638ea47b8ff9e9f64c22c5afc7.
+- Tabs, paging, filters, form saves and reports stay in the same document. Existing drawer and native exports retained.
+- 19/19 tests passed. At 1440/834/390: no document reloads, Back restored table position, no page errors. Existing local tab returned to Open after Cancel.
+- 21 complete, 10 open; no change to order disposition. No production deployment.
+
 ### December 18 | ops.maintenance.workspace | Verify 17 outstanding orders
 - [Feature-by-feature results](https://github.com/pzg8794/MLADIS/blob/188266680d97866654a2e4d9bc80c2dc42a66241/docs/qa/ops.maintenance.workspace.md) | source c97c704d8c2354d7efab7c730d894915783b1eed | local dea416ba18e3a33107518e9e89958afdcda4feb1. No production deployment.
 - Seven closed locally: reviewed quote, receipt states, Command Center, FairAgent, Settings, Admin access, QA learning exclusion. Signed-in Maintenance: 21 complete / 10 open. Linux, Git and Drive matched 31/31, named releases 21/21.
