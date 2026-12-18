@@ -20,7 +20,14 @@ from .models import (
     MaintenanceEvent,
     MaintenanceStatus,
     MissionCause,
+    SiteSettings,
 )
+
+
+class BusinessProfileForm(forms.ModelForm):
+    class Meta:
+        model = SiteSettings
+        fields = ("site_name", "contact_email", "public_address_label")
 
 
 class WorkOrderUploads(forms.FileInput):

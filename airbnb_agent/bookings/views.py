@@ -34,6 +34,7 @@ from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
 from .maintenance_history import WebsiteHistory
 from .forms import (
+    BusinessProfileForm,
     WorkOrderForm,
     OpsGuestForm,
     OpsPropertyForm,
@@ -4158,7 +4159,47 @@ class OpsAdminAPIView(View):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class OpsSettingsAPIView(View):
+    permission = "bookings.change_sitesettings"
+
+    def post(self, request):
+        if not request.user.has_perm(self.permission):
+            return JsonResponse({"error": "Site settings permission required."}, status=403)
+        try:
+            payload = json.loads(request.body)
+        except (ValueError, UnicodeError):
+            payload = None
+        fields = BusinessProfileForm.Meta.fields
+        if (not isinstance(payload, dict) or set(payload) != {"revision", *fields}
+                or not all(isinstance(value, str) for value in payload.values())):
+            return JsonResponse({"error": "Expected a complete business profile."}, status=400)
+
+        site = SiteSettings.current()
+        conflict = JsonResponse({"error": "Settings changed. Reload before saving again."}, status=409)
+        if payload["revision"] != site.updated_at.isoformat():
+            return conflict
+        form = BusinessProfileForm(payload, instance=site)
+        if not form.is_valid():
+            errors = [f"{form.fields[key].label}: {error}" for key in form.errors for error in form.errors[key]]
+            return JsonResponse({"error": " ".join(errors)}, status=400)
+        if form.changed_data:
+            from django.contrib.admin.models import CHANGE, LogEntry
+            from django.contrib.contenttypes.models import ContentType
+
+            # Compare and write in one statement, even on SQLite.
+            with transaction.atomic():
+                if not SiteSettings.objects.filter(pk=site.pk, updated_at=site.updated_at).update(
+                    **form.cleaned_data, updated_at=timezone.now()
+                ):
+                    return conflict
+                LogEntry.objects.create(
+                    user=request.user, content_type=ContentType.objects.get_for_model(site),
+                    object_id=str(site.pk), object_repr=str(site), action_flag=CHANGE,
+                    change_message=json.dumps([{"changed": {"fields": form.changed_data}}]),
+                )
+        return self.get(request)
+
     def get(self, request):
         site_settings = SiteSettings.current()
         property_rules = self._body_lines(site_settings.property_rules_body)
@@ -4173,6 +4214,14 @@ class OpsSettingsAPIView(View):
         provider_flags = self._provider_flags()
         return JsonResponse(
             {
+                "profile": {
+                    "editable": request.user.has_perm(self.permission),
+                    "revision": site_settings.updated_at.isoformat(),
+                    "logo": site_settings.logo_display_url,
+                    "language": settings.LANGUAGE_CODE,
+                    "timezone": settings.TIME_ZONE,
+                    "history": reverse("admin:bookings_sitesettings_history", args=[site_settings.pk]),
+                },
                 "summary_cards": [
                     self._metric("Site profile", site_settings.site_name, "Public brand object."),
                     self._metric("Notifications", f"{notification_enabled}/3", "Enabled channels."),
@@ -4182,6 +4231,18 @@ class OpsSettingsAPIView(View):
                     self._metric("Providers", f"{sum(provider_flags.values())}/4", "Configured locally."),
                 ],
                 "sections": [
+                    {
+                        "id": "business",
+                        "label": "Business Profile",
+                        "description": "Public business information",
+                        "status": "Public",
+                        "status_tone": "blue",
+                        "fields": [
+                            self._field("site_name", "Business name", site_settings.site_name, "text"),
+                            self._field("contact_email", "Business email", site_settings.contact_email, "email"),
+                            self._field("public_address_label", "Public address", site_settings.public_address_label, "text"),
+                        ],
+                    },
                     {
                         "id": "brand",
                         "label": "Brand & Public Site",

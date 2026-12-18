@@ -1,0 +1,38 @@
+.settings-v4-page { container-type: inline-size; }
+.settings-v4-page > [hidden] { display: none; }
+.settings-v4-page :is(h1, h2) { letter-spacing: 0; }
+.profile-layout { font-size: 13px; color: #435473; overflow-wrap: anywhere; }
+.profile-layout .settings-v4-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-layout .settings-v4-panel--business { grid-column: 1 / -1; padding: 20px; }
+.profile-layout .settings-v4-control { grid-template-columns: 1fr; }
+.profile-layout .settings-v4-control:focus-within { outline: 2px solid #2563eb; }
+.profile-layout .settings-v4-control input { font-size: 14px; font-weight: 500; min-height: 38px; }
+.profile-layout .settings-v4-brand-stack { grid-template-rows: auto 1fr; gap: 5px; }
+.profile-logo { place-items: center; border: 1px solid #dde6f1; border-radius: 6px; background: #f7faff; padding: 14px; }
+.profile-logo img { width: 100%; max-width: 200px; height: 128px; object-fit: contain; }
+.profile-actions, .profile-line { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.profile-actions { border-top: 1px solid #e1e9f1; padding-top: 14px; justify-content: flex-end; }
+.profile-actions button:disabled { opacity: .6; cursor: default; }
+.profile-actions [role=status] { color: #047857; margin-right: auto; }
+.profile-actions [role=alert] { color: #b42318; width: 100%; }
+.profile-line strong { margin-left: auto; font-size: 12px; color: #173659; }
+.profile-line svg { color: #2563eb; }
+.profile-layout .settings-v4-side { position: static; display: grid; grid-template-columns: 1fr; }
+.profile-layout .settings-v4-side-card { display: grid; gap: 14px; }
+.profile-layout .settings-v4-side-link { margin: 0; justify-self: start; }
+@container (max-width: 990px) {
+  .profile-layout.settings-v4-layout { grid-template-columns: minmax(0, 1fr); }
+  .profile-layout .settings-v4-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 760px) {
+  .settings-v4-page .settings-v4-tabs { flex-wrap: wrap; margin: 0; padding: 0; gap: 0; }
+  .settings-v4-page .settings-v4-tabs button { min-height: 40px; padding: 0 6px; }
+}
+@container (max-width: 610px) {
+  .profile-layout :is(.settings-v4-main, .settings-v4-business-grid, .settings-v4-side) { grid-template-columns: minmax(0, 1fr); }
+  .profile-layout .settings-v4-panel--business { padding: 12px; }
+  .profile-layout .settings-v4-panel__header { flex-wrap: wrap; }
+  .profile-logo img { height: 76px; }
+  .profile-layout .settings-v4-control input { font-size: 16px; }
+  .profile-actions [role=status] { width: 100%; }
+}

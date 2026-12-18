@@ -2,7 +2,13 @@ import { SettingsWorkspace } from '../domain/settings';
 import { createWorkspaceMetadata } from '../domain/workspaceMetadata';
 import type { OpsWorkspaceRepository } from './OpsWorkspaceRepository';
 
+import type { ProfileUpdate } from '../domain/models';
+
 export class SettingsRepository {
+  async saveProfile(update: ProfileUpdate): Promise<SettingsWorkspace> {
+    return new SettingsWorkspace(await this.opsRepository.saveProfile(update));
+  }
+
   constructor(private readonly opsRepository: OpsWorkspaceRepository) {}
 
   async getWorkspace(): Promise<SettingsWorkspace> {
