@@ -4,7 +4,9 @@
   "registry": "pzg8794/MLADIS-Maintenance",
   "revision": "ef305606b7355dfd20863d384cd3229a3267fcf3",
   "revision_role": "Private branch base only. No order data in main.",
-  "implementation": "cbc1569786dc692942228c9ad70214f0cfb37cf6",
+  "implementation": "6626938858785af15d57e580363396b0025b8a09",
+  "cover_path": "airbnb_agent/bookings/static/bookings/work-orders/<feature_id>.webp",
+  "publisher_implementation": "cbc1569786dc692942228c9ad70214f0cfb37cf6",
   "dashboard_revision": "723cf782379ab18a0d8145da63d6bb47b76b2f39",
   "current": "work-orders/<uuid>:index.json",
   "stages": [

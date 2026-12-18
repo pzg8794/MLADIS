@@ -370,4 +370,90 @@ the reconciliation date. Do not infer other closures from passing fixtures.
   preserved the same ordered digest. Repeating the private workflow left
   exactly one release at the same ID. No test of a later scheduled Actions
   sweep is claimed. Protected results + 18 isolated captures, SHA-256
-  9080439ccd30e9f383a4e0c55674f440c1e1cefea8a5cb133a373e5215bd21ef.
+9080439ccd30e9f383a4e0c55674f440c1e1cefea8a5cb133a373e5215bd21ef.
+
+## 2026-12-18 | Reconcile feature work and browse in place
+
+Implementation 51077c15ad481f67e08db5953989aea625d45852 + 6626938858785af15d57e580363396b0025b8a09;
+canonical local 15fee6e73432fa9a26c0c116349697a60fe8c77d + 76a9e75ad483a3bfcc6074ccdb7a59072ea93277.
+No production deployment. One order per feature; 79 jobs, 31 orders.
+Checked the 106 distinct catalogue references, Git master 947564f3a0261e12dec0b8a3c84bfa81cdbb93d0,
+ledger a18253b56de14612dbae0f43dceac84b77b7d5d9, matching Drive binding and
+all current Git heads / Linux receipts / protected Drive snapshot IDs, sizes
+and SHA-256 against local projections before and after the change.
+
+The order covers its listed jobs only. Done is not production acceptance.
+Reconciliation time is not historical effort or a charge. Thirteen captured
+orders matched their original hash, title, source and untouched owner fields;
+marked done via the existing model under one transaction. All other snapshots
+remained identical. Evidence gaps and owner-managed work remain open.
+
+| Feature | Order | Basis or outstanding check |
+|---|---|---|
+| public.stays.guest_ratings | Closed | Both widgets restored (d851cfb), packaging 6ea725e and local confirmation 7073290. Not production acceptance. |
+| public.home.load | Already done | Previously closed: comparison, configured feature and house rules. Existing v001 retained. |
+| public.agent.authenticated_access | Open | Payment guidance rollback; unresolved FAQ and authenticated real reply. |
+| public.booking.create | Closed | Inventory and payment-free path covered by regression tests; CTA and keyboard focus recorded in release history. |
+| account.reservation.view | Closed | Released reference, history, status, edits, cancellation, contact and retry series (ledger). |
+| account.authentication.trust | Closed | Sign-in layout, feedback, help and sign-out released; redirect verified locally. No claim of automatic reset. |
+| checkout.quote.handoff | Open | Staff quote handoff/updated tablet flow remains a held candidate. |
+| checkout.payment_confirmation.state | Open | Receipt and cancellation corrections tested in isolation, activation not established. |
+| checkout.stripe.authorization | Open | Provider delivery still held. No Stripe activity. |
+| checkout.paypal.authorization | Open | Replay protection candidate does not establish provider verification. |
+| notifications.customer.authorization | Open | SMTP test used one physical mailbox; separate end-recipient confirmation incomplete. |
+| ops.dashboard.load | Open | Layout evidence alone does not verify the complete dashboard data connection. |
+| ops.reservations.workspace | Closed | Local reservation list, staff entry and responsive checks recorded in master. |
+| ops.calendar.workspace | Closed | Calendar stays, blocks, prices, feed ingestion and navigation verified locally. Paid export is separate. |
+| ops.guests.workspace | Closed | Guest matching, Gmail preview and incremental sync documented; 205 links reconciled. OAuth review separate. |
+| ops.maintenance.workspace | Closed | Local orders, costs, feature jobs and versioned Drive/Git publication with prior reopen test; current reconciliation below. |
+| ops.payments.workspace | Closed | Local invoice browsing, payout reconciliation and pagination supported by Payments QA. Not new charges. |
+| ops.deposits.workspace | Open | Four historical checkout starts remain provider-unverified. No assumption of active money. |
+| ops.reports.workspace | Closed | Local exports, annual stay and cash reconciliation and guest link QA in master. |
+| ops.fairagent.workspace | Open | No complete dashboard verification in feature ledger. |
+| ops.properties.workspace | Closed | Three independent listing revisions plus parent and retry checks verified. |
+| ops.tasks.workspace | Open | Preserved existing owner-managed work item in progress. |
+| ops.settings.workspace | Open | No full settings and logo verification in ledger. |
+| ops.admin.workspace | Open | Admin access and agent configuration not jointly confirmed. |
+| data.history.promotion | Open | No final promotion confirmation for unresolved historical candidates. |
+| agent.interaction.learn_use | Open | Exclusion candidate 22396d4 exists on separate branch; implementation not verified in current local tree. |
+| airbnb.inbox.poll | Open | Inbox workflow and safe response path not demonstrated end to end. |
+| ops.release.code_only | Open | Maintenance recovery and release readiness remain separately gated. |
+| ops.navigation.sidebar | Closed | Console navigation, hover, responsive layout and return links verified in prior QA. |
+| public.marketing.attribution | Closed | Campaign attribution and active-listing checks passed in current regression run. |
+| ops.guests.gmail_pipeline | Open | Manual backup and scheduled Guests refresh verified previously; no unattended daily backup receipt in reviewed master. |
+
+### Publication checks (UTC)
+
+- [First successful scheduled sweep](https://github.com/pzg8794/MLADIS-Maintenance/actions/runs/50337670869)
+  at 16:25 and [replay](https://github.com/pzg8794/MLADIS-Maintenance/actions/runs/50381274078)
+  at 20:24 on ccdd4110. These verified the existing release, not new creation.
+- The 21:31 Linux timer published 13, verified 31. Replay verified 31, published
+  zero. The local relay queue and sent markers were clear. To avoid waiting
+  for the next four-hour sweep, [dispatched the same private workflow](https://github.com/pzg8794/MLADIS-Maintenance/actions/runs/50393451167).
+  Each of the 14 completed orders has one named non-draft v001, matching
+  tag and commit. Homepage release 487867921 unchanged. Not a website release.
+- For corrections, reopen the existing order through Workboard and verify
+  the new version on completion. Never replace old snapshots or release IDs.
+
+### Covers and navigation
+
+- Viber supplied eight original sheets and a 31-icon set. Converted 29
+  individual icons (trimmed neighboring artwork on Reports); retained intact
+  Viber sheet versions for FairAgent and Properties due to clipped edges.
+  File keys are catalogue IDs. Property rows prefer real protected photos;
+  an illustration never qualifies as photographic evidence for a report.
+- The existing authorized view returns the shared detail template for
+  panel=1. Standard URLs still work without JavaScript. Open a row,
+  browse previous/next on this page, Escape or close to return. Modified
+  clicks remain links. Back/Forward restore the selection. Failed requests
+  provide a direct link; late responses cannot replace a newer selection.
+- Final 82/82 Django tests (workspace, operations, permissions, attribution,
+  availability) including Chromium at 1440/834/390 and resize to 1600;
+  stable document, checked rows, history, keyboard close, cover decoding,
+  CRUD, upload, report and CSV. Check clean, no migration drift. Local
+  authenticated Codex pane: Release and recovery > Reports > previous;
+  14 complete / 17 open. Final local GETs matched all 31 covers and CSS.
+  Existing staged/unstaged diffs and owner-only modes preserved.
+- Protected archive maintenance-orders-662693885.tar.gz SHA-256
+  f021d6457aef60a7365e3e485a15c1d5cb82898a64add99467c59c61cefe51c5. Contains audit, receipts comparison, synthetic
+  captures and original artwork. No private order data in public Git.
