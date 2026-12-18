@@ -66,7 +66,7 @@ def pull(mirror, *, pipeline=None):
         if pipeline:
             export = CHECK_WORKER + """
 print(json.dumps(dict(through=state["payout_through"], records=state["payout_details"],
-    register=state["guest_register"], invocation=current.strip(),
+    publication=state.get("publication"), register=state["guest_register"], invocation=current.strip(),
     envelopes=state["envelopes"], matches={k: v["match"] for k,v in state["reservations"].items()})))
 """
         raw = subprocess.check_output([
@@ -78,6 +78,7 @@ print(json.dumps(dict(through=state["payout_through"], records=state["payout_det
         require(len(raw) <= 4_000_000)
         data = json.loads(raw)
         if pipeline:
+            publication = data.pop("publication")
             register, invocation = data.pop("register"), data.pop("invocation")
             envelopes, matches = data.pop("envelopes"), data.pop("matches")
         validate(data)
@@ -88,7 +89,7 @@ print(json.dumps(dict(through=state["payout_through"], records=state["payout_det
             for key, row in prev["records"].items():
                 require(data["records"][key] == row or data["records"][key] == {"review": True})
         if pipeline:
-            pipeline(data, envelopes, matches, register=register, invocation=invocation)
+            pipeline(data, envelopes, matches, register=register, invocation=invocation, publication=publication)
         if dest.exists() and data == prev:
             return "unchanged"
         mirror._write("prepared/" + dest.name, data)

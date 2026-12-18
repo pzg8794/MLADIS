@@ -3,12 +3,13 @@ import fcntl
 from hashlib import sha256
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 from cryptography.fernet import Fernet
-from pathlib import Path
 
 from django.conf import settings
 
@@ -57,7 +58,7 @@ class Publisher:
         self.objects[digest] = name
         return name
 
-    def __call__(self, data, envelopes, matches, *, register=None, invocation=None):
+    def __call__(self, data, envelopes, matches, *, register=None, invocation=None, publication=None):
         from bookings.calendar_paid import require
         require(data["through"] >= self.prev.get("through", 0))
         require(set(self.prev.get("sources", {})) <= envelopes.keys())
@@ -65,6 +66,11 @@ class Publisher:
         batch = project(events, matches, data["records"])
         self.verified = None if register is None else verify(
             self.cipher, register, data, envelopes, batch, invocation)
+        if self.prev.get("publisher") == "linux" and publication is None and register is not None:
+            raise ValueError("Linux publication unavailable")
+        if publication is not None:
+            self.receive(publication, data, events, matches, batch, invocation)
+            return
         sources = {e["id"]: self.publish("raw", e) for e in events}
         require(self.prev.get("sources", {}).items() <= sources.items())
         index = self.publish("prepared", dict(ordered=list(sources.values()), matches=matches,
@@ -73,6 +79,32 @@ class Publisher:
         self.next = dict(through=data["through"], sources=sources, objects=self.objects,
                          prepared=index, mined=mined,
                          snapshot=self.cipher.encrypt(json.dumps(batch).encode()).decode())
+
+    def receive(self, publication, data, events, matches, batch, invocation):
+        """Reuse Linux object references. Never mint a second set on the Mac."""
+        from bookings.calendar_paid import encoded, require
+        manifest = json.loads(self.cipher.decrypt(publication.encode()))
+        require(self.verified and not self.queue and manifest["invocation"] == invocation
+                and manifest["through"] == data["through"] and manifest["version"] == 1)
+        objects = manifest["objects"]
+        self.objects.update(objects)
+
+        def lookup(stage, value):
+            key = sha256(stage.encode() + encoded(value)).hexdigest()
+            name = objects[key]
+            require(re.fullmatch(r"[0-9a-f]{64}\.json", name)
+                    and self.prev.get("objects", {}).get(key, name) == name)
+            return name
+
+        sources = {e["id"]: lookup("raw", e) for e in events}
+        require(self.prev.get("sources", {}).items() <= sources.items())
+        index = lookup("prepared", dict(ordered=list(sources.values()), matches=matches,
+                                        notices=data["records"]))
+        mined = lookup("mined", dict(prepared=index, **batch))
+        require(len(objects) == len(sources) + 2 and len(set(objects.values())) == len(objects))
+        self.next = dict(through=data["through"], sources=sources, objects=self.objects,
+                         prepared=index, mined=mined, publisher="linux",
+                         snapshot=self.cipher.encrypt(encoded(batch)).decode())
 
     def commit(self):
         self.next["queue"] = list(self.queue.items())
