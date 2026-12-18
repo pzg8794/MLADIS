@@ -4,7 +4,7 @@
   "registry": "pzg8794/MLADIS-Maintenance",
   "stage": "mined",
   "consumer": "MaintenanceOperationsService",
-  "publisher": "WorkOrderPublisher.publish",
+  "publisher": "scripts.maintenance_linux.apply (Linux); WorkOrderPublisher.publish (legacy mode)",
   "lookup": "work-orders/<uuid>/vNNN:index.json",
   "outputs": [
     "metrics",
@@ -18,5 +18,7 @@
     "consumer": "MaintenanceOperationsService.page_payload",
     "manual_estimate": "Sum of per-job [low, high] hours multiplied by catalogue manual_rate_usd. Planning only. Never expense or confirmed savings.",
     "versions": "Same branch for changes; release only on transition to Done."
-  }
+  },
+  "verification": "Linux published.json by UUID; completion release requires separate readback",
+  "monthly": "Include dated website labor estimate once, add recorded USD only; preserve other currencies separately."
 }

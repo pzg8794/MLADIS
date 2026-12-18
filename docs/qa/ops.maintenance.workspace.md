@@ -263,3 +263,111 @@ c1ec041d77d39652aa378c72886257ece2c9d02ad45774cc9ef770369a4590b3.
 These are recorded orders, not assertions that all work is complete.
 Existing work statuses and unrelated records unchanged; no property entries
 or expenses imported. Production not deployed.
+
+## 2026-12-18 | Linux synchronization and monthly labor
+
+Active object: ops.maintenance.workspace. Existing approved clean branch
+codex/calendar-operational-20261215 at 9495aa9b30e3a0566b9e705d79a82bba30c57e78; 31 known trees,
+no stash. Canonical local f42134692140b2354b890133c1edcae5512b56ac has preserved owner edits.
+Allowed: Maintenance publisher, relay, service summary, catalogue, private
+worker, Maintenance timer, focused tests, QA, stage and progress records.
+Excluded: production site/DB, other schedulers, authentication, financial
+posting or revision of owner statuses without evidence.
+Verify duplicate-free handoff, staged history and ACLs, off-device scheduler,
+monthly totals, currency separation and responsive browser behavior.
+Stop for drift, missing access, failed identity or permissions checks.
+
+### Current operator procedure: Linux is the publisher
+
+This supersedes Mac publication, not the original order/evidence contracts.
+The local web app is the source of form edits. It does not need to be
+running to version registered feature job changes committed in Git or to
+finish accepted transfers. A new edit or photo still only on an offline
+device cannot reach Linux until that source reconnects. No live DB copy.
+
+- The local com.mladis.maintenance-sync command is a relay only with
+  publisher=linux. After commit, the private queue retains edits until the
+  pinned SSH destination acknowledges the exact hash and serial. Photos
+  must resolve below their event path and match their checksum. Sent markers
+  suppress repeats until a verified receipt catches up. A lost reply can be
+  replayed. No network call in the request. WatchPaths and 300s interval
+  remain for local delivery and receipt refresh, not Git/Drive publication.
+- Private Linux worker path: ~/.mladis-jobs/maintenance. Restrict permissions
+  to owner. bin holds the shared version contract, worker, binding, verified
+  rclone, distinct repository key and pinned known_hosts. inbox holds durable
+  transfers and state holds per-order progress, acknowledgments, rotation
+  cursor, published.json and last.json or failure.json. Never commit these.
+  Uses the existing Linux Drive grant with a separate executable; no Mac
+  credentials copied. Production application path is inaccessible to the unit.
+- systemd mladis-maintenance-sync.timer runs at :01/:06/... UTC with
+  Persistent=true. The oneshot service uses a private lock. Check timer,
+  service Result and compare InvocationID to last.json. A failure marker is
+  authoritative over a previous good receipt. Do not retry during an active
+  batch. Resolve duplicate names, access or history drift before retrying.
+- Resolve codex/calendar-operational-20261215 to a commit before reading
+  feature-orders.json. Reconcile only its job, coverage, dated estimate,
+  rate and evidence fields against registered Workboard snapshots. A brand
+  new feature needs its canonical Workboard binding via the existing local
+  registration command first. No inferred completion, no arbitrary Git text
+  mining, no new order per job. Append changes under the same permanent ID.
+- Verify private versions folder and ownership, then match all active
+  snapshot IDs, SHA-256 and lengths. Require the individual owner-only ACL
+  before adopting each new object. Rotate an existing-object ACL audit per
+  run; this is not a per-run comprehensive ACL audit. Check immutable targets
+  after quota interruption. Update only work-orders/<UUID> descendants, never
+  rewrite an order. Check tag and commit, not just local submission.
+- Private Maintenance workflow ccdd4110d78d1a3222be33a6990c2f49c3731fcb
+  checks tag creation events when delivered and reconciles missing releases
+  every four hours. A release is distinct from a branch acknowledgment;
+  inspect Actions and the release target before reporting completion.
+  Existing v001/v002 test history retained. Main is pinned separately from
+  the original reference-only order branch base.
+- Rollback: pause only the Maintenance timer and relay, wait for any running
+  sync, preserve inbox, sent markers, queue, checkpoint and Git/Drive history.
+  Compare branch heads and archive IDs; never restore older records over newer
+  edits. Resume last compatible worker, not a second competing publisher.
+  A return to Mac publication needs reviewed main/release compatibility,
+  complete receipt reconciliation and explicit handover. No DB rollback.
+
+### Monthly value and completion
+
+The mixed dashboard adds this month's website estimates once per order
+to reported USD property costs; DOP and other currencies remain separate.
+Website only remains all-time across filtered statuses, property only
+remains recorded costs. The backfill dates each order once using its latest
+referenced commit date in Santo Domingo, not the import date. This is a
+planning convention, not historical labor allocation; update estimate_date
+deliberately, not on a title/status edit. USD 50/h; December 2026 has 23
+orders, 600–1,150h or USD 30,000–57,500, no recorded property expenses.
+Only Homepage reconciled as done: all three jobs have explicit releases
+and checks in feature-verification-ledger.csv (public.home.stay_comparison,
+public.home.featured_stay, public.home.house_rules). The date of entry is
+the reconciliation date. Do not infer other closures from passing fixtures.
+
+### Linux results and recovery evidence (UTC)
+
+- Implementation cbc1569786dc692942228c9ad70214f0cfb37cf6; canonical local
+  4602d646a4267597368c1fe2b92341c7789165f7. Ten scoped paths compared equal.
+  58/58 focused Django tests passed; checks clean and no migration drift.
+  Browser fixtures at 1440, 834 and 390: completion, report and export
+  passed, no page errors. Signed-in local screen confirmed mixed totals:
+  30 open, 1 completed, 0 overdue. 31 feature orders, 79 nested jobs.
+- Fixed stale raw catalogue reads by resolving a full commit first. Drive
+  quota interrupted initial upload after 13; resume checked immutable names
+  and retained results, advanced 18 and verified 31. At 12:31:01 with Mac
+  relay unloaded, systemd published one queued completion and verified all
+  31. After reconnect: zero pending or awaiting, 31/31 fresh local snapshot
+  hashes matched remote receipts, Drive hashes and Git branch heads.
+  Completion file separately downloaded and byte-compared. No website deploy.
+- First scheduled release check failed on a trailing slash (404); corrected
+  workflow dispatched on main and read back the exact private non-draft v001.
+  Tag alone is not proof of release. No instant create-event run observed;
+  use the four-hour sweep or dispatch. Verify pinned main and ordered
+  workflow_parents back to the original branch base before resuming changes
+  to the private automation. Both intervening commits touched only the workflow.
+- 12:36:00 automatic replay on cbc1569786dc692942228c9ad70214f0cfb37cf6:
+  verified 31, advanced 0 after quota backoff. Repeated local readback
+  preserved the same ordered digest. Repeating the private workflow left
+  exactly one release at the same ID. No test of a later scheduled Actions
+  sweep is claimed. Protected results + 18 isolated captures, SHA-256
+  9080439ccd30e9f383a4e0c55674f440c1e1cefea8a5cb133a373e5215bd21ef.

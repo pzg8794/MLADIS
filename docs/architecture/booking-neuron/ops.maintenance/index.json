@@ -4,7 +4,7 @@
   "registry": "pzg8794/MLADIS-Maintenance",
   "revision": "ef305606b7355dfd20863d384cd3229a3267fcf3",
   "revision_role": "Private branch base only. No order data in main.",
-  "implementation": "5e0247f59f5610e00cfbfc8e990e728866f7d797",
+  "implementation": "cbc1569786dc692942228c9ad70214f0cfb37cf6",
   "dashboard_revision": "723cf782379ab18a0d8145da63d6bb47b76b2f39",
   "current": "work-orders/<uuid>:index.json",
   "stages": [
@@ -14,6 +14,8 @@
   ],
   "qa": "docs/qa/ops.maintenance.workspace.md",
   "feature_orders": "feature-orders.json",
-  "feature_order_revision": "fc48d6b3f4fc42192fec6e87a17dcb2cabe71b1d",
-  "website_identity": "UUIDv5(NAMESPACE_URL, https://github.com/pzg8794/MLADIS/work-orders/<feature_id>)"
+  "feature_order_revision": "14aa63598f37cf88116ecaa222b4b9dffc6f37e6",
+  "website_identity": "UUIDv5(NAMESPACE_URL, https://github.com/pzg8794/MLADIS/work-orders/<feature_id>)",
+  "publisher": "airbnb_agent/scripts/maintenance_linux.py",
+  "timer": "airbnb_agent/deploy/systemd/mladis-maintenance-sync.timer"
 }

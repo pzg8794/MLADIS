@@ -17,5 +17,9 @@
     "order_source": "operations.OperationsWorkItem",
     "catalogue": "../feature-orders.json",
     "identity": "immutable feature ID, not commit SHA, title or job"
-  }
+  },
+  "sources_for_sync": [
+    "Git catalogue resolved by commit",
+    "Workboard and MaintenanceEvent private outbox via LinuxRelay"
+  ]
 }
