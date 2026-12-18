@@ -228,6 +228,96 @@ class PipelineTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 release(repo, more, stages, folders, 4444, archive)
 
+    def test_drive_immutable_readback_and_missing_grant(self):
+        from scripts.guest_versions import DriveBackup
+        backup = DriveBackup(self.box.folder)
+        self.assertEqual(backup.daily(job.save), "consent_required")
+        with patch.object(backup, "run", return_value=b"wrong") as remote, self.assertRaises(ValueError):
+            backup.put("folder", "existing", b"expected", {"existing": {}})
+        self.assertEqual(remote.call_count, 1)
+        self.assertEqual(remote.call_args.args[1], "cat")
+
+    @skipUnless(Path("/usr/lib/google-cloud-sdk/lib/third_party/dulwich").is_dir(), "Linux Git library")
+    def test_daily_archive_resume_and_restore(self):
+        import sys
+        from hashlib import sha256
+        from scripts.guest_versions import DriveBackup, release, STAGES
+        with patch.object(sys, "path", sys.path + ["/usr/lib/google-cloud-sdk/lib/third_party"]):
+            from dulwich.repo import Repo
+            from dulwich.objects import Blob, Tree
+        root = self.box.folder
+        archive = root / "objects"
+        archive.mkdir(mode=0o700)
+        backup = DriveBackup(root)
+        backup.config.parent.mkdir(mode=0o700)
+        backup.config.touch(mode=0o600)
+        backup.config.write_bytes(b"fixture")
+        remote = {s: {} for s in STAGES}
+        def add(stage):
+            data = json.dumps({"sealed": Fernet(Fernet.generate_key()).encrypt(stage.encode()).decode()}).encode()
+            name = sha256(data).hexdigest() + ".json"
+            (archive / name).touch(mode=0o600)
+            (archive / name).write_bytes(data)
+            return name
+        heads, names = {}, {}
+        with Repo.init_bare(str(root / "registry.git"), mkdir=True) as repo:
+            for stage in STAGES:
+                name = add(stage)
+                remote[stage][name] = (archive / name).read_bytes()
+                names[stage] = [name]
+                cfg = dict(id="ops.guests.workspace.gmail", stage=stage, drive_folder=stage,
+                           batch_limit=100, receipt=dict(name=name, sha=name[:-5], id=stage))
+                blob = Blob.from_string(json.dumps(cfg).encode())
+                repo.object_store.add_object(blob)
+                tree = Tree()
+                tree[b"stage.json"] = (0o100644, blob.id)
+                repo.object_store.add_object(tree)
+                heads[stage] = repo.do_commit(message=b"init", tree=tree.id, committer=b"Test <test@example.test>",
+                                               ref=None, no_verify=True).decode()
+            new = add("raw")
+            names["raw"].append(new)
+            refs = release(repo, heads, names, dict(zip(STAGES, STAGES)), 1111, archive)
+        job.save(root / "pipeline.json", dict(refs=refs))
+        job.save(root / "published.json", dict(refs={}))
+        with self.assertRaises(ValueError):
+            backup.daily(job.save)
+        job.save(root / "published.json", dict(refs=refs))
+        uploads = []
+        def api(folder, op, *args):
+            objects = remote[folder]
+            if op == "lsjson":
+                return json.dumps([dict(Name=n, ID=folder) for n in objects]).encode()
+            if op == "cat":
+                return objects[args[0].split(":")[1]]
+            self.assertEqual(op, "copyto")
+            name = args[1].split(":")[1]
+            self.assertNotIn(name, objects)
+            self.assertIn("--immutable", args)
+            uploads.append(name)
+            objects[name] = Path(args[0]).read_bytes()
+            if len(uploads) == 1:
+                raise TimeoutError
+        with patch.object(backup, "run", side_effect=api) as run:
+            old = remote["mined"].copy()
+            remote["mined"][names["mined"][0]] = b"corrupt"
+            with self.assertRaises(ValueError):
+                backup.daily(job.save)
+            self.assertFalse(uploads)
+            remote["mined"] = old
+            with self.assertRaises(TimeoutError):
+                backup.daily(job.save)
+            self.assertFalse((root / "backup.json").exists())
+            self.assertEqual(backup.daily(job.save), "verified")
+            self.assertEqual(len(uploads), 4)
+            self.assertEqual(job.read(root / "backup.json")["objects"], 4)
+            run.reset_mock()
+            self.assertEqual(backup.daily(job.save), "complete")
+            run.assert_not_called()
+            job.save(root / "backup.json", {"day": "2000-01-01"})
+            del remote["raw"][new]
+            self.assertEqual(backup.daily(job.save), "verified")
+            self.assertEqual(uploads[4:], [new])
+
     def test_incremental_replay_and_hold(self):
         c = self.case
         old = c.scan()

@@ -183,13 +183,20 @@ def run(jobs, secrets, session):
         save(folder / "cursor.json", update)
         receipt = dict(update["receipt"])
         if "publication" in update:
-            from scripts.guest_versions import replicate
+            from scripts.guest_versions import DriveBackup, replicate
             try:
                 replicate(folder, save)
                 receipt["registry"] = "verified"
             except Exception:
                 # Mailbox state is durable. Retry only unacknowledged Git refs next run.
                 receipt["registry"] = "pending"
+            try:
+                if time.time() - now.timestamp() < 420 and not Path("/run/mladis-maintenance").exists():
+                    receipt["drive"] = DriveBackup(folder).daily(save)
+                else:
+                    receipt["drive"] = "deferred"
+            except Exception:
+                receipt["drive"] = "pending"
         print(json.dumps(receipt))
 
 

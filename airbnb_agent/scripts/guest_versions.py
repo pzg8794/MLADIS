@@ -1,11 +1,14 @@
 """Linux-only, private object storage and bounded Git releases for Guests."""
-from hashlib import sha256
+from datetime import datetime, timezone
+from hashlib import md5, sha256
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import time
 from types import SimpleNamespace
 
 from bookings.calendar_paid import encoded, private_bytes, require
@@ -246,3 +249,99 @@ def publish(folder, state, save):
             require(repo.refs.set_if_equals(key, heads[stage].encode(), refs[stage].encode()))
             require(repo.refs[key].decode() == refs[stage])
         store.finish(state, refs)
+
+
+class DriveBackup:
+    """Copy sealed Git objects once; commit the recovery index only after all readbacks."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        self.config = folder / "drive" / "rclone.conf"
+        self.binary = Path(__file__).resolve().parents[1] / "guest-git" / "rclone"
+        self.deadline = time.monotonic() + 135
+
+    def run(self, folder_id, *args):
+        remaining = self.deadline - time.monotonic()
+        require(remaining > 1 and re.fullmatch(r"[A-Za-z0-9_-]{15,100}", folder_id))
+        cmd = [str(self.binary), "--config", str(self.config), "--drive-root-folder-id", folder_id,
+               "--drive-scope", "drive.file,drive.readonly", "--retries", "1", "--low-level-retries", "5",
+               "--drive-pacer-min-sleep", "400ms", "--drive-pacer-burst", "1", "--tpslimit", "2", *args]
+        return subprocess.run(cmd, check=True, timeout=min(remaining, 40),
+                              env={"HOME": str(self.config.parent), "PATH": "/usr/bin:/bin"},
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+
+    def put(self, folder_id, name, payload, existing):
+        if name not in existing:
+            with tempfile.NamedTemporaryFile(dir=self.folder) as source:
+                source.write(payload)
+                source.flush()
+                self.run(folder_id, "copyto", source.name, "archive:" + name, "--immutable", "--checksum")
+        require(self.run(folder_id, "cat", "archive:" + name) == payload)
+
+    def copy(self, repo, refs, folder_ids, completed, save):
+        # Verify all three pinned folders and bootstrap objects before any write.
+        done = set()
+        inventory = {}
+        trees = {}
+        for stage in STAGES:
+            trees[stage] = tree = repo[repo[refs[stage].encode()].tree]
+            cfg = json.loads(repo[tree[b"stage.json"][1]].data)
+            receipt = cfg["receipt"]
+            require(cfg["stage"] == stage and cfg["drive_folder"] == folder_ids[stage]
+                    and re.fullmatch(r"[0-9a-f]{64}", receipt["sha"])
+                    and receipt["name"] == receipt["sha"] + ".json")
+            listing = json.loads(self.run(folder_ids[stage], "lsjson", "archive:", "--files-only", "--hash"))
+            files = {item["Name"]: item for item in listing}
+            require(len(files) == len(listing) and files[receipt["name"]]["ID"] == receipt["id"])
+            bootstrap = self.run(folder_ids[stage], "cat", "archive:" + receipt["name"])
+            require(sha256(bootstrap).hexdigest() == receipt["sha"])
+            done.add(receipt["name"])
+            inventory[stage] = files
+
+        verified = set(completed)
+        for stage in STAGES:
+            batches = repo[trees[stage][b"batches"][1]]
+            files = inventory[stage]
+            for directory in batches:
+                batch = repo[batches[directory][1]]
+                for raw in batch:
+                    name = raw.decode()
+                    if name in done:
+                        continue
+                    payload = repo[batch[raw][1]].data
+                    require(name == sha256(payload).hexdigest() + ".json")
+                    # Only skip content previously read back byte-for-byte and still
+                    # present with the same Drive transfer checksum.
+                    checksum = files.get(name, {}).get("Hashes", {}).get("md5")
+                    if name not in verified or checksum != md5(payload, usedforsecurity=False).hexdigest():
+                        self.put(folder_ids[stage], name, payload, files)
+                        verified.add(name)
+                        save(self.folder / "backup-progress.json", sorted(verified))
+                    done.add(name)
+        for stage in STAGES:
+            payload = repo[trees[stage][b"release.json"][1]].data
+            self.put(folder_ids[stage], "release-" + refs[stage] + ".json", payload, inventory[stage])
+        return sorted(done)
+
+    def daily(self, save):
+        today = datetime.now(timezone.utc).date().isoformat()
+        receipt = self.folder / "backup.json"
+        progress = self.folder / "backup-progress.json"
+        previous = json.loads(private_bytes(receipt)) if receipt.exists() else {}
+        if previous.get("day") == today:
+            return "complete"
+        if not self.config.exists():
+            return "consent_required"
+        require(private_bytes(self.config))
+        from dulwich.repo import Repo
+        head = json.loads(private_bytes(self.folder / "pipeline.json"))
+        refs = head["refs"]
+        require(set(refs) == set(STAGES) and all(re.fullmatch("[0-9a-f]{40}", r) for r in refs.values()))
+        require(json.loads(private_bytes(self.folder / "published.json"))["refs"] == refs)
+        folders = json.loads(private_bytes(self.folder / "pipeline-folders.json"))
+        completed = json.loads(private_bytes(progress)) if progress.exists() else []
+        with Repo(str(self.folder / "registry.git")) as repo:
+            done = self.copy(repo, refs, folders, completed, save)
+        save(progress, done)
+        save(receipt, dict(day=today, refs=refs, objects=len(done)))
+        return "verified"
