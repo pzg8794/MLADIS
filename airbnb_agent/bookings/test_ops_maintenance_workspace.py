@@ -284,6 +284,22 @@ class WorkOrderVersions(TransactionTestCase):
                 with self.assertRaisesRegex(ValueError, "regression"):
                     relay.transfer()
 
+    def test_linux_archive_inspects_quota_interruption_before_retry(self):
+        from scripts import maintenance_linux as worker
+        archive = worker.Archive.__new__(worker.Archive)
+        archive.folder, archive.files = "private", {}
+        sha = worker.digest(b"test")
+        row = {"ID": "immutable", "Hashes": {"sha256": sha}, "Size": 4,
+               "Metadata": {"permissions": json.dumps([dict(type="user", role="owner")])}}
+        archive.listing = Mock(return_value={"version-" + sha + ".json": row})
+        archive.run = Mock(side_effect=subprocess.CalledProcessError(1, "copyto", stderr=b"Quota exceeded"))
+        with TemporaryDirectory() as tmp, patch.object(worker, "STATE", Path(tmp)), patch.object(worker.time, "sleep"):
+            self.assertEqual(archive.put(b"test")["id"], "immutable")
+            self.assertEqual(archive.run.call_count, 1)
+            row["Metadata"]["permissions"] = '[]'
+            with self.assertRaisesRegex(ValueError, "Private owner"):
+                archive.put(b"test")
+
     def test_worker_retries_the_same_submission_without_another_version(self):
         from scripts import maintenance_linux as worker
         from io import StringIO

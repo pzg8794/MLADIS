@@ -149,12 +149,21 @@ class Archive:
     def put(self, content, photo=False):
         sha = digest(content)
         name = f"photo-{sha}.bin" if photo else f"version-{sha}.json"
-        if name not in self.files:
-            with tempfile.NamedTemporaryFile(dir=STATE) as tmp:
-                tmp.write(content)
-                tmp.flush()
-                self.run(self.folder, "copyto", tmp.name, "archive:" + name, "--immutable", "--checksum")
-        self.files[name] = self.listing(self.folder, "--include", name)[name]
+        for attempt in range(3):
+            if name not in self.files:
+                try:
+                    with tempfile.NamedTemporaryFile(dir=STATE) as tmp:
+                        tmp.write(content)
+                        tmp.flush()
+                        self.run(self.folder, "copyto", tmp.name, "archive:" + name, "--immutable", "--checksum")
+                except subprocess.CalledProcessError as exc:
+                    if b"quota" not in exc.stderr.lower() or attempt == 2:
+                        raise
+                    time.sleep(35 * (attempt + 1))
+                    self.files.update(self.listing(self.folder, "--include", name))
+                    continue
+            self.files[name] = self.listing(self.folder, "--include", name)[name]
+            break
         row = self.files[name]
         self.verify(row)
         require(row["Size"] == len(content) and row["Hashes"]["sha256"] == sha)
