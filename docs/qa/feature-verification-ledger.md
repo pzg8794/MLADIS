@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.settings.workspace | Business Profile
+- [QA](https://github.com/pzg8794/MLADIS/blob/0b5ffb733e357051d698d4727d2eb2993c7c4e71/docs/qa/ops.settings.workspace.md) | source de9664080a3f58362efb13865dbe4a2c765b6a25 | local ce7cf78f0395acb5442ff0b838e02d5465f68d5a.
+- Page ops.settings.workspace.business_profile on settings/business-profile. Name, contact email and public address; revision checks and Django history.
+- Isolated Django/browser 14/14, Node 35/35, final focused 5/5 at 1440/834/390. Signed-in local readback. Other panels pending; no production deployment.
+
 ### December 18 | ops.navigation.sidebar / ops.console.layout | In-place workspace navigation
 - [QA](https://github.com/pzg8794/MLADIS/blob/51d72aa7af63b090c9df69792694bbdca0eeeb13/docs/qa/ops.console.layout.md) | source 3f659930b360861eba12bf4a75cf6e97721cf00e | local fa9df4341b6658408c8a6fdd409592ffbf0c7ab6.
 - 17 local views. Isolated 1440/834/390 route loop: no hard navigation after entry. 77/78 plus Guests rerun passed, Gmail 1/1 and Node 35/35.
