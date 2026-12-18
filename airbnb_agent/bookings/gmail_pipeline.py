@@ -52,6 +52,14 @@ def refresh(start=False):
         return {"pending": True, "after": last.get("at", 0)}
     if last.get("pending") and time.time()-last["at"] < 300:
         return {"pending": True}
+    # The first poll may still see the previous failure during interpreter startup.
+    if not last.get("ok") or last.get("through", 0) < time.time()-7200:
+        result = subprocess.run(["/bin/launchctl", "print", f"gui/{os.getuid()}/{LABEL}"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=5)
+        if result.returncode == 0 and any(
+                line.strip() == b"state = running" for line in result.stdout.splitlines()):
+            return {"pending": True}
     require(last.get("ok"))
     data, batch = snapshot()
     require(data["through"] == last["through"])

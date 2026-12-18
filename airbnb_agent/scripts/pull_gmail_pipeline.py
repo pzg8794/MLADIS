@@ -1,4 +1,4 @@
-"""Pull verified Airbnb events through the Calendar transport; publish no CRM or settlement writes."""
+"""Mirror Linux guests. Only the scheduled canonical Calendar writer may auto-link."""
 import fcntl
 from hashlib import sha256
 import json
@@ -8,26 +8,11 @@ import tempfile
 import time
 
 from cryptography.fernet import Fernet
+from pathlib import Path
+
 from django.conf import settings
 
-
-def project(events, matches, records):
-    rows, blocked, review = {}, set(), 0
-    for event in events:
-        if event["kind"] == "review":
-            blocked.update(event["holds"])
-            review += 1
-        elif event["kind"] == "reservation":
-            key, row = event["key"], event["row"]
-            if key != "host-" + sha256(row["confirmation_code"].encode()).hexdigest():
-                raise ValueError("confirmation binding")
-            prior = rows.setdefault(key, row)
-            if matches.get(key) != "calendar_match" or prior != row:
-                blocked.add(key)
-        elif event["kind"] != "payout":
-            raise ValueError("unsupported notice")
-    return dict(rows=[r for k, r in rows.items() if k not in blocked],
-                review=review+len(blocked.intersection(rows)), notices=records, settled=False)
+from scripts.guest_pipeline import ordered, project, reference, verify
 
 
 def transfer(folder, name, payload):
@@ -72,17 +57,14 @@ class Publisher:
         self.objects[digest] = name
         return name
 
-    def __call__(self, data, envelopes, matches):
+    def __call__(self, data, envelopes, matches, *, register=None, invocation=None):
         from bookings.calendar_paid import require
         require(data["through"] >= self.prev.get("through", 0))
         require(set(self.prev.get("sources", {})) <= envelopes.keys())
-        events = []
-        for key, token in envelopes.items():
-            event = json.loads(self.cipher.decrypt(token.encode()))
-            require(event["id"] == key and 0 < event["received"] <= data["through"]+60)
-            events.append(event)
-        events.sort(key=lambda e: (e["received"], e["id"]))
+        events = ordered(self.cipher, envelopes, data["through"])
         batch = project(events, matches, data["records"])
+        self.verified = None if register is None else verify(
+            self.cipher, register, data, envelopes, batch, invocation)
         sources = {e["id"]: self.publish("raw", e) for e in events}
         require(self.prev.get("sources", {}).items() <= sources.items())
         index = self.publish("prepared", dict(ordered=list(sources.values()), matches=matches,
@@ -112,10 +94,61 @@ class Publisher:
             pending.unlink()
 
 
-def main():
-    import django
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-    django.setup()
+def reconcile(box, register):
+    from bookings.calendar_paid import private_bytes, require
+    from bookings.guest_intake import ReviewedGuestImport
+    from scripts import refresh_airbnb_guests as daily
+
+    rows = register["batch"]["rows"]
+    with (box.folder / "gmail.lock").open("rb") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        legacy = private_bytes(box.file)
+        progress = json.loads(private_bytes(box.folder / "gmail-progress.json"))
+        require(sha256(legacy).hexdigest() == progress["sha256"])
+        source = json.loads(legacy)
+        require(not source["pending"] and "started" not in source)
+        names = json.loads(private_bytes(box.folder / "daily-private.json"))["held_names"]
+        coverage = daily.calendar(require_today=False)
+        counts = dict(added=0, review=register["batch"]["review"])
+        if rows:
+            report, ready, _ = ReviewedGuestImport().review(json.dumps(rows))
+            counts["existing"] = sum(r["result"] == "Already loaded" for r in report)
+            for row, outcome in zip(rows, report, strict=True):
+                if (reference(row) in names or row["confirmation_code"] in source["held"]
+                        or outcome["result"] not in {"Ready", "Already loaded"}):
+                    counts["review"] += 1
+            exact = all(source_type == "ical" and register["spans"][key] ==
+                        [item.airbnb_listing_id, a.isoformat(), b.isoformat()]
+                        for key, _, item, a, b, source_type in ready)
+            if ready:
+                if (not exact or register["guests"]["unscoped_hold"]
+                        or counts["review"] > register["batch"]["review"]):
+                    counts["deferred"] = len(ready)
+                else:
+                    counts["added"] = daily.sync_ready(box, rows, coverage)
+                    coverage = daily.calendar(require_today=False)
+        return dict(through=register["through"], **coverage, **counts)
+
+
+def catch_up(box, register):
+    from bookings.calendar_paid import require
+    from django.db import connection
+    app = Path.cwd()
+    db = app / "db.sqlite3"
+    control = app / ".mladis-code-only"
+    require(app == settings.BASE_DIR == Path(__file__).resolve().parents[1]
+            and not settings.MLADIS_DATASTORE_ROOT and control.resolve() == control
+            and connection.vendor == "sqlite" and db.is_file() and db == db.resolve()
+            and Path(connection.settings_dict["NAME"]) == db)
+    with (control / "lock").open("rb") as guard:
+        fcntl.flock(guard, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        require(not os.path.lexists(control / "pending.json"))
+        receipt = reconcile(box, register)
+        box._save(box.folder / "linux-guests.json", receipt)
+        return receipt
+
+
+def refresh(*, calendar_writer=False):
     from bookings.calendar_mirror import CalendarMirror
     from bookings.calendar_notice_sync import pull
     from bookings.guest_gmail import GuestMailbox
@@ -128,15 +161,28 @@ def main():
             publisher = Publisher(box)
             if not pull(CalendarMirror(), pipeline=publisher):
                 raise ValueError("worker not bound")
+            register = publisher.verified
+            if register is None:
+                raise ValueError("missing guest register")
             publisher.commit()
             box._save(status, dict(at=time.time(), ok=True, through=publisher.next["through"]))
         except Exception:
             box._save(status, dict(at=time.time(), ok=False))
-            raise SystemExit("Gmail projection incomplete; check worker and private Drive bindings.") from None
+            raise ValueError("Gmail projection incomplete; check worker and private Drive bindings.") from None
         try:
+            return catch_up(box, register) if calendar_writer else None
+        finally:
             publisher.mirror()
-        except (OSError, subprocess.SubprocessError):
-            raise SystemExit("Private Drive upload pending; local snapshot ready.") from None
+
+
+def main():
+    import django
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    django.setup()
+    try:
+        refresh()
+    except Exception:
+        raise SystemExit("Gmail projection or mirror incomplete.") from None
 
 
 if __name__ == "__main__":

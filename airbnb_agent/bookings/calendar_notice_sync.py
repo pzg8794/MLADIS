@@ -11,7 +11,7 @@ import time
 from .calendar_paid import private_bytes, require
 
 
-# The existing pinned SSH route carries payout facts only, not guest or Gmail state.
+# Calendar-only pulls stay payout-only. Guests additionally receives sealed objects.
 CHECK_WORKER = """
 import json, pathlib, os, sys, subprocess
 folder = pathlib.Path.home()/".mladis-jobs"/"notices"
@@ -66,6 +66,7 @@ def pull(mirror, *, pipeline=None):
         if pipeline:
             export = CHECK_WORKER + """
 print(json.dumps(dict(through=state["payout_through"], records=state["payout_details"],
+    register=state["guest_register"], invocation=current.strip(),
     envelopes=state["envelopes"], matches={k: v["match"] for k,v in state["reservations"].items()})))
 """
         raw = subprocess.check_output([
@@ -77,6 +78,7 @@ print(json.dumps(dict(through=state["payout_through"], records=state["payout_det
         require(len(raw) <= 4_000_000)
         data = json.loads(raw)
         if pipeline:
+            register, invocation = data.pop("register"), data.pop("invocation")
             envelopes, matches = data.pop("envelopes"), data.pop("matches")
         validate(data)
         if dest.exists() or dest.is_symlink():
@@ -86,7 +88,7 @@ print(json.dumps(dict(through=state["payout_through"], records=state["payout_det
             for key, row in prev["records"].items():
                 require(data["records"][key] == row or data["records"][key] == {"review": True})
         if pipeline:
-            pipeline(data, envelopes, matches)
+            pipeline(data, envelopes, matches, register=register, invocation=invocation)
         if dest.exists() and data == prev:
             return "unchanged"
         mirror._write("prepared/" + dest.name, data)
