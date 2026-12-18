@@ -4,7 +4,7 @@
 {% block title %}Maintenance & Work Orders · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v13">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v15">
 {% endblock %}
 
 {% block content %}
@@ -173,10 +173,15 @@
           </thead>
           <tbody>
             {% for row in rows %}
-              <tr class="{% if row.id == selected_work_order_id %}is-selected{% endif %}" data-work-order-url="{{ row.toggle_url }}">
+              <tr class="{% if row.id == selected_work_order_id %}is-selected{% endif %}" data-work-order-url="{{ row.open_url }}" data-id="{{ row.id }}">
                 <td><input type="checkbox" name="chosen" form="export" value="{{ row.id }}" aria-label="Select {{ row.work_order_id }}"></td>
                 <td data-label="Title">
                   <a class="ops-mnt-cell-link ops-mnt-row-open" href="{{ row.toggle_url }}">
+                    {% if row.cover_url %}
+                      <img class="ops-mnt-cover" src="{{ row.cover_url }}" width="36" height="36" alt="Work order photo">
+                    {% else %}
+                      <img class="ops-mnt-cover" src="{% static row.illustration %}" width="36" height="36" alt="Illustration">
+                    {% endif %}
                     <strong>{{ row.title }}</strong>
                   </a>
                 </td>
@@ -213,156 +218,9 @@
       </footer>
     </section>
 
-    {% if detail %}
-      <aside id="order-detail" tabindex="-1" class="ops-mnt-detail" aria-label="Selected work order">
-        <section class="ops-mnt-detail-card">
-          <header class="ops-mnt-detail-top">
-            <div>
-              <strong>{{ detail.work_order_id }}</strong>
-              <span class="ops-mnt-pill ops-mnt-pill--status-{{ detail.status_cls }}">{{ detail.status }}</span>
-            </div>
-            <div class="ops-mnt-detail-icons">
-              <a href="{{ base_url }}#work-orders" aria-label="Close selected work order">×</a>
-            </div>
-          </header>
-
-          {% if detail.feature %}
-          <div class="ops-mnt-detail-title">
-            <div>
-              <h2>{{ detail.title }}</h2>
-              <p>{{ detail.feature.data.feature_id }}</p>
-              <span>{{ detail.feature.low }}–{{ detail.feature.high }} hours · {{ detail.cost }} estimated</span>
-            </div>
-            <a class="ops-mnt-btn" href="{% url 'operations:workboard' %}">Workboard</a>
-          </div>
-          <section class="ops-mnt-feature">
-            <h3>Jobs</h3>
-            <ul aria-label="Jobs for {{ detail.title }}">
-              {% for job in detail.feature.data.jobs %}
-              <li>{{ job.title }} <strong>{{ job.hours.0 }}–{{ job.hours.1 }}h</strong></li>
-              {% endfor %}
-            </ul>
-            <p>Manual development and testing at ${{ manual_rate }}/hour. Planning estimate only.</p>
-            <h3>Version history</h3>
-            {% if detail.archive %}
-              <a href="{{ detail.archive.url }}" target="_blank" rel="noopener noreferrer">Verified revision {{ detail.archive.revision }}{% if detail.archive.completion %} · Latest release v{{ detail.archive.completion|stringformat:"03d" }}{% endif %} &#8599;</a>
-            {% else %}<p>Current version not yet verified</p>{% endif %}
-            <h3>Related changes</h3>
-            {% for sha, url in detail.feature.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ sha }} &#8599;</a> {% endfor %}
-            {% for key in detail.feature.data.covers %}<small>{{ key }}</small>{% endfor %}
-          </section>
-          {% else %}
-          <div class="ops-mnt-detail-title">
-            <div>
-              <h2>{{ detail.title }}</h2>
-              <p>{{ detail.property }}</p>
-              <span>Reservation: {{ detail.reservation }} ({{ detail.reservation_range }})</span>
-            </div>
-            <div class="ops-mnt-detail-actions">
-              {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}">Edit</a>{% endif %}
-              <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance-agent-payload-api' detail.event.pk %}" download>Agent JSON</a>
-              {% if perms.bookings.change_maintenanceevent and detail.photos %}<a class="ops-mnt-btn is-primary" href="{{ detail.edit_url }}#suggest">Auto-generate</a>{% endif %}
-            </div>
-          </div>
-
-          <div class="ops-mnt-stat-grid">
-            {% for metric in detail.metrics %}
-              <article>
-                <span>{{ metric.label }}</span>
-                {% if metric.cls %}
-                  <span class="ops-mnt-stat-pill ops-mnt-stat-pill--{{ metric.cls }}">{{ metric.value }}</span>
-                {% elif metric.label == "Assigned To" %}
-                  <div class="ops-mnt-assignee">
-                    <span aria-hidden="true">{{ metric.avatar }}</span>
-                    <span class="ops-mnt-assignee-name">{{ metric.value }}</span>
-                    <small>{{ metric.meta }}</small>
-                  </div>
-                {% else %}
-                  <span class="ops-mnt-stat-value">{{ metric.value|linebreaksbr }}</span>
-                {% endif %}
-              </article>
-            {% endfor %}
-          </div>
-
-          <div class="ops-mnt-detail-grid">
-            <section class="ops-mnt-photo-panel">
-              <h3>Pictures</h3>
-              <div class="ops-mnt-photos">
-                {% for photo in detail.photos %}
-                  <a href="{{ photo.url }}"><img src="{{ photo.url }}" alt="{{ photo.label }}"></a>
-                {% empty %}<small>No photos</small>{% endfor %}
-                {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}#id_photos">+ Add</a>{% endif %}
-              </div>
-            </section>
-            <section class="ops-mnt-notes-panel">
-              <h3>Notes</h3>
-              <p>Archive: {{ detail.archive_status }}</p>
-              <p>{{ detail.event.get_work_type_display }} · {{ detail.event.get_payment_status_display }}</p>
-              {% for note in detail.notes %}
-                <p>{{ note }}</p>
-              {% endfor %}
-            </section>
-            <section class="ops-mnt-timeline">
-              <h3>Activity Timeline</h3>
-              {% for item in detail.timeline %}
-                <article>
-                  <span aria-hidden="true"></span>
-                  <strong>{{ item.label }}</strong>
-                  <small>{{ item.meta|linebreaksbr }}</small>
-                </article>
-              {% endfor %}
-            </section>
-          </div>
-
-          <div class="ops-mnt-links">
-            <label>Linked Listing</label>
-            <a href="{% url 'bookings:ops-properties' %}?stay={{ detail.event.item.slug }}#property-detail">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7"/><path d="M9 22V12h6v10"/><path d="M5 10v12h14V10"/></svg>
-              {{ detail.linked_listing }} ↗
-            </a>
-            {% if detail.event.booking_id %}<label>Linked Reservation</label>
-            <a href="{% url 'bookings:ops-reservations' %}?selected=direct-{{ detail.event.booking_id }}&amp;search={{ detail.reservation }}">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg>
-              {{ detail.linked_reservation }} ↗
-            </a>{% endif %}
-          </div>
-
-          <section class="ops-mnt-report">
-            <div class="ops-mnt-report-head">
-              <h3>Report Preview</h3>
-              <span>{{ detail.report.status }}</span>
-            </div>
-            <div class="ops-mnt-report-body">
-              <article class="ops-mnt-doc-preview">
-                <header>
-
-                  <div>
-                    <strong>{{ detail.report.title }}</strong>
-                    <span>{{ detail.report.subtitle }}</span>
-                  </div>
-
-                </header>
-                <div class="ops-mnt-doc-brand">MLADIS</div>
-                <small>Property Management</small>
-                <dl>
-                  <div><dt>Property</dt><dd>{{ detail.report.property }}</dd></div>
-                  <div><dt>Date</dt><dd>{{ detail.report.date }}</dd></div>
-                </dl>
-              </article>
-              <div class="ops-mnt-report-checks">
-                <p>Report includes:</p>
-                {% for check in detail.report.checks %}
-                  <span>✓ {{ check }}</span>
-                {% endfor %}
-                {% if detail.report.ready %}<a class="ops-mnt-btn ops-mnt-btn--primary" href="{{ detail.report_url }}">Generate Report</a>
-                {% else %}<small>Add a description and picture to generate a report.</small>{% endif %}
-              </div>
-            </div>
-          </section>
-          {% endif %}
-        </section>
-      </aside>
-    {% endif %}
+    <dialog id="order-drawer" aria-labelledby="order-heading"></dialog>
+    <div id="order-error" role="alert" hidden>Could not load this order. <a>Open full page</a></div>
+    {% if detail %}{% include "bookings/maintenance_order_detail.html" %}{% endif %}
   </section>
   {% endif %}
 </main>
@@ -431,11 +289,101 @@
     toggle.setAttribute('aria-expanded', !filters.hidden);
     if (!filters.hidden) filters.elements.q.focus();
   };
-  document.querySelectorAll('[data-work-order-url]').forEach(row => {
-    row.onclick = event => {
-      if (!event.target.closest('input,a,button,label')) location.assign(row.dataset.workOrderUrl);
+  const drawer = byId('order-drawer');
+  if (drawer.showModal) {
+    const rows = [...document.querySelectorAll('[data-work-order-url]')];
+    const error = byId('order-error');
+    const workspace = drawer.closest('.ops-mnt-workspace');
+    workspace.classList.add('ops-mnt-workspace--no-detail');
+    let pending, selected;
+    const cancel = () => {
+      pending?.abort();
+      error.hidden = true;
+      workspace.removeAttribute('aria-busy');
     };
-  });
+    const close = () => {
+      cancel();
+      if (!drawer.open) return;
+      drawer.close();
+      drawer.replaceChildren();
+      selected?.classList.remove('is-selected');
+      selected?.querySelector('.ops-mnt-row-open').focus({ preventScroll: true });
+    };
+    const show = detail => {
+      const index = rows.findIndex(row => row.dataset.id === detail.dataset.id);
+      selected = rows[index];
+      rows.forEach(row => row.classList.toggle('is-selected', row === selected));
+      detail.querySelectorAll('[data-step]').forEach(button => {
+        button.hidden = !selected || rows.length < 2;
+        button.disabled = !rows[index + Number(button.dataset.step)];
+      });
+      drawer.replaceChildren(detail);
+      if (!drawer.open) drawer.showModal();
+      drawer.scrollTop = 0;
+      detail.focus({ preventScroll: true });
+    };
+    const open = async (href, push = true) => {
+      cancel();
+      const url = new URL(href, location.href);
+      url.searchParams.set('panel', '1');
+      pending = new AbortController();
+      const { signal } = pending;
+      workspace.setAttribute('aria-busy', 'true');
+      try {
+        const response = await fetch(url, { signal, cache: 'no-store', redirect: 'error' });
+        if (!response.ok) throw Error();
+        const fragment = document.createElement('template');
+        fragment.innerHTML = await response.text();
+        if (signal.aborted) return;
+        const detail = fragment.content.querySelector('#order-detail');
+        if (!detail) throw Error();
+        if (push) history.pushState({ maintenance: true }, '', href);
+        show(detail);
+      } catch {
+        if (signal.aborted) return;
+        close();
+        error.querySelector('a').href = href;
+        error.hidden = false;
+        error.querySelector('a').focus();
+      } finally {
+        if (!signal.aborted) workspace.removeAttribute('aria-busy');
+      }
+    };
+    const dismiss = () => {
+      const href = drawer.querySelector('.ops-mnt-detail-icons a').href;
+      close();
+      history.pushState(null, '', href);
+    };
+    const modified = e => e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+    rows.forEach(row => {
+      row.querySelectorAll('.ops-mnt-cell-link').forEach(a => {
+        a.href = row.dataset.workOrderUrl;
+        a.setAttribute('aria-haspopup', 'dialog');
+      });
+      row.onclick = e => {
+        if (modified(e) || e.target.closest('input,button,label')) return;
+        e.preventDefault();
+        open(row.dataset.workOrderUrl);
+      };
+    });
+    drawer.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
+    drawer.onclick = e => {
+      if (modified(e)) return;
+      if (e.target === drawer || e.target.closest('.ops-mnt-detail-icons a')) {
+        e.preventDefault();
+        dismiss();
+      } else if (e.target.closest('[data-step]')) {
+        const step = Number(e.target.closest('[data-step]').dataset.step);
+        open(rows[rows.indexOf(selected) + step].dataset.workOrderUrl);
+      }
+    };
+    window.addEventListener('popstate', () => {
+      const params = new URLSearchParams(location.search);
+      if (params.has('feature') || params.has('work_order')) open(location.href, false);
+      else close();
+    });
+    if (byId('order-detail')) show(byId('order-detail'));
+  }
   const all = byId('select-all'), boxes = [...document.querySelectorAll('input[name=chosen]')];
   const update = () => {
     const count = boxes.filter(box => box.checked).length;

@@ -3383,6 +3383,10 @@ class ModernOpsMaintenanceView(TemplateView):
             context = self.service.page_payload(event, self.history, request.GET.get("feature"))
         except ValidationError as exc:
             raise Http404 from exc
+        if request.GET.get("panel") == "1":
+            if not context["detail"]:
+                raise Http404
+            return render(request, "bookings/maintenance_order_detail.html", context)
         return self.render_to_response({**context, "site_settings": SiteSettings.current()})
 
     def post(self, request):
