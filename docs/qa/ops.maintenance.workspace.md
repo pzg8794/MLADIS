@@ -540,3 +540,12 @@ orders, not a deployment. Order audit after SHA-256:
 aea41603c61aed5c02ec8c487c3630e1deb72c30d00109104d97ba541fa02d41.
 Protected package maintenance-17-c97c704.tar.gz, SHA-256
 32c2ce7e28e37a9fb6466d49c96c504c650e3bdd5464bc1bcb75e531ff64223c.
+
+## December 18 | Maintenance navigation without document reloads
+
+- Source 12a0035a38a10f930b5ad3e6fa028b2415dd8c4e, local 9e9ecbc0d89c42638ea47b8ff9e9f64c22c5afc7. Existing order details already loaded in the drawer. Tabs, filters, pagination, editor, save and report now use the same document. No changes to data models, access, storage or production.
+- Django still validates the signed version and CSRF-protected multipart forms. Swap only the Maintenance content when ready, discard outdated responses and keep the previous view on failed navigation. Downloads and other modules retain their native links.
+- Local isolated `bookings.test_ops_maintenance_workspace` including the Chromium workflow: 19/19 passed. Widths 1440 / 834 / 390: zero Maintenance document navigations after initial load (downloads excluded), identical document time origin and main element, zero page errors. Pagination Back restored table offsets 37 / 612 / 1513 px respectively. Checked rapid tabs, failed view load, filtering, selection, drawer history, new/invalid/save, photo update, report, print hook, exports, edit, cancel and resize.
+- Canonical local Django check passed, health 200. Existing signed-in Codex tab: Completed > 2 > Homepage > Next > Previous > Close (focus returned) > Open > New > Cancel. Open 10 / Completed 21, no console errors. No real orders submitted during the click-through.
+- Synthetic screenshots and results: maintenance-nav-12a0035.tar.gz, SHA-256
+971d1226f8df19163f2f1f2f2fe9d2f406c2a2bdc225cb5260a815741c9a5d11.
