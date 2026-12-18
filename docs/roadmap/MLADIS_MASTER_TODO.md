@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.maintenance.workspace | Work orders and completion versions
+[QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/d98af152c62f61e91e3e22bc30d60be68f04b2ff/docs/qa/ops.maintenance.workspace.md) · implementation 4826496488b4ae4dbbef9570072e1d8133d25106 · canonical local 7737b3f44b367097f944b89cac24d5d1621f5fb1.
+June 20 layout restored with actual order filters, metrics, assignments, photos, edits, status, reports and CSV. [Feature index](https://github.com/pzg8794/MLADIS/blob/d98af152c62f61e91e3e22bc30d60be68f04b2ff/docs/architecture/booking-neuron/ops.maintenance/index.json): private MLADIS-Maintenance work-orders/<uuid> per item, immutable v001+ completion references to owner-only Drive evidence. Only hashes and references in Git.
+61 isolated tests passed including Chromium 1440/834/390; Django check and migration drift clean. Local health, empty list and editor verified. Local launch agent exited 0, no real orders. First genuine Git completion pending; branch/release transitions verified in isolation, not against operational data. No production deployment or provider calls.
+[QA folder](https://drive.google.com/drive/folders/1S176xzZRuGQmHPkKjDUuiSkBYYRq_f8L) · ops.maintenance.workspace-4826496.zip · SHA-256 0c1315f6187953aa42d56f6b50d1872e17f78a86e3b1c40aa80bb41b9ac0c194.
+
 ### December 18 | ops.properties.workspace | Automatic local save publishing
 [QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/a40f9668536453d87b620979602a84743e005c81/docs/qa/ops.properties.workspace.md) · implementation f95f71bb2433b683b279626541da9f6ec64daf82 · canonical local b4303df3523a6cc548403796b7242d374e16985c.
 [Parent](https://github.com/pzg8794/MLADIS-Properties/tree/9ecdfc6b6ede502eb3b2203125952422c7a39277) pins G-101 10a214d9fdd63b748acd277207b23bfa8e044ae4, G-102 e19bd4a1501dbcabe9ec4080c9be2008dd5bbe28, G-101-G-102 a7055ed024f33d5279145f92bdfba93c0db9cd46.
