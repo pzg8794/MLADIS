@@ -81,6 +81,126 @@ class PipelineTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             gmail_pipeline.refresh()
 
+    def register_state(self):
+        from types import SimpleNamespace
+        from scripts import guest_pipeline
+        state = self.scan()
+        state["receipt"]["invocation"] = "e"*32
+        history = SimpleNamespace(rows={}, upstream="c"*32)
+        guest_pipeline.register(state, history, {self.case.key: self.case.span},
+                                sync.Publisher(self.box).cipher)
+        return state
+
+    def test_linux_objects_survive_interruption_and_mac_reads_without_mirroring(self):
+        from scripts.guest_versions import VersionStore, STAGES
+        state = self.register_state()
+        root = self.box.folder
+        (root / "objects").mkdir(mode=0o700)
+        first = VersionStore(root, self.box._save)
+        stages = first.prepare(state)
+        self.assertEqual(len(stages["raw"]), 6)
+        self.assertFalse(first.head.exists())
+        retry = VersionStore(root, self.box._save)
+        self.assertEqual(stages, retry.prepare(state))
+        retry.finish(state, dict.fromkeys(STAGES, "a"*40))
+        self.assertEqual(len(list((root / "objects").iterdir())), 8)
+        self.assertFalse(list(root.glob("pending-*")))
+        local = fixture(self)
+        key = local.folder / "pipeline.key"
+        key.write_bytes((root / "pipeline.key").read_bytes())
+        data = dict(through=state["through"], records=state["payout_details"])
+        matches = {k: v["match"] for k, v in state["reservations"].items()}
+        consumer = sync.Publisher(local)
+        args = data, state["envelopes"], matches
+        kw = dict(register=state["guest_register"], invocation="e"*32, publication=state["publication"])
+        consumer(*args, **kw)
+        consumer.commit()
+        self.assertEqual(consumer.next["mined"], stages["mined"][0])
+        self.assertEqual(consumer.next["publisher"], "linux")
+        self.assertFalse(consumer.queue)
+        self.assertFalse(list(local.folder.glob("pending-*")))
+        with self.assertRaises(ValueError):
+            sync.Publisher(local)(*args, **dict(kw, publication=None))
+        changed = json.loads(consumer.cipher.decrypt(state["publication"].encode()))
+        changed["through"] -= 1
+        kw["publication"] = consumer.cipher.encrypt(json.dumps(changed).encode()).decode()
+        with self.assertRaises(ValueError):
+            consumer(*args, **kw)
+        (root / "objects" / stages["mined"][0]).write_bytes(b"bad")
+        with self.assertRaises(ValueError):
+            VersionStore(root, self.box._save).prepare(state)
+
+    def test_interrupted_receipt_reuses_the_published_generation(self):
+        from scripts.guest_versions import VersionStore, STAGES
+        state = self.register_state()
+        root = self.box.folder
+        (root / "objects").mkdir(mode=0o700)
+        publisher = VersionStore(root, self.box._save)
+        stages = publisher.prepare(state)
+        refs = dict.fromkeys(STAGES, "c"*40)
+        real_commit = publisher.commit
+        def interrupt():
+            real_commit()
+            raise OSError
+        with patch.object(publisher, "commit", side_effect=interrupt), self.assertRaises(OSError):
+            publisher.finish(state, refs)
+        self.assertNotIn("publication", state)
+        recovered = VersionStore(root, self.box._save)
+        self.assertEqual(stages, recovered.prepare(state))
+        recovered.finish(state, refs)
+        self.assertFalse(list(root.glob("pending-*")))
+        self.assertEqual(state["receipt"]["publication"]["refs"], refs)
+
+    @skipUnless(Path("/usr/lib/google-cloud-sdk/lib/third_party/dulwich").is_dir(), "Linux Git library")
+    def test_git_stage_changes_replay_interruption_and_remote_conflict(self):
+        import sys
+        from scripts.guest_versions import release, publish_refs, branch, STAGES
+        with patch.object(sys, "path", sys.path + ["/usr/lib/google-cloud-sdk/lib/third_party"]):
+            from dulwich.client import LocalGitClient
+            from dulwich.repo import Repo
+            from dulwich.objects import Blob, Tree
+        folder = self.box.folder
+        path = str(folder / "remote")
+        client = LocalGitClient()
+        folders = dict(zip(STAGES, ("r", "p", "m")))
+        with Repo.init_bare(path, mkdir=True) as remote, Repo.init_bare(str(folder / "work"), mkdir=True) as repo:
+            heads = {}
+            for stage in STAGES:
+                tree = Tree()
+                blob = Blob.from_string(json.dumps(dict(id="ops.guests.workspace.gmail",
+                                             stage=stage, drive_folder=folders[stage])).encode())
+                repo.object_store.add_object(blob)
+                tree[b"stage.json"] = (0o100644, blob.id)
+                repo.object_store.add_object(tree)
+                commit = repo.do_commit(message=b"init", tree=tree.id, committer=b"Test <test@example.test>",
+                                        ref=None, no_verify=True)
+                for obj in (blob, tree, repo[commit]):
+                    remote.object_store.add_object(obj)
+                remote.refs[branch(stage)] = commit
+                heads[stage] = commit.decode()
+            stages = {s: [str(i)*64+".json"] for i, s in enumerate(STAGES)}
+            refs = release(repo, heads, stages, folders, 1111)
+            self.assertEqual(release(repo, refs, stages, folders, 2222), refs)
+            original = client.send_pack
+            def interrupt(path, callback, generate):
+                if remote.refs[branch("raw")].decode() != heads["raw"]:
+                    raise OSError
+                return original(path, callback, generate)
+            with patch.object(client, "send_pack", side_effect=interrupt), self.assertRaises(OSError):
+                publish_refs(repo, client, path, refs)
+            self.assertEqual(remote.refs[branch("mined")].decode(), heads["mined"])
+            publish_refs(repo, client, path, refs)
+            stages["mined"] = ["a"*64+".json"]
+            more = release(repo, refs, stages, folders, 3333)
+            self.assertEqual([s for s in STAGES if refs[s] != more[s]], ["mined"])
+            publish_refs(repo, client, path, more)
+            with self.assertRaises(ValueError):
+                publish_refs(repo, client, path, refs)
+            self.assertEqual(remote.refs[branch("mined")].decode(), more["mined"])
+            stages["raw"] = ["not a ciphertext name"]
+            with self.assertRaises(ValueError):
+                release(repo, more, stages, folders, 4444)
+
     def test_incremental_replay_and_hold(self):
         c = self.case
         old = c.scan()

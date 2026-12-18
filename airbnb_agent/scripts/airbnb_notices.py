@@ -177,8 +177,20 @@ def run(jobs, secrets, session):
         update["receipt"].update(invocation=invocation, checked_at=now.isoformat(),
                                   calendar_invocation=history.upstream, calendar_unresolved=history.unresolved)
         register(update, history, active, cipher)
+        if "publication" in state or (folder / "registry.git").exists():
+            from scripts.guest_versions import publish
+            publish(folder, update, save)
         save(folder / "cursor.json", update)
-        print(json.dumps(update["receipt"]))
+        receipt = dict(update["receipt"])
+        if "publication" in update:
+            from scripts.guest_versions import replicate
+            try:
+                replicate(folder, save)
+                receipt["registry"] = "verified"
+            except Exception:
+                # Mailbox state is durable. Retry only unacknowledged Git refs next run.
+                receipt["registry"] = "pending"
+        print(json.dumps(receipt))
 
 
 if __name__ == "__main__":

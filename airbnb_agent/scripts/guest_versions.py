@@ -1,0 +1,197 @@
+"""Linux-only, private object storage and reference-only Git releases for Guests."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from types import SimpleNamespace
+
+from bookings.calendar_paid import encoded, private_bytes, require
+from scripts.pull_gmail_pipeline import Publisher
+
+STAGES = ("raw", "prepared", "mined")
+
+
+class VersionStore(Publisher):
+    """Reuse sealed bytes, including across interrupted writes and Linux restarts."""
+
+    def __init__(self, folder, save):
+        super().__init__(SimpleNamespace(folder=folder, _save=save))
+        self.archive = folder / "objects"
+        require(self.archive.resolve() == self.archive and self.archive.is_dir()
+                and not self.archive.stat().st_mode & 0o077)
+        self.current = {}
+
+    def publish(self, stage, value):
+        name = super().publish(stage, value)
+        digest = sha256(stage.encode() + encoded(value)).hexdigest()
+        require(re.fullmatch(r"[0-9a-f]{64}\.json", name))
+        pending = self.box.folder / ("pending-" + digest + ".json")
+        target = self.archive / name
+        if not target.exists():
+            require(self.queue.get(digest) == stage)
+            os.link(pending, target)
+            directory = os.open(self.archive, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        payload = private_bytes(target)
+        require(sha256(payload).hexdigest() + ".json" == name)
+        require(json.loads(self.cipher.decrypt(json.loads(payload)["sealed"].encode()))
+                == {"stage": stage, "data": value})
+        self.current[digest] = name
+        return name
+
+    def prepare(self, state):
+        invocation = state["receipt"]["invocation"]
+        self(dict(through=state["through"], records=state["payout_details"]),
+             state["envelopes"], {k: v["match"] for k, v in state["reservations"].items()},
+             register=state["guest_register"], invocation=invocation)
+        require(self.verified and state["payout_through"] == state["through"])
+        names = list(self.next["sources"].values())
+        stages = dict(raw=names, prepared=[self.next["prepared"]], mined=[self.next["mined"]])
+        require(len(self.current) == len(names) + 2)
+        return stages
+
+    def finish(self, state, refs):
+        require(set(refs) == set(STAGES) and all(re.fullmatch("[0-9a-f]{40}", ref) for ref in refs.values()))
+        self.next.update(refs=refs, publisher="registry")
+        pending = set(self.queue) | {k for k in self.current if (
+            self.box.folder / ("pending-" + k + ".json")).exists()}
+        self.queue.clear()
+        self.commit()
+        for digest in pending:
+            require(re.fullmatch("[a-f0-9]{64}", digest))
+            (self.box.folder / ("pending-" + digest + ".json")).unlink(missing_ok=True)
+        state["publication"] = self.cipher.encrypt(encoded(dict(
+            version=1, through=state["through"], invocation=state["receipt"]["invocation"],
+            objects=self.current))).decode()
+        state["receipt"]["publication"] = dict(objects=len(self.current), refs=refs)
+
+
+def release(repo, heads, stages, folders, timestamp):
+    """Build only changed stages, pin upstream commits, never use a mutable 'latest' as input."""
+    from dulwich.objects import Blob
+    result = {}
+    upstream = None
+    for stage in STAGES:
+        parent = heads[stage]
+        tree = repo[repo[parent.encode()].tree].copy()
+        config = json.loads(repo[tree[b"stage.json"][1]].data)
+        require(config["id"] == "ops.guests.workspace.gmail" and config["stage"] == stage
+                and config["drive_folder"] == folders[stage])
+        names = stages[stage]
+        require(all(re.fullmatch(r"[0-9a-f]{64}\.json", n) for n in names))
+        manifest = dict(feature=config["id"], version=1, stage=stage,
+                        upstream=upstream, objects=names)
+        blob = Blob.from_string((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
+        if b"release.json" not in tree or tree[b"release.json"][1] != blob.id:
+            repo.object_store.add_object(blob)
+            tree[b"release.json"] = (0o100644, blob.id)
+            repo.object_store.add_object(tree)
+            parent = repo.do_commit(
+                message=f"ops/guests: record {stage} object references\n".encode(),
+                committer=b"MLADIS Guests <guests@localhost>", commit_timestamp=timestamp,
+                tree=tree.id, merge_heads=[parent.encode()], ref=None, no_verify=True).decode()
+        result[stage] = parent
+        upstream = dict(stage=stage, commit=parent)
+    return result
+
+
+REPOSITORY = b"pzg8794/MLADIS-Gmail.git"
+
+
+class RegistrySSH:
+    """Use only the feature repository key and pinned GitHub host key."""
+
+    def run_command(self, host, command, **kwargs):
+        from dulwich.client import SubprocessWrapper
+        require(host == "github.com" and command in {
+            "git-upload-pack 'pzg8794/MLADIS-Gmail.git'",
+            "git-receive-pack 'pzg8794/MLADIS-Gmail.git'"})
+        keys = Path(__file__).resolve().parents[1] / "guest-git"
+        return SubprocessWrapper(subprocess.Popen([
+            "/usr/bin/ssh", "-F", "/dev/null", "-x", "-T", "-o", "BatchMode=yes",
+            "-o", "IdentitiesOnly=yes", "-i", str(keys / "writer"),
+            "-o", "UserKnownHostsFile=" + str(keys / "known_hosts"),
+            "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=8",
+            "-o", "ServerAliveInterval=8", "-o", "ServerAliveCountMax=2",
+            "git@github.com", command], bufsize=0, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+
+
+def branch(stage):
+    return b"refs/heads/" + stage.encode()
+
+
+def publish_refs(repo, client, path, refs):
+    """Push descendants only. Mined is the release pointer, published last."""
+    remote = client.get_refs(path)
+    # Validate every parent before publishing even the first changed stage.
+    for stage in STAGES:
+        ref = branch(stage)
+        tip = refs[stage].encode()
+        if remote[ref] == tip:
+            continue
+        ancestor = tip
+        while ancestor != remote[ref]:
+            parents = repo[ancestor].parents
+            require(len(parents) == 1)
+            ancestor = parents[0]
+
+    for stage in STAGES:
+        ref = branch(stage)
+        tip = refs[stage].encode()
+        if remote[ref] == tip:
+            continue
+
+        def update(current):
+            require(all(current[branch(s)] == remote[branch(s)] for s in STAGES))
+            return {ref: tip}
+
+        result = client.send_pack(path, update, repo.generate_pack_data)
+        require(not (result.ref_status or {}).get(ref))
+        remote[ref] = tip
+        actual = client.get_refs(path)
+        require(all(actual[branch(s)] == remote[branch(s)] for s in STAGES))
+    require(all(remote[branch(s)] == refs[s].encode() for s in STAGES))
+
+
+def replicate(folder, save):
+    from dulwich.client import SSHGitClient
+    from dulwich.repo import Repo
+    head = json.loads(private_bytes(folder / "pipeline.json"))
+    receipt = folder / "published.json"
+    if receipt.exists() and json.loads(private_bytes(receipt))["refs"] == head["refs"]:
+        return
+    client = SSHGitClient("github.com", vendor=RegistrySSH())
+    with Repo(str(folder / "registry.git")) as repo:
+        publish_refs(repo, client, REPOSITORY, head["refs"])
+    save(receipt, dict(refs=head["refs"], through=head["through"]))
+
+
+def publish(folder, state, save):
+    # Use the existing Linux SDK Git library only in this worker process.
+    sys.path.append("/usr/lib/google-cloud-sdk/lib/third_party")
+    from dulwich.repo import Repo
+    store = VersionStore(folder, save)
+    stages = store.prepare(state)
+    with Repo(str(folder / "registry.git")) as repo:
+        heads = {s: repo.refs[branch(s)].decode() for s in STAGES}
+        for s, previous in store.prev.get("refs", {}).items():
+            # A crash can leave refs ahead of pipeline.json but never behind it.
+            ancestor = heads[s].encode()
+            while ancestor != previous.encode():
+                parents = repo[ancestor].parents
+                require(len(parents) == 1)
+                ancestor = parents[0]
+        refs = release(repo, heads, stages, store.folders, state["through"])
+        # Mined is the only commit point; a partial update resumes from the recorded parents.
+        for stage in STAGES:
+            key = branch(stage)
+            require(repo.refs.set_if_equals(key, heads[stage].encode(), refs[stage].encode()))
+            require(repo.refs[key].decode() == refs[stage])
+        store.finish(state, refs)
