@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -99,6 +100,20 @@ class PublicationTests(SimpleTestCase):
         with patch.object(git, "api", return_value={"private": False}):
             with self.assertRaises(ValueError):
                 git.head("test/repo")
+
+    def test_quota_retry_verifies_ambiguous_upload(self):
+        drive = Drive(dict(remote="test", acl="acl", folder="bound"))
+        error = subprocess.CalledProcessError(1, ["rclone"], stderr=b"rateLimitExceeded")
+        name = "version-" + digest(b"test") + ".json"
+        result = {name: {"ID":"example", "Hashes":{"sha256":digest(b"test")}, "Size":4}}
+        with patch.object(drive, "scan", side_effect=[{}, result, result]), \
+                patch.object(drive, "run", side_effect=error) as run, patch("time.sleep"):
+            self.assertEqual(drive.put("G-101", b"test")["id"], "example")
+            self.assertEqual(run.call_count, 1)
+        with patch("subprocess.run", side_effect=error) as run, patch("time.sleep"):
+            with self.assertRaises(subprocess.CalledProcessError):
+                drive.run("lsjson", "test:")
+            self.assertEqual(run.call_count, 3)
 
     def test_git_retry_and_divergence(self):
         git = GitHub()
