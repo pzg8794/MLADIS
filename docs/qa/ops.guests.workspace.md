@@ -1,6 +1,52 @@
 # Guests | ops.guests.workspace
 
-2026-12-17 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
+2026-12-18 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
+
+## December 18 | v21: Linux guest register replaces blocked device scan
+
+[Implementation](https://github.com/pzg8794/MLADIS/commit/59c4d51f928d24ec02a287c8254ff3c352c80ec1) |
+[Local consumer](https://github.com/pzg8794/MLADIS/commit/b2f5c4cb8226c6dd365774789e4361d949bdfb03) |
+[Private mined](https://github.com/pzg8794/MLADIS-Gmail/blob/df6ec60de73114b86f6d4141420c3375e7013cde/stage.json) |
+[Protected receipt](https://drive.google.com/file/d/1dog--ijFagsXYI251pIJMr8YMt_5LlEw/view)
+(4368 bytes, SHA-256 5a2fd7cf5687914785147dfe106173bf2df9431adb2da8ddf8c1c3310544ba0a; five named-user permissions).
+
+- CHECK: v20 was a Codex connector failure, not a Linux authorization failure.
+  Retain the old cursor and daily-progress.json as history, not proof of Linux success.
+  The 07:45 Guests heartbeat was paused after cutover. Paid history unchanged.
+- PREPARE: keep the three scoped Gmail readers, 48h overlap, per-mailbox bindings
+  and Calendar lock. Existing persistent mladis-airbnb-notices.timer (:20/:50 Eastern).
+  No full search. Seal a current register atomically with cursor.json; bind it
+  to this systemd invocation, upstream Calendar, exact source set, listing and
+  dates. Keep encrypted history; review unknown changes and cancellations.
+  No production application or database changes. A notice never settles a payout.
+- CONSUME: on canonical local, com.mladis.calendar-refresh runs hourly.
+  After feed refresh, verify the current authenticated register; require an
+  exact active iCal confirmation, unique dates and listing, private backup and
+  transactional recheck for any new insert. Signed manual preview remains.
+  Owner page/Load pulls a snapshot; no browser OAuth or automatic writes from
+  a page load. Mac offline: Linux continues, local CRM and encrypted Drive
+  queue catch up on reconnect. This does not promote an offline, expired or
+  changed stay. Do not infer a missing identity. No new credentials.
+- TEST: macOS 134/134 including Chrome at 1440/834/390; Linux disposable
+  133 passed, 1 browser skip. Simulated insertion, Reports linkage, repeat,
+  hold, wrong stay, backup failure, scope and tampering checks. No real
+  insertion was required. CLI: manage.py test --noinput bookings.test_future_reservations bookings.test_guest_refresh bookings.test_guest_history bookings.test_calendar_paid bookings.test_calendar_sync bookings.test_ops_guest_workspace.GuestWorkspaceTests bookings.test_ops_reports_workspace.ReportsTests bookings.test_ops_payments_workspace.PaymentWorkspaceTests bookings.test_guest_linux bookings.test_airbnb_notices bookings.test_airbnb_paid_export bookings.test_airbnb_paid_mail bookings.test_gmail_pipeline.
+- VERIFY: source manifest 10/10. Real Linux unit manually started 08:54:09
+  and 08:54:44 UTC, 2026-12-18; both matched the service invocation and all
+  three grants. One current match, zero additional, zero review, four
+  unconfirmed notices. Previous scheduled tick 08:50 on prior revision;
+  timer enabled, next tick 09:20 UTC. Local Calendar launchd invocation 49
+  requested for verification, exit 0: 202 historical + 3 current links,
+  0 gaps/duplicates/additions/deferred. Paid cutoff not current. Owner IAB:
+  one matched, zero review, Load preview Already loaded: 1, Back, 205 Airbnb.
+  Queue empty. No test guest inserted into an operational database.
+- OPERATE: compare timer LastTriggerUSec, service Result/InvocationID, private
+  receipt.checked_at and Calendar invocation, then prepared/linux-guests.json
+  through, gaps, review and duplicates. On stale data, grant failure or unknown
+  outcome preserve prior state; investigate before bounded retry. For withdrawal
+  restore only the prior local consumer and private reader code from v19
+  (including manifest); retain cursors, keys, evidence and guest links. Do not
+  roll back a database or turn both schedulers on.
 
 ## December 17 | v20: first 07:45 Guests audit | BLOCKED
 
