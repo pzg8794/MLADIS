@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.maintenance.workspace | Unified dashboard and versioned estimates
+- [QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/9495aa9b30e3a0566b9e705d79a82bba30c57e78/docs/qa/ops.maintenance.workspace.md) | implementation 5e0247f59f5610e00cfbfc8e990e728866f7d797 | canonical local f42134692140b2354b890133c1edcae5512b56ac. Local PASS; no production deployment.
+- 31 feature orders / 79 nested jobs; 85 unique primary and covered IDs, 106 Git revisions. Website-only estimate 709 to 1,364 hours at illustrative USD 50/h = USD 35,450 to 68,200. Not expense, measured effort or savings. No property costs or work statuses changed.
+- Existing Mac agent (logged-in session, 300s plus pending changes) versions registered local catalogue and committed Workboard updates. One branch per feature; Done creates a release, not ordinary edits. No auto-classification of arbitrary commits.
+- 54/54 passed including 1440/834/390 and simulated completion/reopen v002. Two interrupted batches recovered using verified folder ID. 31/31 private Git heads and owner-only Drive SHA-256 and lengths matched; unchanged replay 0. No pending items. QA archive SHA-256 a51ca4fb6b6249b1100750d1ba685016c48ce842844561812e80798914f0ceea.
+
 ### December 18 | ops.maintenance.workspace | One order per feature and verified v002
 [QA and procedure](https://github.com/pzg8794/MLADIS/blob/a9e27bcd56d08e8064e4056a178931cdc32d353d/docs/qa/ops.maintenance.workspace.md) | [Catalogue](https://github.com/pzg8794/MLADIS/blob/5505b6ba83ae05e2517af9ab2ce25659b51cb387/docs/architecture/booking-neuron/ops.maintenance/feature-orders.json)
 - Local 4ed54c1278a1bcf8b61bf35c9aa8745183be0e68, implementation 5505b6ba83ae05e2517af9ab2ce25659b51cb387. 31 website orders (30 inserted, 1 linked, 0 duplicates on replay) with 79 nested job descriptions. Git revisions are evidence only. The original June 20 property dashboard retains its own costs; website orders currently use a separate list. No apartment rows created.
