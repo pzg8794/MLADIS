@@ -99,3 +99,52 @@ operational repository.
   0c1315f6187953aa42d56f6b50d1872e17f78a86e3b1c40aa80bb41b9ac0c194.
   Two historical references, synthetic ledger, editor, details and report at
   each width, browser summary and implementation-time QA. No production changes.
+
+## Follow-up | completion proof and feature work history
+
+Active object: work_orders. Allowed: maintenance versioning and staff history service,
+view, template, paired CSS, scoped tests, feature references and QA. Exercise the
+real private Git and Drive publisher with one clearly synthetic order, isolated
+SQLite, queue and media. Verify branch, tags, release titles and restored archive
+bytes through reopen. Exclude engineering work from physical property data,
+payments and cost reports. Check Git provenance, pagination, permissions, mobile
+and local owner edit preservation. Stop on drift, data mixing or ACL failure.
+No changes to auth, schema, production, provider settings or unrelated jobs.
+
+### 2026-12-18 | Local result: one feature, one order
+
+- [Feature catalogue](../architecture/booking-neuron/ops.maintenance/feature-orders.json):
+  31 high-level orders, 79 nested job descriptions and 85 mapped identifiers,
+  including the 80 IDs from ledger 097581aec0f971d6f2a4219af9742881742d9b35.
+  Revisions are evidence, not a count of jobs, completion or expenses.
+- Open /ops/maintenance/?section=website with Maintenance and Operations view
+  access. Expand the job count to read the breakdown; search by job, ID, status
+  or commit. For example Calendar groups dates and prices, Airbnb sync and
+  navigation. Append jobs and Git references to that same order. Only a new
+  feature needs a new catalogue entry with a unique ID and distinct job labels.
+- From airbnb_agent, preview with `python manage.py index_maintenance_history`;
+  add `--apply` only for intended missing orders. Existing Operations items
+  own status; do not infer Done from commits. Local: 30 created, Workboard
+  reused, 0 on replay. All 8 prior items unchanged. No apartment rows created.
+- For physical work use one property order per project. Detail jobs in its
+  description; enter the order total once. Website jobs do not enter apartment
+  cost totals or CSV. No per-job invoices or amounts inferred.
+
+### Completion and reopen proof
+
+- Fixed queue sequencing to use the prior revision counter, not an absent
+  version key. Verified draft, completion v001, reopen to in-progress, completion
+  v002 via the Django editor with CSRF, isolated SQLite/media/queue and explicit
+  sync command per save. Real private GitHub and Drive; no scheduler claim.
+  Verified one linear branch, two named releases at distinct commits and the
+  unchanged first tag. Four owner-only archive downloads matched their hashes.
+  A nested photo lookup initially missed; the bound versions root returned
+  the exact photo digest. Kept the synthetic remote evidence only.
+- Versioning e2ce233e928e0abc7bf7d47d4540c34467adcff6; grouped jobs 5505b6ba83ae05e2517af9ab2ce25659b51cb387;
+  canonical local 4ed54c1278a1bcf8b61bf35c9aa8745183be0e68. 50/50 passed:
+  bookings.test_ops_maintenance_workspace, bookings.tests.MaintenanceOpsTests,
+  operations.tests, bookings.tests.OpsRoutePermissionRegressionTests. Browser:
+  1440/834/390, order lifecycle, export, report, filter, pagination, nested
+  jobs and no page errors. No production deployment or real apartment charges.
+- Protected QA ops.maintenance.workspace-e2e-5505b6b.zip, 1453281 bytes, SHA-256
+  be54b6204bb911fb0dc8ff1de23efac85bc3c6aa7001b5b31cbd407a67b2ee11. Five named users; no public links.

@@ -4,12 +4,14 @@
   "registry": "pzg8794/MLADIS-Maintenance",
   "revision": "ef305606b7355dfd20863d384cd3229a3267fcf3",
   "revision_role": "Private branch base only. No order data in main.",
-  "implementation": "4826496488b4ae4dbbef9570072e1d8133d25106",
+  "implementation": "5505b6ba83ae05e2517af9ab2ce25659b51cb387",
   "current": "work-orders/<uuid>:index.json",
   "stages": [
     "collected/index.json",
     "prepared/index.json",
     "mined/index.json"
   ],
-  "qa": "docs/qa/ops.maintenance.workspace.md"
+  "qa": "docs/qa/ops.maintenance.workspace.md",
+  "feature_orders": "feature-orders.json",
+  "feature_order_revision": "5505b6ba83ae05e2517af9ab2ce25659b51cb387"
 }
