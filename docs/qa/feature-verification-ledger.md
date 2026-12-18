@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.guests.workspace | Linux register active; Mac heartbeat paused
+
+Three Gmail readers and Calendar on the private Linux worker, every :20/:50 Eastern. Two manually started real service runs plus local hourly Calendar job and right-pane Load preview verified: one existing confirmation, 205 linked, zero gaps, duplicates or additions. Local guest writes and Drive replication catch up when online. Next automatic tick of new revision not observed at cutover. 134 local tests passed, 133 Linux passed + one browser skip. No production website, CRM or Paid ledger changes.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/dc42d13b4efffe46081ae87b320063982ddfdc21/docs/qa/ops.guests.workspace.md) | [Protected receipt](https://drive.google.com/file/d/1dog--ijFagsXYI251pIJMr8YMt_5LlEw/view)
+
 ### December 17 | ops.guests.workspace | 07:45 New York audit: BLOCKED
 
 Device heartbeat 07:56:23-07:58:58: personal Gmail connector unavailable, no advance or adds. Earlier cursor 01:46:01. Current Paid source and three fresh feeds; 205/205 linked, zero gaps, duplicate spans or name holds. Linux Calendar, reference comparison and notices succeeded separately; no full Guests timer. Keep scheduled success unclaimed. No refresh, search, rescan, backfill or runtime changes by audit.
