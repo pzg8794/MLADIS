@@ -5624,12 +5624,18 @@ class MaintenanceOperationsService(MaintenanceService):
         page = paginator.get_page(target)
         rows = []
         start, end = max(0, page.start_index() - 1), page.end_index()
-        events = self.group(orders)[start:end] if start < physical else []
+        events = self.group(orders)[start:end].prefetch_related("photos") if start < physical else []
         priorities = self.priorities(events)
         for event in events:
             row = self.project(event, priorities.get(str(event.pk))).to_row_payload()
-            row["toggle_url"] = (self.url() + "#work-orders" if selected == event else
-                                 self.url(work_order=event.pk) + "#order-detail")
+            photos = list(event.photos.all())
+            cover = next((p for p in photos if p.is_cover), photos[0] if photos else None)
+            if cover:
+                row["cover_url"] = self.url(work_order=event.pk, photo=cover.pk)
+            else:
+                row["illustration"] = "bookings/work-orders/ops.maintenance.workspace.webp"
+            row["open_url"] = self.url(work_order=event.pk) + "#order-detail"
+            row["toggle_url"] = self.url() + "#work-orders" if selected == event else row["open_url"]
             rows.append(row)
         detail = self.detail(selected) if selected else None
         selected_id = str(selected.pk) if selected else ""
@@ -5637,7 +5643,8 @@ class MaintenanceOperationsService(MaintenanceService):
             row = self.feature_row(feature)
             key = feature["data"]["feature_id"]
             row["feature"] = feature
-            row["toggle_url"] = self.url(feature=key) + "#order-detail"
+            row["illustration"] = f"bookings/work-orders/{key}.webp"
+            row["open_url"] = row["toggle_url"] = self.url(feature=key) + "#order-detail"
             if key == feature_id:
                 selected_id = row["id"]
                 row["toggle_url"] = self.url() + "#work-orders"

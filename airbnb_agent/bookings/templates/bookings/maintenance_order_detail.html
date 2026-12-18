@@ -1,0 +1,156 @@
+{% load static %}
+<aside id="order-detail" tabindex="-1" class="ops-mnt-detail" aria-labelledby="order-heading" data-id="{{ selected_work_order_id }}">
+  <section class="ops-mnt-detail-card">
+    <header class="ops-mnt-detail-top">
+      <div>
+        <strong>{{ detail.work_order_id }}</strong>
+        <span class="ops-mnt-pill ops-mnt-pill--status-{{ detail.status_cls }}">{{ detail.status }}</span>
+      </div>
+      <div class="ops-mnt-detail-icons">
+        <button type="button" data-step="-1" hidden aria-label="Previous work order" title="Previous on this page">&#8592;</button>
+        <button type="button" data-step="1" hidden aria-label="Next work order" title="Next on this page">&#8594;</button>
+        <a href="{{ base_url }}#work-orders" title="Close (Esc)" aria-label="Close selected work order">×</a>
+      </div>
+    </header>
+
+    {% if detail.feature %}
+    <div class="ops-mnt-detail-title">
+      <img class="ops-mnt-cover" src="{% static detail.illustration %}" width="76" height="76" alt="Feature illustration">
+      <div>
+        <h2 id="order-heading">{{ detail.title }}</h2>
+        <p>{{ detail.feature.data.feature_id }}</p>
+        <span>{{ detail.feature.low }}–{{ detail.feature.high }} hours · {{ detail.cost }} estimated</span>
+      </div>
+      <a class="ops-mnt-btn" href="{% url 'operations:workboard' %}">Workboard</a>
+    </div>
+    <section class="ops-mnt-feature">
+      <h3>Jobs</h3>
+      <ul aria-label="Jobs for {{ detail.title }}">
+        {% for job in detail.feature.data.jobs %}
+        <li>{{ job.title }} <strong>{{ job.hours.0 }}–{{ job.hours.1 }}h</strong></li>
+        {% endfor %}
+      </ul>
+      <p>Manual development and testing at ${{ manual_rate }}/hour. Planning estimate only.</p>
+      <h3>Version history</h3>
+      {% if detail.archive %}
+        <a href="{{ detail.archive.url }}" target="_blank" rel="noopener noreferrer">Verified revision {{ detail.archive.revision }}{% if detail.archive.completion %} · Latest release v{{ detail.archive.completion|stringformat:"03d" }}{% endif %} &#8599;</a>
+      {% else %}<p>Current version not yet verified</p>{% endif %}
+      <h3>Related changes</h3>
+      {% for sha, url in detail.feature.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ sha }} &#8599;</a> {% endfor %}
+      {% for key in detail.feature.data.covers %}<small>{{ key }}</small>{% endfor %}
+    </section>
+    {% else %}
+    <div class="ops-mnt-detail-title">
+      <div>
+        <h2 id="order-heading">{{ detail.title }}</h2>
+        <p>{{ detail.property }}</p>
+        {% if not detail.photos %}
+          <img class="ops-mnt-cover" src="{% static 'bookings/work-orders/ops.maintenance.workspace.webp' %}" width="56" height="56" alt="Maintenance illustration">
+          <small>Illustration only</small>
+        {% endif %}
+        <span>Reservation: {{ detail.reservation }} ({{ detail.reservation_range }})</span>
+      </div>
+      <div class="ops-mnt-detail-actions">
+        {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}">Edit</a>{% endif %}
+        <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance-agent-payload-api' detail.event.pk %}" download>Agent JSON</a>
+        {% if perms.bookings.change_maintenanceevent and detail.photos %}<a class="ops-mnt-btn is-primary" href="{{ detail.edit_url }}#suggest">Auto-generate</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="ops-mnt-stat-grid">
+      {% for metric in detail.metrics %}
+        <article>
+          <span>{{ metric.label }}</span>
+          {% if metric.cls %}
+            <span class="ops-mnt-stat-pill ops-mnt-stat-pill--{{ metric.cls }}">{{ metric.value }}</span>
+          {% elif metric.label == "Assigned To" %}
+            <div class="ops-mnt-assignee">
+              <span aria-hidden="true">{{ metric.avatar }}</span>
+              <span class="ops-mnt-assignee-name">{{ metric.value }}</span>
+              <small>{{ metric.meta }}</small>
+            </div>
+          {% else %}
+            <span class="ops-mnt-stat-value">{{ metric.value|linebreaksbr }}</span>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+
+    <div class="ops-mnt-detail-grid">
+      <section class="ops-mnt-photo-panel">
+        <h3>Pictures</h3>
+        <div class="ops-mnt-photos">
+          {% for photo in detail.photos %}
+            <a href="{{ photo.url }}"><img src="{{ photo.url }}" alt="{{ photo.label }}"></a>
+          {% empty %}<small>No photos</small>{% endfor %}
+          {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}#id_photos">+ Add</a>{% endif %}
+        </div>
+      </section>
+      <section class="ops-mnt-notes-panel">
+        <h3>Notes</h3>
+        <p>Archive: {{ detail.archive_status }}</p>
+        <p>{{ detail.event.get_work_type_display }} · {{ detail.event.get_payment_status_display }}</p>
+        {% for note in detail.notes %}
+          <p>{{ note }}</p>
+        {% endfor %}
+      </section>
+      <section class="ops-mnt-timeline">
+        <h3>Activity Timeline</h3>
+        {% for item in detail.timeline %}
+          <article>
+            <span aria-hidden="true"></span>
+            <strong>{{ item.label }}</strong>
+            <small>{{ item.meta|linebreaksbr }}</small>
+          </article>
+        {% endfor %}
+      </section>
+    </div>
+
+    <div class="ops-mnt-links">
+      <label>Linked Listing</label>
+      <a href="{% url 'bookings:ops-properties' %}?stay={{ detail.event.item.slug }}#property-detail">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7"/><path d="M9 22V12h6v10"/><path d="M5 10v12h14V10"/></svg>
+        {{ detail.linked_listing }} ↗
+      </a>
+      {% if detail.event.booking_id %}<label>Linked Reservation</label>
+      <a href="{% url 'bookings:ops-reservations' %}?selected=direct-{{ detail.event.booking_id }}&amp;search={{ detail.reservation }}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg>
+        {{ detail.linked_reservation }} ↗
+      </a>{% endif %}
+    </div>
+
+    <section class="ops-mnt-report">
+      <div class="ops-mnt-report-head">
+        <h3>Report Preview</h3>
+        <span>{{ detail.report.status }}</span>
+      </div>
+      <div class="ops-mnt-report-body">
+        <article class="ops-mnt-doc-preview">
+          <header>
+
+            <div>
+              <strong>{{ detail.report.title }}</strong>
+              <span>{{ detail.report.subtitle }}</span>
+            </div>
+
+          </header>
+          <div class="ops-mnt-doc-brand">MLADIS</div>
+          <small>Property Management</small>
+          <dl>
+            <div><dt>Property</dt><dd>{{ detail.report.property }}</dd></div>
+            <div><dt>Date</dt><dd>{{ detail.report.date }}</dd></div>
+          </dl>
+        </article>
+        <div class="ops-mnt-report-checks">
+          <p>Report includes:</p>
+          {% for check in detail.report.checks %}
+            <span>✓ {{ check }}</span>
+          {% endfor %}
+          {% if detail.report.ready %}<a class="ops-mnt-btn ops-mnt-btn--primary" href="{{ detail.report_url }}">Generate Report</a>
+          {% else %}<small>Add a description and picture to generate a report.</small>{% endif %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </section>
+</aside>

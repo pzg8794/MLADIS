@@ -60,6 +60,7 @@ class WorkOrders(TestCase):
         from operations.models import OperationsWorkItem
         url = URL + "?section=website"
         self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url + "&feature=ops.calendar.workspace&panel=1").status_code, 403)
         self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
         history = WebsiteHistory()
         initial = OperationsWorkItem.objects.count()
@@ -82,6 +83,10 @@ class WorkOrders(TestCase):
         self.assertContains(view, "ops.calendar.navigation")
         self.assertContains(view, "Done")
         self.assertContains(view, "Jobs for Preserve owner edits", count=1)
+        panel = self.client.get(url + "&feature=ops.calendar.workspace&panel=1")
+        self.assertContains(panel, "Jobs for Preserve owner edits", count=1)
+        self.assertNotContains(panel, 'id="work-orders"')
+        self.assertEqual(self.client.get(url + "&panel=1").status_code, 404)
         self.assertContains(view, "Sync Airbnb calendars and reconcile reservations")
         match = self.client.get(url + "&q=blocked+dates")
         self.assertEqual([r["feature"]["item"].pk for r in match.context["rows"]], [item.pk])
@@ -98,6 +103,22 @@ class WorkOrders(TestCase):
         self.assertFalse(MaintenanceEvent.objects.exists())
         self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"], "0.00")
 
+    def test_each_feature_has_a_distinct_static_cover_not_evidence(self):
+        from django.contrib.staticfiles import finders
+
+        self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+        history = WebsiteHistory()
+        history.register(apply=True)
+        images = set()
+        for item in history.items().values():
+            data = history.snapshot(item)
+            self.assertEqual(data["pictures"], [])
+            result = self.client.get(URL, {"feature": data["feature_id"]})
+            cover = result.context["detail"]["illustration"]
+            self.assertContains(result, cover, count=2)
+            images.add(hashlib.sha256(Path(finders.find(cover)).read_bytes()).digest())
+        self.assertEqual(len(images), len(history.orders))
+
     def test_mixed_orders_keep_property_costs_and_permissions_separate(self):
         WebsiteHistory().register(apply=True)
         order = MaintenanceEvent.objects.create(item=self.stay, title="Labor", status="draft",
@@ -110,6 +131,8 @@ class WorkOrders(TestCase):
         self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"],
                          "USD 57.00")
         self.assertEqual(page.context["rows"][0]["id"], str(order.pk))
+        self.assertIn("illustration", page.context["rows"][0])
+        self.assertFalse(order.photos.exists())
         ids = [row["id"] for n in page.context["page"].paginator.page_range
                for row in self.client.get(URL, {"page": n}).context["rows"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -205,6 +228,9 @@ class WorkOrders(TestCase):
         event = MaintenanceEvent.objects.get()
         self.assertEqual(event.photo_count, 2)
         self.assertEqual(event.photos.filter(is_cover=True).count(), 1)
+        row = self.client.get(URL).context["rows"][0]
+        self.assertNotIn("illustration", row)
+        self.assertIn(str(event.photos.get(is_cover=True).pk), row["cover_url"])
         detail = self.client.get(response.url).context["detail"]
         url = detail["photos"][0]["url"]
         self.assertEqual(b"".join(self.client.get(url).streaming_content), PNG)
