@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.maintenance.workspace | One order per feature and verified v002
+[QA and procedure](https://github.com/pzg8794/MLADIS/blob/a9e27bcd56d08e8064e4056a178931cdc32d353d/docs/qa/ops.maintenance.workspace.md) | [Catalogue](https://github.com/pzg8794/MLADIS/blob/5505b6ba83ae05e2517af9ab2ce25659b51cb387/docs/architecture/booking-neuron/ops.maintenance/feature-orders.json)
+- Local 4ed54c1278a1bcf8b61bf35c9aa8745183be0e68, implementation 5505b6ba83ae05e2517af9ab2ce25659b51cb387. 31 website orders (30 inserted, 1 linked, 0 duplicates on replay) with 79 nested job descriptions. Git revisions are evidence only. The original June 20 property dashboard retains its own costs; website orders currently use a separate list. No apartment rows created.
+- Synthetic editor to real private GitHub and Drive via explicit sync: four revisions, v001 retained through reopen and v002, all four archives and one photo read back. 50/50 tests including 1440/834/390. Protected QA ops.maintenance.workspace-e2e-5505b6b.zip SHA-256 be54b6204bb911fb0dc8ff1de23efac85bc3c6aa7001b5b31cbd407a67b2ee11. No production deployment.
+
 ### December 18 | ops.maintenance.workspace | Work orders and completion versions
 [QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/d98af152c62f61e91e3e22bc30d60be68f04b2ff/docs/qa/ops.maintenance.workspace.md) · implementation 4826496488b4ae4dbbef9570072e1d8133d25106 · canonical local 7737b3f44b367097f944b89cac24d5d1621f5fb1.
 June 20 layout restored with actual order filters, metrics, assignments, photos, edits, status, reports and CSV. [Feature index](https://github.com/pzg8794/MLADIS/blob/d98af152c62f61e91e3e22bc30d60be68f04b2ff/docs/architecture/booking-neuron/ops.maintenance/index.json): private MLADIS-Maintenance work-orders/<uuid> per item, immutable v001+ completion references to owner-only Drive evidence. Only hashes and references in Git.
