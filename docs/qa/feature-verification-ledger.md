@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.properties.workspace | Automatic local save publishing
+[QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/a40f9668536453d87b620979602a84743e005c81/docs/qa/ops.properties.workspace.md) · implementation f95f71bb2433b683b279626541da9f6ec64daf82 · canonical local b4303df3523a6cc548403796b7242d374e16985c.
+[Parent](https://github.com/pzg8794/MLADIS-Properties/tree/9ecdfc6b6ede502eb3b2203125952422c7a39277) pins G-101 10a214d9fdd63b748acd277207b23bfa8e044ae4, G-102 e19bd4a1501dbcabe9ec4080c9be2008dd5bbe28, G-101-G-102 a7055ed024f33d5279145f92bdfba93c0db9cd46.
+99 passed incl. browser 1440/834/390; Django check and migration dry run clean. First batch retained on Drive quota, recovered after read-before-retry. Local save -> queue -> launchd exit 0: 3 unchanged saves, no duplicate commits or business data changes. Verified child bytes, gitlinks, archives and all seven stable Drive indexes. Requires logged-in Mac. No production change.
+Protected evidence save-sync-f95f71b.json SHA-256 d0f271c53297414ed857d0cec5bbe91917da830dc3a1665a9f70a690442ab83a (3573 bytes), five named principals. Independent review pending.
+
 ### December 18 | ops.properties.workspace | Three independent listing histories
 Canonical local only. [Code and QA](https://github.com/pzg8794/MLADIS/blob/b46db7a08733ed549602ab7d8ca134905006d2c7/docs/qa/ops.properties.workspace.md) b46db7a08733ed549602ab7d8ca134905006d2c7; local fd8330058744d587b165f268b218dd49504876f9.
 [Private parent](https://github.com/pzg8794/MLADIS-Properties/tree/b893187ef4785fb68164fec2c3ef44db442f56ac) b893187ef4785fb68164fec2c3ef44db442f56ac pins G-101, G-102 and G-101-G-102 as three private submodules. The combined dataset has separate channel and rating facts, two shared physical inventory references. Reviewed STAYS export, not automatic publication or fresh Airbnb verification.
