@@ -168,7 +168,7 @@ class PipelineTests(SimpleTestCase):
             for stage in STAGES:
                 tree = Tree()
                 blob = Blob.from_string(json.dumps(dict(id="ops.guests.workspace.gmail",
-                                             stage=stage, drive_folder=folders[stage])).encode())
+                                             stage=stage, drive_folder=folders[stage], batch_limit=100)).encode())
                 repo.object_store.add_object(blob)
                 tree[b"stage.json"] = (0o100644, blob.id)
                 repo.object_store.add_object(tree)
@@ -178,9 +178,20 @@ class PipelineTests(SimpleTestCase):
                     remote.object_store.add_object(obj)
                 remote.refs[branch(stage)] = commit
                 heads[stage] = commit.decode()
-            stages = {s: [str(i)*64+".json"] for i, s in enumerate(STAGES)}
-            refs = release(repo, heads, stages, folders, 1111)
-            self.assertEqual(release(repo, refs, stages, folders, 2222), refs)
+            from hashlib import sha256
+            from bookings.calendar_paid import encoded
+            archive = folder / "archive"
+            archive.mkdir(mode=0o700)
+            def sealed(i):
+                payload = encoded({"sealed": Fernet(Fernet.generate_key()).encrypt(str(i).encode()).decode()})
+                name = sha256(payload).hexdigest()+".json"
+                (archive / name).touch(mode=0o600)
+                (archive / name).write_bytes(payload)
+                return name
+            names = [sealed(i) for i in range(101)]
+            stages = dict(raw=names[:99], prepared=[sealed(102)], mined=[sealed(103)])
+            refs = release(repo, heads, stages, folders, 1111, archive)
+            self.assertEqual(release(repo, refs, stages, folders, 2222, archive), refs)
             original = client.send_pack
             def interrupt(path, callback, generate):
                 if remote.refs[branch("raw")].decode() != heads["raw"]:
@@ -190,16 +201,32 @@ class PipelineTests(SimpleTestCase):
                 publish_refs(repo, client, path, refs)
             self.assertEqual(remote.refs[branch("mined")].decode(), heads["mined"])
             publish_refs(repo, client, path, refs)
-            stages["mined"] = ["a"*64+".json"]
-            more = release(repo, refs, stages, folders, 3333)
+            stages["mined"] = [sealed(104)]
+            more = release(repo, refs, stages, folders, 3333, archive)
             self.assertEqual([s for s in STAGES if refs[s] != more[s]], ["mined"])
             publish_refs(repo, client, path, more)
             with self.assertRaises(ValueError):
                 publish_refs(repo, client, path, refs)
             self.assertEqual(remote.refs[branch("mined")].decode(), more["mined"])
+            def inspect(revisions):
+                tree = repo[repo[revisions["raw"].encode()].tree]
+                return json.loads(repo[tree[b"release.json"][1]].data), repo[tree[b"batches"][1]]
+            self.assertEqual(inspect(refs)[0]["active_count"], 99)
+            stages["raw"] = names[:100]
+            full = release(repo, more, stages, folders, 3500, archive)
+            manifest, dirs = inspect(full)
+            self.assertEqual((manifest["active_count"], manifest["closed_through"]), (0, 100))
+            self.assertEqual(release(repo, full, stages, folders, 3600, archive), full)
+            stages["raw"] = names
+            extra = release(repo, full, stages, folders, 3700, archive)
+            current, new_dirs = inspect(extra)
+            self.assertEqual((current["active_count"], current["active_end"]), (1, 200))
+            self.assertEqual(new_dirs[b"0000000100"], dirs[b"0000000100"])
+            self.assertEqual(current["closed"], {"0000000100": dirs[b"0000000100"][1].decode()})
+            self.assertEqual(len(repo[new_dirs[b"0000000200"][1]]), 1)
             stages["raw"] = ["not a ciphertext name"]
             with self.assertRaises(ValueError):
-                release(repo, more, stages, folders, 4444)
+                release(repo, more, stages, folders, 4444, archive)
 
     def test_incremental_replay_and_hold(self):
         c = self.case

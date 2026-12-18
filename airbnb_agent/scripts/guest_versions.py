@@ -1,4 +1,4 @@
-"""Linux-only, private object storage and reference-only Git releases for Guests."""
+"""Linux-only, private object storage and bounded Git releases for Guests."""
 from hashlib import sha256
 import json
 import os
@@ -72,7 +72,54 @@ class VersionStore(Publisher):
         state["receipt"]["publication"] = dict(objects=len(self.current), refs=refs)
 
 
-def release(repo, heads, stages, folders, timestamp):
+def group_objects(repo, tree, stage, names, archive, limit):
+    """Keep content-addressed batches immutable; the current batch may be empty."""
+    from dulwich.objects import Blob, Tree
+    require(type(limit) is int and 1 <= limit <= 1000 and len(names) == len(set(names)))
+    existing = {}
+    if b"release.json" in tree:
+        existing = json.loads(repo[tree[b"release.json"][1]].data)
+        require(existing["stage"] == stage and existing["batch_limit"] == limit)
+    batches = repo[tree[b"batches"][1]].copy() if b"batches" in tree else Tree()
+    recorded = set()
+    closed = {}
+    for number, dirname in enumerate(sorted(batches), 1):
+        require(dirname == f"{number * limit:010d}".encode())
+        batch = repo[batches[dirname][1]]
+        require(len(batch) == min(limit, existing["total"] - (number-1)*limit))
+        if len(batch) == limit:
+            closed[dirname.decode()] = batch.id.decode()
+        recorded.update(n.decode() for n in batch)
+    size = len(recorded)
+    require(size == existing.get("total", 0) and closed == existing.get("closed", {}))
+    for name in names:
+        if name in recorded:
+            continue
+        path = archive / name
+        payload = private_bytes(path)
+        require(sha256(payload).hexdigest() + ".json" == name)
+        # Never accept a plaintext or arbitrary file into a private data release.
+        sealed = json.loads(payload)
+        require(set(sealed) == {"sealed"} and re.fullmatch(r"gAAAA[A-Za-z0-9_-]+={0,2}", sealed["sealed"]))
+        require(len(payload) <= 2_000_000)
+        dirname = f"{(size // limit + 1) * limit:010d}".encode()
+        batch = repo[batches[dirname][1]].copy() if dirname in batches else Tree()
+        require(len(batch) == size % limit)
+        obj = Blob.from_string(payload)
+        repo.object_store.add_object(obj)
+        batch[name.encode()] = (0o100644, obj.id)
+        repo.object_store.add_object(batch)
+        batches[dirname] = (0o040000, batch.id)
+        size += 1
+        if size % limit == 0:
+            closed[dirname.decode()] = batch.id.decode()
+    repo.object_store.add_object(batches)
+    tree[b"batches"] = (0o040000, batches.id)
+    return dict(batch_limit=limit, total=size, closed=closed, closed_through=size // limit * limit,
+                active_end=(size // limit + 1)*limit, active_count=size % limit)
+
+
+def release(repo, heads, stages, folders, timestamp, archive):
     """Build only changed stages, pin upstream commits, never use a mutable 'latest' as input."""
     from dulwich.objects import Blob
     result = {}
@@ -85,8 +132,12 @@ def release(repo, heads, stages, folders, timestamp):
                 and config["drive_folder"] == folders[stage])
         names = stages[stage]
         require(all(re.fullmatch(r"[0-9a-f]{64}\.json", n) for n in names))
-        manifest = dict(feature=config["id"], version=1, stage=stage,
-                        upstream=upstream, objects=names)
+        info = group_objects(repo, tree, stage, names, archive, config["batch_limit"])
+        manifest = dict(feature=config["id"], version=2, stage=stage,
+                        upstream=upstream, **info)
+        if stage != "raw":
+            require(len(names) == 1)
+            manifest["current"] = names[0]
         blob = Blob.from_string((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
         if b"release.json" not in tree or tree[b"release.json"][1] != blob.id:
             repo.object_store.add_object(blob)
@@ -188,7 +239,7 @@ def publish(folder, state, save):
                 parents = repo[ancestor].parents
                 require(len(parents) == 1)
                 ancestor = parents[0]
-        refs = release(repo, heads, stages, store.folders, state["through"])
+        refs = release(repo, heads, stages, store.folders, state["through"], store.archive)
         # Mined is the only commit point; a partial update resumes from the recorded parents.
         for stage in STAGES:
             key = branch(stage)
