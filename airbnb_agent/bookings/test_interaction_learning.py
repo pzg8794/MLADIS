@@ -13,6 +13,7 @@ from .interaction_learning import (
     LearnedInteractionKnowledgeRepository,
 )
 from .models import BookableItem, HouseRule
+from .provider_test_fixtures import completed_openai_response
 from .services import AgentRequest, BookingAgentService
 
 
@@ -90,7 +91,7 @@ class InteractionLearningTests(TestCase):
 
                 def create(self, **kwargs):
                     self.kwargs = kwargs
-                    return SimpleNamespace(output_text="Parking is $15 per day.", id="resp-learn")
+                    return completed_openai_response("Parking is $15 per day.", response_id="resp_learn")
 
             responses = FakeResponses()
             service = BookingAgentService(
@@ -98,7 +99,7 @@ class InteractionLearningTests(TestCase):
                 client=SimpleNamespace(responses=responses),
                 learned_repository=LearnedInteractionKnowledgeRepository(output),
             )
-            reply, response_id = service._openai_reply(
+            reply = service._openai_reply(
                 AgentRequest(
                     message="Is parking available?",
                     session_id="learned-context-test",
@@ -107,8 +108,8 @@ class InteractionLearningTests(TestCase):
                 item,
             )
 
-            self.assertEqual(reply, "Parking is $15 per day.")
-            self.assertEqual(response_id, "resp-learn")
+            self.assertEqual(reply.text, "Parking is $15 per day.")
+            self.assertEqual(reply.response_id, "resp_learn")
             self.assertIn("Parking: Parking is $15 per day.", responses.kwargs["input"])
             self.assertIn("EXPERIENCE ONLY", responses.kwargs["input"])
             self.assertNotIn("Parking is free", responses.kwargs["input"])

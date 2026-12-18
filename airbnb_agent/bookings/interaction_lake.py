@@ -15,6 +15,7 @@ from .data_lake import (
     DataLakeJsonEncoder,
     SimpleObjectLakeLayout,
 )
+from .interaction_eligibility import AgentInteractionEligibility
 
 
 ANONYMOUS_INTERACTIONS_COLLECTION = DataLakeCollection(
@@ -99,33 +100,29 @@ class AnonymousInteractionLakeWriter:
             getattr(user, "email", "") if user else "",
         ]
 
-    def write_agent_conversation(self, conversation):
-        return self.write_conversation(
-            source_system="mladis",
-            channel="booking_agent",
-            language=getattr(conversation, "language", "") or "",
-            topic=getattr(conversation, "question_topic", "") or "",
-            turns=[
+    def _agent_record_input(self, conversation):
+        if not AgentInteractionEligibility.allows_learning(conversation):
+            return None
+        return {
+            "source_system": "mladis",
+            "channel": "booking_agent",
+            "language": getattr(conversation, "language", "") or "",
+            "topic": getattr(conversation, "question_topic", "") or "",
+            "turns": [
                 {"role": "guest", "text": getattr(conversation, "last_user_message", "")},
                 {"role": "agent", "text": getattr(conversation, "last_agent_reply", "")},
             ],
-            known_names=self._known_names_for(conversation),
-            occurred_at=getattr(conversation, "created_at", None),
-        )
+            "known_names": self._known_names_for(conversation),
+            "occurred_at": getattr(conversation, "created_at", None),
+        }
+
+    def write_agent_conversation(self, conversation):
+        record_input = self._agent_record_input(conversation)
+        return self.write_conversation(**record_input) if record_input is not None else None
 
     def build_agent_record(self, conversation):
-        return self.build_record(
-            source_system="mladis",
-            channel="booking_agent",
-            language=getattr(conversation, "language", "") or "",
-            topic=getattr(conversation, "question_topic", "") or "",
-            turns=[
-                {"role": "guest", "text": getattr(conversation, "last_user_message", "")},
-                {"role": "agent", "text": getattr(conversation, "last_agent_reply", "")},
-            ],
-            known_names=self._known_names_for(conversation),
-            occurred_at=getattr(conversation, "created_at", None),
-        )
+        record_input = self._agent_record_input(conversation)
+        return self.build_record(**record_input) if record_input is not None else None
 
     def write_conversation(self, **kwargs):
         self.layout.initialize()

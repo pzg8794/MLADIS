@@ -285,6 +285,20 @@ class WorkItemCompletionAPITests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, WorkItemStatus.PLANNED)
 
+    def test_invalid_completion_neither_closes_nor_reopens(self):
+        self.client.force_login(self.owner_staff)
+        for body in ('{"completed":"false"}', '{"completed":1}', '[]', 'null'):
+            response = self.client.post(self._completion_url(), body, content_type="application/json")
+            self.assertEqual(response.status_code, 400)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, WorkItemStatus.PLANNED)
+        self.assertEqual(self._post().status_code, 200)
+        for body in ('{}', '{"completed":null}', b'\xff'):
+            response = self.client.post(self._completion_url(), body, content_type="application/json")
+            self.assertEqual(response.status_code, 400)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, WorkItemStatus.DONE)
+
     def test_invalid_json_body_returns_400(self):
         self.client.force_login(self.owner_staff)
         response = self.client.post(

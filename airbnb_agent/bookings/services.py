@@ -28,6 +28,7 @@ from django.utils.dateparse import parse_datetime
 import requests
 import stripe
 
+from .agent_inquiry_guidance import AgentInquiryGuidance
 from .interaction_learning import LearnedInteractionKnowledgeRepository
 from .models import (
     AdminAccess,
@@ -687,6 +688,17 @@ class AgentRequest:
 class AgentResponse:
     reply: str
     conversation_id: int | None = None
+
+
+@dataclass(frozen=True)
+class _OpenAIReply:
+    text: str
+    response_id: str
+    provider_model: str
+
+
+class _OpenAIReplyRejected(Exception):
+    """An internal, fixed reason code; never contains provider diagnostics."""
 
 
 @dataclass(frozen=True)
@@ -1763,7 +1775,7 @@ class TransactionDocumentService:
 class BookingAgentService:
     """Boundary for the public booking agent and future deeper automation."""
 
-    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup"}
+    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup", "policy"}
 
     def __init__(self, api_key=None, client=None, learned_repository=None):
         self.api_key = api_key if api_key is not None else settings.OPENAI_API_KEY
@@ -1779,31 +1791,32 @@ class BookingAgentService:
         if self._should_guardrail(request, item, topic):
             reply = self._guardrail_reply()
             metadata.update({"agent_mode": "guardrail", "guardrail_reason": "off_topic"})
+        elif AgentInquiryGuidance.is_inquiry_payment_question(request.message):
+            reply = AgentInquiryGuidance.policy(request.message)
+            metadata["agent_mode"] = "policy"
         elif not self.api_key:
-            reply = self._setup_reply(item)
+            reply = self._setup_reply(item, request.message)
             metadata["agent_mode"] = "setup"
         else:
+            metadata["requested_model"] = self.model
             try:
-                reply, response_id = self._openai_reply(request, item)
-            except Exception as error:  # The public endpoint should degrade instead of failing hard.
-                reply = self._fallback_reply(item)
-                metadata.update(
-                    {
-                        "agent_mode": "fallback",
-                        "model": self.model,
-                        "error": str(error)[:500],
-                    }
-                )
+                provider_reply = self._openai_reply(request, item)
+            except _OpenAIReplyRejected as rejected:
+                reply = self._fallback_reply(item, request.message)
+                metadata.update(agent_mode="fallback", fallback_reason=rejected.args[0])
+            except Exception:
+                reply = self._fallback_reply(item, request.message)
+                metadata.update(agent_mode="fallback", fallback_reason="provider_exception")
             else:
+                reply = provider_reply.text
                 metadata.update(
-                    {
-                        "agent_mode": "openai",
-                        "model": self.model,
-                        "openai_response_id": response_id,
-                    }
+                    agent_mode="openai",
+                    provider_model=provider_reply.provider_model,
+                    openai_response_id=provider_reply.response_id,
                 )
 
-        reply = self._format_reply(reply)
+        if metadata["agent_mode"] != "openai":
+            reply = self._format_reply(reply)
         conversation = AgentConversation.objects.create(
             user_id=request.user_id,
             session_id=request.session_id,
@@ -1839,7 +1852,12 @@ class BookingAgentService:
         return BookableItem.objects.filter(id=item_id, is_active=True).first()
 
     def _should_guardrail(self, request, item, topic):
-        if item or QuestionAnalyticsService.is_business_related(request.message, topic=topic):
+        if (
+            item
+            or AgentInquiryGuidance.is_inquiry_payment_question(request.message)
+            or AgentInquiryGuidance.should_defer_inquiry_faq(request.message)
+            or QuestionAnalyticsService.is_business_related(request.message, topic=topic)
+        ):
             return False
         if self._has_booking_context(request.session_id) and QuestionAnalyticsService.is_contextual_follow_up(request.message):
             return False
@@ -1860,31 +1878,39 @@ class BookingAgentService:
             "house rules, concierge help, account support, or MLADIS business information."
         )
 
-    def _setup_reply(self, item):
+    def _setup_reply(self, item, message=""):
         subject = item.name if item else "your stay"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está configurado en este entorno local, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
             "The live assistant isn't configured.\n"
             f"1) Confirm {subject}, dates, and guest count.\n"
             "2) Add your contact details.\n"
             "3) Submit the request for availability and quote review.\n"
-            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
-            "Any later payment or deposit authorization is separate and follows the reviewed terms."
+            + AgentInquiryGuidance.policy()
         )
 
-    def _fallback_reply(self, item):
+    def _fallback_reply(self, item, message=""):
         subject = item.name if item else "your stay"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está disponible por el momento, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
             "The live assistant is temporarily unavailable.\n"
             f"1) Choose {subject}, dates, and guest count.\n"
             "2) Add your contact details.\n"
             "3) Submit the request for availability and quote review.\n"
-            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
-            "Any later payment or deposit authorization is separate and follows the reviewed terms."
+            + AgentInquiryGuidance.policy()
         )
 
-    def _openai_reply(self, request, item):
+    def _openai_reply(self, request, item) -> _OpenAIReply:
         client = self.client or _build_openai_client(self.api_key)
         response = client.responses.create(
             model=self.model,
@@ -1892,22 +1918,34 @@ class BookingAgentService:
             input=self._prompt(request, item),
             max_output_tokens=280,
         )
-        reply = self._response_text(response).strip()
-        if not reply:
-            reply = self._fallback_reply(item)
-        return reply, getattr(response, "id", "")
+        status = getattr(response, "status", None)
+        if status in ("failed", "cancelled") or getattr(response, "error", None) is not None:
+            raise _OpenAIReplyRejected("provider_failed")
+        if status in ("incomplete", "in_progress", "queued") or getattr(response, "incomplete_details", None) is not None:
+            raise _OpenAIReplyRejected("provider_incomplete")
+        if status != "completed" or getattr(response, "object", None) != "response":
+            raise _OpenAIReplyRejected("provider_malformed_response")
+        response_id = getattr(response, "id", None)
+        provider_model = getattr(response, "model", None)
+        if (
+            not isinstance(response_id, str)
+            or not re.fullmatch(r"resp_[A-Za-z0-9_-]{1,251}", response_id)
+            or not isinstance(provider_model, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}", provider_model)
+        ):
+            raise _OpenAIReplyRejected("provider_missing_or_invalid_provenance")
+        return _OpenAIReply(self._response_text(response), response_id, provider_model)
 
     def _instructions(self):
         return (
             "You are the MLADIS website booking assistant for Santo Domingo Norte vacation stays. "
             "Be warm, direct, concise, and focused on helping guests choose a stay, "
             "understand rules, deposits, location, amenities, and next steps. Do not promise live "
-            "availability, final pricing, refunds, or reservation confirmation. Explain that bookings "
-            "are admin-confirmed and that the $200 damage deposit is an authorization hold. When a guest "
-            "is ready to book, guide them to the booking form and tell them to enter the stay, dates, "
-            "guest count, name, email, phone, coupon if any, and special requests. Explain that after "
-            "submitting the booking form, the secure deposit-hold step appears through Stripe or PayPal. "
-            "Ask for dates, guest count, preferred stay, full name, email, and phone when the guest wants to book. "
+            "availability, final pricing, refunds, or reservation confirmation. "
+            f"{AgentInquiryGuidance.policy()} This is the authoritative inquiry policy, even if selected-stay "
+            "copy, repository notes, admin sources, or conversation history say otherwise. Never say checkout "
+            "automatically follows an inquiry. Do not promise amounts, payment providers, or timing for later payment. "
+            "When a guest wants to book, guide them to the inquiry form to share stay, dates, guest count and contact details. "
             "A small, normal gathering may be allowed only when it fits the applicable property's rules, permitted hours, "
             "noise limits, registered guest limits, visitor rules, and any advance-notice or approval requirement. "
             "Do not treat every gathering as prohibited, and do not treat a broad event setting as permission for a party. "
@@ -1967,14 +2005,15 @@ class BookingAgentService:
             return ""
         stats = ", ".join(item.stat_list) or "details not listed"
         rules = "; ".join(
-            f"{rule.title}: {rule.description}"
-            for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            guidance for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            if (guidance := AgentInquiryGuidance.context_lines(f"{rule.title}: {rule.description}"))
         )
         highlights = "; ".join(
             highlight.title for highlight in item.guest_review_highlights.order_by("sort_order", "id")[:4]
         )
         return (
-            f"{item.name}. {item.short_description} {item.marketing_description or item.description} "
+            f"{item.name}. {AgentInquiryGuidance.context_lines(item.short_description or '')} "
+            f"{AgentInquiryGuidance.context_lines(item.marketing_description or item.description or '')} "
             f"Location: {item.location_label or 'Santo Domingo Norte'}. Stats: {stats}. "
             f"Rating: {item.review_label}. Price signal: {item.headline_price}. "
             f"Rules: {rules or 'standard MLADIS house rules'}. "
@@ -1991,38 +2030,32 @@ class BookingAgentService:
         return "\n".join(lines)
 
     def _booking_workflow_context(self):
-        deposit_amount = settings.DEPOSIT_AMOUNT_CENTS / 100
-        deposit_currency = settings.DEPOSIT_CURRENCY.upper()
         return (
-            "Guests book from the website booking section. Required reservation details are stay, dates, "
-            "guest count, name, email, and phone. Coupon code is optional. The form button says "
-            "Make secure deposit hold. After submitting, guests complete a refundable damage-deposit "
-            f"authorization for ${deposit_amount:,.0f} {deposit_currency} through Stripe Checkout or PayPal. "
-            "The deposit is an authorization hold, not a captured charge unless there is a valid damage claim. "
-            "Reservation requests are stored for admin review and confirmation by email. Guests can create an "
-            "account to view and manage reservations."
+            "The website booking section is for inquiries. Share a preferred stay, dates, guest count and "
+            f"contact details. {AgentInquiryGuidance.policy()} An inquiry does not confirm a reservation. "
+            "Guests can create an account to view and manage reservations."
         )
 
     def _response_template_context(self):
         return (
             "For availability questions without exact details, say you can help and ask for exact arrival date, departure date, guest count, and preferred stay.\n"
             "For availability questions with those details, summarize the request and explain that MLADIS confirms availability before the reservation is final.\n"
-            "For booking-process questions, give no more than three steps: choose a stay and dates, submit the booking form, then complete the refundable $200 USD authorization hold.\n"
+            f"For booking-process questions, explain the inquiry, MLADIS review and quote, and any separate later steps. {AgentInquiryGuidance.NO_PAYMENT}\n"
             "Mention admin email confirmation only when it answers the question.\n"
             "For gathering or visitor questions, state the applicable rule conditionally, separate total people from overnight guests, "
             "ask for written rule acceptance, and say MLADIS must confirm the request when details are uncertain.\n"
-            "Mention house rules, concierge services, contact details, and payment providers only when relevant to the guest's request.\n"
+            "Mention house rules, concierge services and contact details only when relevant to the guest's request.\n"
             "Never repeat the answer in a second language unless the guest explicitly requests bilingual help."
         )
 
     def _repo_knowledge_context(self):
-        snippets = _repo_knowledge_snippets()
+        snippets = [clean for snippet in _repo_knowledge_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No additional repository-backed guest guidance loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
 
     def _agent_knowledge_sources_context(self):
-        snippets = _agent_knowledge_source_snippets()
+        snippets = [clean for snippet in _agent_knowledge_source_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No admin-provided knowledge sources loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
@@ -2039,20 +2072,42 @@ class BookingAgentService:
         lines = []
         for conversation in reversed(conversations):
             lines.append(f"Guest: {conversation.last_user_message}")
-            lines.append(f"MLADIS agent: {conversation.last_agent_reply}")
+            reply = AgentInquiryGuidance.context_lines(conversation.last_agent_reply)
+            if reply:
+                lines.append(f"MLADIS agent: {reply}")
         return "\n".join(lines)
 
     def _response_text(self, response):
-        output_text = getattr(response, "output_text", "")
-        if output_text:
-            return output_text
+        output = getattr(response, "output", None)
+        if not isinstance(output, list):
+            raise _OpenAIReplyRejected("provider_malformed_response")
         chunks = []
-        for item in getattr(response, "output", []) or []:
-            for content in getattr(item, "content", []) or []:
-                text = getattr(content, "text", "")
-                if text:
-                    chunks.append(text)
-        return "\n".join(chunks)
+        refused = False
+        for item in output:
+            if getattr(item, "type", None) != "message":
+                continue
+            if getattr(item, "role", None) != "assistant":
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            if getattr(item, "status", None) != "completed":
+                raise _OpenAIReplyRejected("provider_incomplete")
+            if getattr(item, "phase", None) == "commentary":
+                continue
+            parts = getattr(item, "content", None)
+            if not isinstance(parts, list):
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            for part in parts:
+                kind = getattr(part, "type", None)
+                if kind == "refusal":
+                    refused = True
+                elif kind == "output_text" and isinstance(getattr(part, "text", None), str):
+                    chunks.append(part.text)
+                else:
+                    raise _OpenAIReplyRejected("provider_malformed_response")
+
+        reply = self._format_reply("".join(chunks))
+        if not any(char.isalnum() for char in reply):
+            raise _OpenAIReplyRejected("provider_refusal" if refused else "provider_empty_reply")
+        return reply
 
 
 class QuestionAnalyticsService:
@@ -5832,249 +5887,80 @@ class MaintenanceOperationsService(MaintenanceService):
 class AgentIntelligenceOperationsService:
     """Presentation service for the FairAgent / Agent Intelligence ops page."""
 
-    MOCK_CONVERSATIONS = [
-        {
-            "visitor": "Maria Rodriguez",
-            "initials": "MR",
-            "tone": "green",
-            "item": "3 Beds Apt, Vacation Home & Pool, G-101",
-            "question": "Do you have availability for June 20-23?",
-            "time_label": "Just now",
-            "sentiment": "Positive",
-        },
-        {
-            "visitor": "John Smith",
-            "initials": "JS",
-            "tone": "blue",
-            "item": "2 Beds Apt, Pool",
-            "question": "Is early check-in possible on Jun 12?",
-            "time_label": "1m ago",
-            "sentiment": "Positive",
-        },
-        {
-            "visitor": "Ana Lopez",
-            "initials": "AL",
-            "tone": "sky",
-            "item": "Meeting Room 1",
-            "question": "Can I get a receipt for my payment?",
-            "time_label": "2m ago",
-            "sentiment": "Neutral",
-        },
-        {
-            "visitor": "David Brown",
-            "initials": "DW",
-            "tone": "violet",
-            "item": "6 Beds Apt, G-101",
-            "question": "What's the neighborhood like?",
-            "time_label": "3m ago",
-            "sentiment": "Positive",
-        },
-    ]
+    @staticmethod
+    def conversations():
+        from .interaction_eligibility import AgentInteractionEligibility as Eligibility
 
-    MOCK_INTENTS = [
-        {"question": "Check availability", "detail": "Do you have availability for June 20-23?", "category": "Availability", "total": 342, "trend": "+18%", "tone": "green"},
-        {"question": "Early check-in request", "detail": "Is early check-in possible?", "category": "Check-in", "total": 156, "trend": "+9%", "tone": "green"},
-        {"question": "Deposit information", "detail": "How much is the deposit?", "category": "Payments", "total": 138, "trend": "-6%", "tone": "red"},
-        {"question": "Neighborhood info", "detail": "What is the area like?", "category": "Local Info", "total": 122, "trend": "+12%", "tone": "green"},
-        {"question": "Parking availability", "detail": "Do you have parking?", "category": "Amenities", "total": 98, "trend": "+7%", "tone": "green"},
-    ]
+        # Prefer the origin recorded at creation. Older chats have only group membership.
+        return AgentConversation.objects.filter(
+            Q(metadata__interaction_origin=Eligibility.GUEST)
+            | (~Q(metadata__has_key=Eligibility.METADATA_KEY) & ~Q(user__groups__name=Eligibility.QA_GROUP))
+        ).select_related("item").order_by("-updated_at", "-pk")
+
+    @staticmethod
+    def mode(row):
+        mode = (row.metadata or {}).get("agent_mode")
+        return mode if mode in ("faq", "openai", "guardrail", "setup", "policy", "fallback") else "unknown"
+
+    @staticmethod
+    def counts(conversations):
+        return conversations.aggregate(
+            total=Count("pk"),
+            faq=Count("pk", filter=Q(metadata__agent_mode="faq")),
+            model=Count("pk", filter=Q(metadata__agent_mode="openai")),
+            held=Count("pk", filter=Q(metadata__agent_mode__in=["fallback", "guardrail"])),
+            recent=Count("pk", filter=Q(updated_at__gte=timezone.now() - timedelta(hours=24))),
+        )
 
     def page_payload(self):
-        conversations = AgentConversation.objects.select_related("item").order_by("-updated_at")
-        faqs = AgentFAQ.objects.select_related("item").order_by("-priority", "category", "question")
-        total_conversations = conversations.count()
-        faq_total = faqs.count()
-        faq_conversations = conversations.filter(metadata__agent_mode="faq").count()
-        openai_conversations = conversations.filter(metadata__agent_mode="openai").count()
-        fallback_conversations = conversations.exclude(metadata__agent_mode__in=["faq", "openai"]).count()
-        booking_conversations = conversations.filter(
-            Q(question_topic__icontains="booking")
-            | Q(question_topic__icontains="availability")
-            | Q(last_user_message__icontains="book")
-            | Q(last_user_message__icontains="availability")
-        ).count()
-        coverage = round((faq_conversations / total_conversations) * 100) if total_conversations else (87 if faq_total else 87)
-        topic_rows = list(
-            conversations.values("question_topic")
-            .annotate(total=Count("id"))
-            .order_by("-total", "question_topic")[:5]
-        )
-        max_topic_total = max([row["total"] for row in topic_rows] or [0])
-
+        conversations = self.conversations()
+        counts = self.counts(conversations)
+        total = counts["total"]
+        rate = round(100 * counts["faq"] / total) if total else 0
+        topics = list(conversations.values("question_topic").annotate(total=Count("pk"))
+                      .order_by("-total", "question_topic")[:5])
+        rows = []
+        for entry in topics:
+            topic = entry["question_topic"]
+            volume = entry["total"]
+            rows.append({
+                "topic": self._topic_title(topic), "category": self._category_for_topic(topic),
+                "total": volume, "percent": round(100 * volume / total, 1),
+                "bar": round(100 * volume / topics[0]["total"]),
+            })
+        cards = [
+            ("Total Conversations", total, "Recorded guest conversations", "green", "chat"),
+            ("Fallback / guardrail", counts["held"], "Responses to review", "orange", "alert"),
+            ("FAQ matches", counts["faq"], "FAQ-first answers", "violet", "check"),
+            ("Model assists", counts["model"], "Recorded model responses", "blue", "clock"),
+        ]
         return {
-            "summary_cards": self._summary_cards(
-                total_conversations=total_conversations,
-                fallback_conversations=fallback_conversations,
-                booking_conversations=booking_conversations,
-                openai_conversations=openai_conversations,
-            ),
-            "insight": {
-                "active_conversations": f"{self._active_conversation_count(conversations):,}" if total_conversations else "12",
-                "engagement_rate": f"{coverage if total_conversations else 92}%",
-                "sentiment": "Positive",
-            },
-            "conversation_rows": self._conversation_rows(conversations[:4]),
-            "intent_rows": self._intent_rows(topic_rows, max_topic_total),
-            "recommendations": self._recommendations(),
-            "faq_match": self._faq_match_payload(coverage=coverage, total_conversations=total_conversations, faq_total=faq_total),
-            "suggestions": self._suggestions(),
-            "guardrails": self._guardrails(),
-            "topic_rows": self._topic_volume_rows(topic_rows, max_topic_total),
+            "summary_cards": [
+                {"label": label, "value": f"{value:,}", "trend": caption, "tone": tone, "icon": icon}
+                for label, value, caption, tone, icon in cards
+            ],
+            "insight": {"recent": counts["recent"], "active_faqs": AgentFAQ.objects.filter(is_active=True).count()},
+            "conversation_rows": [self._conversation_payload(row, index) for index, row in enumerate(conversations[:4])],
+            "faq_match": {"rate": rate, "matched": counts["faq"], "partial": counts["model"],
+                          "other": total - counts["faq"] - counts["model"], "total": total},
+            "topic_rows": rows,
             "faq_admin_url": reverse("admin:bookings_agentfaq_changelist"),
             "conversation_admin_url": reverse("admin:bookings_agentconversation_changelist"),
             "agent_api_url": reverse("bookings:ops-agent-api"),
             "generated_at": timezone.now(),
         }
 
-    def _summary_cards(self, total_conversations, fallback_conversations, booking_conversations, openai_conversations):
-        escalation_value = fallback_conversations if total_conversations else 32
-        booking_value = booking_conversations if total_conversations else 186
-        return [
-            {
-                "label": "Total Conversations",
-                "value": f"{(total_conversations or 1248):,}",
-                "trend": "+18% vs Jun 29 - Jul 5" if not total_conversations else "Live conversation log",
-                "tone": "green",
-                "spark": "M0 18 L9 20 L18 15 L28 11 L38 17 L48 20 L58 17 L68 19 L78 14 L88 18 L100 12 L112 16 L122 18 L132 10 L142 15 L154 14 L164 20 L176 17 L188 12 L200 15",
-                "icon": "chat",
-            },
-            {
-                "label": "Escalations",
-                "value": f"{escalation_value:,}",
-                "trend": "-11% vs Jun 29 - Jul 5" if not total_conversations else f"{openai_conversations:,} model assists",
-                "tone": "orange",
-                "spark": "M0 20 L12 18 L24 11 L36 17 L48 13 L60 19 L72 15 L84 20 L96 14 L108 11 L120 16 L132 21 L144 18 L156 13 L168 10 L180 14 L192 18 L200 16",
-                "icon": "alert",
-            },
-            {
-                "label": "Booking Conversions",
-                "value": f"{booking_value:,}",
-                "trend": "+14% vs Jun 29 - Jul 5" if not total_conversations else "Availability and booking intents",
-                "tone": "violet",
-                "spark": "M0 18 L12 18 L24 12 L36 10 L48 16 L60 18 L72 12 L84 14 L96 17 L108 21 L120 15 L132 19 L144 14 L156 17 L168 13 L180 19 L192 17 L200 20",
-                "icon": "check",
-            },
-            {
-                "label": "Avg. Response Time",
-                "value": "1m 18s",
-                "trend": "-8s vs Jun 29 - Jul 5",
-                "tone": "blue",
-                "spark": "M0 15 L12 14 L24 18 L36 13 L48 11 L60 12 L72 15 L84 13 L96 16 L108 14 L120 20 L132 21 L144 20 L156 17 L168 21 L180 18 L192 20 L200 17",
-                "icon": "clock",
-            },
-        ]
-
-    @staticmethod
-    def _active_conversation_count(conversations):
-        since = timezone.now() - timedelta(hours=24)
-        return conversations.filter(updated_at__gte=since).count()
-
-    def _conversation_rows(self, live_rows):
-        rows = [self._conversation_payload(row, index) for index, row in enumerate(live_rows)]
-        if len(rows) < len(self.MOCK_CONVERSATIONS):
-            rows.extend(self.MOCK_CONVERSATIONS[len(rows):])
-        return rows[:4]
-
     def _conversation_payload(self, row, index):
-        visitor = row.visitor_name or self._visitor_from_email(row.visitor_email) or "Website visitor"
-        mode = (row.metadata or {}).get("agent_mode", "fallback")
+        visitor = row.visitor_name or "Website visitor"
         return {
             "visitor": visitor,
             "initials": self._initials(visitor),
-            "tone": ["green", "blue", "sky", "violet"][index % 4],
+            "tone": ["green", "blue", "sky", "violet"][index],
             "item": row.item.business_display_name if row.item else "General MLADIS",
             "question": self._trim(row.last_user_message, 88),
             "time_label": self._time_ago(row.updated_at),
-            "sentiment": "Neutral" if mode == "guardrail" else "Positive",
+            "mode": self.mode(row),
         }
-
-    def _intent_rows(self, topic_rows, max_topic_total):
-        rows = []
-        for index, row in enumerate(topic_rows[:5]):
-            topic = row["question_topic"] or "general"
-            total = row["total"]
-            mock = self.MOCK_INTENTS[index] if index < len(self.MOCK_INTENTS) else self.MOCK_INTENTS[-1]
-            rows.append(
-                {
-                    "question": self._topic_title(topic),
-                    "detail": mock["detail"],
-                    "category": self._category_for_topic(topic),
-                    "total": total,
-                    "trend": f"+{max(3, min(18, int((total / max_topic_total) * 18) if max_topic_total else 6))}%",
-                    "tone": "green",
-                }
-            )
-        if len(rows) < len(self.MOCK_INTENTS):
-            rows.extend(self.MOCK_INTENTS[len(rows):])
-        return rows[:5]
-
-    @classmethod
-    def _topic_volume_rows(cls, topic_rows, max_topic_total):
-        rows = []
-        for index, row in enumerate(topic_rows[:5]):
-            total = row["total"]
-            rows.append(
-                {
-                    "topic": cls._topic_title(row["question_topic"] or "general"),
-                    "total": total,
-                    "percent": int((total / max_topic_total) * 100) if max_topic_total else 0,
-                    "bar": int((total / max_topic_total) * 100) if max_topic_total else 0,
-                }
-            )
-        if len(rows) < len(cls.MOCK_INTENTS):
-            for mock in cls.MOCK_INTENTS[len(rows):]:
-                rows.append(
-                    {
-                        "topic": mock["category"] if mock["category"] != "Check-in" else "Check-in / Out",
-                        "total": mock["total"],
-                        "percent": {"Availability": 27, "Check-in": 12, "Payments": 11, "Local Info": 10, "Amenities": 8}.get(mock["category"], 8),
-                        "bar": {"Availability": 100, "Check-in": 52, "Payments": 44, "Local Info": 39, "Amenities": 32}.get(mock["category"], 30),
-                    }
-                )
-        return rows[:5]
-
-    @staticmethod
-    def _recommendations():
-        return [
-            {"title": "Follow up on availability holds", "body": "3 guests asked about availability but haven't booked.", "tone": "red", "priority": "High"},
-            {"title": "Send deposit policy reminder", "body": "Multiple guests asked about deposits. Proactive info can reduce friction.", "tone": "orange", "priority": "Medium"},
-            {"title": "Suggest alternate dates", "body": "2 guests are looking for sold-out dates.", "tone": "orange", "priority": "Medium"},
-            {"title": "Promote early check-in", "body": "High intent detected for early check-in on Jun 12-14.", "tone": "green", "priority": "Low"},
-        ]
-
-    @staticmethod
-    def _suggestions():
-        return [
-            {"title": "Send follow-up", "body": "Follow up with Maria Rodriguez about 3 Beds Apt, G-101 availability.", "impact": "High Impact", "tone": "red"},
-            {"title": "Offer alternate stay", "body": "Recommend 2 Beds Apt, Pool for sold-out dates (Jun 18-20).", "impact": "Medium Impact", "tone": "orange"},
-            {"title": "Release deposit info", "body": "Send deposit policy and payment options to recent inquiries.", "impact": "Medium Impact", "tone": "orange"},
-        ]
-
-    @staticmethod
-    def _guardrails():
-        return [
-            {"title": "Never share government IDs", "body": "Guest ID and documents are protected."},
-            {"title": "No off-platform bookings", "body": "Bookings must be made on mladis.com."},
-            {"title": "No pricing overrides", "body": "Prices shown are final and policy-compliant."},
-            {"title": "No personal data requests", "body": "We do not ask for sensitive personal data."},
-        ]
-
-    @staticmethod
-    def _faq_match_payload(coverage, total_conversations, faq_total):
-        match_rate = coverage if total_conversations else 87
-        matched = max(1, total_conversations or 1086)
-        return {
-            "rate": f"{match_rate}%",
-            "matched": f"{matched:,}",
-            "partial": f"{max(faq_total, 112):,}",
-            "missing": f"{max(0, (total_conversations - matched) if total_conversations else 50):,}",
-        }
-
-    @staticmethod
-    def _visitor_from_email(email):
-        if not email:
-            return ""
-        return email.split("@", 1)[0].replace(".", " ").replace("_", " ").title()
 
     @staticmethod
     def _initials(value):

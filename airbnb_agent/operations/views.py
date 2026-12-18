@@ -29,13 +29,15 @@ class OpsWorkboardAPIView(OwnerWorkboardAccessMixin, View):
 class OpsWorkItemCompletionAPIView(OwnerWorkboardAccessMixin, View):
     def post(self, request, pk):
         try:
-            payload = json.loads(request.body.decode("utf-8") or "{}")
-        except json.JSONDecodeError:
+            payload = json.loads(request.body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
             return JsonResponse({"error": "Invalid JSON."}, status=400)
+        if not isinstance(payload, dict) or not isinstance(payload.get("completed"), bool):
+            return JsonResponse({"error": "A boolean completed value is required."}, status=400)
 
         item = WorkboardService().set_completion(
             request.user,
             pk,
-            completed=bool(payload.get("completed")),
+            completed=payload["completed"],
         )
         return JsonResponse({"ok": True, "item": item})
