@@ -63,7 +63,11 @@ class Registry:
         self.refs = self.client.fetch(PATH, self.repo).refs
         self.main = config["main"].encode()
         self.base = config["base"].encode()
-        require(self.refs[b"refs/heads/main"] == self.main and self.repo[self.main].parents == [self.base])
+        require(self.refs[b"refs/heads/main"] == self.main)
+        cursor = self.main
+        for parent in [*config.get("workflow_parents", []), config["base"]]:
+            require(self.repo[cursor].parents == [parent.encode()])
+            cursor = parent.encode()
 
     def check(self, key, previous):
         head = previous["head"].encode()
