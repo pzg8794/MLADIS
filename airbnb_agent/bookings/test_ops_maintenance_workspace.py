@@ -1,4 +1,5 @@
 import base64
+import csv
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from django.db import transaction
 
 from django.contrib.auth.models import Permission
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
@@ -75,16 +77,66 @@ class WorkOrders(TestCase):
         self.assertEqual(item.title, "Preserve owner edits")
         self.assertEqual(OperationsWorkItem.objects.count(), initial + count)
         view = self.client.get(url + "&q=ffb00ef&area=ops.calendar.workspace")
+        self.assertEqual(view.context["page"].paginator.count, 1)
+        view = self.client.get(view.context["rows"][0]["toggle_url"])
         self.assertContains(view, "ops.calendar.navigation")
         self.assertContains(view, "Done")
-        self.assertContains(view, "Jobs for Calendar", count=1)
+        self.assertContains(view, "Jobs for Preserve owner edits", count=1)
         self.assertContains(view, "Sync Airbnb calendars and reconcile reservations")
         match = self.client.get(url + "&q=blocked+dates")
-        self.assertEqual([r["item"].pk for r in match.context["website"]["rows"]], [item.pk])
-        self.assertEqual(view.context["website"]["page"].paginator.count, 1)
-        self.assertNotContains(self.client.get(URL + "?export=csv"), "ops.calendar")
+        self.assertEqual([r["feature"]["item"].pk for r in match.context["rows"]], [item.pk])
+        self.assertEqual(view.context["page"].paginator.count, 1)
+        self.assertNotContains(self.client.get(URL + "?section=property&export=csv"), "ops.calendar")
+        self.assertContains(view, "$2,300–$4,200")
+        self.assertEqual(self.client.get(URL).context["page"].paginator.count, len(history.orders))
+        selected = self.client.get(URL, {"export": "csv", "chosen": "feature:ops.calendar.workspace"})
+        rows = list(csv.DictReader(selected.content.decode().splitlines()))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Estimated USD low"], "2300")
+        self.assertEqual(rows[0]["Cost"], "")
+        self.assertEqual(self.client.get(URL, {"section": "property"}).context["page"].paginator.count, 0)
         self.assertFalse(MaintenanceEvent.objects.exists())
         self.assertEqual(self.client.get(URL).context["summary_cards"][2]["value"], "0.00")
+
+    def test_mixed_orders_keep_property_costs_and_permissions_separate(self):
+        WebsiteHistory().register(apply=True)
+        order = MaintenanceEvent.objects.create(item=self.stay, title="Labor", status="draft",
+                                                created_by=self.user, cost_amount=57)
+        self.assertEqual(self.client.get(URL).context["page"].paginator.count, 1)
+        self.assertEqual(self.client.get(URL, {"feature": "ops.calendar.workspace"}).status_code, 403)
+        self.assertNotContains(self.client.get(URL + "?export=csv"), "ops.calendar")
+        self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+        page = self.client.get(URL)
+        self.assertEqual(page.context["summary_cards"][2]["value"], "USD 57.00")
+        self.assertEqual(page.context["rows"][0]["id"], str(order.pk))
+        ids = [row["id"] for n in page.context["page"].paginator.page_range
+               for row in self.client.get(URL, {"page": n}).context["rows"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), len(WebsiteHistory().orders) + 1)
+        self.assertEqual(self.client.get(URL, {"property": self.stay.pk}).context["page"].paginator.count, 1)
+        self.assertEqual(self.client.get(URL, {"section": "website"}).context["summary_cards"][2]["value"],
+                         "$35,450–$68,200")
+        deep = self.client.get(URL, {"feature": "ops.reports.workspace", "page": "1"})
+        self.assertContains(deep, "Jobs for Reports")
+        self.assertEqual(self.client.get(URL, {"feature": "bad.id"}).status_code, 404)
+
+    def test_manual_ranges_follow_rate_and_reject_invalid_inputs(self):
+        WebsiteHistory().register(apply=True)
+        catalog = json.loads(WebsiteHistory.CATALOG.read_bytes())
+        catalog["manual_rate_usd"] = 75
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "orders.json"
+            with patch.object(WebsiteHistory, "CATALOG", path):
+                path.write_text(json.dumps(catalog))
+                self.assertEqual(self.client.get(URL, {"area": "ops.calendar.workspace"}).status_code, 403)
+                self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+                view = self.client.get(URL, {"area": "ops.calendar.workspace"})
+                self.assertContains(view, "$3,450–$6,300")
+                self.assertEqual(view.context["summary_cards"][2]["value"], "0.00")
+                catalog["orders"][0]["jobs"][0]["hours"] = [12, 1]
+                path.write_text(json.dumps(catalog))
+                with self.assertRaises(ValidationError):
+                    WebsiteHistory()
 
     def test_empty_and_permissions(self):
         body = self.client.get(URL)
@@ -294,3 +346,63 @@ class WorkOrderVersions(TransactionTestCase):
                          [1, 2, 3, 4, 5])
         with self.assertRaises(ValueError):
             publisher.publish(order, draft)
+
+        order = dict(maintenance_event_id=WebsiteHistory.identity("ops.calendar.workspace"),
+                     feature_id="ops.calendar.workspace", work_type="website", status="captured",
+                     pictures=[], updated_at="2026-12-18", jobs=["Test"], revisions=["fixture"])
+        start = publisher.publish(order, {})
+        self.assertFalse(start["release"])
+        order["status"] = "done"
+        first = publisher.publish(order, start)
+        order["status"] = "planned"
+        reopened = publisher.publish(order, first)
+        order["status"] = "done"
+        second = publisher.publish(order, reopened)
+        self.assertTrue(first["release"].endswith("/v001"))
+        self.assertTrue(second["release"].endswith("/v002"))
+        self.assertEqual(refs["tags/" + first["release"]], first["head"])
+        order["feature_id"] = "ops.guests.workspace"
+        with self.assertRaises(ValueError):
+            publisher.publish(order, second)
+
+    def test_feature_sync_replays_catalogue_and_committed_changes(self):
+        from operations.models import OperationsWorkItem
+        from operations.services import WorkboardService
+        user, _, _ = fixtures()
+        with TemporaryDirectory() as tmp, patch.object(MaintenanceQueue, "root", Path(tmp)):
+            root = Path(tmp)
+            queue = root / "pending"
+            queue.mkdir()
+            (root / "config.json").touch(mode=0o600)
+            history = WebsiteHistory()
+            OperationsWorkItem.objects.get_or_create(slug="build-owner-only-operations-workboard",
+                                                     defaults={"title": "Workboard"})
+            history.register(apply=True)
+            item = history.items()["mladis-feature-ops-calendar-workspace"]
+            with patch.object(MaintenanceQueue, "config", return_value={}), self.settings(RUNNING_TESTS=False):
+                MaintenanceQueue.capture_features()
+                MaintenanceQueue.capture_features()
+                self.assertEqual(len(list(queue.iterdir())), len(history.orders))
+                branch = history.identity("ops.calendar.workspace")
+                versions = lambda: [json.loads(p.read_bytes()) for p in sorted(queue.glob(f"*-{branch}.json"))]
+                self.assertEqual(len(versions()), 1)
+                count = OperationsWorkItem.objects.count()
+                with transaction.atomic():
+                    WorkboardService().set_completion(user, item.pk, True)
+                    transaction.set_rollback(True)
+                self.assertEqual(len(versions()), 1)
+                for done in (True, False, True):
+                    WorkboardService().set_completion(user, item.pk, done)
+                self.assertEqual([v["status"] for v in versions()], ["captured", "done", "planned", "done"])
+                catalog = json.loads(history.CATALOG.read_bytes())
+                entry = next(r for r in catalog["orders"] if r["id"] == "ops.calendar.workspace")
+                entry["jobs"].append({"title": "Extra job", "hours": [1, 2]})
+                source = root / "test.json"
+                source.write_text(json.dumps(catalog))
+                with patch.object(WebsiteHistory, "CATALOG", source):
+                    MaintenanceQueue.capture_features()
+                    MaintenanceQueue.capture_features()
+                self.assertEqual(len(versions()), 5)
+                self.assertEqual(len(versions()[-1]["jobs"]), 4)
+                self.assertEqual(OperationsWorkItem.objects.count(), count)
+                self.assertFalse(MaintenanceEvent.objects.exists())

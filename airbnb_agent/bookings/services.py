@@ -5542,7 +5542,7 @@ class MaintenanceOperationsService(MaintenanceService):
 
     def __init__(self, params=None):
         self.filters = {key: params[key].strip()[:120] for key in
-                        ("q", "property", "work_type", "status", "tab", "page") if params and params.get(key)}
+                        ("q", "property", "work_type", "status", "tab", "page", "area", "section") if params and params.get(key)}
         self.now = timezone.localtime(timezone.now(), self.ZONE)
         self.cutoff = self.now - timedelta(days=7)
         self.groups = {
@@ -5565,6 +5565,8 @@ class MaintenanceOperationsService(MaintenanceService):
 
     def filtered(self):
         orders = self.orders()
+        if self.filters.get("section") == "website" or self.filters.get("area"):
+            return orders.none()
         if term := self.filters.get("q"):
             match = Q(title__icontains=term) | Q(vendor_name__icontains=term) | Q(item__name__icontains=term)
             if re.fullmatch(r"WO-[0-9a-fA-F]{8}", term, re.I):
@@ -5582,34 +5584,85 @@ class MaintenanceOperationsService(MaintenanceService):
     def group(self, orders):
         return orders.filter(self.groups.get(self.filters.get("tab"), self.groups["all"])[1])
 
-    def page_payload(self, selected=None):
+    def feature_row(self, feature):
+        item, data = feature["item"], feature["data"]
+        key = data["maintenance_event_id"]
+        jobs = len(data["jobs"])
+        return OpsWorkOrder(
+            id="feature:" + data["feature_id"], number="WO-" + key[:8].upper(), title=item.title,
+            property_name="Website", reservation_key=f"{jobs} job" + ("s" if jobs != 1 else ""), reservation_range="",
+            assignee_name=(item.assigned_to.get_full_name() or "Assigned") if item.assigned_to else "Unassigned",
+            assignee_role="", priority=item.get_priority_display(), status=item.get_status_display(),
+            cost_display="", table_cost_display=feature["estimate"], date_label=self.stamp(item.updated_at),
+            reported_date="", notes=(), photos=(), timeline=(),
+        ).to_row_payload()
+
+    def page_payload(self, selected=None, history=None, feature_id=None):
+        from operations.models import WorkItemStatus
+        from .maintenance_sync import MaintenanceQueue
+
         orders = self.filtered()
+        features = history.matching(self.filters, self.now.date()) if history else []
         counts = orders.aggregate(**{key: Count("pk", filter=condition) for key, (_, condition) in self.groups.items()})
+        for feature in features:
+            for key in feature["groups"]:
+                counts[key] += 1
         current = self.filters.get("tab", "all")
+        if current not in self.groups:
+            current = "all"
         tabs = [{"label": label, "count": counts[key], "active": key == current,
                  "url": self.url(tab=key, page=None)} for key, (label, _) in self.groups.items()]
-        paginator = Paginator(self.group(orders), self.PAGE_SIZE)
-        page = paginator.get_page(self.filters.get("page", 1))
+        matched = [f for f in features if current in f["groups"]]
+        paginator = Paginator(range(counts[current]), self.PAGE_SIZE)
+        physical = counts[current] - len(matched)
+        target = self.filters.get("page", 1)
+        if feature_id:
+            for pos, feature in enumerate(matched, start=physical):
+                if feature["data"]["feature_id"] == feature_id:
+                    target = pos // self.PAGE_SIZE + 1
+                    break
+        page = paginator.get_page(target)
         rows = []
-        priorities = self.priorities(page.object_list)
-        for event in page:
+        start, end = max(0, page.start_index() - 1), page.end_index()
+        events = self.group(orders)[start:end] if start < physical else []
+        priorities = self.priorities(events)
+        for event in events:
             row = self.project(event, priorities.get(str(event.pk))).to_row_payload()
             row["toggle_url"] = (self.url() + "#work-orders" if selected == event else
                                  self.url(work_order=event.pk) + "#order-detail")
             rows.append(row)
+        detail = self.detail(selected) if selected else None
+        selected_id = str(selected.pk) if selected else ""
+        for feature in matched[max(0, start-physical):max(0, end-physical)]:
+            row = self.feature_row(feature)
+            key = feature["data"]["feature_id"]
+            row["feature"] = feature
+            row["toggle_url"] = self.url(feature=key) + "#order-detail"
+            if key == feature_id:
+                selected_id = row["id"]
+                row["toggle_url"] = self.url() + "#work-orders"
+                detail = dict(**row, archive=MaintenanceQueue.feature_archive(feature["data"]))
+            rows.append(row)
+        if feature_id and not selected_id.startswith("feature:"):
+            raise ValidationError("Unknown feature order.")
+        statuses = dict(MaintenanceStatus.choices) if self.filters.get("section") != "website" else {}
+        if history and self.filters.get("section") != "property":
+            statuses.update(WorkItemStatus.choices)
         return {
+            "features": sorted(history.orders.values(), key=lambda r: r["title"]) if history else [],
+            "manual_rate": history.rate if history else None,
             "filters": self.filters, "tabs": tabs, "rows": rows, "page": page,
-            "summary_cards": self.summary(orders, counts),
+            "summary_cards": self.summary(orders, counts, features),
             "properties": BookableItem.objects.filter(category=BookingCategory.STAY).order_by("name"),
-            "types": MaintenanceWorkType.choices, "statuses": MaintenanceStatus.choices,
+            "types": MaintenanceWorkType.choices, "statuses": list(statuses.items()),
             "pages": [(i, self.url(page=i) if i != paginator.ELLIPSIS else "")
                       for i in paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1)],
             "base_url": self.url(), "new_work_order_url": self.url(editor="new"),
-            "selected_work_order_id": str(selected.pk) if selected else "",
-            "detail": self.detail(selected) if selected else None,
+            "selected_work_order_id": selected_id,
+            "detail": detail,
         }
 
-    def summary(self, orders, counts):
+    def summary(self, orders, counts, features=()):
         month = orders.filter(reported_at__gte=self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0),
                               reported_at__lte=self.now)
         costs = month.order_by("cost_currency").values("cost_currency").annotate(total=Sum("cost_amount"))
@@ -5627,15 +5680,30 @@ class MaintenanceOperationsService(MaintenanceService):
             if day.month == self.now.month:
                 series["month"][idx] += 1
 
+        for feature in features:
+            day = timezone.localtime(feature["item"].created_at, self.ZONE).date()
+            if day in days:
+                if self.filters.get("section") == "website" and day.month == self.now.month:
+                    series["month"][days.index(day)] += 1
+                for key in feature["groups"].intersection(series):
+                    series[key][days.index(day)] += 1
+
         def card(key, label, value, caption, tone):
             data = series[key]
             line = " ".join(f"{i*10+5},{25-round(22*y/max(max(data), 1))}" for i, y in enumerate(data))
             return dict(label=label, value=value, trend=caption, tone=tone, line=line)
 
+        cost = card("month", "This Month Cost", amount or "0.00",
+                    "Properties only" if features else self.now.strftime("Reported in %B"), "violet")
+        if self.filters.get("section") == "website" and features:
+            rate = features[0]["data"]["manual_rate_usd"]
+            low, high = (sum(f[k] for f in features) for k in ("low", "high"))
+            cost = card("month", "Manual estimate", f"${low*rate:,}–${high*rate:,}",
+                        f"{low:,}–{high:,} hours · all statuses", "violet")
         return [card("open", "Open Work Orders", counts["open"], "Needs action", "blue"),
-                card("overdue", "Overdue Items", counts["overdue"], "Open over 7 days", "orange"),
-                card("month", "This Month Cost", amount or "0.00", self.now.strftime("Reported in %B"), "violet"),
-                card("completed", "Completed Jobs", counts["completed"], "Closed records", "green")]
+                card("overdue", "Overdue Items", counts["overdue"], "Past due" if features else "Open over 7 days", "orange"),
+                cost,
+                card("completed", "Completed Orders", counts["completed"], "Closed records", "green")]
 
     @staticmethod
     def history(events):

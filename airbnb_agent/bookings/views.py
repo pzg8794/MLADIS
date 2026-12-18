@@ -3350,11 +3350,10 @@ class ModernOpsMaintenanceView(TemplateView):
         return None
 
     def get(self, request):
-        if request.GET.get("section") == "website":
-            return self.render_to_response({
-                "website": WebsiteHistory().page(request.user, request.GET),
-                "site_settings": SiteSettings.current(),
-            })
+        self.history = WebsiteHistory() if request.user.has_perm("operations.view_operationsworkitem") else None
+        if not self.history and (request.GET.get("section") == "website" or request.GET.get("feature")
+                                 or request.GET.get("area")):
+            raise PermissionDenied
         if "export" in request.GET:
             return self.export()
         event = self.selected()
@@ -3380,7 +3379,11 @@ class ModernOpsMaintenanceView(TemplateView):
             return self.render_to_response({"detail": detail, "report_mode": True, "site_settings": SiteSettings.current()})
         if "editor" in request.GET:
             return self.editor(event)
-        return self.render_to_response({**self.service.page_payload(event), "site_settings": SiteSettings.current()})
+        try:
+            context = self.service.page_payload(event, self.history, request.GET.get("feature"))
+        except ValidationError as exc:
+            raise Http404 from exc
+        return self.render_to_response({**context, "site_settings": SiteSettings.current()})
 
     def post(self, request):
         return self.editor(self.selected())
@@ -3442,23 +3445,39 @@ class ModernOpsMaintenanceView(TemplateView):
 
     def export(self):
         events = self.service.group(self.service.filtered())
-        if chosen := self.request.GET.getlist("chosen"):
+        chosen = set(self.request.GET.getlist("chosen"))
+        if chosen:
             try:
-                events = events.filter(pk__in=chosen)
+                events = events.filter(pk__in=[v for v in chosen if not v.startswith("feature:")])
             except ValidationError:
                 raise Http404
         priorities = self.service.priorities(events)
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="maintenance.csv"'
         writer = csv.writer(response)
+
+        def write(cells):
+            writer.writerow(["'" + cell if cell.lstrip().startswith(("=", "+", "-", "@")) else cell for cell in cells])
+
         writer.writerow(["ID", "Work order", "Title", "Property", "Reservation", "Assigned to", "Priority",
-                         "Type", "Cost", "Currency", "Reported", "Status", "Payment"])
+                         "Type", "Cost", "Currency", "Reported", "Status", "Payment", "Manual hours low",
+                         "Manual hours high", "Assumed USD/hour", "Estimated USD low", "Estimated USD high"])
         for event in events:
             order = self.service.project(event, priorities.get(str(event.pk)))
             cells = [str(event.pk), order.number, order.title, order.property_name, order.reservation_key,
                      order.assignee_name, order.priority, event.get_work_type_display(), str(event.cost_amount),
                      event.cost_currency, event.reported_at.isoformat(), order.status, event.get_payment_status_display()]
-            writer.writerow(["'" + cell if cell.lstrip().startswith(("=", "+", "-", "@")) else cell for cell in cells])
+            write(cells + [""] * 5)
+        if self.history:
+            tab = self.service.filters.get("tab", "all")
+            for feature in self.history.matching(self.service.filters, self.service.now.date()):
+                row = self.service.feature_row(feature)
+                if tab not in feature["groups"] or (chosen and row["id"] not in chosen):
+                    continue
+                low, high, rate = feature["low"], feature["high"], self.history.rate
+                write([feature["data"]["feature_id"], row["work_order_id"], row["title"], "", "",
+                       row["assigned_to"], row["priority"], "Website", "", "", feature["data"]["updated_at"],
+                       row["status"], "", str(low), str(high), str(rate), str(low * rate), str(high * rate)])
         return response
 
 

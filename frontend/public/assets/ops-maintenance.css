@@ -1908,30 +1908,31 @@
   .ops-mnt-page .ops-mnt-doc-preview { min-width: 0; }
   .ops-mnt-page .ops-mnt-timeline { min-height: 0; }
 }
-.ops-mnt-page .ops-mnt-job-filters .ops-mnt-btn { min-width: 0; width: auto; }
-.ops-mnt-page .ops-mnt-job-filters { grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto auto; }
-.ops-mnt-jobs { min-width: 0; background: #fff; border: 1px solid #dce6f2; border-radius: 8px; }
-.ops-mnt-job-list { max-height: clamp(210px, 100dvh - 340px, 900px); overflow: auto; }
-.ops-mnt-job-list article {
-  display: grid; align-items: center; grid-template-columns: minmax(0,1fr) 115px minmax(180px, 38%);
-  gap: 12px; padding: 12px 16px; border-bottom: 1px solid #e5edf7;
-  color: #243750; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere;
+.ops-mnt-page .ops-mnt-header-actions { flex-wrap: wrap; }
+.ops-mnt-page .ops-mnt-col-property { width: 13%; }
+.ops-mnt-page .ops-mnt-col-cost { width: 11%; }
+@container console (max-width: 1060px) {
+  .ops-mnt-page .ops-mnt-header-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ops-mnt-page .ops-mnt-header-actions .ops-mnt-btn { flex: 1 1 116px; width: auto; min-width: 0; }
 }
-.ops-mnt-job-list article:hover { background: #f6faff; }
-.ops-mnt-job-list small { display: block; color: #53627a; margin-top: 4px; font-size: 12px; }
-.ops-mnt-job-list summary { cursor: pointer; color: #125ba0; font-weight: 650; padding: 6px 0; }
-.ops-mnt-job-list details { min-width: 0; }
-.ops-mnt-job-list span { color: #155e75; font-weight: 600; }
-.ops-mnt-job-list a { display: block; font: 12px/2 monospace; color: #125ba0; }
-.ops-mnt-job-list p { padding: 24px; text-align: center; }
-.ops-mnt-jobs .ops-mnt-pagination { flex-wrap: wrap; }
-@container console (max-width: 780px) {
-  .ops-mnt-page .ops-mnt-job-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .ops-mnt-job-filters label:first-of-type, .ops-mnt-job-filters label:last-of-type { grid-column: 1 / -1; }
-  .ops-mnt-job-list article { grid-template-columns: 1fr auto; gap: 5px; }
-  .ops-mnt-job-list details { grid-column: 1 / -1; }
-  .ops-mnt-job-list { max-height: clamp(220px, 100dvh - 505px, 650px); }
+@container console (max-width: 620px) {
+  .ops-mnt-page .ops-mnt-header-actions .ops-mnt-btn { flex-basis: 42%; }
 }
+.ops-mnt-page .ops-mnt-table .ops-mnt-cell-link:has(small) {
+  display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+}
+.ops-mnt-cell-link small { display: block; color: #546785; }
+.ops-mnt-feature { padding: 0 16px 18px; color: #324968; font-size: 13px; line-height: 1.6; }
+.ops-mnt-feature h3 { color: #10233e; font-size: 14px; margin: 16px 0 6px; }
+.ops-mnt-feature ul { list-style: none; margin: 0; padding: 0; }
+.ops-mnt-feature li {
+  display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e2e9f2;
+}
+.ops-mnt-feature li strong { white-space: nowrap; }
+.ops-mnt-feature a { color: #125ba0; display: inline-block; margin-right: 8px; padding: 4px 0; }
+.ops-mnt-feature small { display: block; color: #53627a; }
+.ops-mnt-page .ops-mnt-pill--status-captured { background: #e2edff; color: #1749a5; }
+.ops-mnt-page .ops-mnt-pill--status-done { background: #def8ed; color: #095e39; }
 @media print {
   body:has(.ops-mnt-document) :is(aside, header:not(.ops-mnt-header), .ops-mnt-header-actions, .dashboard-topbar) { display: none !important; }
   body:has(.ops-mnt-document) :is(.dashboard-shell,.dashboard-main,.ops-mnt-page) { display: block; overflow: visible; height: auto; }
