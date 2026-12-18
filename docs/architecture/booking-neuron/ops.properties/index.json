@@ -2,7 +2,7 @@
   "schema": 1,
   "feature": "ops.properties.workspace",
   "registry": "pzg8794/MLADIS-Properties",
-  "revision": "b893187ef4785fb68164fec2c3ef44db442f56ac",
+  "revision": "9ecdfc6b6ede502eb3b2203125952422c7a39277",
   "path": "index.json",
   "bindings": "bindings.json",
   "stages": [
@@ -10,5 +10,7 @@
     "prepared/index.json",
     "mined/index.json"
   ],
-  "qa": "docs/qa/ops.properties.workspace.md"
+  "qa": "docs/qa/ops.properties.workspace.md",
+  "current": "main:index.json",
+  "revision_role": "verified checkpoint; use parent main for subsequent saves"
 }

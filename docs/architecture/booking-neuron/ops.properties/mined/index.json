@@ -1,35 +1,35 @@
 {
-  "schema": 1,
   "feature": "ops.properties.workspace",
-  "registry": "pzg8794/MLADIS-Properties",
-  "revision": "b893187ef4785fb68164fec2c3ef44db442f56ac",
-  "path": "index.json",
-  "stage": "mined",
-  "source": "bookings.BookableItem / STAYS",
   "objects": [
     {
+      "bytes": 967,
       "id": "G-101",
+      "ref": "index.json#/mined",
       "repo": "pzg8794/MLADIS-Property-G-101",
-      "revision": "67fe3fe094e133bde13661f6b326c8b0092c306c",
-      "ref": "index.json#/mined",
-      "sha256": "ead63be8b474b28d1264b6b8fe05b4df6d0f75c2499a7ab0b84dfa8498b3503d",
-      "bytes": 877
+      "revision": "10a214d9fdd63b748acd277207b23bfa8e044ae4",
+      "sha256": "942326dcf455c04032c6fb4a229462c7bccb6f3e31a2ee3a2e827c54d02ec44f"
     },
     {
+      "bytes": 973,
       "id": "G-102",
-      "repo": "pzg8794/MLADIS-Property-G-102",
-      "revision": "5297b780731a88906e053900b5c4612384b8d346",
       "ref": "index.json#/mined",
-      "sha256": "0979432501965e3ce6400ab5d28a9b6c8fde135c8a685b257f88a3e6911af4d2",
-      "bytes": 883
+      "repo": "pzg8794/MLADIS-Property-G-102",
+      "revision": "e19bd4a1501dbcabe9ec4080c9be2008dd5bbe28",
+      "sha256": "bd2a612ee796e3b7432b9e26b3bc31829a64f40cc187b9e3f8bf7ebfd2e76257"
     },
     {
+      "bytes": 1083,
       "id": "G-101-G-102",
-      "repo": "pzg8794/MLADIS-Property-G-101-G-102",
-      "revision": "7926539cc625ce8cf21454d6dd380feb09578003",
       "ref": "index.json#/mined",
-      "sha256": "51f3d5579a101bdc71a50c0c8da2ac520a491966f425d7f8c6cd9411d0fee787",
-      "bytes": 993
+      "repo": "pzg8794/MLADIS-Property-G-101-G-102",
+      "revision": "a7055ed024f33d5279145f92bdfba93c0db9cd46",
+      "sha256": "f13eee404f6960a9669fa40513ec94b06e40ea120e7759d31fb0d1763f427596"
     }
-  ]
+  ],
+  "path": "index.json",
+  "registry": "pzg8794/MLADIS-Properties",
+  "revision": "9ecdfc6b6ede502eb3b2203125952422c7a39277",
+  "schema": 1,
+  "source": "bookings.BookableItem / STAYS",
+  "stage": "mined"
 }

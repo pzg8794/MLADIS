@@ -37,8 +37,8 @@ Parent: [MLADIS-Properties](https://github.com/pzg8794/MLADIS-Properties/tree/b8
    provenance, prepared = listing facts, mined = physical dependency projection.
 3. Skip unchanged child hashes. For changed children commit only the reviewed
    snapshot, mirror to a new protected version, verify bytes and ACL, then advance
-   parent index and gitlinks together and refresh the stage references. This is a
-   reviewed export, not a per-save remote sync. Read a prior parent SHA for historical
+   parent index and gitlinks together and refresh the stage references. This was the initial
+   manual bootstrap. See Automatic publishing below for the current save path. Read a prior parent SHA for historical
    recovery. Never write snapshots over current bookings.
 4. Reproduce: bookings.test_ops_properties_workspace with QA_OUTPUT in temporary
    storage, QA_NODE, QA_PLAYWRIGHT and QA_CHROME. Browser is restricted to the
@@ -69,3 +69,68 @@ export, signals, queue, publisher, tests and SDLC records. No schema, production
 calendar schedule, authentication or financial changes. Verify all three children,
 parent, permissions and backup, rollback suppression, retry, deduplication and
 local health. Stop publication on unexpected source, target, permission or identity.
+
+### Operating procedure
+
+Local implementation f95f71bb2433b683b279626541da9f6ec64daf82, canonical runtime b4303df3523a6cc548403796b7242d374e16985c.
+Supersedes the manual publish step for the three bound listings. No credentials
+or Drive IDs are loaded from user input. Installed local-only job:
+`~/Library/LaunchAgents/com.mladis.properties-sync.plist`. The existing Mac
+session runs the canonical virtualenv with `python -EsB manage.py sync_property_registry`
+in airbnb_agent. WatchPaths = ~/.mladis-properties/pending, RunAtLoad,
+300-second retry interval, 20-second launch throttle. Local Mac must be awake
+with owner logged in, authenticated private gh and rclone access. Not Linux or
+production. No browser, Codex, database migration or new credentials needed.
+
+1. Django post_save and gallery deletion/inventory events register an on_commit
+   callback. Only the bound default checkout and database can publish. Save
+   captures the latest committed three-listing projection in an owner-only spool,
+   not a chronology of intermediate field changes. Transactions roll back without
+   publishing. Identical consecutive projections coalesce. A rescan marker and
+   six-hour reconciler catch capture failures and changes bypassing signals.
+   Existing event log remains separate; unbound new listings require registration.
+2. A single publisher checks binding identities, five named Drive principals and
+   roles, immutable Git baselines and private destinations. It writes versioned
+   listing JSON and verifies SHA-256/size before fast-forwarding changed private
+   child branches. Content digest covers listing text, cover and gallery ordering
+   without copying image URLs. Only the approved field projection is mirrored,
+   not a full media or database backup. Never publish secrets in listing fields.
+3. Parent main/index.json and gitlinks in MLADIS-Properties advance together
+   after child verification. Drive current pointers: individual, collected,
+   prepared, mined, then parent last. The app repository's pinned stage files are
+   historical checkpoints, not moving branches. Resolve current data using one
+   parent revision. During a partial publish, use the last verified pin and its
+   immutable objects, not a mixture of independent main branches. No distributed
+   atomicity across providers. The publisher handles interrupted retries without
+   force-pushing. No remote write on a duplicate queue replay.
+4. Check launchctl print gui/$(id -u)/com.mladis.properties-sync, pending/,
+   failure.json and verified.json under ~/.mladis-properties. A failed request
+   retains the queued version. Throttling retries are bounded per call; unresolved
+   jobs retry at the next timer. Compare expected HEADs, permissions, IDs and hashes
+   before intervening. No force push, reset or deleting queued work. Reconcile
+   via the command above with --reconcile; for recovery preserve config.json
+   (owner-only path and ACL bindings), verified.json and pending/ together.
+   To pause: bootout the owner LaunchAgent after it exits. For rollback disable
+   the opt-in config after preserving the spool and revert only these sync
+   commits, leaving all independent Git histories, Drive versions and DB intact.
+   Never import older property snapshots into live reservations.
+
+### Tests
+
+Final suite: 99 passed (6 sync cases plus the same 93 cases above), no migration
+drift. Browser writes used isolated fixtures. Synthetic rollback, missing access,
+tampered pins, ambiguous upload, interrupted publish and duplicate replay covered.
+Initial live job hit Drive quota; batch retained. Added read-before-retry for a
+quota-limited copy and tested capped retry with simulated transport failures.
+
+Local evidence: the retained first batch advanced the three children and
+[parent 9ecdfc6](https://github.com/pzg8794/MLADIS-Properties/tree/9ecdfc6b6ede502eb3b2203125952422c7a39277)
+without editing listing values. All three versioned snapshots and seven stable
+Drive indexes passed hash/ID/ACL readback; earlier child bytes retained as
+content-addressed backups. Git checkpoint stage bytes match Drive. An actual
+local Django transaction saved each listing using name=F("name") and
+update_fields=["name"] with unrelated Calendar and broad lake dispatch disabled
+for that process only. The local save signal queued one batch; launchd runs
+2 -> 3, exit 0, pending empty, identical projection and parent SHA. No listing
+value or timestamp changed. This is not evidence of deployment or of a
+production scheduler.
