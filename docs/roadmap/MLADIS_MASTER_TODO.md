@@ -8,6 +8,11 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.settings.workspace | Booking Defaults
+- [QA](https://github.com/pzg8794/MLADIS/blob/fbc8df40a51cf3b16c4c1f26b845800bed4ebfeb/docs/qa/ops.settings.workspace.md) | source 4f3345ec3ac7c06323bf74fedd733fdf9a9c542c | local 67f22e8f9633daf8cfac798bedbc6b624dc616f8.
+- ops.settings.workspace.booking_defaults: homepage stay + staff email preference; real policy, deposit, capacity, blocks and pricing sources. No new booking or financial rules.
+- 23/23 Django/browser, 35/35 Node; isolated 1440/834/390 save, discard, navigation, inactive stay and stale edit rejection, public selection and linked routes. Local signed-in view and asset parity verified. No production deployment.
+
 ### December 18 | ops.settings.workspace | Branding
 - [QA](https://github.com/pzg8794/MLADIS/blob/ad01f0d71a7ce971d0fc07dd89c16ab29881741d/docs/qa/ops.settings.workspace.md) | source 19d9fbc24922d2bf37c089b938cd1e889c6a67b8 | local 54cb81eb329583d19e7c559c63dc4177fd6f9bdd.
 - ops.settings.workspace.branding: June 13 assets, palette, typography and previews. Existing SiteSettings and SiteContentBlock; CSRF, staff permission, stale edit protection, admin history.
