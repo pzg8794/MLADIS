@@ -42,6 +42,7 @@ from .airbnb_reservation_lake import (
     AirbnbReservationSnapshotWriter,
 )
 from .data_lake import MLADISDataLakeExporter
+from .provider_test_fixtures import completed_openai_response
 from .interaction_lake import AnonymousInteractionLakeWriter
 from .forms import BookingInquiryForm
 from .guest_services import GuestService
@@ -1315,7 +1316,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="Yes, I can help with those dates.", id="resp_test")
+                return completed_openai_response("Yes, I can help with those dates.", response_id="resp_test")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1332,8 +1333,10 @@ class AgentAPITests(TestCase):
         self.assertEqual(response.reply, "Yes, I can help with those dates.")
         self.assertEqual(fake_responses.kwargs["model"], "gpt-5.4-nano")
         self.assertEqual(fake_responses.kwargs["max_output_tokens"], 280)
-        self.assertIn("admin-confirmed", fake_responses.kwargs["instructions"])
-        self.assertIn("secure deposit-hold step", fake_responses.kwargs["instructions"])
+        self.assertIn("authoritative inquiry policy", fake_responses.kwargs["instructions"])
+        self.assertIn("does not charge or authorize payment", fake_responses.kwargs["instructions"])
+        self.assertIn("or confirm a reservation", fake_responses.kwargs["instructions"])
+        self.assertNotIn("secure deposit-hold step", fake_responses.kwargs["instructions"])
         self.assertIn("same language as the guest", fake_responses.kwargs["instructions"])
         self.assertIn("under 120 words", fake_responses.kwargs["instructions"])
         self.assertIn("only for the minimum details", fake_responses.kwargs["instructions"])
@@ -1348,7 +1351,7 @@ class AgentAPITests(TestCase):
         self.assertIn("Repository-backed guest knowledge", fake_responses.kwargs["input"])
         self.assertIn("Admin and external knowledge sources", fake_responses.kwargs["input"])
         self.assertIn(
-            "Submitting an inquiry or deposit request does not guarantee a reservation until MLADIS confirms availability and booking terms.",
+            "An inquiry does not confirm a reservation.",
             fake_responses.kwargs["input"],
         )
         self.assertIn(
@@ -1419,7 +1422,7 @@ class AgentAPITests(TestCase):
                         conversation = AgentConversation.objects.get(pk=payload["conversation_id"])
                         self.assertEqual(conversation.user, self.user)
                         self.assertEqual(conversation.item, item)
-                        self.assertEqual(conversation.metadata["agent_mode"], "openai" if mode == "empty" else mode)
+                        self.assertEqual(conversation.metadata["agent_mode"], "fallback" if mode == "empty" else mode)
                 self.assertEqual(factory.call_count, 0 if mode == "setup" else 2)
 
         self.assertEqual(AgentConversation.objects.count(), 6)
@@ -1542,7 +1545,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="G-101 works well for that group size.", id="resp_follow_up")
+                return completed_openai_response("G-101 works well for that group size.", response_id="resp_follow_up")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1568,7 +1571,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="I can help.", id="resp_inline")
+                return completed_openai_response("I can help.", response_id="resp_inline")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)
@@ -1602,7 +1605,7 @@ class AgentAPITests(TestCase):
 
             def create(self, **kwargs):
                 self.kwargs = kwargs
-                return SimpleNamespace(output_text="I can help.", id="resp_github")
+                return completed_openai_response("I can help.", response_id="resp_github")
 
         fake_responses = FakeResponses()
         fake_client = SimpleNamespace(responses=fake_responses)

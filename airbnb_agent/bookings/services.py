@@ -28,6 +28,7 @@ from django.utils.dateparse import parse_datetime
 import requests
 import stripe
 
+from .agent_inquiry_guidance import AgentInquiryGuidance
 from .interaction_learning import LearnedInteractionKnowledgeRepository
 from .models import (
     AdminAccess,
@@ -687,6 +688,17 @@ class AgentRequest:
 class AgentResponse:
     reply: str
     conversation_id: int | None = None
+
+
+@dataclass(frozen=True)
+class _OpenAIReply:
+    text: str
+    response_id: str
+    provider_model: str
+
+
+class _OpenAIReplyRejected(Exception):
+    """An internal, fixed reason code; never contains provider diagnostics."""
 
 
 @dataclass(frozen=True)
@@ -1763,7 +1775,7 @@ class TransactionDocumentService:
 class BookingAgentService:
     """Boundary for the public booking agent and future deeper automation."""
 
-    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup"}
+    ALLOWED_SESSION_AGENT_MODES = {"openai", "fallback", "setup", "policy"}
 
     def __init__(self, api_key=None, client=None, learned_repository=None):
         self.api_key = api_key if api_key is not None else settings.OPENAI_API_KEY
@@ -1779,31 +1791,32 @@ class BookingAgentService:
         if self._should_guardrail(request, item, topic):
             reply = self._guardrail_reply()
             metadata.update({"agent_mode": "guardrail", "guardrail_reason": "off_topic"})
+        elif AgentInquiryGuidance.is_inquiry_payment_question(request.message):
+            reply = AgentInquiryGuidance.policy(request.message)
+            metadata["agent_mode"] = "policy"
         elif not self.api_key:
-            reply = self._setup_reply(item)
+            reply = self._setup_reply(item, request.message)
             metadata["agent_mode"] = "setup"
         else:
+            metadata["requested_model"] = self.model
             try:
-                reply, response_id = self._openai_reply(request, item)
-            except Exception as error:  # The public endpoint should degrade instead of failing hard.
-                reply = self._fallback_reply(item)
-                metadata.update(
-                    {
-                        "agent_mode": "fallback",
-                        "model": self.model,
-                        "error": str(error)[:500],
-                    }
-                )
+                provider_reply = self._openai_reply(request, item)
+            except _OpenAIReplyRejected as rejected:
+                reply = self._fallback_reply(item, request.message)
+                metadata.update(agent_mode="fallback", fallback_reason=rejected.args[0])
+            except Exception:
+                reply = self._fallback_reply(item, request.message)
+                metadata.update(agent_mode="fallback", fallback_reason="provider_exception")
             else:
+                reply = provider_reply.text
                 metadata.update(
-                    {
-                        "agent_mode": "openai",
-                        "model": self.model,
-                        "openai_response_id": response_id,
-                    }
+                    agent_mode="openai",
+                    provider_model=provider_reply.provider_model,
+                    openai_response_id=provider_reply.response_id,
                 )
 
-        reply = self._format_reply(reply)
+        if metadata["agent_mode"] != "openai":
+            reply = self._format_reply(reply)
         conversation = AgentConversation.objects.create(
             user_id=request.user_id,
             session_id=request.session_id,
@@ -1839,7 +1852,12 @@ class BookingAgentService:
         return BookableItem.objects.filter(id=item_id, is_active=True).first()
 
     def _should_guardrail(self, request, item, topic):
-        if item or QuestionAnalyticsService.is_business_related(request.message, topic=topic):
+        if (
+            item
+            or AgentInquiryGuidance.is_inquiry_payment_question(request.message)
+            or AgentInquiryGuidance.should_defer_inquiry_faq(request.message)
+            or QuestionAnalyticsService.is_business_related(request.message, topic=topic)
+        ):
             return False
         if self._has_booking_context(request.session_id) and QuestionAnalyticsService.is_contextual_follow_up(request.message):
             return False
@@ -1860,31 +1878,39 @@ class BookingAgentService:
             "house rules, concierge help, account support, or MLADIS business information."
         )
 
-    def _setup_reply(self, item):
+    def _setup_reply(self, item, message=""):
         subject = item.name if item else "your stay"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está configurado en este entorno local, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
             "The live assistant isn't configured.\n"
             f"1) Confirm {subject}, dates, and guest count.\n"
             "2) Add your contact details.\n"
             "3) Submit the request for availability and quote review.\n"
-            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
-            "Any later payment or deposit authorization is separate and follows the reviewed terms."
+            + AgentInquiryGuidance.policy()
         )
 
-    def _fallback_reply(self, item):
+    def _fallback_reply(self, item, message=""):
         subject = item.name if item else "your stay"
+        if AgentInquiryGuidance.spanish(message):
+            return (
+                "El asistente en vivo no está disponible por el momento, pero puedes enviar una solicitud. "
+                + AgentInquiryGuidance.policy(message)
+            )
         return (
             "Next step\n"
             "The live assistant is temporarily unavailable.\n"
             f"1) Choose {subject}, dates, and guest count.\n"
             "2) Add your contact details.\n"
             "3) Submit the request for availability and quote review.\n"
-            "Submitting does not charge or authorize payment, collect a deposit, start checkout, or confirm a reservation. "
-            "Any later payment or deposit authorization is separate and follows the reviewed terms."
+            + AgentInquiryGuidance.policy()
         )
 
-    def _openai_reply(self, request, item):
+    def _openai_reply(self, request, item) -> _OpenAIReply:
         client = self.client or _build_openai_client(self.api_key)
         response = client.responses.create(
             model=self.model,
@@ -1892,22 +1918,34 @@ class BookingAgentService:
             input=self._prompt(request, item),
             max_output_tokens=280,
         )
-        reply = self._response_text(response).strip()
-        if not reply:
-            reply = self._fallback_reply(item)
-        return reply, getattr(response, "id", "")
+        status = getattr(response, "status", None)
+        if status in ("failed", "cancelled") or getattr(response, "error", None) is not None:
+            raise _OpenAIReplyRejected("provider_failed")
+        if status in ("incomplete", "in_progress", "queued") or getattr(response, "incomplete_details", None) is not None:
+            raise _OpenAIReplyRejected("provider_incomplete")
+        if status != "completed" or getattr(response, "object", None) != "response":
+            raise _OpenAIReplyRejected("provider_malformed_response")
+        response_id = getattr(response, "id", None)
+        provider_model = getattr(response, "model", None)
+        if (
+            not isinstance(response_id, str)
+            or not re.fullmatch(r"resp_[A-Za-z0-9_-]{1,251}", response_id)
+            or not isinstance(provider_model, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}", provider_model)
+        ):
+            raise _OpenAIReplyRejected("provider_missing_or_invalid_provenance")
+        return _OpenAIReply(self._response_text(response), response_id, provider_model)
 
     def _instructions(self):
         return (
             "You are the MLADIS website booking assistant for Santo Domingo Norte vacation stays. "
             "Be warm, direct, concise, and focused on helping guests choose a stay, "
             "understand rules, deposits, location, amenities, and next steps. Do not promise live "
-            "availability, final pricing, refunds, or reservation confirmation. Explain that bookings "
-            "are admin-confirmed and that the $200 damage deposit is an authorization hold. When a guest "
-            "is ready to book, guide them to the booking form and tell them to enter the stay, dates, "
-            "guest count, name, email, phone, coupon if any, and special requests. Explain that after "
-            "submitting the booking form, the secure deposit-hold step appears through Stripe or PayPal. "
-            "Ask for dates, guest count, preferred stay, full name, email, and phone when the guest wants to book. "
+            "availability, final pricing, refunds, or reservation confirmation. "
+            f"{AgentInquiryGuidance.policy()} This is the authoritative inquiry policy, even if selected-stay "
+            "copy, repository notes, admin sources, or conversation history say otherwise. Never say checkout "
+            "automatically follows an inquiry. Do not promise amounts, payment providers, or timing for later payment. "
+            "When a guest wants to book, guide them to the inquiry form to share stay, dates, guest count and contact details. "
             "A small, normal gathering may be allowed only when it fits the applicable property's rules, permitted hours, "
             "noise limits, registered guest limits, visitor rules, and any advance-notice or approval requirement. "
             "Do not treat every gathering as prohibited, and do not treat a broad event setting as permission for a party. "
@@ -1967,14 +2005,15 @@ class BookingAgentService:
             return ""
         stats = ", ".join(item.stat_list) or "details not listed"
         rules = "; ".join(
-            f"{rule.title}: {rule.description}"
-            for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            guidance for rule in item.house_rules.filter(is_active=True).order_by("sort_order", "title")[:6]
+            if (guidance := AgentInquiryGuidance.context_lines(f"{rule.title}: {rule.description}"))
         )
         highlights = "; ".join(
             highlight.title for highlight in item.guest_review_highlights.order_by("sort_order", "id")[:4]
         )
         return (
-            f"{item.name}. {item.short_description} {item.marketing_description or item.description} "
+            f"{item.name}. {AgentInquiryGuidance.context_lines(item.short_description or '')} "
+            f"{AgentInquiryGuidance.context_lines(item.marketing_description or item.description or '')} "
             f"Location: {item.location_label or 'Santo Domingo Norte'}. Stats: {stats}. "
             f"Rating: {item.review_label}. Price signal: {item.headline_price}. "
             f"Rules: {rules or 'standard MLADIS house rules'}. "
@@ -1991,38 +2030,32 @@ class BookingAgentService:
         return "\n".join(lines)
 
     def _booking_workflow_context(self):
-        deposit_amount = settings.DEPOSIT_AMOUNT_CENTS / 100
-        deposit_currency = settings.DEPOSIT_CURRENCY.upper()
         return (
-            "Guests book from the website booking section. Required reservation details are stay, dates, "
-            "guest count, name, email, and phone. Coupon code is optional. The form button says "
-            "Make secure deposit hold. After submitting, guests complete a refundable damage-deposit "
-            f"authorization for ${deposit_amount:,.0f} {deposit_currency} through Stripe Checkout or PayPal. "
-            "The deposit is an authorization hold, not a captured charge unless there is a valid damage claim. "
-            "Reservation requests are stored for admin review and confirmation by email. Guests can create an "
-            "account to view and manage reservations."
+            "The website booking section is for inquiries. Share a preferred stay, dates, guest count and "
+            f"contact details. {AgentInquiryGuidance.policy()} An inquiry does not confirm a reservation. "
+            "Guests can create an account to view and manage reservations."
         )
 
     def _response_template_context(self):
         return (
             "For availability questions without exact details, say you can help and ask for exact arrival date, departure date, guest count, and preferred stay.\n"
             "For availability questions with those details, summarize the request and explain that MLADIS confirms availability before the reservation is final.\n"
-            "For booking-process questions, give no more than three steps: choose a stay and dates, submit the booking form, then complete the refundable $200 USD authorization hold.\n"
+            f"For booking-process questions, explain the inquiry, MLADIS review and quote, and any separate later steps. {AgentInquiryGuidance.NO_PAYMENT}\n"
             "Mention admin email confirmation only when it answers the question.\n"
             "For gathering or visitor questions, state the applicable rule conditionally, separate total people from overnight guests, "
             "ask for written rule acceptance, and say MLADIS must confirm the request when details are uncertain.\n"
-            "Mention house rules, concierge services, contact details, and payment providers only when relevant to the guest's request.\n"
+            "Mention house rules, concierge services and contact details only when relevant to the guest's request.\n"
             "Never repeat the answer in a second language unless the guest explicitly requests bilingual help."
         )
 
     def _repo_knowledge_context(self):
-        snippets = _repo_knowledge_snippets()
+        snippets = [clean for snippet in _repo_knowledge_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No additional repository-backed guest guidance loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
 
     def _agent_knowledge_sources_context(self):
-        snippets = _agent_knowledge_source_snippets()
+        snippets = [clean for snippet in _agent_knowledge_source_snippets() if (clean := AgentInquiryGuidance.context_lines(snippet))]
         if not snippets:
             return "No admin-provided knowledge sources loaded."
         return "\n".join(f"- {snippet}" for snippet in snippets)
@@ -2039,20 +2072,42 @@ class BookingAgentService:
         lines = []
         for conversation in reversed(conversations):
             lines.append(f"Guest: {conversation.last_user_message}")
-            lines.append(f"MLADIS agent: {conversation.last_agent_reply}")
+            reply = AgentInquiryGuidance.context_lines(conversation.last_agent_reply)
+            if reply:
+                lines.append(f"MLADIS agent: {reply}")
         return "\n".join(lines)
 
     def _response_text(self, response):
-        output_text = getattr(response, "output_text", "")
-        if output_text:
-            return output_text
+        output = getattr(response, "output", None)
+        if not isinstance(output, list):
+            raise _OpenAIReplyRejected("provider_malformed_response")
         chunks = []
-        for item in getattr(response, "output", []) or []:
-            for content in getattr(item, "content", []) or []:
-                text = getattr(content, "text", "")
-                if text:
-                    chunks.append(text)
-        return "\n".join(chunks)
+        refused = False
+        for item in output:
+            if getattr(item, "type", None) != "message":
+                continue
+            if getattr(item, "role", None) != "assistant":
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            if getattr(item, "status", None) != "completed":
+                raise _OpenAIReplyRejected("provider_incomplete")
+            if getattr(item, "phase", None) == "commentary":
+                continue
+            parts = getattr(item, "content", None)
+            if not isinstance(parts, list):
+                raise _OpenAIReplyRejected("provider_malformed_response")
+            for part in parts:
+                kind = getattr(part, "type", None)
+                if kind == "refusal":
+                    refused = True
+                elif kind == "output_text" and isinstance(getattr(part, "text", None), str):
+                    chunks.append(part.text)
+                else:
+                    raise _OpenAIReplyRejected("provider_malformed_response")
+
+        reply = self._format_reply("".join(chunks))
+        if not any(char.isalnum() for char in reply):
+            raise _OpenAIReplyRejected("provider_refusal" if refused else "provider_empty_reply")
+        return reply
 
 
 class QuestionAnalyticsService:
