@@ -1,4 +1,5 @@
-"""Read-only export. Publishing and advancing the parent pins are separate review steps."""
+"""Read-only export shared with the Properties save publisher."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -15,9 +16,13 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("bindings", type=Path)
 
-    @transaction.atomic
     def handle(self, *args, **options):
-        bindings = json.loads(options["bindings"].read_text(encoding="utf-8"))
+        return json.dumps(self.records(options["bindings"]), cls=DjangoJSONEncoder, sort_keys=True, indent=2)
+
+    @staticmethod
+    @transaction.atomic
+    def records(path):
+        bindings = json.loads(path.read_text(encoding="utf-8"))
         for key in ("id", "slug", "airbnb_listing_id", "repo"):
             if not bindings or len({row[key] for row in bindings if row[key]}) != len(bindings):
                 raise CommandError(f"Missing or repeated {key}")
@@ -32,6 +37,12 @@ class Command(BaseCommand):
             ):
                 raise CommandError("Unverified listing identity: " + row["id"])
             facts = service.snapshot(stay)
+            # Reference changes without publishing free text or signed media URLs.
+            content = [stay.short_description, stay.description, stay.marketing_headline,
+                       stay.marketing_description, stay.location_label, stay.image, stay.image_alt,
+                       [[image.pk, image.image_url, image.alt_text, image.caption, image.sort_order]
+                        for image in stay.gallery_images.all() if not image.is_demo]]
+            facts["content_sha256"] = hashlib.sha256(json.dumps(content).encode()).hexdigest()
             units = row["components"]
             if any(unit not in slugs or unit == row["id"] for unit in units) or (
                 facts["components"] != sorted(slugs[unit] for unit in units)
@@ -44,4 +55,4 @@ class Command(BaseCommand):
                 "prepared": facts,
                 "mined": {"kind": "combined" if units else "unit", "inventory": units or [row["id"]]},
             }
-        return json.dumps(records, cls=DjangoJSONEncoder, sort_keys=True, indent=2)
+        return records
