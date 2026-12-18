@@ -170,8 +170,16 @@ class Drive:
                       "--low-level-retries", "3"]
 
     def run(self, *args):
-        return subprocess.run(["rclone", *args, *self.flags], capture_output=True, check=True,
-                              timeout=90).stdout
+        # A shared Drive quota window can outlast rclone's transport retries.
+        # Retry reads only; an ambiguous copy must be inspected before retry.
+        for attempt in range(3):
+            try:
+                return subprocess.run(["rclone", *args, *self.flags], capture_output=True,
+                                      check=True, timeout=90).stdout
+            except subprocess.CalledProcessError as exc:
+                if args[0] != "lsjson" or b"rateLimitExceeded" not in exc.stderr or attempt == 2:
+                    raise
+                time.sleep(35 * (attempt + 1))
 
     def scan(self, folder="", *, name=None):
         extra = ["--include", name] if name else []
@@ -208,7 +216,18 @@ class Drive:
                 tmp.write(data)
                 tmp.flush()
                 dest = self.root + (folder + "/" if folder else "") + name
-                self.run("copyto", tmp.name, dest, "--checksum", *([] if old_hash else ["--immutable"]))
+                for attempt in range(3):
+                    try:
+                        self.run("copyto", tmp.name, dest, "--checksum", *([] if old_hash else ["--immutable"]))
+                        break
+                    except subprocess.CalledProcessError as exc:
+                        if b"rateLimitExceeded" not in exc.stderr or attempt == 2:
+                            raise
+                        time.sleep(35 * (attempt + 1))
+                        current = self.scan(folder, name=name).get(name)
+                        if current and current["Hashes"]["sha256"] == sha:
+                            break
+                        require(current == row, "Drive changed during retry")
             row = self.scan(folder, name=name)[name]
         require(row["Hashes"]["sha256"] == sha and row["Size"] == len(data)
                 and (not old_hash or self.config["indexes"][scope] == row["ID"]), "Drive readback failed")
