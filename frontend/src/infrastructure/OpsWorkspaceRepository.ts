@@ -536,6 +536,7 @@ export interface OpsWorkspaceRepository {
   getAdmin(): Promise<OpsAdminSnapshot>;
   getSettings(): Promise<OpsSettingsSnapshot>;
   saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot>;
+  saveBranding(update: FormData): Promise<OpsSettingsSnapshot>;
   getCustomers(): Promise<OpsCustomersSnapshot>;
   getDeposits(): Promise<OpsDepositsSnapshot>;
   getAgent(): Promise<OpsAgentSnapshot>;
@@ -653,6 +654,10 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
 
   async saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot> {
     return this.mapSettings(await this.http.post<ApiOpsSettingsSnapshot>('/api/ops/settings/', update));
+  }
+
+  async saveBranding(update: FormData): Promise<OpsSettingsSnapshot> {
+    return this.mapSettings(await this.http.postForm<ApiOpsSettingsSnapshot>('/api/ops/settings/', update));
   }
 
   private mapSettings(data: ApiOpsSettingsSnapshot) {

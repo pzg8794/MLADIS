@@ -1798,6 +1798,12 @@ class SiteSettings(models.Model):
             public_stays[0] if public_stays else None,
         )
 
+    @property
+    def public_branding(self):
+        from .branding import SiteBrand
+        brand = SiteBrand()
+        return brand.snapshot(self) if brand.active else None
+
     def uploaded_logo_is_displayable(self):
         if not self.logo:
             return False

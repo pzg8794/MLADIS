@@ -4,6 +4,10 @@ import type { SettingsRepository } from '../infrastructure/SettingsRepository';
 import type { ProfileUpdate } from '../domain/models';
 
 export class SettingsService {
+  async saveBranding(update: FormData): Promise<SettingsWorkspace> {
+    return this.repository.saveBranding(update);
+  }
+
   async saveProfile(update: ProfileUpdate): Promise<SettingsWorkspace> {
     return this.repository.saveProfile(update);
   }

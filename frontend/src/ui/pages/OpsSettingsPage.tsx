@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
-  Globe2,
+  Globe2, Palette,
   Settings2,
   ShieldCheck,
 } from 'lucide-react';
@@ -15,8 +15,9 @@ import type { ProfileUpdate, OpsSettingsSection, OpsSettingsSnapshot } from '../
 import type { SettingsWorkspace } from '../../domain/settings';
 import './admin-page.css';
 import './business-profile.css';
+import { Branding } from './Branding';
 
-const SECTION_ICONS = [BriefcaseBusiness, Globe2, FileText, Bell, ShieldCheck];
+const SECTION_ICONS = [BriefcaseBusiness, Palette, FileText, Bell, ShieldCheck];
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
@@ -68,7 +69,7 @@ function BusinessProfile({ snapshot, onSave }: {
   const [message, feedback] = useState('');
   const [error, fail] = useState('');
   const dirty = fields.some(field => initial[field.key] !== draft[field.key]);
-  useEffect(() => { setDraft(initial); }, [initial]);
+  useEffect(() => { if (!dirty || saving) setDraft(initial); }, [initial]);
   useEffect(() => {
     if (!dirty) return;
     function leaving(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true; }
@@ -90,7 +91,7 @@ function BusinessProfile({ snapshot, onSave }: {
 
   return <div className="settings-v4-layout profile-layout">
     <div className="settings-v4-main settings-v4-main--business">
-      <form className="settings-v4-panel settings-v4-panel--business" onSubmit={async event => {
+      <form aria-busy={saving} className="settings-v4-panel settings-v4-panel--business" onSubmit={async event => {
         event.preventDefault();
         if (saving || !dirty || !profile.editable) return;
         setSaving(true);
@@ -188,7 +189,7 @@ export function OpsSettingsPage() {
           <h1>Settings</h1>
           <p>Manage your business, guest documents, notifications and integrations.</p>
         </div>
-        {snapshot?.profile.editable && selected?.id !== "business" && (
+        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && (
           <div className="settings-v4-titlebar__actions">
             <a className="settings-v4-side-button" href={snapshot.adminUrls.site_settings}>
               <Settings2 size={15} /> Site settings <ExternalLink size={13} />
@@ -199,7 +200,7 @@ export function OpsSettingsPage() {
 
       {snapshot ? (
         <>
-          {activeSection !== 'business' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
+          {activeSection !== 'business' && activeSection !== 'brand' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
             {snapshot.summaryCards.map((metric, index) => {
               const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
               return (
@@ -225,7 +226,13 @@ export function OpsSettingsPage() {
                   className={section.id === activeSection ? 'is-active' : ''}
                   aria-pressed={section.id === activeSection}
                   key={section.id}
-                  onClick={() => setActiveSection(section.id)}
+                  onClick={() => {
+                    if (section.id === activeSection) return;
+                    if (document.querySelector('.settings-v4-page form[aria-busy="true"]')) return;
+                    if (document.querySelector('.brand-editor[data-dirty="true"]') &&
+                        !window.confirm('Discard your unsaved branding changes?')) return;
+                    setActiveSection(section.id);
+                  }}
                   type="button"
                 >
                   <Icon size={15} /> {section.label}
@@ -234,10 +241,12 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'brand' && <Branding snapshot={snapshot}
+            onSave={async data => setWorkspace(await settingsService.saveBranding(data))} />}
           <div hidden={activeSection !== 'business'}>
             <BusinessProfile snapshot={snapshot} onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />
           </div>
-          {activeSection !== 'business' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
+          {activeSection !== 'business' && activeSection !== 'brand' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
             <div className="settings-v4-main settings-v4-main--dense">
               {selected && <SettingsSectionPanel section={selected} />}
             </div>

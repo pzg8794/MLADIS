@@ -11,7 +11,21 @@
     {% if site_settings.logo_display_url %}
       <meta name="mladis-logo-url" content="{{ site_settings.logo_display_url }}">
     {% endif %}
-    <link rel="icon" href="{% static 'frontend/modern-dashboard/favicon.svg' %}" type="image/svg+xml">
+    {% with brand=site_settings.public_branding %}
+    {% if brand %}
+    <meta property="og:site_name" content="{{ site_settings.site_name }}">
+    {% if brand.dark %}<meta name="mladis-dark-logo" content="{{ brand.dark }}">{% endif %}
+    <style>
+      body .public-site.public-site--v4-preview { background-color: {{ brand.theme.neutral }}; font-family: "{{ brand.theme.body }}", system-ui, sans-serif; }
+      body .public-site.public-site--v4-preview :is(h1,h2,h3) { font-family: "{{ brand.theme.heading }}", system-ui, sans-serif; }
+      body .public-site.public-site--v4-preview .public-hero__copy h1 { color: {{ brand.theme.secondary }}; }
+      body .public-site.public-site--v4-preview .public-hero .public-hero__actions a:first-child { background: {{ brand.theme.primary }}; }
+      body .public-site.public-site--v4-preview .public-hero .public-hero__actions a:last-child { border-color: {{ brand.theme.accent }}; color: {{ brand.theme.secondary }}; }
+    </style>
+    {% endif %}
+    {% if brand.favicon %}<link rel="icon" href="{{ brand.favicon }}" type="image/png">
+    {% else %}<link rel="icon" href="{% static 'frontend/modern-dashboard/favicon.svg' %}" type="image/svg+xml">{% endif %}
+    {% endwith %}
     <link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/app.css' %}?v=homepage-restoration-shared-stay-20261215-1">
     <script src="https://cdn.platform.openai.com/deployments/chatkit/chatkit.js" async></script>
     <title>MLADIS — Vacation Stays in Santo Domingo Norte</title>

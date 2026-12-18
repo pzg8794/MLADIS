@@ -550,6 +550,7 @@ function PublicNav({
   const t = copy[language];
   const isAuthenticated = userContext.isAuthenticated;
   const showAdmin = isAuthenticated && userContext.isStaff === true;
+  const darkLogo = document.querySelector<HTMLMetaElement>('meta[name="mladis-dark-logo"]')?.content;
   const logoUrl = snapshot.logoUrl || getConfiguredLogoUrl();
 
   return (
@@ -565,7 +566,10 @@ function PublicNav({
           <Menu size={20} />
         </button>
         <a className="public-brand" href="/">
-          <img src={logoUrl} alt={snapshot.siteName} />
+          {darkLogo ? <picture>
+            <source media="(prefers-color-scheme: dark)" srcSet={darkLogo} />
+            <img src={logoUrl} alt={snapshot.siteName} />
+          </picture> : <img src={logoUrl} alt={snapshot.siteName} />}
           <strong>{snapshot.siteName}</strong>
         </a>
       </div>
