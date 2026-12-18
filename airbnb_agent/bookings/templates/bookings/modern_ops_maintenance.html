@@ -4,58 +4,12 @@
 {% block title %}Maintenance & Work Orders · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v12">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v13">
 {% endblock %}
 
 {% block content %}
 <main tabindex="0" class="ops-mnt-page" aria-label="Maintenance and work orders">
-  {% if website %}
-    <header class="ops-mnt-header">
-      <div><h1>Website work orders</h1>
-        <p>{{ website.count }} registered features · Website changes only{% if website.missing %} · {{ website.missing }} not yet registered{% endif %}</p>
-      </div>
-      <a href="{% url 'bookings:ops-maintenance' %}" class="ops-mnt-btn">Property work orders</a>
-    </header>
-    <form class="ops-mnt-filters ops-mnt-job-filters">
-      <input type="hidden" name="section" value="website">
-      <label>Search work orders<input name="q" type="search" value="{{ website.query }}" placeholder="Feature, job, status or revision" maxlength="120"></label>
-      <label>Feature<select name="area"><option value="">All features</option>
-        {% for feature in website.areas %}<option {% if website.area == feature.id %}selected{% endif %} value="{{ feature.id }}">{{ feature.title }}</option>{% endfor %}
-      </select></label>
-      <button class="ops-mnt-btn ops-mnt-btn--primary">Apply</button>
-      <a class="ops-mnt-btn" href="?section=website">Reset</a>
-    </form>
-    <section class="ops-mnt-jobs">
-      <div tabindex="0" role="region" aria-label="Website job history" class="ops-mnt-job-list">
-        {% for order in website.rows %}
-          <article>
-            <div>
-              <strong>{{ order.feature.title }}</strong>
-              <small>{{ order.feature.id }}</small>
-            </div>
-            <span>{% if order.item %}{{ order.item.get_status_display }}{% else %}Not registered{% endif %}</span>
-            <details>
-              <summary>{{ order.feature.jobs|length }} job{{ order.feature.jobs|pluralize }} &middot; History</summary>
-              <ul aria-label="Jobs for {{ order.feature.title }}">
-                {% for job in order.feature.jobs %}<li>{{ job }}</li>{% endfor %}
-              </ul>
-              <small>Git revisions</small>
-              {% for sha, url in order.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub revision {{ sha }}">{{ sha }} &#8599;</a>{% endfor %}
-              {% for feature_id in order.feature.covers %}<small>{{ feature_id }}</small>{% endfor %}
-            </details>
-          </article>
-        {% empty %}<p>No features match this view.</p>{% endfor %}
-      </div>
-      <footer class="ops-mnt-list-footer">
-        <span>Showing {{ website.page.start_index }} to {{ website.page.end_index }} of {{ website.page.paginator.count }}</span>
-        <nav class="ops-mnt-pagination" aria-label="Website job pagination">
-          {% for number, url in website.pages %}
-            {% if url %}<a href="{{ url }}" {% if number == website.page.number %}class="is-active" aria-current="page"{% endif %}>{{ number }}</a>{% else %}{{ number }}{% endif %}
-          {% endfor %}
-        </nav>
-      </footer>
-    </section>
-  {% elif form %}
+  {% if form %}
     <form class="ops-mnt-editor" method="post" enctype="multipart/form-data" id="editor">
       {% csrf_token %}{{ form.version }}
       <header class="ops-mnt-header">
@@ -101,10 +55,14 @@
   <header class="ops-mnt-header">
     <div>
       <h1>Maintenance &amp; Work Orders</h1>
-      <p>Track, manage, and automate property maintenance and vendor work.</p>
+      <p>{% if features %}Property work and website features. Manual estimates use ${{ manual_rate }}/hour, not actual expenses.{% else %}Track property maintenance and vendor work.{% endif %}</p>
     </div>
     <div class="ops-mnt-header-actions">
-      {% if perms.operations.view_operationsworkitem %}<a class="ops-mnt-btn" href="?section=website">Website work orders</a>{% endif %}
+      {% if features %}
+        {% if filters.section or filters.area %}<a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance' %}">All orders</a>{% endif %}
+        {% if filters.section != "property" %}<a class="ops-mnt-btn" href="?section=property">Property only</a>{% endif %}
+        {% if filters.section != "website" %}<a class="ops-mnt-btn" href="?section=website">Website only</a>{% endif %}
+      {% endif %}
       <button class="ops-mnt-btn" id="toggle" aria-controls="filters" type="button">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
         Filters
@@ -122,16 +80,23 @@
     </div>
   </header>
 
-  <form class="ops-mnt-filters" id="filters" {% if not filters.q and not filters.property and not filters.work_type and not filters.status %}hidden{% endif %}>
-    <label>Search<input type="search" name="q" value="{{ filters.q }}" placeholder="Title, vendor, reference" maxlength="120"></label>
+  <form class="ops-mnt-filters" id="filters" {% if not filters.q and not filters.property and not filters.work_type and not filters.status and not filters.area %}hidden{% endif %}>
+    {% if filters.section %}<input type="hidden" name="section" value="{{ filters.section }}">{% endif %}
+    <label>Search<input type="search" name="q" value="{{ filters.q }}" placeholder="Title, job, vendor or revision" maxlength="120"></label>
+    {% if filters.section == "website" %}
+    <label>Feature<select name="area"><option value="">All features</option>
+      {% for feature in features %}<option value="{{ feature.id }}" {% if filters.area == feature.id %}selected{% endif %}>{{ feature.title }}</option>{% endfor %}
+    </select></label>
+    {% else %}
     <label>Property<select name="property"><option value="">All properties</option>
       {% for stay in properties %}<option value="{{ stay.pk }}" {% if filters.property == stay.pk|stringformat:"s" %}selected{% endif %}>{{ stay.business_display_name }}</option>{% endfor %}</select></label>
     <label>Work type<select name="work_type"><option value="">All types</option>
       {% for key, label in types %}<option value="{{ key }}" {% if filters.work_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    {% endif %}
     <label>Status<select name="status"><option value="">All statuses</option>
       {% for key, label in statuses %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <button class="ops-mnt-btn ops-mnt-btn--primary">Apply</button>
-    <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance' %}">Reset</a>
+    <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance' %}{% if filters.section %}?section={{ filters.section }}{% endif %}">Reset</a>
   </form>
   <form id="export">
     {% for name, value in filters.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
@@ -197,11 +162,11 @@
             <tr>
               <th><input type="checkbox" aria-label="Select all work orders" id="select-all" {% if not rows %}disabled{% endif %}></th>
               <th>Title</th>
-              <th>Property</th>
-              <th>Reservation</th>
+              <th>Property{% if features %} / Area{% endif %}</th>
+              <th>Reservation{% if features %} / Jobs{% endif %}</th>
               <th>Assigned To</th>
               <th>Priority</th>
-              <th>Cost</th>
+              <th>Cost{% if features %} / Est.{% endif %}</th>
               <th>Date</th>
               <th>Status</th>
             </tr>
@@ -215,16 +180,16 @@
                     <strong>{{ row.title }}</strong>
                   </a>
                 </td>
-                <td data-label="Property"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.property }}</a></td>
-                <td data-label="Reservation"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.reservation }}</a></td>
+                <td data-label="{% if row.feature %}Area{% else %}Property{% endif %}"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.property }}</a></td>
+                <td data-label="{% if row.feature %}Jobs{% else %}Reservation{% endif %}"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.reservation }}</a></td>
                 <td data-label="Assigned to"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.assigned_to }}</a></td>
                 <td data-label="Priority">
                   <a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">
                     <span class="ops-mnt-pill ops-mnt-pill--priority-{{ row.priority_cls }}">{{ row.priority }}</span>
                   </a>
                 </td>
-                <td data-label="Cost"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.cost }}</a></td>
-                <td data-label="Date"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.date_label }}</a></td>
+                <td data-label="{% if row.feature %}Manual estimate{% else %}Cost{% endif %}"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{% if row.feature %}<small>Est. {{ row.feature.low }}–{{ row.feature.high }}h</small>{% endif %}{{ row.cost }}</a></td>
+                <td data-label="{% if row.feature %}Updated{% else %}Date{% endif %}"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.date_label }}</a></td>
                 <td data-label="Status">
                   <a class="ops-mnt-cell-link ops-mnt-status-open" href="{{ row.toggle_url }}">
                     <span class="ops-mnt-pill ops-mnt-pill--status-{{ row.status_cls }}">{{ row.status }}</span>
@@ -261,6 +226,32 @@
             </div>
           </header>
 
+          {% if detail.feature %}
+          <div class="ops-mnt-detail-title">
+            <div>
+              <h2>{{ detail.title }}</h2>
+              <p>{{ detail.feature.data.feature_id }}</p>
+              <span>{{ detail.feature.low }}–{{ detail.feature.high }} hours · {{ detail.cost }} estimated</span>
+            </div>
+            <a class="ops-mnt-btn" href="{% url 'operations:workboard' %}">Workboard</a>
+          </div>
+          <section class="ops-mnt-feature">
+            <h3>Jobs</h3>
+            <ul aria-label="Jobs for {{ detail.title }}">
+              {% for job in detail.feature.data.jobs %}
+              <li>{{ job.title }} <strong>{{ job.hours.0 }}–{{ job.hours.1 }}h</strong></li>
+              {% endfor %}
+            </ul>
+            <p>Manual development and testing at ${{ manual_rate }}/hour. Planning estimate only.</p>
+            <h3>Version history</h3>
+            {% if detail.archive %}
+              <a href="{{ detail.archive.url }}" target="_blank" rel="noopener noreferrer">Verified revision {{ detail.archive.revision }}{% if detail.archive.completion %} · Latest release v{{ detail.archive.completion|stringformat:"03d" }}{% endif %} &#8599;</a>
+            {% else %}<p>Current version not yet verified</p>{% endif %}
+            <h3>Related changes</h3>
+            {% for sha, url in detail.feature.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ sha }} &#8599;</a> {% endfor %}
+            {% for key in detail.feature.data.covers %}<small>{{ key }}</small>{% endfor %}
+          </section>
+          {% else %}
           <div class="ops-mnt-detail-title">
             <div>
               <h2>{{ detail.title }}</h2>
@@ -368,6 +359,7 @@
               </div>
             </div>
           </section>
+          {% endif %}
         </section>
       </aside>
     {% endif %}
