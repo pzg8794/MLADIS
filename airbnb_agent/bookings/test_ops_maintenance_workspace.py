@@ -270,6 +270,22 @@ class WorkOrderVersions(TransactionTestCase):
                 self.assertEqual(MaintenanceQueue.run(), 1)
                 self.assertFalse(list(queue.iterdir()))
 
+    @patch("bookings.maintenance_sync.time.sleep")
+    def test_archive_rechecks_ambiguous_write_and_reads_only_matching_acl(self, sleep):
+        drive = WorkOrderArchive(dict(folder="example", remote="example", versions="private"))
+        acl = {"permissions": json.dumps([{"role": "owner", "type": "user"}])}
+        folder = json.dumps([dict(Name="versions", ID="private", Metadata=acl)])
+        item = dict(Name="v.json", ID="v", Size=4, Hashes={"sha256": "abc"})
+        error = subprocess.CalledProcessError(1, ["rclone", "copyto"], stderr=b"rateLimitExceeded")
+        drive.run = Mock(side_effect=[folder, "[]", error, folder, json.dumps([item]),
+                                      json.dumps(dict(item, Metadata=acl))])
+        self.assertEqual(drive.put_file("source", "v.json", "abc"), dict(id="v", bytes=4, sha256="abc"))
+        sleep.assert_called_once_with(35)
+        self.assertEqual(sum(c.args[0] == "copyto" for c in drive.run.call_args_list), 1)
+        drive.run = Mock(side_effect=[folder, json.dumps([item]), json.dumps(dict(item, ID="different"))])
+        with self.assertRaisesRegex(ValueError, "changed during verification"):
+            drive.put_file("source", "v.json", "abc")
+
     def test_archive_rejects_public_permissions(self):
         drive = WorkOrderArchive(dict(folder="example", remote="example", versions="private"))
         permissions = json.dumps([{"type": "anyone", "role": "reader"}])
