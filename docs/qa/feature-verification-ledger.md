@@ -1,5 +1,11 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.guests.workspace | Linux Git versions and daily Drive archive
+
+09:20 UTC unattended Linux Guests run verified (59c4d51), 205 linked, one existing match, no additions or review, four notices not settled. Private MLADIS-Gmail raw/prepared/mined publishes changed encrypted objects every :20/:50 Eastern in batches of 100. Daily Drive backup no longer needs Mac/Codex. Manual systemd verification on 730f1fa6730c66236db25ed8dc6a32873177fc13 at 09:34 UTC: three encrypted objects, three SHA-verified stage indexes. 09:35 repeat left receipt unchanged. Next UTC day not observed. Mac database catches up when online. No production website or database changes. 140 tests/platform: 138 Mac, 139 Linux passed, remaining platform skips.
+
+[QA](https://github.com/pzg8794/MLADIS/blob/bb44395d0d5d0a1f173397afd89392d99ad9a9af/docs/qa/ops.guests.workspace.md) | [Protected evidence](https://drive.google.com/file/d/10_9OrfBwvFnfsh8r5RCrJr3L3-opQJhT/view)
+
 ### December 18 | ops.guests.workspace | Linux register active; Mac heartbeat paused
 
 Three Gmail readers and Calendar on the private Linux worker, every :20/:50 Eastern. Two manually started real service runs plus local hourly Calendar job and right-pane Load preview verified: one existing confirmation, 205 linked, zero gaps, duplicates or additions. Local guest writes and Drive replication catch up when online. Next automatic tick of new revision not observed at cutover. 134 local tests passed, 133 Linux passed + one browser skip. No production website, CRM or Paid ledger changes.
