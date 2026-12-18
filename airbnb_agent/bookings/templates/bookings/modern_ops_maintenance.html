@@ -4,28 +4,92 @@
 {% block title %}Maintenance & Work Orders · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v9">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v11">
 {% endblock %}
 
 {% block content %}
 <main tabindex="0" class="ops-mnt-page" aria-label="Maintenance and work orders">
+  {% if form %}
+    <form class="ops-mnt-editor" method="post" enctype="multipart/form-data" id="editor">
+      {% csrf_token %}{{ form.version }}
+      <header class="ops-mnt-header">
+        <div><h1>{% if editing %}Edit{% else %}New{% endif %} work order</h1>
+          <p>Santo Domingo time · Pictures required after Draft</p></div>
+        <a href="{{ back_url }}" class="ops-mnt-btn">Cancel</a>
+      </header>
+      {% if form.errors %}<div role="alert">Check the highlighted fields. Reselect any new pictures. {{ form.non_field_errors }}{{ form.version.errors }}</div>{% endif %}
+      <div class="ops-mnt-fields">
+        {% for field in form.visible_fields %}
+          <div class="ops-mnt-field ops-mnt-field--{{ field.name }}">
+            {{ field.label_tag }}{{ field }}{{ field.errors }}
+            {% if field.name == 'photos' %}
+              <small>JPEG, PNG or WebP · 10 MB each · Up to 10 at a time</small>
+              <div class="ops-mnt-preview" id="preview">
+                {% for photo in editing.photos.all %}<img src="?work_order={{ editing.pk }}&amp;photo={{ photo.pk }}" alt="{{ photo.caption }}">{% endfor %}
+              </div>
+            {% elif field.name == 'use_ai_description' %}<p>{{ editing.ai_description }}</p>
+            {% elif field.name == 'description' and editing.photo_count %}
+              <button type="button" class="ops-mnt-btn" id="suggest">Auto-generate draft</button>
+              <div id="suggestion" hidden><p role="status"></p><button class="ops-mnt-btn" type="button">Use draft</button></div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <footer><a href="{{ back_url }}">Back</a><button class="ops-mnt-btn ops-mnt-btn--primary">Save work order</button></footer>
+    </form>
+    {{ form.booking_items|json_script:"booking-items" }}
+  {% elif report_mode %}
+    <article class="ops-mnt-document">
+      <header class="ops-mnt-header"><h1>{{ detail.report.title }}</h1>
+        <div class="ops-mnt-header-actions"><a class="ops-mnt-btn" href="{{ detail.view_url }}#order-detail">Back to order</a>
+          <button type="button" class="ops-mnt-btn ops-mnt-btn--primary" id="print">Print / Save PDF</button></div></header>
+      <p>MLADIS · {{ detail.work_order_id }} · {{ detail.status }}</p>
+      <h2>{{ detail.title }}</h2>
+      <p>{{ detail.property }} · {{ detail.reservation }}</p>
+      <p>Reported {{ detail.report.date }} · Assigned to {{ detail.event.vendor_name|default:"Unassigned" }}</p>
+      <p>{{ detail.event.get_work_type_display }} · {{ detail.event.cost_currency }} {{ detail.event.cost_amount }} · {{ detail.event.get_payment_status_display }}</p>
+      <p>{{ detail.event.effective_description|linebreaksbr }}</p>
+      {% for photo in detail.photos %}<img src="{{ photo.url }}" alt="{{ photo.label }}">{% endfor %}
+    </article>
+  {% else %}
   <header class="ops-mnt-header">
     <div>
       <h1>Maintenance &amp; Work Orders</h1>
       <p>Track, manage, and automate property maintenance and vendor work.</p>
     </div>
     <div class="ops-mnt-header-actions">
-      <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance-api' %}">
+      <button class="ops-mnt-btn" id="toggle" aria-controls="filters" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+        Filters
+      </button>
+      <button class="ops-mnt-btn" form="export" type="submit" {% if not rows %}disabled{% endif %}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Export
-      </a>
+        Export<span id="picked"></span>
+      </button>
+      {% if perms.bookings.add_maintenanceevent %}
       <a class="ops-mnt-btn ops-mnt-btn--primary" href="{{ new_work_order_url }}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
         New Work Order
       </a>
+      {% endif %}
     </div>
   </header>
 
+  <form class="ops-mnt-filters" id="filters" {% if not filters.q and not filters.property and not filters.work_type and not filters.status %}hidden{% endif %}>
+    <label>Search<input type="search" name="q" value="{{ filters.q }}" placeholder="Title, vendor, reference" maxlength="120"></label>
+    <label>Property<select name="property"><option value="">All properties</option>
+      {% for stay in properties %}<option value="{{ stay.pk }}" {% if filters.property == stay.pk|stringformat:"s" %}selected{% endif %}>{{ stay.business_display_name }}</option>{% endfor %}</select></label>
+    <label>Work type<select name="work_type"><option value="">All types</option>
+      {% for key, label in types %}<option value="{{ key }}" {% if filters.work_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Status<select name="status"><option value="">All statuses</option>
+      {% for key, label in statuses %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <button class="ops-mnt-btn ops-mnt-btn--primary">Apply</button>
+    <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance' %}">Reset</a>
+  </form>
+  <form id="export">
+    {% for name, value in filters.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <input type="hidden" name="export" value="csv">
+  </form>
   <section class="ops-mnt-summary" aria-label="Maintenance metrics">
     {% for card in summary_cards %}
       <article class="ops-mnt-kpi ops-mnt-kpi--{{ card.tone }}">
@@ -47,6 +111,9 @@
             <span>{{ card.trend }}</span>
           </div>
         </div>
+        <svg class="ops-mnt-sparkline" viewBox="0 0 140 28" preserveAspectRatio="none" role="img" aria-label="Work orders by reported day, last 14 days">
+          <path d="M{{ card.line }}"/>
+        </svg>
       </article>
     {% endfor %}
   </section>
@@ -61,14 +128,15 @@
       </div>
       <nav class="ops-mnt-tabs" aria-label="Work order filters">
         {% for tab in tabs %}
-          <div class="ops-mnt-tab-count{% if tab.active %} is-active{% endif %}">
+          <a href="{{ tab.url }}" {% if tab.active %}class="is-active" aria-current="page"{% endif %}>
             {{ tab.label }} <span>{{ tab.count }}</span>
-          </div>
+          </a>
         {% endfor %}
       </nav>
       <div class="ops-mnt-table-shell ops-data-pane" tabindex="0" role="region" aria-label="Work orders table">
         <table class="ops-mnt-table">
           <colgroup>
+            <col class="ops-mnt-col-check">
             <col class="ops-mnt-col-title">
             <col class="ops-mnt-col-property">
             <col class="ops-mnt-col-reservation">
@@ -80,6 +148,7 @@
           </colgroup>
           <thead>
             <tr>
+              <th><input type="checkbox" aria-label="Select all work orders" id="select-all" {% if not rows %}disabled{% endif %}></th>
               <th>Title</th>
               <th>Property</th>
               <th>Reservation</th>
@@ -93,6 +162,7 @@
           <tbody>
             {% for row in rows %}
               <tr class="{% if row.id == selected_work_order_id %}is-selected{% endif %}" data-work-order-url="{{ row.toggle_url }}">
+                <td><input type="checkbox" name="chosen" form="export" value="{{ row.id }}" aria-label="Select {{ row.work_order_id }}"></td>
                 <td data-label="Title">
                   <a class="ops-mnt-cell-link ops-mnt-row-open" href="{{ row.toggle_url }}">
                     <strong>{{ row.title }}</strong>
@@ -100,7 +170,7 @@
                 </td>
                 <td data-label="Property"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.property }}</a></td>
                 <td data-label="Reservation"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.reservation }}</a></td>
-                <td data-label="Assigned To"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.assigned_to }}</a></td>
+                <td data-label="Assigned to"><a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">{{ row.assigned_to }}</a></td>
                 <td data-label="Priority">
                   <a class="ops-mnt-cell-link" href="{{ row.toggle_url }}">
                     <span class="ops-mnt-pill ops-mnt-pill--priority-{{ row.priority_cls }}">{{ row.priority }}</span>
@@ -114,19 +184,25 @@
                   </a>
                 </td>
               </tr>
+            {% empty %}
+              <tr><td class="ops-mnt-empty" colspan="9">No work orders{% if filters %} match this view{% else %} recorded yet{% endif %}.</td></tr>
             {% endfor %}
-            {% if not rows %}<tr><td colspan="8">No maintenance work orders have been recorded.</td></tr>{% endif %}
           </tbody>
         </table>
       </div>
       <footer class="ops-mnt-list-footer">
-        <span>Showing {{ rows|length }} of {{ total_results_display }}</span>
-        <a href="{{ work_order_admin_url }}">View all work orders</a>
+        <span>Showing {{ page.start_index }} to {{ page.end_index }} of {{ page.paginator.count }}</span>
+        <nav class="ops-mnt-pagination" aria-label="Work order pagination">
+          {% for number, url in pages %}
+            {% if url %}<a href="{{ url }}#work-orders" {% if number == page.number %}class="is-active" aria-current="page"{% endif %}>{{ number }}</a>{% else %}{{ number }}{% endif %}
+          {% endfor %}
+        </nav>
+        <a href="{% url 'bookings:ops-maintenance' %}">View all work orders</a>
       </footer>
     </section>
 
     {% if detail %}
-      <aside class="ops-mnt-detail" aria-label="Selected work order">
+      <aside id="order-detail" tabindex="-1" class="ops-mnt-detail" aria-label="Selected work order">
         <section class="ops-mnt-detail-card">
           <header class="ops-mnt-detail-top">
             <div>
@@ -134,8 +210,7 @@
               <span class="ops-mnt-pill ops-mnt-pill--status-{{ detail.status_cls }}">{{ detail.status }}</span>
             </div>
             <div class="ops-mnt-detail-icons">
-              <span aria-hidden="true">↗</span>
-              <a href="/ops/maintenance/" aria-label="Close selected work order">×</a>
+              <a href="{{ base_url }}#work-orders" aria-label="Close selected work order">×</a>
             </div>
           </header>
 
@@ -146,7 +221,9 @@
               <span>Reservation: {{ detail.reservation }} ({{ detail.reservation_range }})</span>
             </div>
             <div class="ops-mnt-detail-actions">
-              <a href="{{ detail.admin_url }}">Edit authoritative record</a>
+              {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}">Edit</a>{% endif %}
+              <a class="ops-mnt-btn" href="{% url 'bookings:ops-maintenance-agent-payload-api' detail.event.pk %}" download>Agent JSON</a>
+              {% if perms.bookings.change_maintenanceevent and detail.photos %}<a class="ops-mnt-btn is-primary" href="{{ detail.edit_url }}#suggest">Auto-generate</a>{% endif %}
             </div>
           </div>
 
@@ -174,20 +251,15 @@
               <h3>Pictures</h3>
               <div class="ops-mnt-photos">
                 {% for photo in detail.photos %}
-                  {% if photo.url %}
-                    <img src="{{ photo.url }}" alt="{{ photo.label }}">
-                  {% else %}
-                    <div class="ops-mnt-photo ops-mnt-photo--{{ photo.css_class }}" role="img" aria-label="{{ photo.label }}"></div>
-                  {% endif %}
-                {% endfor %}
-                <a href="{{ detail.admin_url }}">
-                  <span>+</span>
-                  Add in record
-                </a>
+                  <a href="{{ photo.url }}"><img src="{{ photo.url }}" alt="{{ photo.label }}"></a>
+                {% empty %}<small>No photos</small>{% endfor %}
+                {% if perms.bookings.change_maintenanceevent %}<a class="ops-mnt-btn" href="{{ detail.edit_url }}#id_photos">+ Add</a>{% endif %}
               </div>
             </section>
             <section class="ops-mnt-notes-panel">
               <h3>Notes</h3>
+              <p>Archive: {{ detail.archive_status }}</p>
+              <p>{{ detail.event.get_work_type_display }} · {{ detail.event.get_payment_status_display }}</p>
               {% for note in detail.notes %}
                 <p>{{ note }}</p>
               {% endfor %}
@@ -206,41 +278,135 @@
 
           <div class="ops-mnt-links">
             <label>Linked Listing</label>
-            <a href="/ops/properties/">
+            <a href="{% url 'bookings:ops-properties' %}?stay={{ detail.event.item.slug }}#property-detail">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7"/><path d="M9 22V12h6v10"/><path d="M5 10v12h14V10"/></svg>
               {{ detail.linked_listing }} ↗
             </a>
-            <label>Linked Reservation</label>
-            <a href="/ops/reservations/">
+            {% if detail.event.booking_id %}<label>Linked Reservation</label>
+            <a href="{% url 'bookings:ops-reservations' %}?selected=direct-{{ detail.event.booking_id }}&amp;search={{ detail.reservation }}">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg>
               {{ detail.linked_reservation }} ↗
-            </a>
+            </a>{% endif %}
           </div>
 
+          <section class="ops-mnt-report">
+            <div class="ops-mnt-report-head">
+              <h3>Report Preview</h3>
+              <span>{{ detail.report.status }}</span>
+            </div>
+            <div class="ops-mnt-report-body">
+              <article class="ops-mnt-doc-preview">
+                <header>
+
+                  <div>
+                    <strong>{{ detail.report.title }}</strong>
+                    <span>{{ detail.report.subtitle }}</span>
+                  </div>
+
+                </header>
+                <div class="ops-mnt-doc-brand">MLADIS</div>
+                <small>Property Management</small>
+                <dl>
+                  <div><dt>Property</dt><dd>{{ detail.report.property }}</dd></div>
+                  <div><dt>Date</dt><dd>{{ detail.report.date }}</dd></div>
+                </dl>
+              </article>
+              <div class="ops-mnt-report-checks">
+                <p>Report includes:</p>
+                {% for check in detail.report.checks %}
+                  <span>✓ {{ check }}</span>
+                {% endfor %}
+                {% if detail.report.ready %}<a class="ops-mnt-btn ops-mnt-btn--primary" href="{{ detail.report_url }}">Generate Report</a>
+                {% else %}<small>Add a description and picture to generate a report.</small>{% endif %}
+              </div>
+            </div>
+          </section>
         </section>
       </aside>
     {% endif %}
   </section>
+  {% endif %}
 </main>
 <script>
-  (() => {
-    document.querySelectorAll("[data-work-order-url]").forEach((row) => {
-      const openRow = () => {
-        window.location.href = row.getAttribute("data-work-order-url");
-      };
-
-      row.addEventListener("click", (event) => {
-        if (event.target.closest("a, button, input, label")) return;
-        openRow();
-      });
-
-      row.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        if (event.target.closest("a, button, input, label")) return;
-        event.preventDefault();
-        openRow();
-      });
+(() => {
+  const byId = id => document.getElementById(id);
+  const editor = byId('editor');
+  byId('print')?.addEventListener('click', () => window.print());
+  if (editor) {
+    const items = JSON.parse(byId('booking-items').textContent);
+    const stay = byId('id_item'), booking = byId('id_booking');
+    const sync = () => {
+      for (const option of booking.options) {
+        option.hidden = option.disabled = !!option.value && String(items[option.value]) !== stay.value;
+      }
+      if (booking.selectedOptions[0]?.disabled) booking.value = '';
+    };
+    stay.addEventListener('change', sync);
+    sync();
+    let urls = [];
+    byId('id_photos').addEventListener('change', event => {
+      urls.forEach(url => URL.revokeObjectURL(url));
+      urls = [];
+      byId('preview').querySelectorAll('[data-new]').forEach(img => img.remove());
+      for (const file of event.target.files) {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        urls.push(img.src);
+        img.alt = file.name;
+        img.dataset.new = 'true';
+        byId('preview').append(img);
+      }
     });
-  })();
+    const suggest = byId('suggest');
+    suggest?.addEventListener('click', async () => {
+      if (!confirm('Send saved pictures and work notes to the configured AI service for a draft?')) return;
+      const panel = byId('suggestion'), use = panel.querySelector('button'), text = panel.querySelector('p');
+      suggest.disabled = true;
+      panel.hidden = false;
+      use.hidden = true;
+      text.textContent = 'Preparing draft…';
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set('preview', '1');
+        const response = await fetch(url, {method: 'POST', headers: {'X-CSRFToken': editor.elements.csrfmiddlewaretoken.value}});
+        const data = await response.json();
+        text.textContent = data.description || data.error || 'Draft unavailable.';
+        use.hidden = !data.description;
+        use.onclick = () => {
+          if (byId('id_description').value && !confirm('Replace the current description with this draft?')) return;
+          byId('id_description').value = data.description;
+          if (byId('id_use_ai_description')) byId('id_use_ai_description').checked = false;
+          panel.hidden = true;
+        };
+      } catch { text.textContent = 'Draft unavailable. Your edits have been kept.'; }
+      finally { suggest.disabled = false; }
+    });
+    return;
+  }
+  const filters = byId('filters');
+  if (!filters) return;
+  const toggle = byId('toggle');
+  toggle.setAttribute('aria-expanded', !filters.hidden);
+  toggle.onclick = () => {
+    filters.hidden = !filters.hidden;
+    toggle.setAttribute('aria-expanded', !filters.hidden);
+    if (!filters.hidden) filters.elements.q.focus();
+  };
+  document.querySelectorAll('[data-work-order-url]').forEach(row => {
+    row.onclick = event => {
+      if (!event.target.closest('input,a,button,label')) location.assign(row.dataset.workOrderUrl);
+    };
+  });
+  const all = byId('select-all'), boxes = [...document.querySelectorAll('input[name=chosen]')];
+  const update = () => {
+    const count = boxes.filter(box => box.checked).length;
+    all.checked = !!count && count === boxes.length;
+    all.indeterminate = !!count && count < boxes.length;
+    byId('picked').textContent = count ? ' (' + count + ')' : '';
+  };
+  all.onchange = () => { boxes.forEach(box => box.checked = all.checked); update(); };
+  boxes.forEach(box => box.onchange = update);
+  window.addEventListener('pageshow', update);
+})();
 </script>
 {% endblock %}

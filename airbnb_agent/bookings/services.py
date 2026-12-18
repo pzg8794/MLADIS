@@ -10,7 +10,12 @@ from pathlib import Path
 import re
 from urllib.parse import urlencode
 
+from zoneinfo import ZoneInfo
+
 from django.conf import settings
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import send_mail
 from django.db import connections, router, transaction
@@ -2386,25 +2391,35 @@ class MaintenanceService:
             event.full_clean()
             event.save()
 
-            captions = self._list_values(data, "photo_captions")
-            captured_values = self._list_values(data, "photo_captured_at")
-            for index, upload in enumerate(uploaded_photos):
-                photo = MaintenancePhoto(
-                    event=event,
-                    image=upload,
-                    caption=(captions[index] if index < len(captions) else upload.name).strip(),
-                    sort_order=index,
-                    is_cover=index == 0,
-                    checksum_sha256=self._checksum(upload),
-                    mime_type=getattr(upload, "content_type", "") or "",
-                    file_size_bytes=getattr(upload, "size", 0) or 0,
-                    captured_at=self._datetime(captured_values[index]) if index < len(captured_values) else None,
-                )
-                photo.full_clean()
-                photo.save()
+            self.attach_photos(event, uploaded_photos, data)
 
         self.log_object_event(event, "maintenance_event.created", request=request)
         return event
+
+    def attach_photos(self, event, uploaded_photos, data, stored=None):
+        if not uploaded_photos:
+            return
+        start = event.photo_count
+        captions = self._list_values(data, "photo_captions")
+        captured_values = self._list_values(data, "photo_captured_at")
+        for index, upload in enumerate(uploaded_photos):
+            photo = MaintenancePhoto(
+                event=event,
+                image=upload,
+                caption=(captions[index] if index < len(captions) else upload.name).strip(),
+                sort_order=start + index,
+                is_cover=start + index == 0,
+                checksum_sha256=self._checksum(upload),
+                mime_type=getattr(upload, "content_type", "") or "",
+                file_size_bytes=getattr(upload, "size", 0) or 0,
+                captured_at=self._datetime(captured_values[index]) if index < len(captured_values) else None,
+            )
+            photo.full_clean()
+            try:
+                photo.save()
+            finally:
+                if stored is not None and photo.image._committed:
+                    stored.append(photo.image)
 
     def agent_payload(self, event):
         return event.to_agent_payload()
@@ -4896,16 +4911,12 @@ class OpsWorkOrderReportState:
     def to_payload(self):
         return {
             "status": "Ready to generate" if self.ready else "Needs review",
-            "title": "Maintenance Report & Invoice",
+            "title": "Maintenance report",
+            "ready": self.ready,
             "subtitle": self.work_order_number,
             "property": self.property_name,
             "date": self.reported_date,
-            "checks": [
-                "Work summary & diagnostics",
-                "Parts & labor breakdown",
-                "Photos & notes",
-                "Professional invoice layout",
-            ],
+            "checks": ["Work summary and status", "Recorded cost and payment state", "Photo evidence"],
         }
 
 
@@ -4932,7 +4943,7 @@ class OpsWorkOrder:
     timeline: tuple[OpsWorkOrderTimelineEvent, ...]
     linked_listing: str = ""
     linked_reservation: str = ""
-    is_mock: bool = False
+    report_ready: bool = False
 
     @property
     def priority_cls(self):
@@ -4941,18 +4952,6 @@ class OpsWorkOrder:
     @property
     def status_cls(self):
         return self.status.strip().lower().replace(" ", "-") or "open"
-
-    @property
-    def is_completed(self):
-        return self.status in {"Completed", "Archived"}
-
-    @property
-    def is_overdue(self):
-        return self.status == "Overdue"
-
-    @property
-    def is_open(self):
-        return not self.is_completed
 
     @property
     def assignee_avatar(self):
@@ -4973,7 +4972,6 @@ class OpsWorkOrder:
             "date_label": self.date_label,
             "status": self.status,
             "status_cls": self.status_cls,
-            "is_mock": self.is_mock,
         }
 
     def to_detail_payload(self):
@@ -5001,7 +4999,7 @@ class OpsWorkOrder:
                 work_order_number=self.number,
                 property_name=self.property_name,
                 reported_date=self.reported_date.split("\n")[0] if self.reported_date else self.date_label,
-                ready=bool(self.photos and self.notes),
+                ready=self.report_ready,
             ).to_payload(),
         }
 
@@ -5532,251 +5530,213 @@ class OpsReservationProjection:
         return f"{month_day}, {value:%Y}" if include_year else month_day
 
 
-class MaintenanceOperationsService:
-    """Presentation service for the server-rendered Maintenance & Work Orders page."""
+class MaintenanceOperationsService(MaintenanceService):
+    """Work-order projections and commands for the staff workspace."""
 
-    OPEN_STATUSES = {
-        MaintenanceStatus.DRAFT,
-        MaintenanceStatus.LOGGED,
-        MaintenanceStatus.SCHEDULED,
-        MaintenanceStatus.IN_PROGRESS,
-    }
+    OPEN_STATUSES = {MaintenanceStatus.DRAFT, MaintenanceStatus.LOGGED,
+                     MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS}
+    CLOSED = {MaintenanceStatus.COMPLETED, MaintenanceStatus.DOCUMENTED,
+              MaintenanceStatus.BILLED, MaintenanceStatus.ARCHIVED}
+    PAGE_SIZE = 8
+    ZONE = ZoneInfo("America/Santo_Domingo")
 
-    def page_payload(self, selected_id=""):
-        work_orders = self._live_work_orders()
-        using_mock = len(work_orders) < 8
-        if using_mock:
-            seen_ids = {work_order.id for work_order in work_orders}
-            work_orders = [
-                *work_orders,
-                *[
-                    work_order
-                    for work_order in self.mock_work_orders()
-                    if work_order.id not in seen_ids
-                ],
-            ][:8]
+    def __init__(self, params=None):
+        self.filters = {key: params[key].strip()[:120] for key in
+                        ("q", "property", "work_type", "status", "tab", "page") if params and params.get(key)}
+        self.now = timezone.localtime(timezone.now(), self.ZONE)
+        self.cutoff = self.now - timedelta(days=7)
+        self.groups = {
+            "all": ("All", Q()),
+            "open": ("Open", Q(status__in=self.OPEN_STATUSES)),
+            "progress": ("In Progress", Q(status=MaintenanceStatus.IN_PROGRESS)),
+            "pending": ("Pending", Q(status=MaintenanceStatus.DRAFT)),
+            "completed": ("Completed", Q(status__in=self.CLOSED)),
+            "overdue": ("Overdue", Q(status__in=self.OPEN_STATUSES, reported_at__lt=self.cutoff)),
+        }
 
-        rows = [work_order.to_row_payload() for work_order in work_orders]
-        rows = self._with_toggle_urls(rows, selected_id=selected_id)
-        selected = next((work_order for work_order in work_orders if work_order.id == selected_id), None) if selected_id else None
+    def url(self, **changes):
+        values = {**self.filters, **changes}
+        query = urlencode({k: v for k, v in values.items() if v})
+        return reverse("bookings:ops-maintenance") + ("?" + query if query else "")
+
+    @staticmethod
+    def orders():
+        return MaintenanceEvent.objects.select_related("item", "booking").order_by("-reported_at", "-id")
+
+    def filtered(self):
+        orders = self.orders()
+        if term := self.filters.get("q"):
+            match = Q(title__icontains=term) | Q(vendor_name__icontains=term) | Q(item__name__icontains=term)
+            if re.fullmatch(r"WO-[0-9a-fA-F]{8}", term, re.I):
+                match |= Q(id__istartswith=term[3:].lower())
+            if re.fullmatch(r"MLADIS-REQ-\d{8}-\d{6,16}", term, re.I):
+                match |= Q(booking_id=int(term.split("-")[-1]))
+            orders = orders.filter(match)
+        for field in ("status", "work_type"):
+            if value := self.filters.get(field):
+                orders = orders.filter(**{field: value})
+        if item := self.filters.get("property"):
+            orders = orders.filter(item_id=int(item)) if re.fullmatch(r"[0-9]{1,18}", item) else orders.none()
+        return orders
+
+    def group(self, orders):
+        return orders.filter(self.groups.get(self.filters.get("tab"), self.groups["all"])[1])
+
+    def page_payload(self, selected=None):
+        orders = self.filtered()
+        counts = orders.aggregate(**{key: Count("pk", filter=condition) for key, (_, condition) in self.groups.items()})
+        current = self.filters.get("tab", "all")
+        tabs = [{"label": label, "count": counts[key], "active": key == current,
+                 "url": self.url(tab=key, page=None)} for key, (label, _) in self.groups.items()]
+        paginator = Paginator(self.group(orders), self.PAGE_SIZE)
+        page = paginator.get_page(self.filters.get("page", 1))
+        rows = []
+        priorities = self.priorities(page.object_list)
+        for event in page:
+            row = self.project(event, priorities.get(str(event.pk))).to_row_payload()
+            row["toggle_url"] = (self.url() + "#work-orders" if selected == event else
+                                 self.url(work_order=event.pk) + "#order-detail")
+            rows.append(row)
         return {
-            "summary_cards": self._summary_cards(work_orders=work_orders),
-            "tabs": self._tabs(using_mock=using_mock, rows=rows),
-            "rows": rows,
-            "detail": selected.to_detail_payload() if selected else None,
-            "selected_work_order_id": selected.id if selected else "",
-            "total_results_display": "19" if using_mock else f"{len(rows):,}",
-            "work_order_admin_url": reverse("admin:bookings_maintenanceevent_changelist"),
-            "new_work_order_url": reverse("admin:bookings_maintenanceevent_add"),
-            "generated_at": timezone.now(),
+            "filters": self.filters, "tabs": tabs, "rows": rows, "page": page,
+            "summary_cards": self.summary(orders, counts),
+            "properties": BookableItem.objects.filter(category=BookingCategory.STAY).order_by("name"),
+            "types": MaintenanceWorkType.choices, "statuses": MaintenanceStatus.choices,
+            "pages": [(i, self.url(page=i) if i != paginator.ELLIPSIS else "")
+                      for i in paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1)],
+            "base_url": self.url(), "new_work_order_url": self.url(editor="new"),
+            "selected_work_order_id": str(selected.pk) if selected else "",
+            "detail": self.detail(selected) if selected else None,
         }
 
+    def summary(self, orders, counts):
+        month = orders.filter(reported_at__gte=self.now.replace(day=1, hour=0, minute=0, second=0, microsecond=0),
+                              reported_at__lte=self.now)
+        costs = month.order_by("cost_currency").values("cost_currency").annotate(total=Sum("cost_amount"))
+        amount = " / ".join(f"{row['cost_currency']} {row['total']:,.2f}" for row in costs)
+        # Count current records by report day, not reconstructed historical statuses.
+        days = [self.now.date() - timedelta(days=d) for d in reversed(range(14))]
+        series = {key: [0] * len(days) for key in ("open", "overdue", "month", "completed")}
+        start = self.now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=13)
+        for reported, status in orders.filter(reported_at__range=(start, self.now)).values_list("reported_at", "status"):
+            day = timezone.localtime(reported, self.ZONE).date()
+            idx = (day - days[0]).days
+            series["open" if status in self.OPEN_STATUSES else "completed"][idx] += 1
+            if reported < self.cutoff and status in self.OPEN_STATUSES:
+                series["overdue"][idx] += 1
+            if day.month == self.now.month:
+                series["month"][idx] += 1
+
+        def card(key, label, value, caption, tone):
+            data = series[key]
+            line = " ".join(f"{i*10+5},{25-round(22*y/max(max(data), 1))}" for i, y in enumerate(data))
+            return dict(label=label, value=value, trend=caption, tone=tone, line=line)
+
+        return [card("open", "Open Work Orders", counts["open"], "Needs action", "blue"),
+                card("overdue", "Overdue Items", counts["overdue"], "Open over 7 days", "orange"),
+                card("month", "This Month Cost", amount or "0.00", self.now.strftime("Reported in %B"), "violet"),
+                card("completed", "Completed Jobs", counts["completed"], "Closed records", "green")]
+
     @staticmethod
-    def _with_toggle_urls(rows, selected_id=""):
-        base_url = reverse("bookings:ops-maintenance")
-        decorated_rows = []
-        for row in rows:
-            detail_url = f"{base_url}?work_order={row['id']}"
-            decorated = {**row, "detail_url": detail_url}
-            decorated["toggle_url"] = base_url if row["id"] == selected_id else detail_url
-            decorated_rows.append(decorated)
-        return decorated_rows
-
-    def _summary_cards(self, work_orders):
-        open_count = sum(1 for work_order in work_orders if work_order.is_open)
-        overdue_count = sum(1 for work_order in work_orders if work_order.is_overdue)
-        month_cost = sum(
-            Decimal(work_order.cost_display.replace("$", "").replace(",", "").split()[0])
-            for work_order in work_orders
-            if work_order.cost_display not in {"—", ""}
-        )
-        completed_count = sum(1 for work_order in work_orders if work_order.is_completed)
-        return [
-            {"label": "Open Work Orders", "value": f"{open_count:,}", "trend": "Needs action", "tone": "blue"},
-            {"label": "Overdue Items", "value": f"{overdue_count:,}", "trend": "Older than 7 days", "tone": "orange"},
-            {"label": "This Month Cost", "value": f"${month_cost:,.0f}", "trend": "Live maintenance ledger", "tone": "violet"},
-            {"label": "Completed Jobs", "value": f"{completed_count:,}", "trend": "Closed records", "tone": "green"},
-        ]
+    def history(events):
+        return LogEntry.objects.filter(content_type=ContentType.objects.get_for_model(MaintenanceEvent),
+                                       object_id__in=[str(e.pk) for e in events]).order_by("-action_time", "-pk")
 
     @staticmethod
-    def _tabs(using_mock=False, rows=None):
-        if using_mock:
-            return [
-                {"label": "All", "count": "19", "active": True},
-                {"label": "Open", "count": "12", "active": False},
-                {"label": "In Progress", "count": "3", "active": False},
-                {"label": "Pending", "count": "1", "active": False},
-                {"label": "Completed", "count": "27", "active": False},
-                {"label": "Overdue", "count": "3", "active": False},
-            ]
+    def change(entry):
+        # Structured change records coexist with ordinary Django admin entries.
+        try:
+            return json.loads(entry.change_message)[0].get("work_order", {})
+        except (ValueError, TypeError, IndexError, KeyError, AttributeError):
+            return {}
 
-        rows = rows or []
-        counts = {
-            "Open": sum(1 for row in rows if row["status"] == "Open"),
-            "In Progress": sum(1 for row in rows if row["status"] == "In Progress"),
-            "Pending": sum(1 for row in rows if row["status"] == "Pending"),
-            "Completed": sum(1 for row in rows if row["status"] == "Completed"),
-            "Overdue": 0,
-        }
-        return [
-            {"label": "All", "count": f"{len(rows):,}", "active": True},
-            *[
-                {"label": label, "count": f"{count:,}", "active": False}
-                for label, count in counts.items()
-            ],
-        ]
+    def priorities(self, events):
+        result = {}
+        for entry in self.history(events):
+            change = self.change(entry)
+            if "priority" in change:
+                result.setdefault(entry.object_id, change["priority"])
+        return result
 
-    def _live_work_orders(self):
-        events = list(
-            MaintenanceEvent.objects.select_related("item", "booking", "created_by")
-            .prefetch_related("photos")
-            .order_by("-reported_at", "-created_at")[:8]
-        )
-        work_orders = []
-        for index, event in enumerate(events, start=1):
-            status = self._status_label(event.status)
-            priority = self._priority_for_event(event)
-            booking = event.booking
-            work_order_number = f"WO-{event.reported_at:%Y}-{1000 + index:04d}" if event.reported_at else f"WO-LIVE-{index:04d}"
-            work_orders.append(
-                OpsWorkOrder(
-                    id=str(event.pk),
-                    number=work_order_number,
-                    title=event.title,
-                    property_name=event.item.business_display_name if event.item else "Unassigned property",
-                    reservation_key=booking.request_key if booking else "—",
-                    reservation_range=f"{booking.check_in:%b %-d} – {booking.check_out:%b %-d, %Y}" if booking else "Not linked",
-                    assignee_name=event.vendor_name or "Maintenance Team",
-                    assignee_role="Vendor" if event.vendor_name else "Internal",
-                    priority=priority,
-                    status=status,
-                    cost_display=event.display_cost.replace(" USD", ""),
-                    table_cost_display=f"${event.cost_amount:,.0f}",
-                    date_label=event.reported_at.strftime("%b %-d, %-I:%M %p") if event.reported_at else "—",
-                    reported_date=event.reported_at.strftime("%b %-d, %Y\n%-I:%M %p") if event.reported_at else "—",
-                    notes=tuple(
-                        note
-                        for note in [
-                            event.effective_description or "Guest reported an issue. Maintenance notes will appear here after review.",
-                            event.admin_notes or "Recommend follow-up after completion.",
-                        ]
-                        if note
-                    ),
-                    photos=tuple(
-                        OpsWorkOrderPhoto(url=photo.image_url, label=photo.caption or "Evidence photo")
-                        for photo in list(event.photos.all()[:3])
-                    )
-                    or self._mock_photos(),
-                    timeline=self._timeline_for_work_order(
-                        number=work_order_number,
-                        status=status,
-                        assignee=event.vendor_name or "Maintenance Team",
-                        reported_at=event.reported_at,
-                        actor=getattr(event.created_by, "get_full_name", lambda: "")() or getattr(event.created_by, "username", "Staff"),
-                        photo_count=event.photo_count,
-                    ),
-                    linked_listing=event.item.business_display_name if event.item else "Unassigned property",
-                    linked_reservation=f"{booking.request_key} | {booking.check_in:%b %-d} – {booking.check_out:%b %-d, %Y}" if booking else "—",
-                    is_mock=False,
-                )
-            )
-        return work_orders
+    @staticmethod
+    def stamp(value):
+        return timezone.localtime(value, MaintenanceOperationsService.ZONE).strftime("%b %-d, %Y %H:%M")
 
-    def mock_work_orders(self):
-        return [
-            self._mock_work_order("wo-2026-0104", "WO-2026-0104", "AC not cooling", "3 Beds Apt, Vacation Home & Pool, G-101", "R-1042", "Jun 8 – Jun 14, 2026", "Carlos M.", "Technician", "High", "$180.00", "Jun 10, 9:30 AM", "Jun 10, 2026\n9:30 AM", "In Progress", ["Guest reported AC not cooling properly. Checked thermostat and filter. Refrigerant was low. Recharged unit and tested - now cooling well.", "Recommend full AC service in next 30 days."]),
-            self._mock_work_order("wo-2026-0103", "WO-2026-0103", "Leak in bathroom sink", "2 Beds Apt, Pool", "R-1035", "Jun 9 – Jun 11, 2026", "Plumbing Pro", "Vendor", "Medium", "$95.00", "Jun 9, 2:15 PM", "Jun 9, 2026\n2:15 PM", "Open", ["Bathroom sink leak reported by guest. Vendor needs to inspect trap and supply line.", "Keep the guest updated after the first visit."]),
-            self._mock_work_order("wo-2026-0102", "WO-2026-0102", "Replace ceiling light", "Meeting Room 1", "—", "Not linked", "Maintenance Team", "Internal", "Low", "$40.00", "Jun 9, 11:00 AM", "Jun 9, 2026\n11:00 AM", "Open", ["Ceiling light flickers during evening setup. Replace bulb and test fixture.", "No reservation is linked to this internal work order."]),
-            self._mock_work_order("wo-2026-0101", "WO-2026-0101", "Pool pump not working", "6 Beds Apt, Vacation Home & Pool", "R-1040", "Jun 8 – Jun 12, 2026", "Carlos M.", "Technician", "High", "$225.00", "Jun 8, 10:45 AM", "Jun 8, 2026\n10:45 AM", "Pending", ["Pool circulation issue found during turnover check. Waiting for replacement part confirmation.", "Do not mark completed until pump pressure is verified."]),
-            self._mock_work_order("wo-2026-0100", "WO-2026-0100", "Door lock issue", "2 Beds Apt, Pool", "—", "Not linked", "Lock & Key Co.", "Vendor", "Medium", "$120.00", "Jun 7, 4:30 PM", "Jun 7, 2026\n4:30 PM", "Completed", ["Smart lock keypad was intermittently failing. Vendor replaced battery pack and tested access.", "Guest access code should be regenerated before the next check-in."]),
-            self._mock_work_order("wo-2026-0099", "WO-2026-0099", "Refrigerator not cooling", "3 Beds Apt, G-101", "R-1028", "Jun 7 – Jun 9, 2026", "Appliance Fixers", "Vendor", "High", "$160.00", "Jun 7, 1:20 PM", "Jun 7, 2026\n1:20 PM", "Completed", ["Refrigerator temperature was above safe range. Condenser cleaned and thermostat reset.", "Monitor for 24 hours after completion."]),
-            self._mock_work_order("wo-2026-0098", "WO-2026-0098", "TV not turning on", "6 Beds Apt, Pool", "—", "Not linked", "Tech Support", "Vendor", "Low", "$60.00", "Jun 6, 9:10 AM", "Jun 6, 2026\n9:10 AM", "Completed", ["Living room TV was not powering on. Power adapter was loose behind the console.", "Remote batteries were replaced."]),
-            self._mock_work_order("wo-2026-0097", "WO-2026-0097", "Paint touch-up", "Conference Room A", "—", "Not linked", "Maintenance Team", "Internal", "Low", "$75.00", "Jun 6, 8:30 AM", "Jun 6, 2026\n8:30 AM", "Completed", ["Wall scuffs near the entrance were patched and repainted.", "Touch-up matched existing paint color."]),
-        ]
-
-    def _mock_work_order(self, row_id, number, title, property_name, reservation_key, reservation_range, assignee, assignee_role, priority, cost, date_label, reported_date, status, notes):
+    def project(self, event, priority, *, photos=(), timeline=()):
+        booking = event.booking
+        money = f"{event.cost_currency} {event.cost_amount:,.2f}"
         return OpsWorkOrder(
-            id=row_id,
-            number=number,
-            title=title,
-            property_name=property_name,
-            reservation_key=reservation_key,
-            reservation_range=reservation_range,
-            assignee_name=assignee,
-            assignee_role=assignee_role,
-            priority=priority,
-            status=status,
-            cost_display=cost,
-            table_cost_display=cost.replace(".00", ""),
-            date_label=date_label,
-            reported_date=reported_date,
-            notes=tuple(notes),
-            photos=self._mock_photos(),
-            timeline=self._timeline_for_work_order(
-                number=number,
-                status=status,
-                assignee=assignee,
-                reported_at=None,
-                actor="Piter Garcia",
-                photo_count=3,
-                date_label=date_label,
-            ),
-            linked_listing=property_name,
-            linked_reservation=f"{reservation_key} | {reservation_range}" if reservation_key != "—" else "—",
-            is_mock=True,
+            id=str(event.pk), number="WO-" + event.pk.hex[:8].upper(), title=event.title,
+            property_name=event.item.business_display_name,
+            reservation_key=booking.request_key if booking else "—",
+            reservation_range=f"{booking.check_in} to {booking.check_out}" if booking else "Not linked",
+            assignee_name=event.vendor_name or "Unassigned", assignee_role=event.get_work_type_display(),
+            priority=priority or "Not set", status=event.get_status_display(),
+            cost_display=money, table_cost_display=money, date_label=self.stamp(event.reported_at),
+            reported_date=self.stamp(event.reported_at),
+            notes=tuple(filter(None, (event.effective_description, event.admin_notes))),
+            photos=photos, timeline=timeline, report_ready=bool(photos and event.effective_description),
         )
 
-    @staticmethod
-    def _mock_photos():
-        return (
-            OpsWorkOrderPhoto(label="Outdoor unit", css_class="unit"),
-            OpsWorkOrderPhoto(label="Compressor fan", css_class="fan"),
-            OpsWorkOrderPhoto(label="Interior vent", css_class="vent"),
-        )
+    def detail(self, event):
+        activity = [(event.created_at, "Work order created")]
+        photos = []
+        for photo in event.photos.all():
+            photos.append(OpsWorkOrderPhoto(label=photo.caption or "Evidence photo",
+                                           url=self.url(work_order=event.pk, photo=photo.pk)))
+            activity.append((photo.uploaded_at, "Picture added"))
+        priority = None
+        for entry in self.history([event]):
+            change = self.change(entry)
+            if priority is None and "priority" in change:
+                priority = change["priority"]
+            if entry.is_change() or change:
+                activity.append((entry.action_time, change.get("label", "Updated in admin")))
+        timeline = tuple(OpsWorkOrderTimelineEvent(label, self.stamp(at)) for at, label in sorted(activity, reverse=True))
+        data = self.project(event, priority, photos=tuple(photos), timeline=timeline).to_detail_payload()
+        from .maintenance_sync import MaintenanceQueue
+        data.update(archive_status=MaintenanceQueue.status(event), event=event, edit_url=self.url(work_order=event.pk, editor="edit"),
+                    view_url=self.url(work_order=event.pk), report_url=self.url(work_order=event.pk, report="1"))
+        return data
 
     @staticmethod
-    def _timeline_for_work_order(number, status, assignee, reported_at, actor, photo_count, date_label=""):
-        if reported_at:
-            created_label = reported_at.strftime("%b %-d, %Y %-I:%M %p")
-            assigned_label = reported_at.strftime("%b %-d, %Y %-I:%M %p")
-        else:
-            created_label = date_label
-            assigned_label = date_label
-        timeline = [
-            OpsWorkOrderTimelineEvent("Work order created", f"{created_label}\nby {actor}"),
-            OpsWorkOrderTimelineEvent(f"Assigned to {assignee}", assigned_label),
-            OpsWorkOrderTimelineEvent(f"Status changed to {status}", assigned_label),
-            OpsWorkOrderTimelineEvent("Note added", assigned_label),
-        ]
-        if photo_count:
-            timeline.append(OpsWorkOrderTimelineEvent(f"Picture added ({photo_count})", assigned_label))
-        return tuple(timeline)
+    def preview_saved(event):
+        return MaintenanceVisionAgent().describe(event)
 
-    @staticmethod
-    def _priority_for_event(event):
-        if event.cost_amount >= Decimal("150"):
-            return "High"
-        if event.cost_amount >= Decimal("90"):
-            return "Medium"
-        return "Low"
-
-    @staticmethod
-    def _status_label(status):
-        labels = {
-            MaintenanceStatus.DRAFT: "Pending",
-            MaintenanceStatus.LOGGED: "Open",
-            MaintenanceStatus.SCHEDULED: "Open",
-            MaintenanceStatus.IN_PROGRESS: "In Progress",
-            MaintenanceStatus.COMPLETED: "Completed",
-            MaintenanceStatus.DOCUMENTED: "Completed",
-            MaintenanceStatus.BILLED: "Completed",
-            MaintenanceStatus.ARCHIVED: "Completed",
-        }
-        return labels.get(status, str(status).replace("_", " ").title())
-
-    @staticmethod
-    def _status_class(status):
-        return str(status).strip().lower().replace(" ", "-") or "open"
+    def save_order(self, form, request):
+        event = form.save(commit=False)
+        new = event._state.adding
+        values = form.cleaned_data
+        if new:
+            event.created_by = request.user
+        event.full_clean()
+        stored = []
+        try:
+            with transaction.atomic():
+                if new:
+                    event.save(force_insert=True)
+                else:
+                    # Compare-and-swap is also effective on SQLite without row locks.
+                    changed = MaintenanceEvent.objects.filter(pk=event.pk, updated_at=event.updated_at).update(
+                        updated_at=timezone.now())
+                    if not changed:
+                        raise ValidationError("This work order changed. Reload it before saving.")
+                    event.save()
+                self.attach_photos(event, values["photos"], {}, stored)
+                label = f"{event.get_status_display()} · {event.vendor_name or 'Unassigned'} · {values['priority'] or 'No priority'}"
+                if not new and {"description", "admin_notes"} & set(form.changed_data):
+                    label += " · Notes updated"
+                message = {"work_order": {"priority": values["priority"], "label": label},
+                           "added" if new else "changed": {} if new else {"fields": form.changed_data}}
+                LogEntry.objects.log_actions(user_id=request.user.pk, queryset=[event],
+                                             action_flag=ADDITION if new else CHANGE, change_message=[message])
+                action = "maintenance_event.created" if new else "maintenance_event.updated"
+                transaction.on_commit(lambda: self.log_object_event(event, action, request))
+        except Exception:
+            for field in stored:
+                field.storage.delete(field.name)
+            raise
+        return event
 
 
 class AgentIntelligenceOperationsService:

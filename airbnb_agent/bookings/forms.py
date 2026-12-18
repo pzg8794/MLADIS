@@ -17,8 +17,94 @@ from .models import (
     DamageDeposit,
     DepositProvider,
     Donation,
+    MaintenanceEvent,
+    MaintenanceStatus,
     MissionCause,
 )
+
+
+class WorkOrderUploads(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class EvidenceField(forms.FileField):
+    widget = WorkOrderUploads
+
+    def clean(self, data, initial=None):
+        uploads = []
+        for value in data or []:
+            photo = super().clean(value)
+            header = photo.read(12)
+            photo.seek(0)
+            suffix = photo.name.rsplit(".", 1)[-1].lower()
+            if suffix in {"jpg", "jpeg"} and header.startswith(b"\xff\xd8\xff"):
+                photo.content_type = "image/jpeg"
+            elif suffix == "png" and header.startswith(b"\x89PNG\r\n\x1a\n"):
+                photo.content_type = "image/png"
+            elif suffix == "webp" and header.startswith(b"RIFF") and header[8:] == b"WEBP":
+                photo.content_type = "image/webp"
+            else:
+                raise forms.ValidationError("Choose JPEG, PNG or WebP pictures.")
+            if photo.size > 10 * 1024 * 1024 or len(uploads) >= 10:
+                raise forms.ValidationError("Add up to 10 pictures per save, at most 10 MB each.")
+            uploads.append(photo)
+        return uploads
+
+
+class WorkOrderForm(forms.ModelForm):
+    version = forms.CharField(widget=forms.HiddenInput)
+    priority = forms.ChoiceField(choices=[("", "Not set")] + [
+        (label, label) for label in ("Low", "Medium", "High", "Urgent")
+    ], required=False)
+    photos = EvidenceField(required=False, label="Pictures",
+                           widget=WorkOrderUploads(attrs={"accept": "image/jpeg,image/png,image/webp"}))
+
+    class Meta:
+        model = MaintenanceEvent
+        fields = ("title", "item", "booking", "work_type", "status", "priority",
+                  "cost_amount", "cost_currency", "reported_at", "started_at", "completed_at",
+                  "vendor_name", "vendor_contact", "description", "admin_notes", "photos",
+                  "payment_status", "invoice_number", "proof_of_payment_ref", "tax_category_code",
+                  "use_ai_description")
+        widgets = {
+            **{key: forms.DateTimeInput(format="%Y-%m-%dT%H:%M:%S",
+                                        attrs={"type": "datetime-local", "step": "1"})
+               for key in ("reported_at", "started_at", "completed_at")},
+            "cost_amount": forms.NumberInput(attrs={"min": "0", "step": "0.01"}),
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "admin_notes": forms.Textarea(attrs={"rows": 3}),
+        }
+        labels = {"item": "Property", "booking": "Reservation", "vendor_name": "Assigned to",
+                  "cost_amount": "Cost", "cost_currency": "Currency",
+                  "proof_of_payment_ref": "Receipt or payment reference", "admin_notes": "Internal notes"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        event = self.instance
+        self.fields["item"].queryset = BookableItem.objects.filter(
+            category=BookingCategory.STAY, is_active=True
+        ) | BookableItem.objects.filter(pk=event.item_id)
+        self.fields["item"].label_from_instance = lambda stay: stay.business_display_name
+        bookings = BookingInquiry.objects.exclude(item=None).filter(is_admin_test=False).order_by("-check_in")
+        self.fields["booking"].queryset = bookings
+        self.fields["booking"].empty_label = "Property only"
+        self.fields["booking"].label_from_instance = lambda row: f"{row.request_key} | {row.check_in} to {row.check_out}"
+        self.booking_items = dict(bookings.values_list("pk", "item_id"))
+        if not event.ai_description:
+            del self.fields["use_ai_description"]
+
+    def clean(self):
+        values = super().clean()
+        status = values.get("status")
+        if status and status != MaintenanceStatus.DRAFT:
+            if not values.get("photos") and not self.instance.photo_count and "photos" not in self.errors:
+                self.add_error("photos", "Add a picture or save this work order as Draft.")
+        if status in {MaintenanceStatus.COMPLETED, MaintenanceStatus.DOCUMENTED, MaintenanceStatus.BILLED}:
+            if not values.get("description") and not self.instance.ai_description:
+                self.add_error("description", "Describe the completed work.")
+            if not values.get("completed_at"):
+                values["completed_at"] = timezone.now()
+        return values
 
 
 class OpsPropertyForm(forms.ModelForm):

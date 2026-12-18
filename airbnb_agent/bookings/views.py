@@ -17,7 +17,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Q, Sum
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils import timezone
 from django.templatetags.static import static
@@ -33,6 +33,7 @@ import stripe
 from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
 from .forms import (
+    WorkOrderForm,
     OpsGuestForm,
     OpsPropertyForm,
     AvailabilityBlockForm,
@@ -3330,17 +3331,129 @@ class ModernOpsAgentView(TemplateView):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class ModernOpsMaintenanceView(TemplateView):
     template_name = "bookings/modern_ops_maintenance.html"
+    signing_salt = "ops.maintenance.workspace"
 
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        payload = MaintenanceOperationsService().page_payload(
-            selected_id=self.request.GET.get("work_order", "").strip()
-        )
-        ctx.update(payload)
-        ctx["site_settings"] = SiteSettings.current()
-        return ctx
+    def setup(self, request, *args, **kwargs):
+        super().setup(request, *args, **kwargs)
+        self.service = MaintenanceOperationsService(request.GET)
+
+    def selected(self):
+        if key := self.request.GET.get("work_order"):
+            try:
+                return get_object_or_404(self.service.orders(), pk=key)
+            except ValidationError:
+                raise Http404
+        return None
+
+    def get(self, request):
+        if "export" in request.GET:
+            return self.export()
+        event = self.selected()
+        if "photo" in request.GET:
+            if not event:
+                raise Http404
+            try:
+                photo = get_object_or_404(event.photos, pk=request.GET["photo"])
+                response = FileResponse(photo.image.open("rb"), content_type=photo.mime_type)
+            except (ValidationError, FileNotFoundError, ValueError):
+                raise Http404
+            if photo.mime_type not in ("image/jpeg", "image/png", "image/webp"):
+                response["Content-Disposition"] = "attachment"
+            response["X-Content-Type-Options"] = "nosniff"
+            response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+            return response
+        if "report" in request.GET:
+            if not event:
+                raise Http404
+            detail = self.service.detail(event)
+            if not detail["report"]["ready"]:
+                return HttpResponse("A picture and work description are required.", status=409)
+            return self.render_to_response({"detail": detail, "report_mode": True, "site_settings": SiteSettings.current()})
+        if "editor" in request.GET:
+            return self.editor(event)
+        return self.render_to_response({**self.service.page_payload(event), "site_settings": SiteSettings.current()})
+
+    def post(self, request):
+        return self.editor(self.selected())
+
+    def editor(self, event):
+        request = self.request
+        action = "change" if event else "add"
+        if not request.user.has_perm(f"bookings.{action}_maintenanceevent"):
+            raise PermissionDenied
+        if request.GET.get("editor") != ("edit" if event else "new"):
+            raise Http404
+        if event and request.method == "POST" and request.GET.get("preview"):
+            try:
+                result = self.service.preview_saved(event)
+            except ValidationError as error:
+                return JsonResponse({"error": " ".join(error.messages)}, status=400)
+            except Exception:
+                return JsonResponse({"error": "Description unavailable. Enter work notes manually."}, status=502)
+            return JsonResponse({"description": result.description})
+        initial = {"priority": self.service.priorities([event]).get(str(event.pk), "")} if event else {
+            "item": request.GET.get("item"), "status": MaintenanceStatus.DRAFT,
+        }
+        posting = request.method == "POST"
+        if posting:
+            try:
+                claim = signing.loads(request.POST.get("version", ""), salt=self.signing_salt, max_age=86400)
+            except signing.BadSignature:
+                return HttpResponse("Editor expired. Reopen the work order.", status=409)
+            if claim[:2] != [request.user.pk, action]:
+                raise PermissionDenied
+            if not event and MaintenanceEvent.objects.filter(pk=claim[2]).exists():
+                return redirect(self.service.url(work_order=claim[2]) + "#order-detail")
+        instance = event or MaintenanceEvent(pk=claim[2] if posting else uuid4())
+        initial["version"] = signing.dumps([request.user.pk, action, str(instance.pk),
+                                             event.updated_at.isoformat() if event else ""], salt=self.signing_salt)
+        with timezone.override(self.service.ZONE):
+            form = WorkOrderForm(request.POST if posting else None, request.FILES if posting else None,
+                                 instance=instance, initial=initial)
+            status = 200
+            if posting:
+                status = 422
+                if event and claim[2:] != [str(event.pk), event.updated_at.isoformat()]:
+                    form.add_error(None, "This work order changed. Reopen it to see the latest version.")
+                    status = 409
+                elif form.is_valid():
+                    try:
+                        saved = self.service.save_order(form, request)
+                    except ValidationError as error:
+                        form.add_error(None, error)
+                    except (IntegrityError, OperationalError):
+                        form.add_error(None, "Could not save. Reopen the work order and check the latest version.")
+                        status = 409
+                    else:
+                        return redirect(self.service.url(work_order=saved.pk) + "#order-detail")
+            return render(request, self.template_name, {
+                "form": form, "editing": event, "site_settings": SiteSettings.current(),
+                "back_url": self.service.url(work_order=event.pk) + "#order-detail" if event else self.service.url(),
+            }, status=status)
+
+    def export(self):
+        events = self.service.group(self.service.filtered())
+        if chosen := self.request.GET.getlist("chosen"):
+            try:
+                events = events.filter(pk__in=chosen)
+            except ValidationError:
+                raise Http404
+        priorities = self.service.priorities(events)
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="maintenance.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["ID", "Work order", "Title", "Property", "Reservation", "Assigned to", "Priority",
+                         "Type", "Cost", "Currency", "Reported", "Status", "Payment"])
+        for event in events:
+            order = self.service.project(event, priorities.get(str(event.pk)))
+            cells = [str(event.pk), order.number, order.title, order.property_name, order.reservation_key,
+                     order.assignee_name, order.priority, event.get_work_type_display(), str(event.cost_amount),
+                     event.cost_currency, event.reported_at.isoformat(), order.status, event.get_payment_status_display()]
+            writer.writerow(["'" + cell if cell.lstrip().startswith(("=", "+", "-", "@")) else cell for cell in cells])
+        return response
 
 
 @method_decorator(ops_staff_required, name="dispatch")
@@ -3352,14 +3465,13 @@ class OpsMaintenanceAPIView(View):
             .order_by("-reported_at", "-created_at")
         )
         rows = [self._event_payload(request, event) for event in events]
-        total_cost = sum(event.cost_amount for event in events)
+        totals = {}
+        for event in events:
+            totals[event.cost_currency] = totals.get(event.cost_currency, Decimal(0)) + event.cost_amount
+        total_cost = " / ".join(f"{key} {value:,.2f}" for key, value in sorted(totals.items())) or "0.00"
         tax_ready = sum(1 for event in events if event.is_tax_ready)
         reservations = BookingInquiry.objects.select_related("item").order_by("-check_in", "-created_at")[:300]
-        open_statuses = {
-            MaintenanceStatus.LOGGED,
-            MaintenanceStatus.SCHEDULED,
-            MaintenanceStatus.IN_PROGRESS,
-        }
+        open_statuses = MaintenanceOperationsService.OPEN_STATUSES
         recent = timezone.now() - timedelta(days=30)
         return JsonResponse(
             {
@@ -3369,7 +3481,7 @@ class OpsMaintenanceAPIView(View):
                     self._metric("Tax-ready", tax_ready, "Documented."),
                     self._metric("Photos", sum(event.photo_count for event in events), "Evidence files."),
                     self._metric("30 days", events.filter(reported_at__gte=recent).count(), "Recent work."),
-                    self._metric("Total cost", f"${total_cost:,.2f}", "All records."),
+                    self._metric("Total cost", total_cost, "All records."),
                 ],
                 "work_type_options": self._choice_options(MaintenanceWorkType.choices, rows, "work_type"),
                 "status_options": self._choice_options(MaintenanceStatus.choices, rows, "status"),
