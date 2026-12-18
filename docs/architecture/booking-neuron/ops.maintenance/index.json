@@ -4,7 +4,8 @@
   "registry": "pzg8794/MLADIS-Maintenance",
   "revision": "ef305606b7355dfd20863d384cd3229a3267fcf3",
   "revision_role": "Private branch base only. No order data in main.",
-  "implementation": "5505b6ba83ae05e2517af9ab2ce25659b51cb387",
+  "implementation": "5e0247f59f5610e00cfbfc8e990e728866f7d797",
+  "dashboard_revision": "723cf782379ab18a0d8145da63d6bb47b76b2f39",
   "current": "work-orders/<uuid>:index.json",
   "stages": [
     "collected/index.json",
@@ -13,5 +14,6 @@
   ],
   "qa": "docs/qa/ops.maintenance.workspace.md",
   "feature_orders": "feature-orders.json",
-  "feature_order_revision": "5505b6ba83ae05e2517af9ab2ce25659b51cb387"
+  "feature_order_revision": "fc48d6b3f4fc42192fec6e87a17dcb2cabe71b1d",
+  "website_identity": "UUIDv5(NAMESPACE_URL, https://github.com/pzg8794/MLADIS/work-orders/<feature_id>)"
 }

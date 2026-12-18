@@ -6,5 +6,10 @@
   "projection": "MaintenanceQueue.enqueue",
   "storage": "WorkOrderArchive.store",
   "validation": "Owner-only Drive; photos checked against stored SHA-256; snapshot references booking_request_id, not reservation details.",
-  "lookup": "index.json#/archive"
+  "lookup": "index.json#/archive",
+  "website": {
+    "projection": "WebsiteHistory.snapshot",
+    "queue": "MaintenanceQueue.capture_features",
+    "validation": "Bound local database; one Workboard item per unique feature, ordered job ranges, pinned commits, stable snapshot hash. No property, guest or charge created."
+  }
 }

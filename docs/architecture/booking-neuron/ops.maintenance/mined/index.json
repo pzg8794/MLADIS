@@ -13,5 +13,10 @@
     "print report",
     "completion releases"
   ],
-  "policy": "Follow pinned revision and verify archive bytes and digest; never replace current records on read."
+  "policy": "Follow pinned revision and verify archive bytes and digest; never replace current records on read.",
+  "website": {
+    "consumer": "MaintenanceOperationsService.page_payload",
+    "manual_estimate": "Sum of per-job [low, high] hours multiplied by catalogue manual_rate_usd. Planning only. Never expense or confirmed savings.",
+    "versions": "Same branch for changes; release only on transition to Done."
+  }
 }

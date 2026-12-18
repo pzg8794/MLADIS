@@ -148,3 +148,118 @@ No changes to auth, schema, production, provider settings or unrelated jobs.
   jobs and no page errors. No production deployment or real apartment charges.
 - Protected QA ops.maintenance.workspace-e2e-5505b6b.zip, 1453281 bytes, SHA-256
   be54b6204bb911fb0dc8ff1de23efac85bc3c6aa7001b5b31cbd407a67b2ee11. Five named users; no public links.
+
+## 2026-12-18 | Unified order register and manual estimates
+
+Active object: work_orders, ops.maintenance.workspace. Proceed on the existing
+approved clean codex/calendar-operational-20261215 at a9e27bcd56d08e8064e4056a178931cdc32d353d;
+local 4ed54c1278a1bcf8b61bf35c9aa8745183be0e68 with owner edits preserved; 31 known worktrees, no stash.
+Allowed: Maintenance projection, service, controller, template, paired CSS,
+publisher/command, Operations item post-commit capture only, catalogue, tests
+and matching feature records. No schema, auth, billing, other workspace,
+scheduler configuration, or production changes. Require identity, permissions,
+one-order grouping, estimates vs actual costs, publication/replay, rollback,
+responsive UI and local parity checks. Stop on drift, mixing or access failure.
+
+### Current procedure (supersedes the separate website list)
+
+- /ops/maintenance/ is the June 20 dashboard for both sources. With
+  operations.view_operationsworkitem, the default ledger shows property orders
+  first and registered website features alphabetically. Property only and
+  Website only scope the same table, tabs, detail and CSV. Existing links with
+  section=website still work. Use feature=ops.calendar.workspace for direct
+  selection. Non-authorized viewers see property orders only.
+- The OperationsWorkItem is the website order, not a duplicate MaintenanceEvent.
+  Open it for the jobs, timing, estimates, Git evidence and verified private
+  history. 31 orders, 79 job descriptions, no property data generated.
+  Captured and Planned count as pending; overdue uses an explicit due date.
+  Website Date means Workboard update, not the historical date of implementation.
+  Done is controlled by Workboard, never inferred from commits or job count.
+- Update the existing feature-orders.json row in the local application via the
+  normal Git process. Use one immutable feature ID; append jobs as title and
+  hours [low,high], add verified revision references, and retain prior history.
+  Do not create an order for a fix, branch, job, test, retry or commit. New
+  feature IDs only for distinct work. Reconciliation reads the local catalogue,
+  not all remote branches. It does not invent job names from commit messages.
+- On this Mac the existing com.mladis.maintenance-sync agent watches pending
+  and runs every 300 seconds while the user session is active. Workboard saves
+  queue after transaction commit. The scheduled command drains pending, adds
+  only missing catalogue items, compares snapshots, and publishes changes.
+  A failed publication retains the pending file. If the Mac is off, or a
+  catalogue revision was superseded between scans, only current local state
+  can be reconciled; Git preserves intermediate catalogue edits separately.
+- Website branch identity is derived from the feature ID, not the editable
+  title. Every verified snapshot advances the same private branch. The branch
+  index references a hash-verified, owner-only Drive version. Completing a
+  website order in Workboard creates v001; reopen and finish again for
+  v002. Ordinary revisions do not create a completion release. Do not mark
+  real orders done to test this. Property completion still requires its own
+  photos and description, independent of website rules.
+
+### Manual labor scenario
+
+The estimates are engineering judgment, not time sheets, invoices, provider
+quotes, budget commitments or observed savings. Assume a developer familiar
+with MLADIS working without AI or existing task automation, using normal
+development tools. Ranges include manual implementation, integration and
+verification of the stated jobs, not idle time awaiting third-party approvals
+or future recurring operations. Narrow corrections require fewer hours than
+multi-system work, state reconciliation or recovery testing. Shared work
+may overlap. Edit job hours and the illustrative manual_rate_usd in the
+versioned catalogue to refine assumptions. Both range bounds sum by order
+before multiplication. At USD 50/hour, 709–1,364 hours total gives
+USD 35,450–68,200. Website only summarizes search/filter matches across
+statuses before tab selection. CSV separates manual columns from actual
+cost and currency. The combined monthly cost card sums only property events.
+
+### Evidence and recovery
+
+- Catalogue and post-commit capture fc48d6b3f4fc42192fec6e87a17dcb2cabe71b1d,
+  dashboard 723cf782379ab18a0d8145da63d6bb47b76b2f39,
+  immutable retry guard d31aa1aa5f4b21f02eeb3886f2b0d7b7a2c62d7a.
+  Pinned folder transport 5e0247f59f5610e00cfbfc8e990e728866f7d797.
+  Canonical local f42134692140b2354b890133c1edcae5512b56ac matches all 12 implementation paths.
+  No migration, new scheduler or production activation.
+- Initial 53 passing tests and 18 isolated captures: restricted QA archive
+  ops.maintenance.workspace-unified-723cf78.zip, SHA-256
+  a51ca4fb6b6249b1100750d1ba685016c48ce842844561812e80798914f0ceea,
+  1589984 bytes, five named grants, verified. Signed-in local Maintenance
+  showed 31 rows, Website only totals and Calendar (3 jobs, 46-84 hours).
+  Browser suite: 1440/834/390, pagination, search, selection, details, export,
+  permissions and property workflow. Django check passed; no migration drift.
+- First archive pass stopped after 11 with CalledProcessError (cause not
+  recorded); 20 queued, none of those on either destination at inspection.
+  Retry guard records only tool/step, exit and rate flag. Check for
+  duplicate names and verify the matching ACL and hash. Retry a quota
+  interruption only after rechecking the private folder and target.
+  Bound read of a previously archived object passed; isolated suite 54/54
+  including an ambiguous upload response and mismatched Drive folder ID. Reopening
+  and completing a website order twice was simulated, not done to actual rows.
+- Second pass reached 15. A nested rclone lsjson exited 3, leaving one
+  matching private Drive file without a Git branch. Read-only inspection
+  confirmed the exact bytes by SHA-256 via the pinned versions folder.
+  Address that ID directly after checking parent binding; never re-upload
+  when a matching version exists. Final test rerun 54/54 (16.998s); no
+  page errors at any tested width. All 106 distinct referenced commits
+  resolve locally; 85 primary/covered IDs belong to exactly one order each.
+- On interruption leave the queue in place. Check failure.json and compare
+  pending hashes, private branch heads and archive IDs before resuming.
+  Stop for divergent remote changes. Never force-push, rewrite tags, remove
+  pending versions or restore an old database for a publication problem.
+  For local code rollback, quiesce the publisher under owner control, retain
+  queue/checkpoints, and revert only the four scoped local changes in reverse
+  order on a clean branch. Verify the application against 4ed54c1 before
+  local application; do not feed website snapshots to a property-only worker.
+  Preserve private history for a compatible resume.
+
+### Final synchronization verification
+
+Local launch agent exited 0; 31/31 distinct private branch heads with matching
+owner-only Drive objects (revision 1, SHA-256, byte length, identity). No
+pending versions or failure marker. Unchanged replay published zero. Calendar
+manifest and byte comparison passed on read-only retry (first sample cat
+returned exit 1). Digest of sorted feature/revision/head/snapshot JSON:
+c1ec041d77d39652aa378c72886257ece2c9d02ad45774cc9ef770369a4590b3.
+These are recorded orders, not assertions that all work is complete.
+Existing work statuses and unrelated records unchanged; no property entries
+or expenses imported. Production not deployed.

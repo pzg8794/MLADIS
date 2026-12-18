@@ -12,5 +12,10 @@
     "bookings.BookingInquiry"
   ],
   "identity": "maintenance_event_id",
-  "lake": "MAINTENANCE"
+  "lake": "MAINTENANCE",
+  "website": {
+    "order_source": "operations.OperationsWorkItem",
+    "catalogue": "../feature-orders.json",
+    "identity": "immutable feature ID, not commit SHA, title or job"
+  }
 }
