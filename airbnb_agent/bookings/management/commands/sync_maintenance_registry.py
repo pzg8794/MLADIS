@@ -12,12 +12,13 @@ class Command(BaseCommand):
     help = "Register missing feature orders and publish pending versions on bound local."
 
     def handle(self, *args, **options):
-        MaintenanceQueue.config()
+        config = MaintenanceQueue.config()
         failure = MaintenanceQueue.root / "failure.json"
         try:
             count = MaintenanceQueue.run()
             MaintenanceQueue.capture_features()
-            count += MaintenanceQueue.run()
+            if config.get("publisher") != "linux" or any((MaintenanceQueue.root / "pending").glob("*.json")):
+                count += MaintenanceQueue.run()
         except BlockingIOError:
             return "Maintenance publisher already active."
         except Exception as exc:
@@ -31,4 +32,6 @@ class Command(BaseCommand):
             persist(failure, diagnostic)
             raise CommandError(f"Maintenance publication held: {type(exc).__name__}") from None
         failure.unlink(missing_ok=True)
+        if config.get("publisher") == "linux":
+            return f"Handed off {count} work order versions to Linux."
         return f"Published {count} work order versions."

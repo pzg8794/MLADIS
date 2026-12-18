@@ -1,9 +1,7 @@
 """One Operations work item per feature; Git revisions are supporting evidence."""
-from datetime import date
 import json
-import re
 from urllib.parse import urlencode
-from uuid import uuid5, NAMESPACE_URL
+from .maintenance_version import identity, projection, validate_catalogue
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -20,39 +18,17 @@ class WebsiteHistory:
 
     def __init__(self):
         catalog = json.loads(self.CATALOG.read_bytes())
-        if catalog["schema"] != 2 or catalog["feature"] != "ops.maintenance.workspace":
-            raise ValidationError("Unexpected feature catalogue.")
+        try:
+            validate_catalogue(catalog)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ValidationError("Invalid maintenance catalogue or manual estimate.") from exc
         self.rate = catalog["manual_rate_usd"]
-        if type(self.rate) is not int or self.rate <= 0:
-            raise ValidationError("Expected a positive whole-dollar planning rate.")
         self.orders = {}
         self.ledger = catalog["ledger"]
-        covered = set()
         for row in catalog["orders"]:
-            key = row["id"]
-            slug = row.get("existing_slug") or "mladis-feature-" + slugify(key.replace(".", "-"))
-            ids = [key, *row["covers"]]
-            if (not re.fullmatch("[a-z0-9_.]+", key) or slug in self.orders or covered.intersection(ids)
-                    or len(set(ids)) != len(ids) or not row["revisions"]
-                    or not all(re.fullmatch("[0-9a-f]{40}", h) for h in [self.ledger, *row["revisions"]])):
-                raise ValidationError("Ambiguous feature or invalid Git reference.")
-            try:
-                date.fromisoformat(row["estimate_date"])
-            except (KeyError, ValueError, TypeError) as exc:
-                raise ValidationError("Missing or invalid estimate date.") from exc
-            jobs = row.get("jobs")
-            if not isinstance(jobs, list) or not jobs:
-                raise ValidationError("Missing feature jobs.")
-            names = set()
-            for job in jobs:
-                title = job.get("title")
-                hours = job.get("hours")
-                if (not isinstance(title, str) or not title.strip() or title.strip().casefold() in names
-                        or not isinstance(hours, list) or len(hours) != 2
-                        or any(type(n) is not int for n in hours) or not 0 < hours[0] <= hours[1]):
-                    raise ValidationError("Invalid job or manual estimate.")
-                names.add(title.strip().casefold())
-            covered.update(ids)
+            slug = row.get("existing_slug") or "mladis-feature-" + slugify(row["id"].replace(".", "-"))
+            if slug in self.orders:
+                raise ValidationError("Ambiguous feature slug.")
             self.orders[slug] = row
 
     def items(self):
@@ -84,19 +60,17 @@ class WebsiteHistory:
     def source(cls, row):
         return cls.REPO + "/search?" + urlencode({"q": row["id"], "type": "code"})
 
-    @classmethod
-    def identity(cls, key):
-        return str(uuid5(NAMESPACE_URL, cls.REPO + "/work-orders/" + key))
+    identity = staticmethod(identity)
 
     def snapshot(self, item):
         row = self.orders[item.slug]
         if not row.get("existing_slug") and item.source_url != self.source(row):
             raise ValidationError("Unexpected work order source.")
-        return dict(maintenance_event_id=self.identity(row["id"]), work_type="website",
+        data = dict(maintenance_event_id=self.identity(row["id"]), work_type="website",
                     feature_id=row["id"], title=item.title, status=item.status, priority=item.priority,
                     updated_at=item.updated_at.isoformat(), due=item.due_date.isoformat() if item.due_date else None,
-                    estimate_date=row["estimate_date"], manual_rate_usd=self.rate, jobs=row["jobs"], covers=row["covers"],
-                    revisions=row["revisions"], pictures=[])
+                    pictures=[])
+        return projection(data, row, self.rate)
 
     def matching(self, filters, today):
         if filters.get("section") == "property" or filters.get("property") or filters.get("work_type"):

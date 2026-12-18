@@ -257,6 +257,61 @@ class MaintenanceBrowser(StaticLiveServerTestCase):
 
 
 class WorkOrderVersions(TransactionTestCase):
+    def test_linux_handoff_requires_durable_ack_then_refreshes_local_status(self):
+        from .maintenance_sync import LinuxRelay
+        from .maintenance_version import digest, encode, FEATURE
+        key = str(uuid4())
+        data = dict(maintenance_event_id=key, pictures=[], status="draft")
+        sha = digest(encode(data))
+        with TemporaryDirectory() as tmp, patch.object(MaintenanceQueue, "root", Path(tmp)):
+            root = Path(tmp)
+            (root / "pending").mkdir()
+            MaintenanceQueue.stage(data)
+            relay = LinuxRelay(root)
+            with patch.object(relay, "remote", side_effect=[b"{}", b"wrong"]):
+                with self.assertRaisesRegex(ValueError, "Missing Linux"):
+                    relay.transfer()
+            self.assertEqual(len(list((root / "pending").iterdir())), 1)
+            with patch.object(relay, "remote", side_effect=[b"{}", sha.encode()]):
+                self.assertEqual(relay.transfer(), 1)
+            MaintenanceQueue.stage(data)
+            self.assertFalse(list((root / "pending").iterdir()))
+            receipt = dict(feature=FEATURE, revision=2, id=key, snapshot=sha)
+            with patch.object(relay, "remote", return_value=encode({key: receipt})):
+                self.assertEqual(relay.transfer(), 0)
+            self.assertFalse((root / ("sent-" + key + ".json")).exists())
+            with patch.object(relay, "remote", return_value=encode({key: dict(receipt, revision=1)})):
+                with self.assertRaisesRegex(ValueError, "regression"):
+                    relay.transfer()
+
+    def test_worker_retries_the_same_submission_without_another_version(self):
+        from scripts import maintenance_linux as worker
+        from io import StringIO
+        key = str(uuid4())
+        data = dict(maintenance_event_id=key, pictures=[], status="draft",
+                    work_type="repair", updated_at="2026-12-18")
+        cfg = dict(types={"repair": "Repair"}, closed=["completed"])
+        req = dict(data=data, sha=worker.digest(worker.encode(data)), serial="0"*20+"-"+key+".json")
+        with TemporaryDirectory() as tmp, patch.object(worker, "INBOX", Path(tmp)), \
+                patch.object(worker, "STATE", Path(tmp)), patch("sys.stdout", new=StringIO()):
+            def submit(payload):
+                with patch("sys.stdin", new=StringIO(json.dumps(payload))):
+                    worker.receive()
+            submit(req)
+            submit(req)
+            self.assertEqual(len(list(Path(tmp).glob("*.json"))), 1)
+            with self.assertRaises(ValueError):
+                submit(dict(req, serial="../" + req["serial"]))
+            with self.assertRaises(ValueError):
+                submit(dict(req, data=dict(data, status="completed")))
+            git, archive = Mock(), Mock()
+            result = worker.apply(data, {}, {}, cfg, git, archive)
+            self.assertEqual(result["revision"], 1)
+            self.assertEqual(worker.apply(data, result, {}, cfg, git, archive), result)
+            self.assertEqual(git.publish.call_count, 1)
+            self.assertEqual(archive.store.call_count, 1)
+            git.check.assert_called_once_with(key, result)
+
     def test_after_commit_only_rollback_coalescing_and_retry(self):
         user, stay, booking = fixtures()
         with TemporaryDirectory() as tmp, patch.object(MaintenanceQueue, "root", Path(tmp)):
