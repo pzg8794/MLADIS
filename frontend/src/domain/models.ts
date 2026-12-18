@@ -705,7 +705,17 @@ export interface BrandMetadata {
   fallbackLogo: string;
   uploaded: boolean;
 }
+export type BookingUpdate = {
+  section: 'booking'; revision: string; homepage_featured_stay: string; request_notifications_email: string;
+};
 export interface ProfileMetadata {
+  booking: {
+    featured: string; effective: string; notify: boolean; rules: string;
+    stays: Array<{id: string; name: string; capacity: number}>;
+    policy: {name: string; allowed: boolean; hours: number} | null;
+    policyUrl: string; deposit: string; currency: string; blocks: number; overrides: number;
+    urls: Record<string, string>;
+  };
   branding: BrandMetadata;
   editable: boolean;
   revision: string;

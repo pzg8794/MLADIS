@@ -135,7 +135,7 @@ interface ApiOpsSettingsSection {
   fields: ApiOpsSettingsField[];
 }
 
-import type { ProfileMetadata, ProfileUpdate } from '../domain/models';
+import type { ProfileMetadata, BookingUpdate, ProfileUpdate } from '../domain/models';
 
 interface ApiOpsSettingsSnapshot {
   profile: ProfileMetadata;
@@ -535,7 +535,7 @@ export interface OpsWorkspaceRepository {
   getReports(query?: string): Promise<OpsReportsSnapshot>;
   getAdmin(): Promise<OpsAdminSnapshot>;
   getSettings(): Promise<OpsSettingsSnapshot>;
-  saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot>;
+  saveProfile(update: ProfileUpdate | BookingUpdate): Promise<OpsSettingsSnapshot>;
   saveBranding(update: FormData): Promise<OpsSettingsSnapshot>;
   getCustomers(): Promise<OpsCustomersSnapshot>;
   getDeposits(): Promise<OpsDepositsSnapshot>;
@@ -652,7 +652,7 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
     return this.mapSettings(await this.http.get<ApiOpsSettingsSnapshot>('/api/ops/settings/'));
   }
 
-  async saveProfile(update: ProfileUpdate): Promise<OpsSettingsSnapshot> {
+  async saveProfile(update: ProfileUpdate | BookingUpdate): Promise<OpsSettingsSnapshot> {
     return this.mapSettings(await this.http.post<ApiOpsSettingsSnapshot>('/api/ops/settings/', update));
   }
 

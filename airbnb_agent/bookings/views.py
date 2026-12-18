@@ -35,6 +35,7 @@ from .calendar_mirror import CalendarAnalytics
 from .maintenance_history import WebsiteHistory
 from .branding import BrandConflict, BrandForm, SiteBrand
 from .forms import (
+    BookingDefaultsForm,
     BusinessProfileForm,
     WorkOrderForm,
     OpsGuestForm,
@@ -4184,16 +4185,22 @@ class OpsSettingsAPIView(View):
             payload = json.loads(request.body)
         except (ValueError, UnicodeError):
             payload = None
-        fields = BusinessProfileForm.Meta.fields
+        form_class = BusinessProfileForm
+        if isinstance(payload, dict) and payload.get("section") == "booking":
+            payload.pop("section")
+            form_class = BookingDefaultsForm
+            if payload.get("request_notifications_email") not in ("true", "false"):
+                return JsonResponse({"error": "Select an email preference."}, status=400)
+        fields = form_class.Meta.fields
         if (not isinstance(payload, dict) or set(payload) != {"revision", *fields}
                 or not all(isinstance(value, str) for value in payload.values())):
-            return JsonResponse({"error": "Expected a complete business profile."}, status=400)
+            return JsonResponse({"error": "Expected complete settings for this section."}, status=400)
 
         site = SiteSettings.current()
         conflict = JsonResponse({"error": "Settings changed. Reload before saving again."}, status=409)
         if payload["revision"] != site.updated_at.isoformat():
             return conflict
-        form = BusinessProfileForm(payload, instance=site)
+        form = form_class(payload, instance=site)
         if not form.is_valid():
             errors = [f"{form.fields[key].label}: {error}" for key in form.errors for error in form.errors[key]]
             return JsonResponse({"error": " ".join(errors)}, status=400)
@@ -4231,6 +4238,7 @@ class OpsSettingsAPIView(View):
                 "profile": {
                     "editable": request.user.has_perm(self.permission),
                     "branding": SiteBrand().snapshot(site_settings),
+                    "booking": self._booking_defaults(request, site_settings),
                     "revision": site_settings.updated_at.isoformat(),
                     "logo": site_settings.logo_display_url,
                     "language": settings.LANGUAGE_CODE,
@@ -4270,6 +4278,14 @@ class OpsSettingsAPIView(View):
                             self._field("public_address_label", "Public address label", site_settings.public_address_label, "text"),
                             self._field("logo_url", "Logo URL", site_settings.logo_url, "url"),
                         ],
+                    },
+                    {
+                        "id": "booking",
+                        "label": "Booking Defaults",
+                        "description": "Reservation workflow and active policies",
+                        "status": "Settings",
+                        "status_tone": "blue",
+                        "fields": [],
                     },
                     {
                         "id": "documents",
@@ -4329,6 +4345,38 @@ class OpsSettingsAPIView(View):
     @staticmethod
     def _field(key, label, value, field_type):
         return {"key": key, "label": label, "value": value, "type": field_type}
+
+    @staticmethod
+    def _booking_defaults(request, site):
+        from .models import CancellationPolicy
+
+        pricing = ReservationPricingService()
+        stays = list(BookableItem.objects.filter(**HOMEPAGE_STAY_FILTER))
+        selected = site.resolve_homepage_featured_stay(stays)
+        policy = CancellationPolicy.default()
+        today = timezone.localdate()
+        return {
+            "featured": str(site.homepage_featured_stay_id or ""),
+            "effective": str(selected) if selected else "",
+            "notify": site.request_notifications_email,
+            "stays": [
+                {"id": str(item.pk), "name": str(item), "capacity": pricing.policy_for_item(item).max_guests}
+                for item in stays
+            ],
+            "policy": {"name": policy.name, "hours": policy.hours_before_check_in,
+                       "allowed": policy.allow_guest_cancellation} if policy else None,
+            "policyUrl": reverse("admin:bookings_cancellationpolicy_changelist")
+            if request.user.has_perm("bookings.change_cancellationpolicy") else "",
+            "rules": site.property_rules_body,
+            "deposit": pricing.display_money(settings.DEPOSIT_AMOUNT_CENTS),
+            "currency": settings.DEPOSIT_CURRENCY.upper(),
+            "blocks": AvailabilityBlock.objects.filter(is_active=True, end_date__gte=today).count(),
+            "overrides": DailyPriceOverride.objects.filter(is_active=True, end_date__gte=today).count(),
+            "urls": {name: reverse("bookings:" + name) for name in (
+                "calendar-ops", "ops-reservations", "ops-deposits", "ops-properties", "property-rules",
+                "damage-deposit-terms",
+            )},
+        }
 
     @staticmethod
     def _body_lines(body):

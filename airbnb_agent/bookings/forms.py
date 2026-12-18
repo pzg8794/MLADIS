@@ -24,6 +24,12 @@ from .models import (
 )
 
 
+class BookingDefaultsForm(forms.ModelForm):
+    class Meta:
+        model = SiteSettings
+        fields = ("homepage_featured_stay", "request_notifications_email")
+
+
 class BusinessProfileForm(forms.ModelForm):
     class Meta:
         model = SiteSettings
