@@ -35,7 +35,18 @@ async function login(page, username, destination) {
         page.on('pageerror', error => errors.push(error.message));
       }
       try {
-        await login(guest, `journey-guest-${width}`, '/stays/mladis-santo-domingo-guest-home/');
+        const stayPath = '/stays/mladis-santo-domingo-guest-home/';
+        await guest.goto(origin + stayPath);
+        const signIn = guest.locator('.public-agent-action').first();
+        const target = new URL(await signIn.getAttribute('href'), origin);
+        assert.equal(target.origin, origin);
+        assert.equal(target.searchParams.get('next'), stayPath + '#booking');
+        await guest.goto(target.href);
+        await guest.locator('input[name="username"]').fill(`journey-guest-${width}`);
+        await guest.locator('input[name="password"]').fill(password);
+        await guest.getByRole('button', { name: 'Log in', exact: true }).click();
+        await guest.waitForURL(origin + stayPath + '#booking');
+        await guest.locator('.public-agent-prompt textarea').first().waitFor();
         const form = guest.locator('form.public-booking-form');
         await form.waitFor();
         assert((await form.innerText()).toLowerCase().includes('no payment'));
@@ -64,6 +75,11 @@ async function login(page, username, destination) {
         await staff.getByRole('button', { name: 'Send reviewed quote', exact: true }).click();
         await staff.getByRole('status').filter({ hasText: 'Reviewed quote sent to the guest.' }).waitFor();
 
+        guest.on('response', response => {
+          if (new URL(response.url()).pathname === '/api/account/summary/' && !response.ok()) {
+            errors.push('Account summary HTTP ' + response.status());
+          }
+        });
         const summary = guest.waitForResponse(r => new URL(r.url()).pathname === '/api/account/summary/');
         await guest.goto(origin + '/accounts/');
         const account = await summary;
