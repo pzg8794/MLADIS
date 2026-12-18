@@ -1,7 +1,9 @@
 """Version MaintenanceEvent projections after commit, outside the web request."""
+import base64
 from datetime import timedelta
 import hashlib
 import json
+import re
 from pathlib import Path
 import time
 import tempfile
@@ -12,14 +14,12 @@ from django.conf import settings
 from django.core.files.storage import default_storage
 from django.db import transaction
 
+from .calendar_paid import private_bytes
 from .maintenance_history import WebsiteHistory
 from .models import MaintenanceEvent, MaintenanceWorkType
 from .property_sync import Drive, GitHub, PropertyQueue, digest, encode, persist, require
+from .maintenance_version import FEATURE, REPO, version
 from .services import MaintenanceOperationsService
-
-
-FEATURE = "ops.maintenance.workspace"
-REPO = "pzg8794/MLADIS-Maintenance"
 
 
 class MaintenanceQueue(PropertyQueue):
@@ -31,6 +31,8 @@ class MaintenanceQueue(PropertyQueue):
             return "Not configured"
         try:
             cls.config()
+            if (cls.root / f"sent-{event.pk}.json").exists():
+                return "Queued on Linux"
             if (cls.root / f"rescan-{event.pk}").exists() or any((cls.root / "pending").glob(f"*-{event.pk}.json")):
                 return "Retry pending" if (cls.root / "failure.json").exists() else "Queued"
             path = cls.root / f"{event.pk}.json"
@@ -93,8 +95,11 @@ class MaintenanceQueue(PropertyQueue):
         if pending:
             if pending[-1].read_bytes() == encode(data):
                 return
-        elif state.exists() and json.loads(state.read_bytes()).get("snapshot") == digest(encode(data)):
-            return
+        else:
+            sent = cls.root / ("sent-" + key + ".json")
+            last = sent if sent.exists() else state
+            if last.exists() and json.loads(last.read_bytes())["snapshot"] == digest(encode(data)):
+                return
         serial = max(time.time_ns(), int(pending[-1].name.split("-")[0]) + 1 if pending else 0)
         persist(cls.root / "pending" / f"{serial:020d}-{key}.json", data)
 
@@ -134,6 +139,9 @@ class MaintenanceQueue(PropertyQueue):
                 for pk in MaintenanceEvent.objects.values_list("pk", flat=True):
                     cls.enqueue(pk)
                 persist(scan, {"time": int(time.time())})
+            if config.get("publisher") == "linux":
+                return LinuxRelay(cls.root).transfer()
+            require("publisher" not in config, "Invalid publisher")
             publisher = WorkOrderPublisher(GitHub(), WorkOrderArchive(config), config)
             count = 0
             for path in sorted((cls.root / "pending").glob("*.json")):
@@ -150,6 +158,66 @@ class MaintenanceQueue(PropertyQueue):
                     fcntl.flock(capture, fcntl.LOCK_EX)
                     path.unlink()
             return count
+
+
+class LinuxRelay:
+    """Deliver committed edits, never publish from the local website."""
+
+    def __init__(self, root):
+        self.root = root
+
+    @staticmethod
+    def remote(action, request=None):
+        require(action in ("receive", "receipts"), "Invalid relay request")
+        binding = Path.home() / ".mladis-calendar/collected/notice-worker.json"
+        host = json.loads(private_bytes(binding))["host"]
+        require(re.fullmatch("[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*", host), "Invalid host")
+        return subprocess.check_output([
+            "/usr/bin/ssh", "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+            "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=7",
+            "-i", str(Path.home()/".ssh/google_compute_engine"), host,
+            "env -C ~/.mladis-jobs/maintenance/bin /usr/bin/python3 -EsB -m scripts.maintenance_linux " + action,
+        ], input=encode(request) if request else b"", stderr=subprocess.PIPE, timeout=120)
+
+    def transfer(self):
+        import fcntl
+        receipts = json.loads(self.remote("receipts"))
+        with (self.root / "capture.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for key, item in receipts.items():
+                require(key == str(UUID(key)) == item["id"] and item["feature"] == FEATURE,
+                        "Invalid Maintenance receipt")
+                state = self.root / (key + ".json")
+                prior = json.loads(state.read_bytes()) if state.exists() else {}
+                require(not prior or item == prior or item["revision"] > prior["revision"], "Receipt regression")
+                if prior != item:
+                    persist(state, item)
+                sent = self.root / ("sent-" + key + ".json")
+                if sent.exists() and json.loads(sent.read_bytes())["snapshot"] == item["snapshot"]:
+                    sent.unlink()
+        count = 0
+        for path in sorted((self.root / "pending").glob("*.json")):
+            data = json.loads(path.read_bytes())
+            key = str(UUID(data["maintenance_event_id"]))
+            require(path.name.endswith("-" + key + ".json"), "Order identity mismatch")
+            photos = {}
+            for photo in data["pictures"]:
+                source = Path(default_storage.path(photo["source"]))
+                expected = Path(default_storage.path("maintenance/events")) / key
+                require(source.resolve().parent == expected and not source.is_symlink(), "Unexpected photo")
+                content = source.read_bytes()
+                sha = digest(content)
+                require(sha == photo["checksum_sha256"], "Photo mismatch")
+                photos[sha] = base64.b64encode(content).decode()
+            sha = digest(encode(data))
+            result = self.remote("receive", dict(data=data, serial=path.name, sha=sha, photos=photos))
+            require(result.decode().strip() == sha, "Missing Linux receipt")
+            with (self.root / "capture.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                persist(self.root / ("sent-" + key + ".json"), {"snapshot": sha})
+                path.unlink()
+            count += 1
+        return count
 
 
 class WorkOrderArchive(Drive):
@@ -227,31 +295,17 @@ class WorkOrderPublisher:
         base = previous.get("head", self.config["base"])
         prior = self.ref("heads/" + branch)
         require(prior or not previous, "Lost order branch")
-        version = previous.get("revision", 0) + 1
-        seq = previous.get("completion", 0)
-        if data["work_type"] == "website":
-            require(key == WebsiteHistory.identity(data["feature_id"]) and data["jobs"] and data["revisions"],
-                    "Missing feature identity or evidence")
-            complete = data["status"] == "done"
-            label = "Website: " + data["feature_id"]
-        else:
-            complete = (data["status"] in MaintenanceOperationsService.CLOSED and bool(data["pictures"])
-                        and bool(data["description"]) and (data["status"] != "archived" or previous.get("complete", False)))
-            label = MaintenanceWorkType(data["work_type"]).label
-        if complete and not previous.get("complete"):
-            seq += 1
-        tag = f"{branch}/v{seq:03d}" if complete and not previous.get("complete") else ""
-        snapshot = digest(encode(data))
-        archive = self.archive.store(data)
-        manifest = dict(feature=FEATURE, id=key, revision=version, archive=archive,
-                        completion=seq, complete=complete, release=tag, snapshot=snapshot)
+        label = None if data["work_type"] == "website" else MaintenanceWorkType(data["work_type"]).label
+        manifest, title = version(data, previous, closed=MaintenanceOperationsService.CLOSED, label=label)
+        tag = manifest["release"]
+        manifest["archive"] = self.archive.store(data)
         body = encode(manifest)
         if not prior or prior == base:
             parent = self.git.api(REPO, "/git/commits/" + base)
             tree = self.git.api(REPO, "/git/trees", base_tree=parent["tree"]["sha"],
                                 tree=[dict(path="index.json", type="blob", mode="100644", content=body.decode())])
             head = self.git.api(REPO, "/git/commits", parents=[base], tree=tree["sha"],
-                                message=f"WO-{key[:8].upper()}: revision {version}")["sha"]
+                                message=f"WO-{key[:8].upper()}: revision {manifest['revision']}")["sha"]
             if prior:
                 self.git.api(REPO, "/git/refs/heads/" + branch, sha=head, force=False)
             else:
@@ -269,7 +323,6 @@ class WorkOrderPublisher:
             if not self.ref(ref):
                 self.git.api(REPO, "/git/refs", ref="refs/" + ref, sha=head)
             require(self.ref(ref) == head, "Conflicting completion tag")
-            title = f"WO-{key[:8].upper()} · {label} · {data['updated_at'][:10]} · v{seq:03d}"
             try:
                 self.git.api(REPO, "/releases/tags/" + tag)
             except subprocess.CalledProcessError as error:

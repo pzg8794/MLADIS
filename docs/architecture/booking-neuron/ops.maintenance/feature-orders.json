@@ -6,6 +6,7 @@
   "orders": [
     {
       "id": "public.stays.guest_ratings",
+      "estimate_date": "2026-12-13",
       "title": "Guest ratings",
       "covers": [],
       "revisions": [
@@ -30,6 +31,7 @@
     },
     {
       "id": "public.home.load",
+      "estimate_date": "2026-12-09",
       "title": "Homepage",
       "covers": [
         "public.home.house_rules",
@@ -58,6 +60,7 @@
     },
     {
       "id": "public.agent.authenticated_access",
+      "estimate_date": "2026-12-12",
       "title": "Booking agent",
       "covers": [
         "public.agent.discoverability",
@@ -86,6 +89,7 @@
     },
     {
       "id": "public.booking.create",
+      "estimate_date": "2026-12-11",
       "title": "Booking inquiries",
       "covers": [
         "public.booking.accessibility",
@@ -114,6 +118,7 @@
     },
     {
       "id": "account.reservation.view",
+      "estimate_date": "2026-12-09",
       "title": "My reservations",
       "covers": [
         "account.reservation.route_identity",
@@ -160,6 +165,7 @@
     },
     {
       "id": "account.authentication.trust",
+      "estimate_date": "2026-12-15",
       "title": "Account access",
       "covers": [
         "account.authentication.logout",
@@ -193,6 +199,7 @@
     },
     {
       "id": "checkout.quote.handoff",
+      "estimate_date": "2026-12-15",
       "title": "Reviewed quotes",
       "covers": [
         "checkout.quote.handoff.candidate_sandbox",
@@ -221,6 +228,7 @@
     },
     {
       "id": "checkout.payment_confirmation.state",
+      "estimate_date": "2026-12-15",
       "title": "Payment confirmation and receipts",
       "covers": [
         "checkout.reservation.confirmation_consistency",
@@ -244,6 +252,7 @@
     },
     {
       "id": "checkout.stripe.authorization",
+      "estimate_date": "2026-12-11",
       "title": "Stripe checkout",
       "covers": [
         "checkout.external_provider.sandbox",
@@ -276,6 +285,7 @@
     },
     {
       "id": "checkout.paypal.authorization",
+      "estimate_date": "2026-12-11",
       "title": "PayPal checkout",
       "covers": [],
       "revisions": [
@@ -295,6 +305,7 @@
     },
     {
       "id": "notifications.customer.authorization",
+      "estimate_date": "2026-12-15",
       "title": "Guest and staff email notifications",
       "covers": [
         "notifications.ops.authorization"
@@ -317,6 +328,7 @@
     },
     {
       "id": "ops.dashboard.load",
+      "estimate_date": "2026-06-18",
       "title": "Command Center",
       "covers": [],
       "revisions": [
@@ -336,6 +348,7 @@
     },
     {
       "id": "ops.reservations.workspace",
+      "estimate_date": "2026-12-15",
       "title": "Reservations",
       "covers": [],
       "revisions": [
@@ -360,6 +373,7 @@
     },
     {
       "id": "ops.calendar.workspace",
+      "estimate_date": "2026-12-16",
       "title": "Calendar",
       "covers": [
         "ops.calendar.navigation",
@@ -392,6 +406,7 @@
     },
     {
       "id": "ops.guests.workspace",
+      "estimate_date": "2026-12-18",
       "title": "Guests",
       "covers": [],
       "revisions": [
@@ -418,6 +433,7 @@
     },
     {
       "id": "ops.maintenance.workspace",
+      "estimate_date": "2026-12-18",
       "title": "Maintenance",
       "covers": [],
       "revisions": [
@@ -444,6 +460,7 @@
     },
     {
       "id": "ops.payments.workspace",
+      "estimate_date": "2026-12-16",
       "title": "Payments",
       "covers": [
         "ops.payments.workspace.currency_totals",
@@ -473,6 +490,7 @@
     },
     {
       "id": "ops.deposits.workspace",
+      "estimate_date": "2026-12-17",
       "title": "Deposits",
       "covers": [
         "ops.deposits.workspace.action_integrity",
@@ -502,6 +520,7 @@
     },
     {
       "id": "ops.reports.workspace",
+      "estimate_date": "2026-12-17",
       "title": "Reports",
       "covers": [],
       "revisions": [
@@ -521,6 +540,7 @@
     },
     {
       "id": "ops.fairagent.workspace",
+      "estimate_date": "2026-06-19",
       "title": "FairAgent",
       "covers": [],
       "revisions": [
@@ -535,6 +555,7 @@
     },
     {
       "id": "ops.properties.workspace",
+      "estimate_date": "2026-12-18",
       "title": "Properties",
       "covers": [],
       "revisions": [
@@ -560,6 +581,7 @@
     },
     {
       "id": "ops.tasks.workspace",
+      "estimate_date": "2026-06-10",
       "title": "Workboard",
       "existing_slug": "build-owner-only-operations-workboard",
       "covers": [],
@@ -581,6 +603,7 @@
     },
     {
       "id": "ops.settings.workspace",
+      "estimate_date": "2026-06-18",
       "title": "Settings",
       "covers": [],
       "revisions": [
@@ -600,6 +623,7 @@
     },
     {
       "id": "ops.admin.workspace",
+      "estimate_date": "2026-06-03",
       "title": "Admin access",
       "covers": [],
       "revisions": [
@@ -619,6 +643,7 @@
     },
     {
       "id": "data.history.promotion",
+      "estimate_date": "2026-08-19",
       "title": "Historical data",
       "covers": [],
       "revisions": [
@@ -638,6 +663,7 @@
     },
     {
       "id": "agent.interaction.learn_use",
+      "estimate_date": "2026-12-09",
       "title": "Interaction learning",
       "covers": [],
       "revisions": [
@@ -657,6 +683,7 @@
     },
     {
       "id": "airbnb.inbox.poll",
+      "estimate_date": "2026-08-19",
       "title": "Airbnb messaging",
       "covers": [
         "airbnb.message.low_stakes_send",
@@ -680,6 +707,7 @@
     },
     {
       "id": "ops.release.code_only",
+      "estimate_date": "2026-12-16",
       "title": "Release and recovery",
       "covers": [
         "ops.release.data_preserving_recovery",
@@ -708,6 +736,7 @@
     },
     {
       "id": "ops.navigation.sidebar",
+      "estimate_date": "2026-12-16",
       "title": "Console layout and navigation",
       "covers": [
         "ops.console.layout"
@@ -735,6 +764,7 @@
     },
     {
       "id": "public.marketing.attribution",
+      "estimate_date": "2026-09-27",
       "title": "Marketing attribution",
       "covers": [],
       "revisions": [
@@ -755,6 +785,7 @@
     },
     {
       "id": "ops.guests.gmail_pipeline",
+      "estimate_date": "2026-12-18",
       "title": "Gmail pipeline",
       "covers": [],
       "revisions": [

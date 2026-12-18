@@ -1,0 +1,18 @@
+[Unit]
+Description=MLADIS private Maintenance order version sync
+After=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/.mladis-jobs/maintenance/bin
+ExecStart=/usr/bin/python3 -EsB -m scripts.maintenance_linux
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/maintenance/state /home/pitergarcia/.mladis-jobs/maintenance/inbox /home/pitergarcia/.mladis-jobs/notices/drive
+InaccessiblePaths=/home/pitergarcia/airbnb_agent
+TimeoutStartSec=1200

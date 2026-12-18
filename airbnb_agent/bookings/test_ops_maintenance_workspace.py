@@ -96,7 +96,7 @@ class WorkOrders(TestCase):
         self.assertEqual(rows[0]["Cost"], "")
         self.assertEqual(self.client.get(URL, {"section": "property"}).context["page"].paginator.count, 0)
         self.assertFalse(MaintenanceEvent.objects.exists())
-        self.assertEqual(self.client.get(URL).context["summary_cards"][2]["value"], "0.00")
+        self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"], "0.00")
 
     def test_mixed_orders_keep_property_costs_and_permissions_separate(self):
         WebsiteHistory().register(apply=True)
@@ -107,7 +107,8 @@ class WorkOrders(TestCase):
         self.assertNotContains(self.client.get(URL + "?export=csv"), "ops.calendar")
         self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
         page = self.client.get(URL)
-        self.assertEqual(page.context["summary_cards"][2]["value"], "USD 57.00")
+        self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"],
+                         "USD 57.00")
         self.assertEqual(page.context["rows"][0]["id"], str(order.pk))
         ids = [row["id"] for n in page.context["page"].paginator.page_range
                for row in self.client.get(URL, {"page": n}).context["rows"]]
@@ -119,6 +120,23 @@ class WorkOrders(TestCase):
         deep = self.client.get(URL, {"feature": "ops.reports.workspace", "page": "1"})
         self.assertContains(deep, "Jobs for Reports")
         self.assertEqual(self.client.get(URL, {"feature": "bad.id"}).status_code, 404)
+
+    def test_month_includes_website_once_without_mixing_actual_currencies(self):
+        from datetime import datetime
+        from .services import MaintenanceOperationsService
+        history = WebsiteHistory()
+        history.register(apply=True)
+        service = MaintenanceOperationsService()
+        service.now = datetime(2026, 12, 31, 12, tzinfo=service.ZONE)
+        for currency in ("USD", "DOP"):
+            MaintenanceEvent.objects.create(item=self.stay, title="Repair", status="draft",
+                                            reported_at=service.now, created_by=self.user,
+                                            cost_currency=currency, cost_amount="25.75")
+        cost = service.page_payload(history=history)["summary_cards"][2]
+        self.assertEqual(cost["value"], "$30,025.75–$57,525.75 / DOP 25.75")
+        self.assertIn("$30,000–$57,500 est.", cost["trend"])
+        service.now = service.now.replace(year=2027)
+        self.assertEqual(service.page_payload(history=history)["summary_cards"][2]["value"], "0.00")
 
     def test_manual_ranges_follow_rate_and_reject_invalid_inputs(self):
         WebsiteHistory().register(apply=True)
@@ -132,7 +150,7 @@ class WorkOrders(TestCase):
                 self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
                 view = self.client.get(URL, {"area": "ops.calendar.workspace"})
                 self.assertContains(view, "$3,450–$6,300")
-                self.assertEqual(view.context["summary_cards"][2]["value"], "0.00")
+                self.assertEqual(view.context["rows"][0]["feature"]["estimate"], "$3,450–$6,300")
                 catalog["orders"][0]["jobs"][0]["hours"] = [12, 1]
                 path.write_text(json.dumps(catalog))
                 with self.assertRaises(ValidationError):
@@ -239,6 +257,61 @@ class MaintenanceBrowser(StaticLiveServerTestCase):
 
 
 class WorkOrderVersions(TransactionTestCase):
+    def test_linux_handoff_requires_durable_ack_then_refreshes_local_status(self):
+        from .maintenance_sync import LinuxRelay
+        from .maintenance_version import digest, encode, FEATURE
+        key = str(uuid4())
+        data = dict(maintenance_event_id=key, pictures=[], status="draft")
+        sha = digest(encode(data))
+        with TemporaryDirectory() as tmp, patch.object(MaintenanceQueue, "root", Path(tmp)):
+            root = Path(tmp)
+            (root / "pending").mkdir()
+            MaintenanceQueue.stage(data)
+            relay = LinuxRelay(root)
+            with patch.object(relay, "remote", side_effect=[b"{}", b"wrong"]):
+                with self.assertRaisesRegex(ValueError, "Missing Linux"):
+                    relay.transfer()
+            self.assertEqual(len(list((root / "pending").iterdir())), 1)
+            with patch.object(relay, "remote", side_effect=[b"{}", sha.encode()]):
+                self.assertEqual(relay.transfer(), 1)
+            MaintenanceQueue.stage(data)
+            self.assertFalse(list((root / "pending").iterdir()))
+            receipt = dict(feature=FEATURE, revision=2, id=key, snapshot=sha)
+            with patch.object(relay, "remote", return_value=encode({key: receipt})):
+                self.assertEqual(relay.transfer(), 0)
+            self.assertFalse((root / ("sent-" + key + ".json")).exists())
+            with patch.object(relay, "remote", return_value=encode({key: dict(receipt, revision=1)})):
+                with self.assertRaisesRegex(ValueError, "regression"):
+                    relay.transfer()
+
+    def test_worker_retries_the_same_submission_without_another_version(self):
+        from scripts import maintenance_linux as worker
+        from io import StringIO
+        key = str(uuid4())
+        data = dict(maintenance_event_id=key, pictures=[], status="draft",
+                    work_type="repair", updated_at="2026-12-18")
+        cfg = dict(types={"repair": "Repair"}, closed=["completed"])
+        req = dict(data=data, sha=worker.digest(worker.encode(data)), serial="0"*20+"-"+key+".json")
+        with TemporaryDirectory() as tmp, patch.object(worker, "INBOX", Path(tmp)), \
+                patch.object(worker, "STATE", Path(tmp)), patch("sys.stdout", new=StringIO()):
+            def submit(payload):
+                with patch("sys.stdin", new=StringIO(json.dumps(payload))):
+                    worker.receive()
+            submit(req)
+            submit(req)
+            self.assertEqual(len(list(Path(tmp).glob("*.json"))), 1)
+            with self.assertRaises(ValueError):
+                submit(dict(req, serial="../" + req["serial"]))
+            with self.assertRaises(ValueError):
+                submit(dict(req, data=dict(data, status="completed")))
+            git, archive = Mock(), Mock()
+            result = worker.apply(data, {}, {}, cfg, git, archive)
+            self.assertEqual(result["revision"], 1)
+            self.assertEqual(worker.apply(data, result, {}, cfg, git, archive), result)
+            self.assertEqual(git.publish.call_count, 1)
+            self.assertEqual(archive.store.call_count, 1)
+            git.check.assert_called_once_with(key, result)
+
     def test_after_commit_only_rollback_coalescing_and_retry(self):
         user, stay, booking = fixtures()
         with TemporaryDirectory() as tmp, patch.object(MaintenanceQueue, "root", Path(tmp)):

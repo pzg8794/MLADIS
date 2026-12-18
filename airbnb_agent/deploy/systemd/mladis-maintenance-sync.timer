@@ -1,0 +1,11 @@
+[Unit]
+Description=MLADIS private Maintenance synchronization every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:01/5:00 UTC
+Persistent=true
+AccuracySec=3s
+Unit=mladis-maintenance-sync.service
+
+[Install]
+WantedBy=timers.target

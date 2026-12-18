@@ -5680,11 +5680,15 @@ class MaintenanceOperationsService(MaintenanceService):
             if day.month == self.now.month:
                 series["month"][idx] += 1
 
+        estimates = []
         for feature in features:
+            booked = date.fromisoformat(feature["data"]["estimate_date"])
+            if booked.replace(day=1) == self.now.date().replace(day=1) and booked <= self.now.date():
+                estimates.append(feature)
+                if booked in days:
+                    series["month"][days.index(booked)] += 1
             day = timezone.localtime(feature["item"].created_at, self.ZONE).date()
             if day in days:
-                if self.filters.get("section") == "website" and day.month == self.now.month:
-                    series["month"][days.index(day)] += 1
                 for key in feature["groups"].intersection(series):
                     series[key][days.index(day)] += 1
 
@@ -5694,7 +5698,18 @@ class MaintenanceOperationsService(MaintenanceService):
             return dict(label=label, value=value, trend=caption, tone=tone, line=line)
 
         cost = card("month", "This Month Cost", amount or "0.00",
-                    "Properties only" if features else self.now.strftime("Reported in %B"), "violet")
+                    self.now.strftime("Reported in %B"), "violet")
+        if estimates:
+            # Never add unlike currencies or book hypothetical labor as cash.
+            actual = {row["cost_currency"]: row["total"] for row in costs}
+            usd = actual.pop("USD", Decimal(0))
+            low, high = (sum(f[k] * f["data"]["manual_rate_usd"] for f in estimates) for k in ("low", "high"))
+            fmt = ",.2f" if usd % 1 else ",.0f"
+            total = f"${usd+low:{fmt}}–${usd+high:{fmt}}"
+            for code, value in actual.items():
+                total += f" / {code} {value:,.2f}"
+            cost = card("month", "This Month Cost", total,
+                        f"${usd:,.2f} recorded + ${low:,}–${high:,} est.", "violet")
         if self.filters.get("section") == "website" and features:
             rate = features[0]["data"]["manual_rate_usd"]
             low, high = (sum(f[k] for f in features) for k in ("low", "high"))
