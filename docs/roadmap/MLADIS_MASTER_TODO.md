@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.properties.workspace | Three independent listing histories
+Canonical local only. [Code and QA](https://github.com/pzg8794/MLADIS/blob/b46db7a08733ed549602ab7d8ca134905006d2c7/docs/qa/ops.properties.workspace.md) b46db7a08733ed549602ab7d8ca134905006d2c7; local fd8330058744d587b165f268b218dd49504876f9.
+[Private parent](https://github.com/pzg8794/MLADIS-Properties/tree/b893187ef4785fb68164fec2c3ef44db442f56ac) b893187ef4785fb68164fec2c3ef44db442f56ac pins G-101, G-102 and G-101-G-102 as three private submodules. The combined dataset has separate channel and rating facts, two shared physical inventory references. Reviewed STAYS export, not automatic publication or fresh Airbnb verification.
+93 tests passed including synthetic browser at 1440/834/390. System check and migration drift clean. Local read-only Codex check: 3 cards, G-101 and combined details, both unit links, gallery, calendar rates, origin and tunnel health, served CSS parity. Preserved unrelated local edits. No production change.
+Protected evidence properties-b46db7a.zip, 1553210 bytes, SHA-256 0a95d7c166bd48b0208163fa2972d4ba53f3e9d5921e5f347475a7e9d11568a1; three stage indexes and all three individual snapshots verified. Owner and independent review pending.
+
 ### December 18 | ops.guests.workspace | Linux Git versions and daily Drive archive
 
 09:20 UTC unattended Linux Guests run verified (59c4d51), 205 linked, one existing match, no additions or review, four notices not settled. Private MLADIS-Gmail raw/prepared/mined publishes changed encrypted objects every :20/:50 Eastern in batches of 100. Daily Drive backup no longer needs Mac/Codex. Manual systemd verification on 730f1fa6730c66236db25ed8dc6a32873177fc13 at 09:34 UTC: three encrypted objects, three SHA-verified stage indexes. 09:35 repeat left receipt unchanged. Next UTC day not observed. Mac database catches up when online. No production website or database changes. 140 tests/platform: 138 Mac, 139 Linux passed, remaining platform skips.
