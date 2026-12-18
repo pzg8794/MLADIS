@@ -17,3 +17,11 @@
 - 15/15 Django/browser and 35/35 Node. Isolated 1440/834/390 uploads, discard, save, navigation, favicon removal, guest dark logo and rendered CTA color and heading font. Canonical health, bundles and signed-in view verified.
 - Recovered Settings_Mock-Jun 13 12_40_13 AM and 0a3a0ca. Canonical branding data untouched; uploaded images become PNG. Email/social are samples, not messages or posts. Environment reports configuration, not uptime. Initial missing icon import and browser test context corrected before passing rerun. No migration drift.
 - Protected synthetic QA: ops.settings.workspace/branding/19d9fbc249.zip SHA-256 b0c33c1acb68669b4d218e232bf3187dc6c2b94f095c77e8181ff45701ea33cf.
+
+## Booking Defaults | ops.settings.workspace.booking_defaults
+
+- settings/booking-defaults source 4f3345ec3ac7c06323bf74fedd733fdf9a9c542c; canonical local 67f22e8f9633daf8cfac798bedbc6b624dc616f8. No production deployment.
+- ops.settings.workspace.booking_defaults: homepage stay + staff email preference; real policy, deposit, capacity, blocks and pricing sources. No new booking or financial rules.
+- 23/23 Django/browser, 35/35 Node; isolated 1440/834/390 save, discard, navigation, inactive stay and stale edit rejection, public selection and linked routes. Local signed-in view and asset parity verified.
+- June 13 design (2). At 834 the sixth tab overflowed on first run; enabled wrapping and reran successfully. Instant confirmation, percentage refunds, automatic buffers and unsupported length controls are not implemented or simulated. Terms links and calendar management remain authoritative. No schema or owner setting changes.
+- Protected synthetic QA: ops.settings.workspace/booking-defaults/4f3345ec3a.zip SHA-256 2b384d1babb271bf78e3dddc4e7d6190600833c5777d570a7ec4c4a526ae2fae.
