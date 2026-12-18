@@ -4701,49 +4701,52 @@ class StayListingService:
     # Public API
     # -----------------------------------------------------------------------
 
+    TABS = {"all": "All", "published": "Published", "draft": "Draft",
+            "featured": "Featured", "combined": "Combined", "maintenance": "Maintenance"}
+
     def get_stays(self, tab="all", search=""):
-        """Return a list of BookableItem instances for the given tab / search."""
         qs = BookableItem.objects.filter(category=BookingCategory.STAY)
         if search:
-            qs = qs.filter(name__icontains=search)
-
-        if tab == "published":
-            qs = qs.filter(is_active=True)
-        elif tab == "draft":
-            qs = qs.filter(is_active=False)
-        elif tab == "maintenance":
-            open_ids = (
-                MaintenanceEvent.objects.filter(status__in=self.OPEN_STATUSES)
-                .values_list("item_id", flat=True)
-                .distinct()
-            )
-            qs = qs.filter(pk__in=open_ids)
-        elif tab in ("inactive", "archived"):
-            qs = qs.none()
-
-        return list(
-            qs.prefetch_related("gallery_images").order_by("name")
-        )
-
-    def get_tab_counts(self):
-        """Return {tab_name: count} dict for the tab bar badges."""
-        all_qs = BookableItem.objects.filter(category=BookingCategory.STAY)
-        open_stay_ids = set(
-            MaintenanceEvent.objects.filter(
-                status__in=self.OPEN_STATUSES,
-                item__category=BookingCategory.STAY,
-            )
-            .values_list("item_id", flat=True)
-            .distinct()
-        )
-        return {
-            "all": all_qs.count(),
-            "published": all_qs.filter(is_active=True).count(),
-            "draft": all_qs.filter(is_active=False).count(),
-            "inactive": 0,
-            "maintenance": all_qs.filter(pk__in=open_stay_ids).count(),
-            "archived": 0,
+            qs = qs.filter(Q(name__icontains=search) | Q(location_label__icontains=search)
+                           | Q(slug__icontains=search) | Q(airbnb_listing_id__icontains=search)
+                           | Q(physical_components__name__icontains=search))
+        filters = {
+            "published": Q(is_active=True), "draft": Q(is_active=False),
+            "featured": Q(is_active=True, is_featured=True),
+            "combined": Q(physical_components__isnull=False),
+            "maintenance": Q(maintenance_events__status__in=self.OPEN_STATUSES),
         }
+        return qs.filter(filters.get(tab, Q())).distinct().order_by("name", "pk")
+
+    def get_tab_counts(self, search=""):
+        return {key: self.get_stays(key, search).count() for key in self.TABS}
+
+    @staticmethod
+    def snapshot(stay):
+        """Allowlisted listing facts, without mailbox, feed, media or customer URLs."""
+        price = BookingCalendarService.default_price(stay)
+        return {
+            "slug": stay.slug, "name": stay.name, "airbnb_listing_id": stay.airbnb_listing_id,
+            "published": stay.is_active, "featured": stay.is_featured,
+            "max_guests": stay.max_guests, "bedrooms": stay.bedrooms, "beds": stay.beds,
+            "bathrooms": stay.bathrooms, "bathroom_label": stay.bathroom_label, "calendar_default": price,
+            "price_source": "listing" if stay.starting_price is not None else (
+                "policy" if price is not None else "unset"),
+            "airbnb_rating": stay.airbnb_rating, "review_count": stay.review_count,
+            "components": sorted(item.slug for item in stay.physical_components.all()),
+            "gallery_count": sum(not img.is_demo for img in stay.gallery_images.all()),
+            "updated_at": stay.updated_at.isoformat(),
+        }
+
+    @staticmethod
+    def linked_stays(stay):
+        """Direct and imported source rows, not a deduplicated count of bookings."""
+        direct = BookingInquiry.objects.filter(item=stay, is_admin_test=False)
+        rows = [{"key": f"direct-{pk}", "source": "Direct", "start": start, "end": end}
+                for pk, start, end in direct.values_list("pk", "check_in", "check_out")]
+        rows.extend({"key": f"airbnb-{pk}", "source": "Airbnb", "start": start, "end": end}
+                    for pk, start, end in stay.airbnb_guest_records.values_list("pk", "check_in", "check_out"))
+        return sorted(rows, key=lambda row: (row["start"] or date.min, row["key"]), reverse=True)
 
     def card_payload(self, stay):
         """Dict with all data needed to render a property card."""
@@ -4752,7 +4755,8 @@ class StayListingService:
             "cover_image": self._cover_image(stay),
             "tab_status": "Published" if stay.is_active else "Draft",
             "readiness": self._readiness(stay),
-            "tags": [],
+            "price": BookingCalendarService.default_price(stay),
+            "combined": bool(stay.physical_components.all()),
             "admin_url": reverse("admin:bookings_bookableitem_change", args=[stay.pk]),
         }
 
@@ -4762,7 +4766,8 @@ class StayListingService:
         reservations = self._upcoming_reservations(stay)
         res_count = reservations.count()
         total_guests = sum(r.guests for r in reservations) if res_count else 0
-        gallery = list(stay.gallery_images.all()[:18])
+        gallery = [img for img in stay.gallery_images.all() if not img.is_demo]
+        photos = list(dict.fromkeys(url for url in [stay.image, *(img.image_url for img in gallery)] if url))
         next_clean_event = (
             MaintenanceEvent.objects.filter(
                 item=stay,
@@ -4774,15 +4779,19 @@ class StayListingService:
         )
         return {
             "stay": stay,
-            "gallery": gallery,
-            "gallery_total": len(gallery),
+            "gallery": photos,
+            "gallery_total": len(photos),
+            "components": stay.physical_components.all(),
+            "price": BookingCalendarService.default_price(stay),
+            "rules": stay.house_rules.filter(is_active=True),
+            "work_orders": stay.maintenance_events.filter(status__in=self.OPEN_STATUSES).order_by("-reported_at"),
             "cover_image": self._cover_image(stay),
             "admin_url": reverse("admin:bookings_bookableitem_change", args=[stay.pk]),
             # Location
             "area_label": stay.location_label or "—",
             # Housekeeping — next_clean and cleaner from real maintenance data when available
             "readiness": self._readiness(stay),
-            "next_clean": next_clean_event.reported_at.date() if next_clean_event else None,
+            "cleaning_reported": next_clean_event.reported_at.date() if next_clean_event else None,
             "cleaner_name": next_clean_event.vendor_name if (next_clean_event and next_clean_event.vendor_name) else None,
             # Maintenance — real data
             "open_work_orders": maint["open"],
@@ -4799,11 +4808,7 @@ class StayListingService:
 
     @staticmethod
     def _cover_image(stay):
-        """Return the URL of the first gallery image, falling back to stay.image."""
-        first = stay.gallery_images.first() if hasattr(stay, "gallery_images") else None
-        if first:
-            return first.image_url
-        return stay.image or ""
+        return stay.image or next((img.image_url for img in stay.gallery_images.all() if not img.is_demo), "")
 
     def _readiness(self, stay):
         """
@@ -4846,12 +4851,12 @@ class StayListingService:
     @staticmethod
     def _upcoming_reservations(stay, days=7):
         """Return confirmed BookingInquiry objects with check-in in the next `days` days."""
-        today = date.today()
+        today = timezone.localdate()
         return BookingInquiry.objects.filter(
             item=stay,
-            status=BookingStatus.CONFIRMED,
+            status=BookingStatus.CONFIRMED, is_admin_test=False,
             check_in__gte=today,
-            check_in__lte=today + timedelta(days=days),
+            check_in__lt=today + timedelta(days=days),
         )
 
 

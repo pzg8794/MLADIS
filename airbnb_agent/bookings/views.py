@@ -34,6 +34,7 @@ from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
 from .forms import (
     OpsGuestForm,
+    OpsPropertyForm,
     AvailabilityBlockForm,
     BookingInquiryForm,
     OpsReservationCreateForm,
@@ -82,6 +83,7 @@ from .services import (
     AgentAccessContext,
     AgentIntelligenceOperationsService,
     BookingCalendarService,
+    BookingConfirmationService,
     CustomerAccountService,
     CustomersCRMService,
     DamageDepositService,
@@ -1759,73 +1761,79 @@ class ModernOpsCalendarView(TemplateView):
 
 
 @method_decorator(ops_staff_required, name="dispatch")
+@method_decorator(never_cache, name="dispatch")
 class ModernOpsStaysView(TemplateView):
-    """
-    Ops Stays & Listings page (Object 2).
-
-    Renders a server-side two-column property workspace. All operational data
-    is projected from real listing, reservation, and maintenance records by
-    StayListingService.
-
-    Query params:
-        tab    – "all" | "published" | "draft" | "inactive" | "maintenance" |
-                 "archived"  (default "all")
-        search – free-text filter applied to stay name
-        stay   – slug of the listing whose detail panel should be open
-    """
+    """Manage listing projections without changing rating, channel or inventory bindings."""
 
     template_name = "bookings/modern_ops_stays.html"
 
+    def _editor(self, *, lock=False):
+        mode = self.request.GET.get("editor")
+        if mode not in ("new", "edit"):
+            raise Http404
+        permission = "add" if mode == "new" else "change"
+        if not self.request.user.has_perm(f"bookings.{permission}_bookableitem"):
+            raise PermissionDenied
+        if mode == "new":
+            return BookableItem(category=BookingCategory.STAY, is_active=False)
+        items = BookableItem.objects.filter(category=BookingCategory.STAY)
+        if lock:
+            items = items.select_for_update()
+        return get_object_or_404(items, slug=self.request.GET.get("stay", ""))
+
+    def post(self, request):
+        try:
+            with transaction.atomic():
+                item = self._editor(lock=True)
+                editor = OpsPropertyForm(request.POST, instance=item)
+                if editor.is_valid():
+                    saved = editor.save()
+                    messages.success(request, "Property saved.")
+                    return redirect(f"{request.path}?{urlencode({'stay': saved.slug})}")
+        except (IntegrityError, OperationalError) as error:
+            if isinstance(error, OperationalError) and not BookingConfirmationService._is_sqlite_busy(error):
+                raise
+            return HttpResponse("Property not saved. Reload the listing and try again.", status=409)
+        return self.render_to_response(self.get_context_data(editor=editor), status=422)
+
     def get_context_data(self, **kwargs):
+        from django.core.paginator import Paginator
+
         ctx = super().get_context_data(**kwargs)
         service = StayListingService()
-        route_name = getattr(getattr(self.request, "resolver_match", None), "url_name", "")
-        is_properties_page = route_name == "ops-properties"
-
-        tab = self.request.GET.get("tab", "all")
-        search = self.request.GET.get("search", "").strip()
-        selected_slug = self.request.GET.get("stay", "")
-
-        stays = service.get_stays(tab=tab, search=search)
-        tab_counts = service.get_tab_counts()
-        cards = [service.card_payload(s) for s in stays]
-
-        # Detail is explicit so filtering never opens an unrelated record.
-        selected_stay = None
-        if selected_slug:
-            selected_stay = next(
-                (s for s in stays if s.slug == selected_slug), None
-            )
-
-        detail = service.detail_payload(selected_stay) if selected_stay else None
-
+        query = self.request.GET
+        tab = query.get("tab", "all")
+        if tab not in service.TABS:
+            tab = "all"
+        search = query.get("search", "").strip()
+        matches = service.get_stays(tab=tab, search=search).prefetch_related("gallery_images", "physical_components")
+        page = Paginator(matches, 12).get_page(query.get("page"))
+        compare = query.getlist("compare")
+        ctx["comparison"] = [service.snapshot(item) for item in page if item.slug in compare]
+        selected = matches.filter(slug=query["stay"]).first() if query.get("stay") else None
+        counts = service.get_tab_counts(search)
+        params = {"tab": tab, "search": search, "page": page.number}
+        detail = service.detail_payload(selected) if selected else None
+        if query.get("editor") and "editor" not in ctx:
+            ctx["editor"] = OpsPropertyForm(instance=self._editor())
+        if detail:
+            params["stay"] = selected.slug
+            gallery = Paginator(detail["gallery"], 1).get_page(query.get("photo"))
+            ctx["photo"] = gallery
+            if query.get("panel") == "reservations":
+                ctx["linked"] = Paginator(service.linked_stays(selected), 10).get_page(query.get("linked"))
         ctx.update(
-            {
-                "page_title": "Properties" if is_properties_page else "Guests",
-                "page_heading": "Properties" if is_properties_page else "Guests",
-                "page_subtitle": (
-                    "Manage live properties, public content, amenities, pricing, and operational readiness."
-                    if is_properties_page
-                    else "Manage guest stays, channels, arrivals, and operational readiness."
-                ),
-                "page_action_label": "Add New Property" if is_properties_page else "Add New Guest",
-                "page_create_url": reverse("admin:bookings_bookableitem_add"),
-                "page_search_placeholder": (
-                    "Search by property name, area, listing..."
-                    if is_properties_page
-                    else "Search by guest name, email, stay..."
-                ),
-                "page_search_aria_label": "Search properties" if is_properties_page else "Search guests",
-                "page_list_aria_label": "Property cards" if is_properties_page else "Guest cards",
-                "page_detail_aria_label": "Property detail" if is_properties_page else "Guest detail",
-                "tab": tab,
-                "search": search,
-                "cards": cards,
-                "detail": detail,
-                "tab_counts": tab_counts,
-                "selected_slug": selected_stay.slug if selected_stay else "",
-                "site_settings": self._site_settings(),
-            }
+            page_title="Properties", page_heading="Properties",
+            page_subtitle="Manage listings, photos, rates and availability.",
+            can_add=self.request.user.has_perm("bookings.add_bookableitem"),
+            can_edit=self.request.user.has_perm("bookings.change_bookableitem"),
+            tab=tab, search=search, page=page, detail=detail,
+            tabs=[(key, label, counts[key]) for key, label in service.TABS.items()],
+            cards=[service.card_payload(stay) for stay in page],
+            selection=urlencode(params), listing=urlencode({k: v for k, v in params.items() if k != "stay"}),
+            filters=urlencode({"tab": tab, "search": search}),
+            selected_slug=selected.slug if selected else "",
+            site_settings=self._site_settings(),
         )
         return ctx
 
