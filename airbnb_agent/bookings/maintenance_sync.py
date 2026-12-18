@@ -156,44 +156,38 @@ class WorkOrderArchive(Drive):
     """Immutable objects; require owner-only ACLs before and after each copy."""
 
     def put_file(self, source, name, sha):
-        def lookup(folder, filename):
-            # List names without per-file ACL reads as the immutable archive grows.
-            if folder:
-                rows = json.loads(self.run("lsjson", self.root + folder, "--include", filename, "--hash"))
-            else:
-                rows = json.loads(self.run("lsjson", self.root, "--include", filename, "--hash",
-                                           "--metadata", "--drive-metadata-permissions", "read"))
+        # Resolve the parent once per attempt, then address only its pinned
+        # child ID. Nested name resolution can fail even after a successful copy.
+        versions = Drive(dict(self.config, folder=self.config["versions"]))
+
+        def lookup(drive, filename):
+            rows = json.loads(drive.run("lsjson", drive.root, "--include", filename, "--hash",
+                                        "--metadata", "--drive-metadata-permissions", "read"))
             matches = [row for row in rows if row["Name"] == filename]
             require(len(matches) <= 1, "Ambiguous archive object")
             if not matches:
                 return None
             row = matches[0]
-            if folder:
-                detail = json.loads(self.run("lsjson", self.root + folder + "/" + filename, "--stat", "--hash",
-                                             "--metadata", "--drive-metadata-permissions", "read"))
-                require(detail["ID"] == row["ID"] and detail["Hashes"] == row["Hashes"],
-                        "Archive changed during verification")
-                row = detail
             grants = json.loads(row["Metadata"]["permissions"])
             require(len(grants) == 1 and grants[0]["role"] == "owner" and grants[0]["type"] == "user"
                     and not grants[0].get("deleted"), "Owner-only access required")
             return row
 
         for attempt in range(3):
-            folder = lookup("", "versions")
+            folder = lookup(self, "versions")
             require(folder and folder["ID"] == self.config["versions"], "Archive folder drift")
-            row = lookup("versions", name)
+            row = lookup(versions, name)
             if row:
                 break
             try:
-                self.run("copyto", source, self.root + "versions/" + name, "--checksum", "--immutable")
+                versions.run("copyto", source, versions.root + name, "--checksum", "--immutable")
             except subprocess.CalledProcessError as exc:
                 if b"rateLimitExceeded" not in (exc.stderr or b"") or attempt == 2:
                     raise
                 # A failed response can follow a successful upload. Recheck before retrying.
                 time.sleep(35 * (attempt + 1))
                 continue
-            row = lookup("versions", name)
+            row = lookup(versions, name)
             break
         require(row and row["Hashes"]["sha256"] == sha, "Archive hash mismatch")
         return {"id": row["ID"], "sha256": sha, "bytes": row["Size"]}

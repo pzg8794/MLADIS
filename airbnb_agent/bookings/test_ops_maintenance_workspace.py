@@ -271,19 +271,28 @@ class WorkOrderVersions(TransactionTestCase):
                 self.assertFalse(list(queue.iterdir()))
 
     @patch("bookings.maintenance_sync.time.sleep")
-    def test_archive_rechecks_ambiguous_write_and_reads_only_matching_acl(self, sleep):
+    @patch("bookings.maintenance_sync.Drive", autospec=True)
+    def test_archive_rechecks_ambiguous_write_through_pinned_folder(self, transport, sleep):
         drive = WorkOrderArchive(dict(folder="example", remote="example", versions="private"))
         acl = {"permissions": json.dumps([{"role": "owner", "type": "user"}])}
         folder = json.dumps([dict(Name="versions", ID="private", Metadata=acl)])
         item = dict(Name="v.json", ID="v", Size=4, Hashes={"sha256": "abc"})
         error = subprocess.CalledProcessError(1, ["rclone", "copyto"], stderr=b"rateLimitExceeded")
-        drive.run = Mock(side_effect=[folder, "[]", error, folder, json.dumps([item]),
-                                      json.dumps(dict(item, Metadata=acl))])
+        drive.run = Mock(return_value=folder)
+        child = transport.return_value
+        child.root = "example:"
+        item["Metadata"] = acl
+        child.run.side_effect = ["[]", error, json.dumps([item])]
         self.assertEqual(drive.put_file("source", "v.json", "abc"), dict(id="v", bytes=4, sha256="abc"))
+        transport.assert_called_once_with(dict(folder="private", remote="example", versions="private"))
         sleep.assert_called_once_with(35)
-        self.assertEqual(sum(c.args[0] == "copyto" for c in drive.run.call_args_list), 1)
-        drive.run = Mock(side_effect=[folder, json.dumps([item]), json.dumps(dict(item, ID="different"))])
-        with self.assertRaisesRegex(ValueError, "changed during verification"):
+        self.assertEqual([c.args[0] for c in child.run.call_args_list], ["lsjson", "copyto", "lsjson"])
+        self.assertEqual(child.run.call_args_list[1].args[2], "example:v.json")
+        child.run.side_effect = [json.dumps([item, item])]
+        with self.assertRaisesRegex(ValueError, "Ambiguous archive"):
+            drive.put_file("source", "v.json", "abc")
+        drive.run.return_value = folder.replace("private", "different")
+        with self.assertRaisesRegex(ValueError, "folder drift"):
             drive.put_file("source", "v.json", "abc")
 
     def test_archive_rejects_public_permissions(self):
