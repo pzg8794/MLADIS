@@ -32,6 +32,7 @@ import stripe
 
 from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
+from .maintenance_history import WebsiteHistory
 from .forms import (
     WorkOrderForm,
     OpsGuestForm,
@@ -3349,6 +3350,11 @@ class ModernOpsMaintenanceView(TemplateView):
         return None
 
     def get(self, request):
+        if request.GET.get("section") == "website":
+            return self.render_to_response({
+                "website": WebsiteHistory().page(request.user, request.GET),
+                "site_settings": SiteSettings.current(),
+            })
         if "export" in request.GET:
             return self.export()
         event = self.selected()
