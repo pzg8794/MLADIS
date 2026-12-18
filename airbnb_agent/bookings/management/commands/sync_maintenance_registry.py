@@ -8,13 +8,15 @@ from bookings.property_sync import persist
 
 
 class Command(BaseCommand):
-    help = "Publish pending work-order versions. No database mutations."
+    help = "Register missing feature orders and publish pending versions on bound local."
 
     def handle(self, *args, **options):
         MaintenanceQueue.config()
         failure = MaintenanceQueue.root / "failure.json"
         try:
             count = MaintenanceQueue.run()
+            MaintenanceQueue.capture_features()
+            count += MaintenanceQueue.run()
         except BlockingIOError:
             return "Maintenance publisher already active."
         except Exception as exc:
