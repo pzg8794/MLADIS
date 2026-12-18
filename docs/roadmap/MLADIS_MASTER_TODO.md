@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.maintenance.workspace | Linux publication and monthly labor
+- [QA and recovery](https://github.com/pzg8794/MLADIS/blob/c696b1d1932166c0d1b2dc11e37310a852a849dc/docs/qa/ops.maintenance.workspace.md) | implementation cbc1569786dc692942228c9ad70214f0cfb37cf6 | canonical local 4602d646a4267597368c1fe2b92341c7789165f7. Local and private worker PASS; no production website deployment.
+- Linux five-minute timer, Mac delivery only. 12:31 UTC with relay stopped: one queued completion and 31 verified. 12:36 UTC: 31 verified, 0 new. 31 work orders / 79 jobs; Git heads, Drive metadata and local snapshots matched. Reconnect to transfer offline edits. New feature IDs require registration.
+- Homepage reconciled from three released jobs; 1 complete, 30 open. Authorized private registry writer. Corrected initial Actions 404; dispatch and replay verified one v001, scheduled release sweep not yet observed succeeding. Drive quota backoff recovered. 58 tests including 1440/834/390 passed. December: 23 estimates, USD 30,000 to 57,500 planning value; USD 0 recorded. Not a financial posting.
+- Restricted QA archive SHA-256 9080439ccd30e9f383a4e0c55674f440c1e1cefea8a5cb133a373e5215bd21ef.
+
 ### December 18 | ops.maintenance.workspace | Unified dashboard and versioned estimates
 - [QA and operating procedure](https://github.com/pzg8794/MLADIS/blob/9495aa9b30e3a0566b9e705d79a82bba30c57e78/docs/qa/ops.maintenance.workspace.md) | implementation 5e0247f59f5610e00cfbfc8e990e728866f7d797 | canonical local f42134692140b2354b890133c1edcae5512b56ac. Local PASS; no production deployment.
 - 31 feature orders / 79 nested jobs; 85 unique primary and covered IDs, 106 Git revisions. Website-only estimate 709 to 1,364 hours at illustrative USD 50/h = USD 35,450 to 68,200. Not expense, measured effort or savings. No property costs or work statuses changed.
