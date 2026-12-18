@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.18.21",
-  "application": "b2f5c4cb8226c6dd365774789e4361d949bdfb03",
+  "version": "2026.12.18.22",
+  "application": "b9d78a2029761645d2e5736fc0344beba55c6b18",
   "environment": "canonical-local + private Linux worker",
   "neuron": "Booking",
   "drive_folder_id": "1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0",
@@ -23,15 +23,15 @@
     "prepared": {
       "path": "prepared/index.json",
       "id": "1Y3UlJh_0pP_8IM093FjBzkGyIpYV-cZc",
-      "sha": "60e4e824e5551eece9520084c4851474ffa522337b2a225d72c066f2bed00353",
-      "size": 5089,
+      "sha": "fcef91fb4ccfd779f251e5538c7cb7280c0a9b370a0a96cd5b739e47960bae31",
+      "size": 5694,
       "name": "index.json"
     },
     "mined": {
       "path": "mined/index.json",
       "id": "1oWJbV4q6O1UPHirc8li9R9yOTghLPcsB",
-      "sha": "da5ba4e98ba36b2599a260d39a1d3539c876818d8c98b2fbc7b0d6cf2fd1ae86",
-      "size": 7910,
+      "sha": "503f206845f9675f1f02f5ab7557754599807e038368951fd88136d9059c47d3",
+      "size": 8077,
       "name": "index.json"
     }
   },

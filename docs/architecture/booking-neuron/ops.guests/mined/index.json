@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.18.21",
-  "application": "b2f5c4cb8226c6dd365774789e4361d949bdfb03",
+  "version": "2026.12.18.22",
+  "application": "b9d78a2029761645d2e5736fc0344beba55c6b18",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "mined",
@@ -23,11 +23,11 @@
     "size": 3037,
     "name": "ops.guests.workspace-20261216-local.json"
   },
-  "next": "Read next timer receipt against InvocationID. Monitor held rows and Calendar catch-up. No payment inference. Require independent Paid export for settlements.",
+  "next": "Watch next daily UTC receipt and retry status on Linux. Local Calendar consumer catches up when online. No settlement without independent Paid evidence.",
   "refresh": {
     "schedule": "Every hour at :20 and :50 America/New_York, persistent systemd",
     "mode": "Linux register, hourly local Calendar import, preview on demand",
-    "status": "Private worker activated; replay and Calendar sync verified. Mac Guests heartbeat paused.",
+    "status": "Unattended guest scan verified; private Git publisher and daily Drive backup verified via systemd; Mac heartbeat remains paused.",
     "linux": {
       "revision": "b36f95dc2394c9b81ebeaa2aa2df3e6dfb6962cd",
       "entrypoint": "airbnb_agent/scripts/refresh_guests_linux.py",
@@ -66,15 +66,15 @@
       "name": "ops.guests.workspace-20261217-future-v14.json"
     },
     "notices": {
-      "revision": "59c4d51f928d24ec02a287c8254ff3c352c80ec1",
+      "revision": "730f1fa6730c66236db25ed8dc6a32873177fc13",
       "schedule": "Every hour at :20 and :50 America/New_York, persistent systemd",
       "prepared": "../prepared/index.json#linux_notices",
-      "status": "Service started twice: three mailboxes, one existing match, no additions. Timer enabled; scheduled tick of this revision not observed at handoff.",
+      "status": "09:20 UTC scheduled on 59c4d51, 205 linked, one existing match, no new or unresolved. 09:34 UTC manual systemd on 730f1fa verified Git + Drive; 09:35 UTC repeat, unchanged receipt. No next-day rollover observed.",
       "evidence": {
-        "name": "ops.guests.workspace-20261218-linux-guests-v21.json",
-        "id": "1dog--ijFagsXYI251pIJMr8YMt_5LlEw",
-        "sha": "5a2fd7cf5687914785147dfe106173bf2df9431adb2da8ddf8c1c3310544ba0a",
-        "size": 4368,
+        "name": "ops.guests.workspace-20261218-versions-v22.json",
+        "id": "10_9OrfBwvFnfsh8r5RCrJr3L3-opQJhT",
+        "sha": "fe6c70008ddc5ef51c05e01d5c8885384490593acdc4e03b81f9937579250317",
+        "size": 7715,
         "users": 5
       }
     },
@@ -114,7 +114,8 @@
       "duplicates": 0,
       "review": 0,
       "added": 0,
-      "existing": 1
+      "existing": 1,
+      "consumer_revision": "b9d78a2029761645d2e5736fc0344beba55c6b18"
     }
   },
   "reconciliation": {

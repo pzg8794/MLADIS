@@ -2,8 +2,8 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
-  "version": "2026.12.18.21",
-  "application": "b2f5c4cb8226c6dd365774789e4361d949bdfb03",
+  "version": "2026.12.18.22",
+  "application": "b9d78a2029761645d2e5736fc0344beba55c6b18",
   "environment": "canonical-local",
   "neuron": "Booking",
   "stage": "prepared",
@@ -58,7 +58,7 @@
     "superseded_by": "linux_notices.pipeline"
   },
   "linux_notices": {
-    "revision": "59c4d51f928d24ec02a287c8254ff3c352c80ec1",
+    "revision": "730f1fa6730c66236db25ed8dc6a32873177fc13",
     "entrypoint": "airbnb_agent/scripts/airbnb_notices.py",
     "service": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.service",
     "timer": "airbnb_agent/deploy/systemd/mladis-airbnb-notices.timer",
@@ -72,27 +72,35 @@
     "checkpoint": "Private notices/cursor.json; independent 48-hour overlap, three mailboxes all-or-nothing, hold after 29-day outage. Never reset the local cursor.",
     "reservations": "Confirmation digest + unique listing + exclusive date labels + original holds. Inconsistent or changed records require review, never infer contact or identity.",
     "payouts": "Verified headers plus balanced private USD breakdowns, deduped by payout ID digest. See ../../ops.calendar/index.json#server.payout_notices. Never treated as collected.",
-    "health": "Compare receipt.invocation to systemd InvocationID and receipt.calendar_invocation to the upstream Calendar run. Require success and receipt timestamp, not just timer state.",
-    "evidence": "1dog--ijFagsXYI251pIJMr8YMt_5LlEw",
+    "health": "Compare receipt.invocation to systemd InvocationID and receipt.calendar_invocation to the upstream Calendar run. Require success and receipt timestamp, not just timer state. Check service journal registry and drive alongside backup.json. Service success alone does not prove backup.",
+    "evidence": "10_9OrfBwvFnfsh8r5RCrJr3L3-opQJhT",
     "pipeline": {
       "repo": "pzg8794/MLADIS-Gmail",
       "branches": {
-        "raw": "3efe8a36d2cd8f0bb3fa083a7eacd784cd8c1e39",
-        "prepared": "a7f2501857dbeea7ed1650f1b0d467cd9e0ff442",
-        "mined": "df6ec60de73114b86f6d4141420c3375e7013cde"
+        "mined": "5d19e22a720e194d04e9d84ee89f422133b3a000",
+        "prepared": "bb21b58b3aa673a41cf2639a9e72fa3ab9c91903",
+        "raw": "d515bea1a26166e2c9395fbd608bd4f8507c2aa3"
       },
-      "consumer": "59c4d51f928d24ec02a287c8254ff3c352c80ec1",
+      "consumer": "8b26cf7440286c6b5f21e09934c852be3d88a4fb",
       "controller": "com.mladis.gmail-pull",
       "trigger": "Linux systemd every :20/:50; canonical Calendar hourly, owner reads on demand",
-      "storage": "Linux sealed register, mirrored through existing protected local queue when online. Local insert only after independent verified current reservation and backup.",
+      "storage": "Linux private MLADIS-Gmail sealed batches, 100 per stage. Daily verified Drive recovery copy. No guest plaintext in Git; local inserts still require independent Calendar verification and backup.",
       "receipt": {
-        "name": "ops.guests.workspace-20261218-linux-guests-v21.json",
-        "id": "1dog--ijFagsXYI251pIJMr8YMt_5LlEw",
-        "sha": "5a2fd7cf5687914785147dfe106173bf2df9431adb2da8ddf8c1c3310544ba0a",
-        "size": 4368,
+        "name": "ops.guests.workspace-20261218-versions-v22.json",
+        "id": "10_9OrfBwvFnfsh8r5RCrJr3L3-opQJhT",
+        "sha": "fe6c70008ddc5ef51c05e01d5c8885384490593acdc4e03b81f9937579250317",
+        "size": 7715,
         "users": 5
       },
-      "register": "airbnb_agent/scripts/guest_pipeline.py"
+      "register": "airbnb_agent/scripts/guest_pipeline.py",
+      "publisher": "730f1fa6730c66236db25ed8dc6a32873177fc13",
+      "backup": {
+        "source": "airbnb_agent/scripts/guest_versions.py",
+        "controller": "DriveBackup.daily",
+        "cadence": "first successful UTC day run; pending retries every :20/:50 Eastern",
+        "archive": "Encrypted objects by SHA-256, release-<commit>.json per stage, mined last",
+        "origin": "stage.json bootstrap only; release.json pins each upstream commit."
+      }
     }
   }
 }

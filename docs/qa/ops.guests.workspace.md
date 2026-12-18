@@ -2,6 +2,56 @@
 
 2026-12-18 | Booking | local + Linux reference reconciliation | [Git index](../architecture/booking-neuron/ops.guests/index.json) | [Protected counterpart](https://drive.google.com/drive/folders/1cIPxTYHFeO6gE0CGgR-7F5qC7_xsi5A0)
 
+## December 18 | v22: private Git batches and daily Linux Drive backup
+
+[Worker](https://github.com/pzg8794/MLADIS/commit/730f1fa6730c66236db25ed8dc6a32873177fc13) |
+[Publisher](https://github.com/pzg8794/MLADIS/commit/8b26cf7440286c6b5f21e09934c852be3d88a4fb) |
+[Canonical consumer](https://github.com/pzg8794/MLADIS/commit/b9d78a2029761645d2e5736fc0344beba55c6b18) |
+[Private mined snapshot](https://github.com/pzg8794/MLADIS-Gmail/blob/5d19e22a720e194d04e9d84ee89f422133b3a000/release.json) |
+[Protected evidence](https://drive.google.com/file/d/10_9OrfBwvFnfsh8r5RCrJr3L3-opQJhT/view) (7715 bytes, SHA-256 fe6c70008ddc5ef51c05e01d5c8885384490593acdc4e03b81f9937579250317, five named users).
+
+- CHECK: 09:20:01 UTC scheduled run on 59c4d51 matched systemd InvocationID and
+  the 09:05 Calendar run. Three mailbox checks, 205 reference links, one
+  existing match, no new or held rows. Four payout notices remain unconfirmed.
+  This is not evidence of a new customer insert or payment.
+- PREPARE: Linux seals minimal Airbnb facts. No raw emails, plaintext guest
+  records or credentials in Git. Only the private MLADIS-Gmail feature writer
+  can publish with this key. Fast forward raw, prepared, then mined; follow
+  release.json upstream commit pins, not the stage.json bootstrap. A full
+  batch closes at 100 objects (0000000100, 0000000200, ...) with its Git tree ID;
+  the next active count resets to zero, not the repository history or storage.
+  This is a data version, not an application deployment or GitHub Release.
+- BACK UP: existing persistent notices timer :20/:50 Eastern, first successful
+  run per UTC date after published refs match. The Linux worker uses drive.file
+  plus owner-approved drive.readonly because file-only visibility missed two
+  stages. Read coverage is account-wide; this backup is limited to the three
+  pinned folders and immutable names. No copied Mac grant. Worker rclone is
+  private, pinned in evidence. Credentials and receipts mode 0600. Read back
+  new objects, check existing transfer checksums and publish release-<commit>.json
+  for each stage, mined last. Same-day changes are in Git before the next backup.
+  The Mac only imports locally when online. No website or production DB change.
+- VERIFY: folder IDs, ciphertext hashes, three Drive indexes vs Git and five
+  named-user grants verified. Initial Drive quota errors during setup; two
+  service attempts pending (cause not captured), direct worker retry verified.
+  With the receipt set aside, manual systemd 09:34:47 UTC on 730f1fa verified
+  all three objects and three manifests, 12/12 source hashes. Same receipt
+  bytes as direct run. 09:35:12 replay complete, timestamp unchanged. Next
+  unattended UTC rollover not observed. Test labels as v21: 140 each; macOS
+  138 passed, two Linux skips, browser 1440/834/390. Linux 139 passed,
+  browser skipped. Includes 99/100/101 boundary, replay, wrong bytes,
+  interrupted upload, missing object repair, Git conflict and quota sanitization.
+- RECOVER: check journal registry/drive, latest successful backup.json UTC day
+  and refs, not just exit code. Pending retries next tick without resetting
+  mailbox cursors. For permission or quota errors check owner, folder bindings,
+  scope and availability; never replace conflicting files or reset Git.
+  To restore, choose the mined commit, verify both upstream pins and stage
+  manifest bytes, retrieve sealed objects by ciphertext SHA-256 from the pinned
+  Git trees or matching Drive folders. Verify before decrypting in isolation
+  with the separately protected pipeline key. No key escrow or full DB backup
+  implied. To suspend only mirroring, with job idle secure the Drive config
+  outside its active path and preserve Git, receipts and cursors; resume after
+  revalidating the bindings. No real payment, CRM or calendar schedule changes.
+
 ## December 18 | v21: Linux guest register replaces blocked device scan
 
 [Implementation](https://github.com/pzg8794/MLADIS/commit/59c4d51f928d24ec02a287c8254ff3c352c80ec1) |
