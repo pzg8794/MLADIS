@@ -8,6 +8,11 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.navigation.sidebar / ops.console.layout | In-place workspace navigation
+- [QA](https://github.com/pzg8794/MLADIS/blob/51d72aa7af63b090c9df69792694bbdca0eeeb13/docs/qa/ops.console.layout.md) | source 3f659930b360861eba12bf4a75cf6e97721cf00e | local fa9df4341b6658408c8a6fdd409592ffbf0c7ab6.
+- 17 local views. Isolated 1440/834/390 route loop: no hard navigation after entry. 77/78 plus Guests rerun passed, Gmail 1/1 and Node 35/35.
+- Back restored Admin scroll and selected order. Native downloads, account flows and financial submissions retained. No production deployment.
+
 ### December 18 | ops.maintenance.workspace | Smooth navigation
 - [Local QA](https://github.com/pzg8794/MLADIS/blob/58ee997a9cbc23166b8ca8dbfd319f512e0216aa/docs/qa/ops.maintenance.workspace.md) | source 12a0035a38a10f930b5ad3e6fa028b2415dd8c4e | local 9e9ecbc0d89c42638ea47b8ff9e9f64c22c5afc7.
 - Tabs, paging, filters, form saves and reports stay in the same document. Existing drawer and native exports retained.
