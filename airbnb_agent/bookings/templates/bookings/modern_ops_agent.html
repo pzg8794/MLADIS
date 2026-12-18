@@ -16,14 +16,12 @@
     </div>
     <div class="ops-agent-actions">
       <div class="ops-agent-action-row">
+{% if perms.bookings.view_agentconversation %}
         <a class="ops-agent-btn ops-agent-btn--primary" href="{{ conversation_admin_url }}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H7l-4 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
           Conversation records
         </a>
-        <a class="ops-agent-btn" href="{{ conversation_admin_url }}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
-          Review Logs
-        </a>
+{% endif %}
         <a class="ops-agent-icon-btn" href="{{ agent_api_url }}" aria-label="Open agent API">...</a>
       </div>
       <div class="ops-agent-filter-row"><span class="ops-agent-btn">Live records through {{ generated_at|date:"M j, Y" }}</span></div>
@@ -58,13 +56,13 @@
   <section class="ops-agent-midgrid" aria-label="Agent intelligence workspace">
     <section class="ops-agent-panel ops-agent-live">
       <header class="ops-agent-panel-head">
-        <h2>Live Conversation Insights</h2>
-        <span class="ops-agent-live-pill">Live</span>
+        <h2>Conversation Insights</h2>
+        <span class="ops-agent-live-pill">Snapshot</span>
       </header>
       <div class="ops-agent-mini-stats">
-        <div><span>Active conversations</span><strong>{{ insight.active_conversations }}</strong></div>
-        <div><span>Knowledge match rate</span><strong>{{ insight.engagement_rate }}</strong></div>
-        <div><span>Sentiment</span><strong>{{ insight.sentiment }}</strong></div>
+        <div><span>Updated in 24h</span><strong>{{ insight.recent }}</strong></div>
+        <div><span>FAQ match rate</span><strong>{% if faq_match.total %}{{ faq_match.rate }}%{% else %}N/A{% endif %}</strong></div>
+        <div><span>Active FAQs</span><strong>{{ insight.active_faqs }}</strong></div>
       </div>
       <div class="ops-agent-conversation-list">
         {% for row in conversation_rows %}
@@ -77,20 +75,22 @@
             </div>
             <aside>
               <time>{{ row.time_label }}</time>
-              <span class="ops-agent-sentiment ops-agent-sentiment--{{ row.sentiment|lower }}">{{ row.sentiment }}</span>
+              <span class="ops-agent-sentiment ops-agent-sentiment--{{ row.mode|lower }}">{{ row.mode }}</span>
             </aside>
           </article>
         {% empty %}
           <p class="ops-agent-empty">No agent conversations have been recorded.</p>
         {% endfor %}
       </div>
-      <a class="ops-agent-panel-link" href="{{ conversation_admin_url }}">View all active conversations &rsaquo;</a>
+{% if perms.bookings.view_agentconversation %}
+      <a class="ops-agent-panel-link" href="{{ conversation_admin_url }}">View all conversations &rsaquo;</a>
+{% endif %}
     </section>
 
     <section class="ops-agent-panel ops-agent-intents">
       <header class="ops-agent-panel-head">
         <h2>Recent User Intents / Questions</h2>
-        <a href="{{ conversation_admin_url }}">View all</a>
+        {% if perms.bookings.view_agentconversation %}<a href="{{ conversation_admin_url }}">View all</a>{% endif %}
       </header>
       <table>
         <thead>
@@ -98,26 +98,26 @@
             <th>Intent / Question</th>
             <th>Category</th>
             <th>Conversations</th>
-            <th>Trend</th>
+            <th>Share</th>
           </tr>
         </thead>
         <tbody>
-          {% for row in intent_rows %}
+          {% for row in topic_rows %}
             <tr>
               <td data-label="Intent / Question">
-                <span class="ops-agent-doc-icon ops-agent-doc-icon--{{ row.tone }}" aria-hidden="true"></span>
-                <div><strong>{{ row.question }}</strong><small>{{ row.detail }}</small></div>
+                <span class="ops-agent-doc-icon ops-agent-doc-icon--blue" aria-hidden="true"></span>
+                <div><strong>{{ row.topic }}</strong></div>
               </td>
               <td data-label="Category">{{ row.category }}</td>
               <td data-label="Conversations">{{ row.total }}</td>
-              <td data-label="Trend"><span class="ops-agent-trend ops-agent-trend--{{ row.tone }}">{{ row.trend }}</span></td>
+              <td data-label="Share"><span class="ops-agent-trend ops-agent-trend--blue">{{ row.percent }}%</span></td>
             </tr>
           {% empty %}
             <tr><td colspan="4">No intent records have been captured.</td></tr>
           {% endfor %}
         </tbody>
       </table>
-      <footer class="ops-agent-table-footer"><span>Showing {{ intent_rows|length }} recorded intents</span></footer>
+      <footer class="ops-agent-table-footer"><span>Showing {{ topic_rows|length }} recorded intents</span></footer>
     </section>
 
   </section>
@@ -129,39 +129,43 @@
         <span class="ops-agent-beta">Beta</span>
       </header>
       <div class="ops-agent-donut-row">
-        <div class="ops-agent-donut" style="--match: {{ faq_match.rate|cut:'%' }}%;">
-          <strong>{{ faq_match.rate }}</strong>
+        <div class="ops-agent-donut" style="--match: {{ faq_match.rate }}%;">
+          <strong>{% if faq_match.total %}{{ faq_match.rate }}%{% else %}N/A{% endif %}</strong>
           <span>Match Rate</span>
         </div>
         <dl>
           <div><dt><i class="is-blue"></i>FAQ matched</dt><dd>{{ faq_match.matched }}</dd></div>
           <div><dt><i class="is-orange"></i>Model assisted</dt><dd>{{ faq_match.partial }}</dd></div>
-          <div><dt><i class="is-red"></i>Fallback / held</dt><dd>{{ faq_match.missing }}</dd></div>
+          <div><dt><i class="is-red"></i>Other / unclassified</dt><dd>{{ faq_match.other }}</dd></div>
         </dl>
       </div>
+{% if perms.bookings.view_agentfaq %}
       <a class="ops-agent-wide-link" href="{{ faq_admin_url }}">Improve knowledge base</a>
+{% endif %}
     </section>
 
     <section class="ops-agent-panel ops-agent-guardrails">
       <header class="ops-agent-panel-head">
         <h2>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#41516a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
-          Protected Guardrails
+          Routing review
         </h2>
-        <span class="ops-agent-always">Always On</span>
+        <span class="ops-agent-always">Review</span>
       </header>
       <div class="ops-agent-guard-list">
-        {% for item in guardrails %}
-          <article><span aria-hidden="true">&#10003;</span><div><strong>{{ item.title }}</strong><p>{{ item.body }}</p></div></article>
+        {% for card in summary_cards|slice:"1:" %}
+          <article><span>{{ card.value }}</span><div><strong>{{ card.label }}</strong><p>{{ card.trend }}</p></div></article>
         {% endfor %}
       </div>
-      <a class="ops-agent-wide-link" href="{{ faq_admin_url }}">View guardrail settings</a>
+{% if perms.bookings.view_agentfaq %}
+      <a class="ops-agent-wide-link" href="{{ faq_admin_url }}">View FAQ records</a>
+{% endif %}
     </section>
 
     <section class="ops-agent-panel ops-agent-topics">
       <header class="ops-agent-panel-head">
         <h2>Top Topics by Volume</h2>
-        <a href="{{ conversation_admin_url }}">View all</a>
+        {% if perms.bookings.view_agentconversation %}<a href="{{ conversation_admin_url }}">View all</a>{% endif %}
       </header>
       <table>
         <thead><tr><th>Topic</th><th>Conversations</th><th>%</th></tr></thead>
@@ -172,10 +176,14 @@
               <td data-label="Conversations"><span style="--bar: {{ row.bar }}%;"></span>{{ row.total }}</td>
               <td data-label="%">{{ row.percent }}%</td>
             </tr>
+          {% empty %}
+            <tr><td colspan="3">No conversation topics yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
-      <a class="ops-agent-wide-link" href="{{ conversation_admin_url }}">View all topics</a>
+{% if perms.bookings.view_agentconversation %}
+      <a class="ops-agent-wide-link" href="{{ conversation_admin_url }}">View conversation records</a>
+{% endif %}
     </section>
   </section>
 

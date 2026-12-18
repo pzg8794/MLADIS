@@ -1664,6 +1664,7 @@ class ModernOpsDashboardTests(TestCase):
             guest_name="Maria R.",
             email="maria@example.com",
             amount_cents=20000,
+            stripe_payment_intent_id="fixture_ops_summary",
             status=DepositStatus.REQUIRES_CAPTURE,
         )
         AgentConversation.objects.create(

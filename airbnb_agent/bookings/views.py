@@ -4002,12 +4002,10 @@ class OpsDepositHoldActionAPIView(View):
 @method_decorator(ops_staff_required, name="dispatch")
 class OpsAgentAPIView(View):
     def get(self, request):
-        conversations = AgentConversation.objects.select_related("item").order_by("-updated_at")
+        conversations = AgentIntelligenceOperationsService.conversations()
         faqs = AgentFAQ.objects.select_related("item").order_by("-priority", "category", "question")
-        faq_conversations = conversations.filter(metadata__agent_mode="faq").count()
-        openai_conversations = conversations.filter(metadata__agent_mode="openai").count()
-        fallback_conversations = conversations.exclude(metadata__agent_mode__in=["faq", "openai"]).count()
-        coverage = round((faq_conversations / conversations.count()) * 100) if conversations.count() else 0
+        counts = AgentIntelligenceOperationsService.counts(conversations)
+        coverage = f'{round(100 * counts["faq"] / counts["total"])}%' if counts["total"] else "N/A"
         topic_rows = list(
             conversations.values("question_topic")
             .annotate(total=Count("id"))
@@ -4017,10 +4015,10 @@ class OpsAgentAPIView(View):
         return JsonResponse(
             {
                 "summary_cards": [
-                    self._metric("Conversations", conversations.count(), "Website chats."),
-                    self._metric("FAQ coverage", f"{coverage}%", "FAQ-first answers."),
-                    self._metric("OpenAI assists", openai_conversations, "Model-routed."),
-                    self._metric("Fallback/guardrail", fallback_conversations, "Needs review."),
+                    self._metric("Conversations", counts["total"], "Website chats."),
+                    self._metric("FAQ coverage", coverage, "FAQ-first answers."),
+                    self._metric("OpenAI assists", counts["model"], "Model-routed."),
+                    self._metric("Fallback/guardrail", counts["held"], "Needs review."),
                     self._metric("Active FAQs", faqs.filter(is_active=True).count(), "Live answers."),
                     self._metric("Inactive FAQs", faqs.filter(is_active=False).count(), "Draft or disabled answers."),
                 ],
@@ -4045,12 +4043,7 @@ class OpsAgentAPIView(View):
     def _metric(label, value, caption):
         return {"label": label, "value": value, "caption": caption}
 
-    @staticmethod
-    def _mode(row):
-        mode = (row.metadata or {}).get("agent_mode", "fallback")
-        if mode not in {"faq", "openai", "guardrail"}:
-            return "fallback"
-        return mode
+    _mode = staticmethod(AgentIntelligenceOperationsService.mode)
 
     def _conversation_payload(self, request, row):
         return {
@@ -4280,19 +4273,16 @@ class OpsSummaryAPIView(View):
     def get(self, request):
         now = timezone.now()
         since = now - timedelta(days=30)
-        reservations = BookingInquiry.objects.select_related("item", "customer_profile")
-        deposits = DamageDeposit.objects.select_related("item", "inquiry")
-        conversations = AgentConversation.objects.select_related("item")
+        reservations = BookingInquiry.objects.filter(is_admin_test=False).select_related("item", "customer_profile")
+        deposits = DepositHoldOperationsService().dashboard_deposits()
+        conversations = AgentIntelligenceOperationsService.conversations()
         customers = CustomerProfile.objects.all()
         visits = PageVisit.objects.filter(created_at__gte=since)
 
-        active_hold_statuses = [
-            DepositStatus.NEW,
-            DepositStatus.REQUIRES_CONFIGURATION,
-            DepositStatus.CHECKOUT_CREATED,
-            DepositStatus.REQUIRES_CAPTURE,
-        ]
-        active_deposits = deposits.filter(status__in=active_hold_statuses)
+        active = [hold for hold in deposits if hold.has_recorded_authorization]
+        balance = PaymentsTransactionsService._currency_summary_card(
+            "Authorized", "records", "green", ((h.record.currency, h.record.amount_cents) for h in active)
+        )
         faq_total = conversations.filter(metadata__agent_mode="faq").count()
         conversation_total = conversations.count()
         agent_coverage = round((faq_total / conversation_total) * 100) if conversation_total else 0
@@ -4310,11 +4300,11 @@ class OpsSummaryAPIView(View):
                 ),
                 self._metric(
                     "deposits",
-                    "Active deposits",
-                    self._money(active_deposits.aggregate(total=Sum("amount_cents"))["total"]),
-                    "Open security workflows",
-                    progress=min(active_deposits.count() * 12, 100),
-                    trend_label=f"{active_deposits.count()} active holds",
+                    "Recorded holds",
+                    balance["value"] if active else "0",
+                    "Recorded damage authorizations",
+                    progress=min(len(active) * 12, 100),
+                    trend_label=f"{len(active)} recorded holds",
                     accent="blue",
                 ),
                 self._metric(
@@ -4329,7 +4319,7 @@ class OpsSummaryAPIView(View):
                 self._metric(
                     "agent",
                     "Agent coverage",
-                    f"{agent_coverage}%",
+                    f"{agent_coverage}%" if conversation_total else "N/A",
                     "FAQ-handled questions",
                     progress=agent_coverage,
                     trend_label="FAQ layer active" if agent_coverage else "Needs more FAQ data",
@@ -4337,7 +4327,7 @@ class OpsSummaryAPIView(View):
                 ),
             ],
             "reservations": [self._reservation(row) for row in reservations.order_by("-created_at")[:8]],
-            "deposits": [self._deposit(row) for row in deposits.order_by("-created_at")[:6]],
+            "deposits": [self._deposit(row) for row in deposits[:6]],
             "agent_questions": [self._agent_question(row) for row in conversations.order_by("-updated_at")[:6]],
             "calendar_alerts": self._calendar_alerts(),
             "stays": self._stays(),
@@ -4396,7 +4386,8 @@ class OpsSummaryAPIView(View):
             return "reviewing"
         return "new"
 
-    def _deposit(self, row):
+    def _deposit(self, hold):
+        row = hold.record
         return {
             "id": row.pk,
             "guest_name": row.guest_name,
@@ -4404,7 +4395,7 @@ class OpsSummaryAPIView(View):
             "amount_cents": row.amount_cents,
             "currency": row.currency.upper(),
             "provider": "PayPal" if row.payment_provider == "paypal" else "Stripe",
-            "status": self._deposit_status(row.status),
+            "status": self._deposit_status(hold.status_key),
         }
 
     @staticmethod
@@ -4421,9 +4412,7 @@ class OpsSummaryAPIView(View):
 
     @staticmethod
     def _agent_question(row):
-        mode = (row.metadata or {}).get("agent_mode", "fallback")
-        if mode not in {"faq", "openai"}:
-            mode = "fallback"
+        mode = AgentIntelligenceOperationsService.mode(row)
         return {
             "id": row.pk,
             "topic": row.question_topic or "general",

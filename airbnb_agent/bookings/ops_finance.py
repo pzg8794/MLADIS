@@ -1650,6 +1650,11 @@ class DepositHoldOperationsService:
             "item", "inquiry__item", "inquiry__customer_profile",
         ).prefetch_related("inquiry__invoices", "inquiry__payment_holds", "inquiry__damage_deposits")
 
+    def dashboard_deposits(self):
+        # The dashboard summarizes damage deposits only, never stay payments.
+        records = self.queryset("damage").prefetch_related(None).order_by("-created_at", "-pk")
+        return [DepositHoldProjection(row, "damage") for row in records if not _test_checkout(row)]
+
     def projections(self):
         holds = (DepositHoldProjection(record, source) for source in self.sources for record in self.queryset(source))
         return sorted(holds, key=lambda item: (item.record.created_at, item.key), reverse=True)
