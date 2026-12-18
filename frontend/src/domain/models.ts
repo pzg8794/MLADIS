@@ -695,7 +695,18 @@ export class OpsSettingsSection {
 }
 
 export type ProfileUpdate = { revision: string; site_name: string; contact_email: string; public_address_label: string };
+export interface BrandMetadata {
+  theme: Record<string, string>;
+  fonts: string[];
+  blockRevision: string;
+  dark: string;
+  favicon: string;
+  fallbackIcon: string;
+  fallbackLogo: string;
+  uploaded: boolean;
+}
 export interface ProfileMetadata {
+  branding: BrandMetadata;
   editable: boolean;
   revision: string;
   language: string;

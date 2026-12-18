@@ -5,6 +5,10 @@ import type { OpsWorkspaceRepository } from './OpsWorkspaceRepository';
 import type { ProfileUpdate } from '../domain/models';
 
 export class SettingsRepository {
+  async saveBranding(update: FormData): Promise<SettingsWorkspace> {
+    return new SettingsWorkspace(await this.opsRepository.saveBranding(update));
+  }
+
   async saveProfile(update: ProfileUpdate): Promise<SettingsWorkspace> {
     return new SettingsWorkspace(await this.opsRepository.saveProfile(update));
   }

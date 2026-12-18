@@ -1,0 +1,57 @@
+.brand-editor { font-size: 13px; color: #475974; overflow-wrap: anywhere; }
+.brand-editor .settings-v4-main { align-items: stretch; }
+.brand-editor .settings-v4-panel { align-content: start; }
+.brand-wide { grid-column: span 2; }
+.brand-editor .settings-v4-asset-grid { grid-template-columns: 1.2fr 1fr 1.2fr; gap: 9px; }
+.brand-asset { border: 1px solid #dde5ef; border-radius: 6px; padding: 8px; display: grid; align-content: space-between; gap: 10px; text-align: center; }
+.brand-asset .art { height: 108px; position: relative; display: grid; place-items: center; border-radius: 4px; }
+.brand-asset img { max-width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; margin: auto; }
+.art-dark { background: #0b203b; color: white; }
+.art-favicon img { width: 54px; }
+.brand-asset button, .brand-color button { display: grid; place-items: center; width: 30px; height: 30px; background: white; color: #40516c; border: 0; cursor: pointer; }
+.brand-asset button { position: absolute; top: 3px; right: 3px; border: 1px solid #dce4ef; border-radius: 4px; }
+.brand-asset label { position: relative; overflow: hidden; }
+.brand-asset label:focus-within, .brand-color div:focus-within, .brand-editor .settings-v4-control:focus-within { outline: 2px solid #2563eb; }
+.brand-asset input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.brand-color label { display: block; text-transform: capitalize; margin-bottom: 4px; font-weight: 700; font-size: 12px; }
+.brand-color div { display: grid; grid-template-columns: 36px minmax(0,1fr) 32px; align-items: center; border: 1px solid #dce4ef; border-radius: 5px; }
+.brand-color input { width: 100%; min-width: 0; height: 32px; border: 0; background: none; outline: none; color: #122644; font-weight: 700; }
+.brand-color input[type=color] { cursor: pointer; padding: 0 4px; }
+.brand-color input:invalid { color: #ac162d; }
+.brand-editor .settings-v4-control { grid-template-columns: 100%; }
+.brand-buttons, .brand-mail, .brand-live { display: grid; justify-items: start; gap: 14px; font: 13px var(--body); }
+.brand-buttons span, .brand-cta { display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 5px; background: var(--action); color: white; font-weight: 700; }
+.brand-buttons span + span { color: var(--ink); background: white; border: 1px solid var(--accent); }
+.brand-buttons a { color: var(--action); }
+.brand-mail, .brand-live { border: 1px solid #dee6ef; border-radius: 6px; overflow: hidden; background: var(--surface); padding-bottom: 12px; }
+.brand-mail > :not(header) { margin-inline: 10px; }
+.brand-mail header, .brand-live header { display: flex; gap: 9px; width: 100%; align-items: center; padding: 8px 12px; background: var(--ink); color: white; font-weight: bold; }
+.brand-mail img, .brand-live img { width: 45px; height: 38px; object-fit: contain; }
+.brand-live { background: linear-gradient(90deg,#041a34df,transparent), url('/static/frontend/modern-dashboard/stays/stay-6br.jpg') center/cover; }
+.brand-live a { margin-left: auto; flex-shrink: 0; }
+.brand-live strong { font: bold 23px/1.1 var(--heading); max-width: 65%; color: white; padding: 14px; }
+.brand-editor .settings-v4-social-preview { grid-template-columns: 54px 1fr; align-items: center; font-family: var(--body); }
+.brand-editor .settings-v4-social-preview img { width: 54px; height: 54px; }
+.brand-editor .settings-v4-social-preview h3 { color: var(--ink); font-family: var(--heading); }
+.brand-editor .settings-v4-side { top: 8px; grid-template-columns: minmax(0,1fr); }
+.brand-editor .settings-v4-side-card { display: grid; gap: 13px; align-content: start; }
+.brand-editor [role=alert] { color: #a41932; }
+.brand-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.brand-actions button:disabled { opacity: .55; cursor: default; }
+@container (max-width: 1160px) {
+  .brand-editor.settings-v4-layout { grid-template-columns: minmax(0,1fr); }
+  .brand-editor .settings-v4-side { position: static; grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 920px) {
+  .brand-editor .settings-v4-main, .brand-editor .settings-v4-side { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .brand-editor .settings-v4-side-card:first-child { grid-column: 1/-1; }
+}
+@container (max-width: 640px) {
+  .brand-editor .settings-v4-main, .brand-editor .settings-v4-side { grid-template-columns: minmax(0,1fr); }
+  .brand-wide { grid-column: 1; }
+  .brand-editor .settings-v4-asset-grid { grid-template-columns: minmax(0,1fr); }
+  .brand-asset { grid-template-columns: 1fr 1fr; align-items: center; }
+  .brand-asset .art { grid-row: span 2; height: 88px; }
+  .brand-live header { flex-wrap: wrap; }
+  .brand-editor .settings-v4-side-card:first-child { position: static; }
+}

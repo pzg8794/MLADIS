@@ -33,6 +33,7 @@ import stripe
 from .calendar_import import AirbnbICalSyncService
 from .calendar_mirror import CalendarAnalytics
 from .maintenance_history import WebsiteHistory
+from .branding import BrandConflict, BrandForm, SiteBrand
 from .forms import (
     BusinessProfileForm,
     WorkOrderForm,
@@ -4166,6 +4167,19 @@ class OpsSettingsAPIView(View):
     def post(self, request):
         if not request.user.has_perm(self.permission):
             return JsonResponse({"error": "Site settings permission required."}, status=403)
+        if request.content_type == "multipart/form-data":
+            form = BrandForm(request.POST, request.FILES)
+            if set(request.POST) - form.fields.keys() or set(request.FILES) - set(form.assets):
+                return JsonResponse({"error": "Unexpected branding fields."}, status=400)
+            if not form.is_valid():
+                return JsonResponse({"error": str(next(iter(form.errors.values()))[0])}, status=400)
+            if form.cleaned_data["revision"] != SiteSettings.current().updated_at.isoformat():
+                return JsonResponse({"error": "Settings changed. Reload before saving."}, status=409)
+            try:
+                SiteBrand.save(request.user, form.cleaned_data)
+            except BrandConflict:
+                return JsonResponse({"error": "Branding changed. Reload before saving."}, status=409)
+            return self.get(request)
         try:
             payload = json.loads(request.body)
         except (ValueError, UnicodeError):
@@ -4216,6 +4230,7 @@ class OpsSettingsAPIView(View):
             {
                 "profile": {
                     "editable": request.user.has_perm(self.permission),
+                    "branding": SiteBrand().snapshot(site_settings),
                     "revision": site_settings.updated_at.isoformat(),
                     "logo": site_settings.logo_display_url,
                     "language": settings.LANGUAGE_CODE,
@@ -4245,7 +4260,7 @@ class OpsSettingsAPIView(View):
                     },
                     {
                         "id": "brand",
-                        "label": "Brand & Public Site",
+                        "label": "Branding",
                         "status": "Ready",
                         "status_tone": "green",
                         "description": "Customer-facing identity and contact information from SiteSettings.",
