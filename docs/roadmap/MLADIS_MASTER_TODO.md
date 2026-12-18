@@ -8,6 +8,12 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.maintenance.workspace | Order reconciliation and in-place browsing
+- [Order-by-order evidence and tests](https://github.com/pzg8794/MLADIS/blob/aaf6ad61e5907949afdbf43b2beaaaf93abd4bd8/docs/qa/ops.maintenance.workspace.md) | implementation 6626938858785af15d57e580363396b0025b8a09 | canonical local 76a9e75ad483a3bfcc6074ccdb7a59072ea93277. No production deploy.
+- 30 open reviewed against Git and protected Drive. 13 closed for documented scope, 17 retained; 14 total done including Homepage. All 31 local snapshots, Linux receipts, Git heads and Drive object hashes/lengths matched. No financial posting.
+- Two scheduled Actions passes (50337670869, 50381274078). Linux timer published 13; replay zero. Manual sweep 50393451167 verified; one v001 per completed order, not a claim of scheduled creation.
+- Viber covers on 31 orders, real property photos preferred. In-place panel with Previous/Next, Escape and browser history; 82/82 tests including 1440/834/390. Protected archive SHA-256 f021d6457aef60a7365e3e485a15c1d5cb82898a64add99467c59c61cefe51c5.
+
 ### December 18 | ops.maintenance.workspace | Linux publication and monthly labor
 - [QA and recovery](https://github.com/pzg8794/MLADIS/blob/c696b1d1932166c0d1b2dc11e37310a852a849dc/docs/qa/ops.maintenance.workspace.md) | implementation cbc1569786dc692942228c9ad70214f0cfb37cf6 | canonical local 4602d646a4267597368c1fe2b92341c7789165f7. Local and private worker PASS; no production website deployment.
 - Linux five-minute timer, Mac delivery only. 12:31 UTC with relay stopped: one queued completion and 31 verified. 12:36 UTC: 31 verified, 0 new. 31 work orders / 79 jobs; Git heads, Drive metadata and local snapshots matched. Reconnect to transfer offline edits. New feature IDs require registration.
