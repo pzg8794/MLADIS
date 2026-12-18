@@ -228,6 +228,14 @@ class PipelineTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 release(repo, more, stages, folders, 4444, archive)
 
+    def test_drive_sanitizes_quota_failures(self):
+        from scripts.guest_versions import DriveBackup
+        backup = DriveBackup(self.box.folder)
+        result = subprocess.CompletedProcess([], 1, stderr=b"quota exceeded / private details")
+        with patch("subprocess.run", return_value=result), self.assertRaisesRegex(OSError, "^Drive operation incomplete$"):
+            backup.run("test-folder-only", "lsjson")
+        self.assertEqual(backup.failure, "quota")
+
     def test_drive_immutable_readback_and_missing_grant(self):
         from scripts.guest_versions import DriveBackup
         backup = DriveBackup(self.box.folder)
@@ -240,7 +248,7 @@ class PipelineTests(SimpleTestCase):
     @skipUnless(Path("/usr/lib/google-cloud-sdk/lib/third_party/dulwich").is_dir(), "Linux Git library")
     def test_daily_archive_resume_and_restore(self):
         import sys
-        from hashlib import sha256
+        from hashlib import md5, sha256
         from scripts.guest_versions import DriveBackup, release, STAGES
         with patch.object(sys, "path", sys.path + ["/usr/lib/google-cloud-sdk/lib/third_party"]):
             from dulwich.repo import Repo
@@ -286,7 +294,8 @@ class PipelineTests(SimpleTestCase):
         def api(folder, op, *args):
             objects = remote[folder]
             if op == "lsjson":
-                return json.dumps([dict(Name=n, ID=folder) for n in objects]).encode()
+                return json.dumps([dict(Name=n, ID=folder, Hashes={"md5": md5(v, usedforsecurity=False).hexdigest()})
+                                   for n, v in objects.items()]).encode()
             if op == "cat":
                 return objects[args[0].split(":")[1]]
             self.assertEqual(op, "copyto")

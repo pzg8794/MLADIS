@@ -258,17 +258,30 @@ class DriveBackup:
         self.folder = folder
         self.config = folder / "drive" / "rclone.conf"
         self.binary = Path(__file__).resolve().parents[1] / "guest-git" / "rclone"
-        self.deadline = time.monotonic() + 135
+        self.deadline = time.monotonic() + 150
+        self.failure = "validation"
 
     def run(self, folder_id, *args):
         remaining = self.deadline - time.monotonic()
         require(remaining > 1 and re.fullmatch(r"[A-Za-z0-9_-]{15,100}", folder_id))
         cmd = [str(self.binary), "--config", str(self.config), "--drive-root-folder-id", folder_id,
-               "--drive-scope", "drive.file,drive.readonly", "--retries", "1", "--low-level-retries", "5",
+               "--drive-scope", "drive.file,drive.readonly", "--retries", "1", "--low-level-retries", "8",
                "--drive-pacer-min-sleep", "400ms", "--drive-pacer-burst", "1", "--tpslimit", "2", *args]
-        return subprocess.run(cmd, check=True, timeout=min(remaining, 40),
-                              env={"HOME": str(self.config.parent), "PATH": "/usr/bin:/bin"},
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+        self.failure = "transport"
+        result = subprocess.run(cmd, timeout=min(remaining, 45),
+                                env={"HOME": str(self.config.parent), "PATH": "/usr/bin:/bin"},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode:
+            error = result.stderr.lower()
+            if b"quota" in error or b"ratelimit" in error:
+                self.failure = "quota"
+            elif b"invalid_grant" in error or b"permission" in error:
+                self.failure = "access"
+            elif b"not found" in error:
+                self.failure = "not_found"
+            raise OSError("Drive operation incomplete")
+        self.failure = "validation"
+        return result.stdout
 
     def put(self, folder_id, name, payload, existing):
         if name not in existing:
@@ -293,8 +306,14 @@ class DriveBackup:
             listing = json.loads(self.run(folder_ids[stage], "lsjson", "archive:", "--files-only", "--hash"))
             files = {item["Name"]: item for item in listing}
             require(len(files) == len(listing) and files[receipt["name"]]["ID"] == receipt["id"])
-            bootstrap = self.run(folder_ids[stage], "cat", "archive:" + receipt["name"])
-            require(sha256(bootstrap).hexdigest() == receipt["sha"])
+            digest = files[receipt["name"]].get("Hashes", {}).get("md5")
+            if receipt["name"] not in completed or not digest:
+                bootstrap = self.run(folder_ids[stage], "cat", "archive:" + receipt["name"])
+                require(sha256(bootstrap).hexdigest() == receipt["sha"])
+            else:
+                bootstrap = private_bytes(self.folder / "objects" / receipt["name"])
+                require(sha256(bootstrap).hexdigest() == receipt["sha"]
+                        and md5(bootstrap, usedforsecurity=False).hexdigest() == digest)
             done.add(receipt["name"])
             inventory[stage] = files
 

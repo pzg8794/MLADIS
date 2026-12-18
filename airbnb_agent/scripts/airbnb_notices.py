@@ -190,13 +190,15 @@ def run(jobs, secrets, session):
             except Exception:
                 # Mailbox state is durable. Retry only unacknowledged Git refs next run.
                 receipt["registry"] = "pending"
+            backup = DriveBackup(folder)
             try:
                 if time.time() - now.timestamp() < 420 and not Path("/run/mladis-maintenance").exists():
-                    receipt["drive"] = DriveBackup(folder).daily(save)
+                    receipt["drive"] = backup.daily(save)
                 else:
                     receipt["drive"] = "deferred"
             except Exception:
                 receipt["drive"] = "pending"
+                receipt["drive_reason"] = backup.failure
         print(json.dumps(receipt))
 
 
