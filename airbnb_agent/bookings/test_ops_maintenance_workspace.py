@@ -16,6 +16,7 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 
+from .maintenance_history import WebsiteHistory
 from .maintenance_sync import MaintenanceQueue, WorkOrderArchive, WorkOrderPublisher
 from .models import MaintenanceEvent
 from .services import MaintenanceDescriptionResult
@@ -52,6 +53,34 @@ class WorkOrders(TestCase):
 
     def token(self, url):
         return self.client.get(url).context["form"]["version"].value()
+
+    def test_feature_orders_are_idempotent_and_keep_existing_work(self):
+        from operations.models import OperationsWorkItem
+        url = URL + "?section=website"
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+        history = WebsiteHistory()
+        initial = OperationsWorkItem.objects.count()
+        count = history.register()
+        self.assertEqual(OperationsWorkItem.objects.count(), initial)
+        self.assertEqual(history.register(apply=True), count)
+        self.assertEqual(len(history.items()), len(history.orders))
+        item = history.items()["mladis-feature-ops-calendar-workspace"]
+        item.title = "Preserve owner edits"
+        item.mark_done()
+        item.save()
+        self.assertEqual(history.register(apply=True), 0)
+        item.refresh_from_db()
+        self.assertTrue(item.is_done)
+        self.assertEqual(item.title, "Preserve owner edits")
+        self.assertEqual(OperationsWorkItem.objects.count(), initial + count)
+        view = self.client.get(url + "&q=ffb00ef&area=ops.calendar.workspace")
+        self.assertContains(view, "ops.calendar.navigation")
+        self.assertContains(view, "Done")
+        self.assertEqual(view.context["website"]["page"].paginator.count, 1)
+        self.assertNotContains(self.client.get(URL + "?export=csv"), "ops.calendar")
+        self.assertFalse(MaintenanceEvent.objects.exists())
+        self.assertEqual(self.client.get(URL).context["summary_cards"][2]["value"], "0.00")
 
     def test_empty_and_permissions(self):
         body = self.client.get(URL)
@@ -140,6 +169,8 @@ class MaintenanceBrowser(StaticLiveServerTestCase):
 
     def test_workspace(self):
         user, stay, booking = fixtures()
+        user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
+        WebsiteHistory().register(apply=True)
         for i in range(10):
             MaintenanceEvent.objects.create(item=stay, title=f"Inspection {i}", status="draft",
                                             cost_amount=0, created_by=user)
@@ -255,5 +286,7 @@ class WorkOrderVersions(TransactionTestCase):
         self.assertTrue(second["release"].endswith("/v002"))
         self.assertEqual(refs["tags/" + first["release"]], first["head"])
         self.assertEqual(len(releases), 2)
+        self.assertEqual([state["revision"] for state in (draft, first, current, reopened, second)],
+                         [1, 2, 3, 4, 5])
         with self.assertRaises(ValueError):
             publisher.publish(order, draft)

@@ -1,0 +1,402 @@
+{
+  "schema": 1,
+  "feature": "ops.maintenance.workspace",
+  "ledger": "097581aec0f971d6f2a4219af9742881742d9b35",
+  "orders": [
+    {
+      "id": "public.stays.guest_ratings",
+      "title": "Guest ratings",
+      "covers": [],
+      "revisions": [
+        "860585d5b3adcc5281f309d4fe42d6b0082a6f8b",
+        "d851cfb308b2ddcd492fcdd74147c21e11276236",
+        "6ea725ecca298908a4b287265de2a640872ca7d9"
+      ]
+    },
+    {
+      "id": "public.home.load",
+      "title": "Homepage",
+      "covers": [
+        "public.home.house_rules",
+        "public.home.stay_comparison",
+        "public.home.featured_stay"
+      ],
+      "revisions": [
+        "188f5ca4af309324a108ed17f09224f582aab1de",
+        "d10d9cd27c9dc71362a327c881852305f417dd00",
+        "5d3d8dfec4f9776ce818ef99f0e8231e8d65ef07"
+      ]
+    },
+    {
+      "id": "public.agent.authenticated_access",
+      "title": "Booking agent",
+      "covers": [
+        "public.agent.discoverability",
+        "public.agent.discovery.anonymous",
+        "public.agent.payment_guidance",
+        "public.agent.reply_presentation",
+        "public.agent.live_openai_reply",
+        "public.agent.question_limit"
+      ],
+      "revisions": [
+        "810c90068cf469a7d2db90672d8f5c802d6bad98",
+        "fd6aa4a19fa994530975b32716fbcadc5e140d7e",
+        "e84663cd057e38e6cfe0cbb9831913ea13e58cac",
+        "38533041309454dc71e744d3682032f4727e8140"
+      ]
+    },
+    {
+      "id": "public.booking.create",
+      "title": "Booking inquiries",
+      "covers": [
+        "public.booking.accessibility",
+        "public.booking.create.customer_identity"
+      ],
+      "revisions": [
+        "5bb986045e3a83f06ebb19a1630510a40ac2b012",
+        "03241b8211446a1cab648e52c7d496e7d3f9174f",
+        "75b19841f54010ffa1daa1dca8397afd4a72eacc",
+        "5f858fd40e6ad176574f69e7097d427302067b50"
+      ]
+    },
+    {
+      "id": "account.reservation.view",
+      "title": "My reservations",
+      "covers": [
+        "account.reservation.route_identity",
+        "account.reservation.load_recovery",
+        "account.reservation.history",
+        "account.reservation.stay_identity",
+        "account.reservation.contact_host",
+        "account.reservation.reference",
+        "account.reservation.progress",
+        "account.reservation.edit",
+        "account.reservation.edit.amount_preview",
+        "account.reservation.cancel"
+      ],
+      "revisions": [
+        "fe7b3b92aabc395437cc73bee656f2da5d5a5a8c",
+        "b921baf7d330ee330b12a9a503e42c3b584af4d0",
+        "b07b305579b211f43ad8e9c208ab74f866384a6c",
+        "44a0665e544dc1242f904d769c917e31ef9b0e97",
+        "7ba442add9e4bec504f8bc99cba0bef18b306773",
+        "b3c88457eea715e79edb477b3d5a15329acca353",
+        "9f41c690852c4b3960f3b61dd398c169544f131e",
+        "45b14426f4a73d657e21980de0edca80685be462",
+        "ad4f7f9d29a9706f5c3f0bc5aae38291af04db04",
+        "515b492051e2f06d13ef44b936f36517961f1235"
+      ]
+    },
+    {
+      "id": "account.authentication.trust",
+      "title": "Account access",
+      "covers": [
+        "account.authentication.logout",
+        "account.authentication.recovery",
+        "account.authentication.login_feedback",
+        "account.authentication.login_layout",
+        "account.authentication.login_redirect",
+        "account.authentication.email_ownership"
+      ],
+      "revisions": [
+        "ef124fabcfcd295da544b68eefe52ef06926d68b",
+        "df5fb661782c7b7b2fbe61b470eccdc72dde4901",
+        "a72237eb45ef6147204e76344b10c9276e7050f7",
+        "723a6b1653b979c76678acb1552ea21280ada8b8",
+        "a5bc50af6e8f2ed938ceca41e63ccd089f1575a2"
+      ]
+    },
+    {
+      "id": "checkout.quote.handoff",
+      "title": "Reviewed quotes",
+      "covers": [
+        "checkout.quote.handoff.candidate_sandbox",
+        "checkout.quote.tablet_layout"
+      ],
+      "revisions": [
+        "8840ac3d4c57ccdc5d6100b262eec78d67053e52",
+        "d81a1261c822c3b3a6c1433ed60321c67baf8af0",
+        "4dedaa7c5206906746e9a0f4cdcca8eefcc20850",
+        "32673b077a4477a1fc88e60935cdd3237831a718"
+      ]
+    },
+    {
+      "id": "checkout.payment_confirmation.state",
+      "title": "Payment confirmation and receipts",
+      "covers": [
+        "checkout.reservation.confirmation_consistency",
+        "checkout.receipt.cancellation_state"
+      ],
+      "revisions": [
+        "73976a1a9acc126e6702c7f80d3521d57dbbe061",
+        "8699d7bd82a327af84d2f88eae6772b1ac47490a",
+        "32673b077a4477a1fc88e60935cdd3237831a718"
+      ]
+    },
+    {
+      "id": "checkout.stripe.authorization",
+      "title": "Stripe checkout",
+      "covers": [
+        "checkout.external_provider.sandbox",
+        "checkout.stripe.test_account_attribution",
+        "checkout.stripe.webhook.signature",
+        "checkout.stripe.webhook.upstream_delivery",
+        "checkout.stripe.webhook.forwarder_binding",
+        "checkout.stripe.webhook.missing_secret"
+      ],
+      "revisions": [
+        "6058d997d7d6dc07475d20c66a11cf493c25ea7a",
+        "e07114776f8f84d54a32bda3e8046355f8b55084",
+        "004df4f3c40e18decd1402a03fe3e47c313e4d25",
+        "50377d53cd51de4979eb6404a9ca8baf368ceb19"
+      ]
+    },
+    {
+      "id": "checkout.paypal.authorization",
+      "title": "PayPal checkout",
+      "covers": [],
+      "revisions": [
+        "00983edc8f5593578b6a539a29aec7155650a39e",
+        "0bf62e7123abacbeb4d76dd8e6461873ff43aef9"
+      ]
+    },
+    {
+      "id": "notifications.customer.authorization",
+      "title": "Guest and staff email notifications",
+      "covers": [
+        "notifications.ops.authorization"
+      ],
+      "revisions": [
+        "5d184a0d6bcffb270cc589268528c8076e7442c5",
+        "be6c41fa237074a83cc3b2df88ec189deeafe92e",
+        "0915b352541451cb50119aaaf19a7973e2803be7"
+      ]
+    },
+    {
+      "id": "ops.dashboard.load",
+      "title": "Command Center",
+      "covers": [],
+      "revisions": [
+        "3163be24b65b4286c464d8c83fb6c18ba4416a07",
+        "54db0ade01ed7164188367447a53d191d17252c9"
+      ]
+    },
+    {
+      "id": "ops.reservations.workspace",
+      "title": "Reservations",
+      "covers": [],
+      "revisions": [
+        "97e1ae639dabba6479fd4327b460f5ec780eeb84",
+        "35d7dabe2a01d7a8bf1cc1c754ce6e4cf8cf08b0",
+        "64511072e863ba6b61911bf956c282be970647a3"
+      ]
+    },
+    {
+      "id": "ops.calendar.workspace",
+      "title": "Calendar",
+      "covers": [
+        "ops.calendar.navigation",
+        "ops.calendar.block",
+        "ops.calendar.price_override"
+      ],
+      "revisions": [
+        "893a7932c880f05a2434fedddc9685ff9702695e",
+        "ffb00efde7221329350a3297f1c090eb53bc9113",
+        "29b00f9b8f1175dd81877ed4a7de8aa6b9cef934",
+        "85f90aac7a022bd9c4452ca5f5011d26855cd454",
+        "510a16a2820cd50dfb1b702d22d887cf066fa095",
+        "2f172b979a05b04a2c09342f34aaeee80a7daeec",
+        "1767d2c1299f238f89aec2b966758ad7ce031ec5"
+      ]
+    },
+    {
+      "id": "ops.guests.workspace",
+      "title": "Guests",
+      "covers": [],
+      "revisions": [
+        "2016b4f1d57b75673925d46df1da776e908b388b",
+        "e0c556511e9426bccb9ca18d2523de248a3c37da",
+        "7040b3c3067ee445e1b8fee8fdc6ba7c205b8e79",
+        "8145048a5a2a9420c27a666ff8c2a8fb8c8491cf",
+        "59c4d51f928d24ec02a287c8254ff3c352c80ec1"
+      ]
+    },
+    {
+      "id": "ops.maintenance.workspace",
+      "title": "Maintenance",
+      "covers": [],
+      "revisions": [
+        "713637889a7b73995f599c10935461f4e7f34efa",
+        "4826496488b4ae4dbbef9570072e1d8133d25106",
+        "d98af152c62f61e91e3e22bc30d60be68f04b2ff"
+      ]
+    },
+    {
+      "id": "ops.payments.workspace",
+      "title": "Payments",
+      "covers": [
+        "ops.payments.workspace.currency_totals",
+        "ops.payments.workspace.status_semantics",
+        "ops.payments.workspace.receipt_navigation"
+      ],
+      "revisions": [
+        "4b7a9405cf25e27404989338ffc3fc9ef8dc3162",
+        "789e4b07e68c06de347a56f46f6d66896d75df15",
+        "857c3f221c1bdbaa5c351fbc6146bf4ce6d0837c",
+        "8e7fa3034af63d8ac3d8fe9104dcd29209636d56"
+      ]
+    },
+    {
+      "id": "ops.deposits.workspace",
+      "title": "Deposits",
+      "covers": [
+        "ops.deposits.workspace.action_integrity",
+        "ops.deposits.workspace.summary_integrity",
+        "ops.deposits.workspace.expiry_integrity",
+        "ops.deposits.workspace.record_state_integrity",
+        "ops.deposits.workspace.receipt_integrity"
+      ],
+      "revisions": [
+        "88d2f980c9aa69c1bd0b34b90e25385dcf9278c4",
+        "af30fcc84a2c466154d8dc883da3fa5125b1635c"
+      ]
+    },
+    {
+      "id": "ops.reports.workspace",
+      "title": "Reports",
+      "covers": [],
+      "revisions": [
+        "c77afd2bf4f412b9d2650baaef5fce8994d3aa9d",
+        "9fb74d9249fa06bce5bfb3b5b7a303b9f44335a8"
+      ]
+    },
+    {
+      "id": "ops.fairagent.workspace",
+      "title": "FairAgent",
+      "covers": [],
+      "revisions": [
+        "713637889a7b73995f599c10935461f4e7f34efa"
+      ]
+    },
+    {
+      "id": "ops.properties.workspace",
+      "title": "Properties",
+      "covers": [],
+      "revisions": [
+        "b46db7a08733ed549602ab7d8ca134905006d2c7",
+        "e0a300e27d61dd7582ed27b655f9652865756753",
+        "f95f71bb2433b683b279626541da9f6ec64daf82",
+        "a40f9668536453d87b620979602a84743e005c81"
+      ]
+    },
+    {
+      "id": "ops.tasks.workspace",
+      "title": "Workboard",
+      "existing_slug": "build-owner-only-operations-workboard",
+      "covers": [],
+      "revisions": [
+        "51cc14b50da6e7f7b313b4540fed675f2a6ac941",
+        "268b79201a52fac21d6c4c09062a26e5981c6239",
+        "0480c6be1522babd4b9ac4a0a6f7c6fb8aae1e43"
+      ]
+    },
+    {
+      "id": "ops.settings.workspace",
+      "title": "Settings",
+      "covers": [],
+      "revisions": [
+        "d4234f2b50801fe4c24571db289b9cd35afbfe3d",
+        "55f1aa062988327560882e01aca0a1332898c924"
+      ]
+    },
+    {
+      "id": "ops.admin.workspace",
+      "title": "Admin access",
+      "covers": [],
+      "revisions": [
+        "d7849dbd8c82a01dae697190d4a4773e2e551749",
+        "11600a33bd0ac097e67f2a72816461cf4fa168cc"
+      ]
+    },
+    {
+      "id": "data.history.promotion",
+      "title": "Historical data",
+      "covers": [],
+      "revisions": [
+        "6c807bb99bf11199fcb550f49ac25d04f32ebd8d",
+        "594d3e7d6047defe9e1587bf8814b493b6c14758"
+      ]
+    },
+    {
+      "id": "agent.interaction.learn_use",
+      "title": "Interaction learning",
+      "covers": [],
+      "revisions": [
+        "22396d42ebe632d104bbdad3d695d0b5aa6b8089",
+        "eb06d5f17c34ec56831f75ee67f8569a241698a3"
+      ]
+    },
+    {
+      "id": "airbnb.inbox.poll",
+      "title": "Airbnb messaging",
+      "covers": [
+        "airbnb.message.low_stakes_send",
+        "external.airbnb.agent_account"
+      ],
+      "revisions": [
+        "b5af36aef24aa499d3321d0d9a9040666d5dc23b",
+        "19dfda4163c3d437977770d2ab4b194e456411ab",
+        "ee093fdb04899a0f972378a32de9a05ae02d8e65"
+      ]
+    },
+    {
+      "id": "ops.release.code_only",
+      "title": "Release and recovery",
+      "covers": [
+        "ops.release.data_preserving_recovery",
+        "ops.release.migration_capable"
+      ],
+      "revisions": [
+        "a3f1cb2ec30d170139f9c9559a04123ab395d9ad",
+        "66caa76b1e5135423e4855d73005d95db4b84e8e",
+        "c4998a127d078d8c9e1055bb476accf39adecf23",
+        "76984325dfe1a47b4b25be2f444ae07c41282a0f"
+      ]
+    },
+    {
+      "id": "ops.navigation.sidebar",
+      "title": "Console layout and navigation",
+      "covers": [
+        "ops.console.layout"
+      ],
+      "revisions": [
+        "fe05bd2441ed48519698151a451126e19726e417",
+        "6889f5261b6cb5fbff290875b2f9e4ea00fa7bee",
+        "8e9443546388ff9fad32197e0a28126f303da6b4",
+        "acb4934358788bb71bc8be6236363b848179052c"
+      ]
+    },
+    {
+      "id": "public.marketing.attribution",
+      "title": "Marketing attribution",
+      "covers": [],
+      "revisions": [
+        "5bb986045e3a83f06ebb19a1630510a40ac2b012",
+        "f2f5cbab8731fd27b1d6e7b995fafe824c5f91dc",
+        "75b19841f54010ffa1daa1dca8397afd4a72eacc"
+      ]
+    },
+    {
+      "id": "ops.guests.gmail_pipeline",
+      "title": "Gmail pipeline",
+      "covers": [],
+      "revisions": [
+        "e9f3d5451fb25dd8964c9990be95f15b53471292",
+        "ab58a67a37367b01f64cfa19836f967ef477d4ad",
+        "8b26cf7440286c6b5f21e09934c852be3d88a4fb",
+        "869a980f659bbf034492fb31794f75a35fca5855",
+        "bb44395d0d5d0a1f173397afd89392d99ad9a9af"
+      ]
+    }
+  ]
+}

@@ -4,12 +4,54 @@
 {% block title %}Maintenance & Work Orders · MLADIS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v11">
+<link rel="stylesheet" href="{% static 'frontend/modern-dashboard/assets/ops-maintenance.css' %}?v=ops-maintenance-v12">
 {% endblock %}
 
 {% block content %}
 <main tabindex="0" class="ops-mnt-page" aria-label="Maintenance and work orders">
-  {% if form %}
+  {% if website %}
+    <header class="ops-mnt-header">
+      <div><h1>Website work orders</h1>
+        <p>{{ website.count }} registered features · Website changes only{% if website.missing %} · {{ website.missing }} not yet registered{% endif %}</p>
+      </div>
+      <a href="{% url 'bookings:ops-maintenance' %}" class="ops-mnt-btn">Property work orders</a>
+    </header>
+    <form class="ops-mnt-filters ops-mnt-job-filters">
+      <input type="hidden" name="section" value="website">
+      <label>Search work orders<input name="q" type="search" value="{{ website.query }}" placeholder="Feature, status or revision" maxlength="120"></label>
+      <label>Feature<select name="area"><option value="">All features</option>
+        {% for feature in website.areas %}<option {% if website.area == feature.id %}selected{% endif %} value="{{ feature.id }}">{{ feature.title }}</option>{% endfor %}
+      </select></label>
+      <button class="ops-mnt-btn ops-mnt-btn--primary">Apply</button>
+      <a class="ops-mnt-btn" href="?section=website">Reset</a>
+    </form>
+    <section class="ops-mnt-jobs">
+      <div tabindex="0" role="region" aria-label="Website job history" class="ops-mnt-job-list">
+        {% for job in website.rows %}
+          <article>
+            <div>
+              <strong>{{ job.feature.title }}</strong>
+              <small>{{ job.feature.id }}</small>
+            </div>
+            <span>{% if job.item %}{{ job.item.get_status_display }}{% else %}Not registered{% endif %}</span>
+            <details>
+              <summary>History ({{ job.revisions|length }})</summary>
+              {% for sha, url in job.revisions %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub revision {{ sha }}">{{ sha }} &#8599;</a>{% endfor %}
+              {% for feature_id in job.feature.covers %}<small>{{ feature_id }}</small>{% endfor %}
+            </details>
+          </article>
+        {% empty %}<p>No features match this view.</p>{% endfor %}
+      </div>
+      <footer class="ops-mnt-list-footer">
+        <span>Showing {{ website.page.start_index }} to {{ website.page.end_index }} of {{ website.page.paginator.count }}</span>
+        <nav class="ops-mnt-pagination" aria-label="Website job pagination">
+          {% for number, url in website.pages %}
+            {% if url %}<a href="{{ url }}" {% if number == website.page.number %}class="is-active" aria-current="page"{% endif %}>{{ number }}</a>{% else %}{{ number }}{% endif %}
+          {% endfor %}
+        </nav>
+      </footer>
+    </section>
+  {% elif form %}
     <form class="ops-mnt-editor" method="post" enctype="multipart/form-data" id="editor">
       {% csrf_token %}{{ form.version }}
       <header class="ops-mnt-header">
@@ -58,6 +100,7 @@
       <p>Track, manage, and automate property maintenance and vendor work.</p>
     </div>
     <div class="ops-mnt-header-actions">
+      {% if perms.operations.view_operationsworkitem %}<a class="ops-mnt-btn" href="?section=website">Website work orders</a>{% endif %}
       <button class="ops-mnt-btn" id="toggle" aria-controls="filters" type="button">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
         Filters

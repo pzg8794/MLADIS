@@ -168,7 +168,7 @@ class WorkOrderPublisher:
         base = previous.get("head", self.config["base"])
         prior = self.ref("heads/" + branch)
         require(prior or not previous, "Lost order branch")
-        version = previous.get("version", 0) + 1
+        version = previous.get("revision", 0) + 1
         seq = previous.get("completion", 0)
         complete = (data["status"] in MaintenanceOperationsService.CLOSED and bool(data["pictures"])
                     and bool(data["description"]) and (data["status"] != "archived" or previous.get("complete", False)))
