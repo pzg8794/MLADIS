@@ -457,3 +457,86 @@ remained identical. Evidence gaps and owner-managed work remain open.
 - Protected archive maintenance-orders-662693885.tar.gz SHA-256
   f021d6457aef60a7365e3e485a15c1d5cb82898a64add99467c59c61cefe51c5. Contains audit, receipts comparison, synthetic
   captures and original artwork. No private order data in public Git.
+
+## December 18 | Local verification of the remaining 17 orders
+
+Supersedes the open-state decisions above, not the original evidence. Seven
+verified local closures, ten open. One feature per order, no changes to
+apartment orders, amounts, assignments or the workboard access policy.
+No production deployment, real provider transaction, live agent question,
+guest contact, real mail, new account or historical data import.
+
+- Feature branch: c97c704d8c2354d7efab7c730d894915783b1eed, from aaf6ad61e5907949afdbf43b2beaaaf93abd4bd8.
+- Canonical local: dea416ba18e3a33107518e9e89958afdcda4feb1, from 76a9e75ad483a3bfcc6074ccdb7a59072ea93277.
+  All 23 selected files matched across both commits. Existing file modes
+  and staged, unstaged and untracked owner fingerprints matched. Reloaded
+  local Gunicorn only; health 200. Signed-in Maintenance: 21 done, 10 open.
+- Quote journey 78b2d5c + c97c704; learning 938dcb1; agent policy and
+  provider provenance 5ac20dc; Dashboard/FairAgent cefe49c; completion input
+  81628bb; inbox dry-run lock ee62236. No migration or bundle change.
+
+| Feature | Disposition | Verification and remaining dependency |
+|---|---|---|
+| public.agent.authenticated_access | Open | Sign-in from the property returns to #booking at all three widths. Restored inquiry-first English/Spanish policy, FAQ routing and provider provenance. No verified live provider response; historical mode labels alone are insufficient. |
+| checkout.quote.handoff | Closed locally | Guest inquiry, staff issue, account link, explicit acceptance and controlled checkout failure passed on all widths with file-backed SQLite and in a separate in-memory run. Earlier intermittent in-memory load failure noted below. |
+| checkout.payment_confirmation.state | Closed locally | Receipt regressions distinguish a pending request from staff confirmation; captured, canceled, outstanding and released states remain separate. No money moved. |
+| checkout.stripe.authorization | Open | Reviewed eligibility and local synthetic signature checks passed (valid no-op 200, changed body 400, missing secret 503). Provider delivery and checkout remain on HOLD. |
+| checkout.paypal.authorization | Open | Six local tests passed for reference validation, closed-state replay, competing updates and mail failure. No provider-backed sandbox checkout verified. |
+| notifications.customer.authorization | Open | Local SMTP sink received two separate guest and two staff copies, replay sent zero duplicates. Canonical SMTP configured. Two independent real inbox receipts remain unverified. |
+| ops.dashboard.load | Closed locally | Command Center now excludes admin tests and counts documented damage authorizations in separate currencies, not checkout attempts. Database/API totals and all three widths checked. |
+| ops.deposits.workspace | Open | 29 local rows reconciled: no documented business authorization. Four older damage checkouts lack current provider disposition. Do not infer release, expiry or available funds. Staff action and receipt tests passed. |
+| ops.fairagent.workspace | Closed locally | Removed demonstration visitors, fabricated intent volume, sentiment, conversions and timing. API, page and dashboard agree on eligible chats. Empty-state, legacy and QA regressions and three widths passed. |
+| ops.tasks.workspace | Open | Actual synthetic task completed and reopened at all widths. Reject malformed completion flags. Original linked item calls for owner-only access; current policy explicitly allows active staff. Preserve in-progress state until owner scope is reconciled. |
+| ops.settings.workspace | Closed locally | Denied ordinary staff editing without permission. Authorized admin save persisted to Settings and the public summary including configured logo URL. Fallback resolves locally. All widths passed. |
+| ops.admin.workspace | Closed locally | Admin route and permission regressions, isolated account provisioning and three widths passed. Exactly one matching active configured staff administrator found locally; no account change. |
+| data.history.promotion | Open | History collection, hash rejection, conflict preservation, promotion and replay passed in fixtures. All 205 current Airbnb rows have profile, property and dates. No key-level proof for the earlier one identity and two reservation exceptions; no speculative merge. |
+| agent.interaction.learn_use | Closed locally | Restored server-owned interaction classification in the current tree. QA excluded from learning, exports and operations totals; quota and audit retained. Legacy and forged-origin cases passed. |
+| airbnb.inbox.poll | Open | Django messaging guards and four offline inbox adapter cases passed. Dry run now rejects unexpected authorization and non-boolean send flags. No verified unattended 15-minute inbox poll or external send. |
+| ops.release.code_only | Open | Five journal/rollback and five migration/private readiness/recovery tests passed in local fixtures. The fixture fence does not qualify native maintenance or authorize a real release. |
+| ops.guests.gmail_pipeline | Open | Linux publication matches all three current Git heads. All three December 18 Drive manifests matched their pinned earlier Git bytes; five named grants each. Wait for a separate unattended daily rollover receipt. |
+
+### Reproduction and limits
+
+Use isolated Django settings, disposable file SQLite, collected static,
+test-only media and lake roots and provider credentials disabled. Use only
+synthetic users and blocked outside browser requests. The protected companion
+contains labels and the additional loopback probes; never replay on a serving
+database. Customer, deposit and maintenance browser suites require their
+opt-in environment variables. No synthetic order created in the real register.
+
+- 253 Django tests including isolated probes: 251 passed and two Linux SDK
+  path skips. Both skipped Git replay and Drive restore tests passed separately
+  with the installed macOS SDK library path in the disposable copy. No claim
+  of Linux execution for those two tests. System check and migration drift clean.
+- Browser: 1440/834/390, real local test server. Inquiry through staff quote
+  and guest acceptance, forced checkout failure, Deposits, Maintenance,
+  Dashboard, Settings, Workboard completion and reopening, Admin, FairAgent.
+  No horizontal page overflow or uncaught page errors in the five-page probe.
+  Delivery: SMTP loopback and replay, not two independent physical inboxes.
+- Earlier shared in-memory runs intermittently missed the Review quote link
+  even with a successful summary response. Instrumented failed responses;
+  two file-backed browser passes and a separate in-memory pass without
+  clicking Retry. No established root cause; retain as a watch item. A prior
+  suite flushed the linked workboard seed; test setup now supplies its own.
+  An intermediate probe started before its new task fixture; the synchronized
+  probe and combined run passed. Initial absent static manifest corrected
+  only in the test directory.
+- Node offline responder 4/4. Release fixture source
+  9424f72352995c073489401392a457dfbd8e2729: 5/5 journal, health, rollback,
+  SIGKILL recovery, backup and identity scenarios; 5/5 migration forward,
+  failed private health, fresh recovery, unsafe rollback and SQLite writer
+  refusal. Native maintenance, OAuth, mail, provider and scheduled evidence
+  cannot be inferred from these tests.
+
+### Registry checks
+
+Linux timer invocation 2100510c67cf4fcb969afe3d2a9cd603 published seven and
+verified 31. Relay replay: zero. The first independent listing read hit
+Drive per-minute quota; subsequent read matched every head, SHA-256 and
+byte length. Seven snapshots advanced exactly once; 24 unchanged. No
+pending relay or acknowledgement files. Private Maintenance workflow run
+50397881235 (manual sweep) verified a single v001 for each of 21 finished
+orders, not a deployment. Order audit after SHA-256:
+aea41603c61aed5c02ec8c487c3630e1deb72c30d00109104d97ba541fa02d41.
+Protected package maintenance-17-c97c704.tar.gz, SHA-256
+32c2ce7e28e37a9fb6466d49c96c504c650e3bdd5464bc1bcb75e531ff64223c.
