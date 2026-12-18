@@ -1,4 +1,5 @@
 """One Operations work item per feature; Git revisions are supporting evidence."""
+from datetime import date
 import json
 import re
 from urllib.parse import urlencode
@@ -35,6 +36,10 @@ class WebsiteHistory:
                     or len(set(ids)) != len(ids) or not row["revisions"]
                     or not all(re.fullmatch("[0-9a-f]{40}", h) for h in [self.ledger, *row["revisions"]])):
                 raise ValidationError("Ambiguous feature or invalid Git reference.")
+            try:
+                date.fromisoformat(row["estimate_date"])
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ValidationError("Missing or invalid estimate date.") from exc
             jobs = row.get("jobs")
             if not isinstance(jobs, list) or not jobs:
                 raise ValidationError("Missing feature jobs.")
@@ -90,7 +95,7 @@ class WebsiteHistory:
         return dict(maintenance_event_id=self.identity(row["id"]), work_type="website",
                     feature_id=row["id"], title=item.title, status=item.status, priority=item.priority,
                     updated_at=item.updated_at.isoformat(), due=item.due_date.isoformat() if item.due_date else None,
-                    manual_rate_usd=self.rate, jobs=row["jobs"], covers=row["covers"],
+                    estimate_date=row["estimate_date"], manual_rate_usd=self.rate, jobs=row["jobs"], covers=row["covers"],
                     revisions=row["revisions"], pictures=[])
 
     def matching(self, filters, today):

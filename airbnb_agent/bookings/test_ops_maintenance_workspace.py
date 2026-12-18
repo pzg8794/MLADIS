@@ -96,7 +96,7 @@ class WorkOrders(TestCase):
         self.assertEqual(rows[0]["Cost"], "")
         self.assertEqual(self.client.get(URL, {"section": "property"}).context["page"].paginator.count, 0)
         self.assertFalse(MaintenanceEvent.objects.exists())
-        self.assertEqual(self.client.get(URL).context["summary_cards"][2]["value"], "0.00")
+        self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"], "0.00")
 
     def test_mixed_orders_keep_property_costs_and_permissions_separate(self):
         WebsiteHistory().register(apply=True)
@@ -107,7 +107,8 @@ class WorkOrders(TestCase):
         self.assertNotContains(self.client.get(URL + "?export=csv"), "ops.calendar")
         self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
         page = self.client.get(URL)
-        self.assertEqual(page.context["summary_cards"][2]["value"], "USD 57.00")
+        self.assertEqual(self.client.get(URL, {"section": "property"}).context["summary_cards"][2]["value"],
+                         "USD 57.00")
         self.assertEqual(page.context["rows"][0]["id"], str(order.pk))
         ids = [row["id"] for n in page.context["page"].paginator.page_range
                for row in self.client.get(URL, {"page": n}).context["rows"]]
@@ -119,6 +120,23 @@ class WorkOrders(TestCase):
         deep = self.client.get(URL, {"feature": "ops.reports.workspace", "page": "1"})
         self.assertContains(deep, "Jobs for Reports")
         self.assertEqual(self.client.get(URL, {"feature": "bad.id"}).status_code, 404)
+
+    def test_month_includes_website_once_without_mixing_actual_currencies(self):
+        from datetime import datetime
+        from .services import MaintenanceOperationsService
+        history = WebsiteHistory()
+        history.register(apply=True)
+        service = MaintenanceOperationsService()
+        service.now = datetime(2026, 12, 31, 12, tzinfo=service.ZONE)
+        for currency in ("USD", "DOP"):
+            MaintenanceEvent.objects.create(item=self.stay, title="Repair", status="draft",
+                                            reported_at=service.now, created_by=self.user,
+                                            cost_currency=currency, cost_amount="25.75")
+        cost = service.page_payload(history=history)["summary_cards"][2]
+        self.assertEqual(cost["value"], "$30,025.75–$57,525.75 / DOP 25.75")
+        self.assertIn("$30,000–$57,500 est.", cost["trend"])
+        service.now = service.now.replace(year=2027)
+        self.assertEqual(service.page_payload(history=history)["summary_cards"][2]["value"], "0.00")
 
     def test_manual_ranges_follow_rate_and_reject_invalid_inputs(self):
         WebsiteHistory().register(apply=True)
@@ -132,7 +150,7 @@ class WorkOrders(TestCase):
                 self.user.user_permissions.add(Permission.objects.get(codename="view_operationsworkitem"))
                 view = self.client.get(URL, {"area": "ops.calendar.workspace"})
                 self.assertContains(view, "$3,450–$6,300")
-                self.assertEqual(view.context["summary_cards"][2]["value"], "0.00")
+                self.assertEqual(view.context["rows"][0]["feature"]["estimate"], "$3,450–$6,300")
                 catalog["orders"][0]["jobs"][0]["hours"] = [12, 1]
                 path.write_text(json.dumps(catalog))
                 with self.assertRaises(ValidationError):
