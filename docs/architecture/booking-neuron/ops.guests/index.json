@@ -2,6 +2,15 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
+  "customer_local_forward": {
+    "implementation": "827262b04d12d2324f887ae4549884c83804eacf",
+    "publisher": "mladis-customers.timer",
+    "source": "com.mladis.customers-forward",
+    "verified_archive": {"G101Customers":80,"G102Customers":65,"G0Customers":58},
+    "active": 5,
+    "pending": 0,
+    "qa_sha256": "f4d2744920248561961f3af641314781393e4e9aaf14584307fef59fd208680e"
+  },
   "customer_linux_activation": {
     "implementation": "1fc6697dbe17f006faa30ad36f4cca9b7a9d9d73",
     "registry": "d7e07eb2627987d2a76714a198d3d16a89fffaec",
