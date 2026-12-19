@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace | Four restored sections
+- [QA](https://github.com/pzg8794/MLADIS/blob/74618fe650b54400fee565f8bd8e29fb8e9b0193/docs/qa/ops.settings.workspace.md) 5bea69a3148d0b2f4c3585ffe351d2f22e2a3126 active locally. FairAgent, Knowledge Base, Roles & Access, Integrations. All 11 tabs checked in local pane; 47 Django/browser and 3 layout tests passed, including 1440/834/390. Protected Settings archive 5bea69a314-settings-sections.zip verified.
+- Configuration only for providers; no external delivery or live privilege changes. Manual SMS and WhatsApp retained. See QA for remaining mock-only controls. No production deployment.
+
 ### December 19 | ops.settings.workspace.notifications | Manual SMS and WhatsApp
 - [QA](https://github.com/pzg8794/MLADIS/blob/65d27683d3d14bf2675abddcc1244bc94a34051f/docs/qa/ops.settings.workspace.md) afd212580bf8c4b3bb7e85385b5eaa2e74f5bace active locally. Channel previews and per-staff office drafts. 32 tests passed including isolated Chromium at 1440/834/390.
 - Saved and reloaded both manual switches on canonical local. Health 200 and served JS/CSS match. No automatic phone activation, real sends or production deployment.
