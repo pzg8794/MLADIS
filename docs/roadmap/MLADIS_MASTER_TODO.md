@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | Manual SMS and WhatsApp
+- [QA](https://github.com/pzg8794/MLADIS/blob/65d27683d3d14bf2675abddcc1244bc94a34051f/docs/qa/ops.settings.workspace.md) afd212580bf8c4b3bb7e85385b5eaa2e74f5bace active locally. Channel previews and per-staff office drafts. 32 tests passed including isolated Chromium at 1440/834/390.
+- Saved and reloaded both manual switches on canonical local. Health 200 and served JS/CSS match. No automatic phone activation, real sends or production deployment.
+
 ### December 19 | ops.settings.workspace | Guest documents and providers
 - [QA](https://github.com/pzg8794/MLADIS/blob/bc9db0c463578f4093e6f03b817d87508022bab2/docs/qa/ops.settings.workspace.md) f114788900946efc0b0cdb6f22808e733f7266c7 active locally. Provider configuration readout and versioned guest documents. 18 tests passed including isolated Chromium at 1440/834/390.
 - Local health 200, served bundle matched. No live provider test, real terms changes or production deployment.
