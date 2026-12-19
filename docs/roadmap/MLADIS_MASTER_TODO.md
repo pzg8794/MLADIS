@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.guests.workspace | Local forward and archive verified
+- [QA](https://github.com/pzg8794/MLADIS/blob/7dbb8a325db359753199a4b411e302d7a957ce5b/docs/qa/ops.guests.workspace.md) 827262b04d12d2324f887ae4549884c83804eacf: local read-only projection to sole Linux publisher, 10 tests and isolated changed-thread SSH replay passed. Mac-only changes require Mac connectivity.
+- 170 remaining completed. 203 exact releases, 406 matching asset digests, five active groups, zero duplicates or pending. Three Drive backups verified. No production deployment.
+
 ### December 19 | ops.guests.workspace | Independent Linux publisher
 - [QA](https://github.com/pzg8794/MLADIS/blob/de56099ab472f5c984409f9b94febb4dc5cf54e9/docs/qa/ops.guests.workspace.md) 1fc6697dbe17f006faa30ad36f4cca9b7a9d9d73: 6 worker tests passed. Five-minute Linux timer fired 10:00:01 UTC and published nine releases via Actions. Three protected Drive snapshots verified; all private child heads match parent d7e07eb.
 - 33 historical releases verified, 170 queued, five active. Mac publisher retired. Linux processes its Gmail/Calendar register and transferred references, not future Mac-only edits. No production deployment or paid activation.
