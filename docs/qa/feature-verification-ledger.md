@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.settings.workspace | Finance and Deposits
+- [QA](https://github.com/pzg8794/MLADIS/blob/61f84207f01eb0e66559cc93be672bb6f8867fab/docs/qa/ops.settings.workspace.md) | source 624a63ec9866ba41df1089bf15ebcdd0b631f46b | local 053657d130557a8eff16482063f6a321ed1b77e1.
+- ops.settings.workspace.finance_deposits: June 13 layout, permission-checked fixed deposit defaults, ledger periods, direct CSV and separately sourced owner-only Airbnb Paid totals.
+- 60/60 Django and browser tests, 35/35 Node tests. Save, discard, persist, reporting periods, export at 1440/834/390; permission, stale revision, quote snapshot and protected content tests. Local signed-in readback and bundle parity passed. No production deployment.
+
 ### December 18 | ops.settings.workspace | Booking Defaults
 - [QA](https://github.com/pzg8794/MLADIS/blob/fbc8df40a51cf3b16c4c1f26b845800bed4ebfeb/docs/qa/ops.settings.workspace.md) | source 4f3345ec3ac7c06323bf74fedd733fdf9a9c542c | local 67f22e8f9633daf8cfac798bedbc6b624dc616f8.
 - ops.settings.workspace.booking_defaults: homepage stay + staff email preference; real policy, deposit, capacity, blocks and pricing sources. No new booking or financial rules.
