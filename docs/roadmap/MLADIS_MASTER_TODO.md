@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | Local trial API
+- [QA](https://github.com/pzg8794/MLADIS/blob/9bf9af28cd34d59ba4d378f199d9d6f6c858642c/docs/qa/ops.settings.workspace.md) Local Django to Twilio Trial SMS DELIVERED 08:05:06 UTC. WhatsApp join received (12300), automatic reply read; pairing screen still pending. MLADIS WhatsApp outbound NOT TESTED.
+- Code eee3c0114e676d2f39ce83c1be43621f2a174b05; 12/12 isolated notification tests passed. No paid activation, guest sends or production changes.
+
 ### December 19 | ops.settings.workspace.notifications | Trial transport checkpoint
 - [QA](https://github.com/pzg8794/MLADIS/blob/f196062c1e5cc1f569a262579e3d7ae458587465/docs/qa/ops.settings.workspace.md) Twilio sandbox logs: verified tester inbound Received, return Read. Connection screen still requests linking. Prior SMS Delivered via console only. Neither is proof of MLADIS-originated delivery.
 - Local qualification command b13a6908e1b52c35bbfc7ff2461c8800ba5a2691; 12/12 isolated Django tests with simulated transports. Awaiting trial authentication and WhatsApp ContentSid. No paid activation, worker change or production deploy.
