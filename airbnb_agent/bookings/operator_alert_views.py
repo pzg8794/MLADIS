@@ -12,6 +12,7 @@ from django.core import signing
 from django.db import transaction
 from django.middleware.csrf import get_token
 from .operator_routing import Routing
+from .operator_whatsapp import ServiceReplies
 from django.db.models import Count
 from django.http import JsonResponse, FileResponse
 from django.utils import timezone
@@ -74,6 +75,7 @@ class OperatorInbox(View):
             result["channels"] = {
                 "zones": sorted(available_timezones()), "key": public_key(), "devices": list(OperatorDevice.objects.filter(user=user)
                                                       .values_list("fingerprint", flat=True)),
+                "serviceReplies": bool(ServiceReplies.recipient(user.pk,ServiceReplies.config())),
                 "sms": bool(phone_binding(user.pk, "sms")), "whatsapp": bool(phone_binding(user.pk, "whatsapp")),
                 "delivery": list(deliveries.values("status", "channel").annotate(count=Count("id"))),
             }
@@ -124,6 +126,8 @@ class OperatorInbox(View):
                 if pref["quiet"] and pref["start"] == pref["end"]:
                     return JsonResponse({"error": "Choose different start and end times."}, status=400)
                 for channel in ("sms", "whatsapp"):
+                    if channel == "whatsapp" and ServiceReplies.recipient(user.pk,ServiceReplies.config()):
+                        continue
                     if pref[channel] and not phone_binding(user.pk, channel):
                         return JsonResponse({"error": "Channel not configured."}, status=400)
                 revision = pref.pop("revision")

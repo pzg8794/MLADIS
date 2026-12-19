@@ -52,10 +52,12 @@ export function PersonalAlerts() {
         </div>
         {(['sms','whatsapp'] as const).map(key=><div key={key}>
           <label>{key==='sms'?<Smartphone size={16}/>:<MessageCircle size={16}/>}{key==='sms'?'SMS':'WhatsApp'}
-            <input type="checkbox" role="switch" disabled={!channels[key] && !draft[key]} checked={draft[key]}
+            <input type="checkbox" role="switch" disabled={!channels[key] && !draft[key] && !(key==='whatsapp' && channels.serviceReplies)} checked={draft[key]}
               onChange={e=>update({[key]:e.target.checked})}/>
           </label>
-          <span>{channels[key]?'Verified staff destination required':'Sender approval and setup required'}</span>
+          <span>{channels[key]?'Verified staff destination configured':
+            key==='sms'?'Off · Google Voice does not support automatic texts':
+            channels.serviceReplies?'Replies only · Text STATUS for your unread count':'Off · WhatsApp API and staff number required'}</span>
         </div>)}
       </div>
       <div className="alert-topics">
@@ -111,7 +113,7 @@ export function PersonalAlerts() {
     <strong>Push and phone activity</strong>
     {channels.delivery.length===0 && <span>No outgoing alerts</span>}
     {channels.delivery.map(row=><div className="profile-line" key={row.channel+row.status}>
-      {row.channel} · {row.status}<strong>{row.count}</strong></div>)}
+      {row.channel==='wa_reply'?'WhatsApp reply':row.channel} · {row.status}<strong>{row.count}</strong></div>)}
     <small>Accepted means the provider accepted the request, not confirmed delivery. Displayed means the browser confirmed showing the notification.</small>
   </section>;
 }

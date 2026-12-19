@@ -191,3 +191,66 @@ class OperatorAlertTests(TestCase):
         for _ in range(2):
             self.assertEqual(self.post("displayed",receipt=receipt).status_code,200)
         self.assertEqual(OperatorDelivery.objects.get().status,"displayed")
+
+    @patch("bookings.operator_whatsapp.requests.post")
+    def test_staff_initiated_free_whatsapp_only(self, send):
+        import hashlib
+        import hmac
+        import json
+        from django.core.management import call_command
+        url = "/api/ops/inbox/whatsapp/"
+        env = {"MLADIS_WA_PHONE_ID":"123","MLADIS_WA_BUSINESS_ID":"456","MLADIS_WA_VERSION":"v23.0",
+               "MLADIS_WA_FROM":"+15550100001","MLADIS_WA_TOKEN":"fixture","MLADIS_WA_VERIFY":"challenge",
+               "MLADIS_WA_SECRET":"synthetic",f"MLADIS_ALERT_PHONE_{self.user.pk}":"+15550100002"}
+        message = {"type":"text","text":{"body":"STATUS"},"from":"15550100002","id":"synthetic",
+                   "timestamp":str(int(timezone.now().timestamp()))}
+        def notify(values, secret=b"synthetic"):
+            value = {"metadata":{"phone_number_id":"123"},**values}
+            body = json.dumps({"object":"whatsapp_business_account","entry":[{"id":"456","changes":[
+                {"field":"messages","value":value}]}]}).encode()
+            return Client(enforce_csrf_checks=True).post(url,body,content_type="application/json",
+                HTTP_X_HUB_SIGNATURE_256="sha256="+hmac.new(secret,body,hashlib.sha256).hexdigest())
+        with patch.dict(os.environ,env):
+            self.assertEqual(self.client.get(url,{"hub.mode":"subscribe","hub.verify_token":"challenge",
+                                                  "hub.challenge":"1234"}).content,b"1234")
+            self.assertEqual(notify({"messages":[message]},b"wrong").status_code,403)
+            notify({"messages":[message]})
+            self.assertFalse(OperatorDelivery.objects.exists())
+            result = self.client.get(self.url).json()
+            self.assertTrue(result["channels"]["serviceReplies"])
+            pref = result["preferences"]
+            pref["whatsapp"] = True
+            self.assertEqual(self.post("preferences",preferences=pref).status_code,200)
+            OperatorAlerts.publish("sample","reservations","Private title")
+            notify({"metadata":{"phone_number_id":"124"},"messages":[message]})
+            for change in ({"timestamp":"1"},{"from":"15550100003"},{"text":{"body":"ordinary message"}}):
+                notify({"messages":[{**message,**change}]})
+            self.assertFalse(OperatorDelivery.objects.exists())
+            for _ in range(2):
+                self.assertEqual(notify({"messages":[message]}).status_code,200)
+            row = OperatorDelivery.objects.get()
+            send.return_value.status_code = 200
+            send.return_value.json.return_value = {"messages":[{"id":"test"}]}
+            with patch.object(OperatorAlerts,"quiet",return_value=True):
+                self.assertEqual(OperatorAlerts.dispatch(row),0)
+            call_command("dispatch_operator_alerts")
+            call_command("dispatch_operator_alerts")
+            send.assert_called_once()
+            payload = send.call_args.kwargs["json"]
+            self.assertEqual(payload["type"],"text")
+            self.assertEqual(payload["text"]["body"],"MLADIS: 1 unread staff alerts.")
+            self.assertEqual(payload["to"],message["from"])
+            for status,recipient,expected in (("delivered","15550100003","accepted"),
+                    ("delivered",message["from"],"delivered"),("read",message["from"],"read"),
+                    ("delivered",message["from"],"read")):
+                notify({"statuses":[{"status":status,"recipient_id":recipient,
+                        "biz_opaque_callback_data":payload["biz_opaque_callback_data"]}]})
+                row.refresh_from_db()
+                self.assertEqual(row.status,expected)
+            notify({"messages":[{**message,"id":"another"}]})
+            stale = OperatorDelivery.objects.get(status="queued")
+            OperatorNotice.objects.filter(pk=stale.notice_id).update(created_at=timezone.now()-timedelta(minutes=15))
+            call_command("dispatch_operator_alerts")
+            stale.refresh_from_db()
+            self.assertEqual(stale.status,"skipped")
+            send.assert_called_once()

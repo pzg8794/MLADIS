@@ -3,6 +3,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.views.generic import RedirectView
 
 from .forms import MLADISAuthenticationForm
+from .operator_whatsapp import whatsapp_callback
 from .operator_alert_views import OperatorInbox, worker_script
 from .reports import ModernOpsReportsView, OpsReportsAPIView
 from .public_guest_resources import (
@@ -203,6 +204,7 @@ urlpatterns = [
     path("api/ops/reports/", OpsReportsAPIView.as_view(), name="ops-reports-api"),
     path("api/ops/admin/", OpsAdminAPIView.as_view(), name="ops-admin-api"),
     path("api/ops/settings/", OpsSettingsAPIView.as_view(), name="ops-settings-api"),
+    path("api/ops/inbox/whatsapp/", whatsapp_callback, name="operator-whatsapp"),
     path("api/ops/inbox/", OperatorInbox.as_view(), name="ops-inbox"),
     path("ops/notifications/push.js", worker_script, name="ops-push-worker"),
     path("api/ops/reservations/", OpsReservationsAPIView.as_view(), name="ops-reservations-api"),

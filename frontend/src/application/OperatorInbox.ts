@@ -19,7 +19,7 @@ export type AlertSettings = Inbox & {
   contact?:{phone:string;email:string};
   analytics:{days:number;inbox:number;read:number;escalations:number;topics:{topic:string;count:number}[]};
   channels: {
-    zones: string[]; key: string; devices: string[]; sms: boolean; whatsapp: boolean;
+    zones: string[]; key: string; devices: string[]; sms: boolean; whatsapp: boolean; serviceReplies:boolean;
     delivery: {channel: string; status: string; count: number}[];
   };
 };
