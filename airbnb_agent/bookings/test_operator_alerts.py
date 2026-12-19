@@ -78,6 +78,44 @@ class OperatorAlertTests(TestCase):
         self.assertEqual(self.post("preferences", preferences=pref).status_code, 409)
         self.assertEqual(self.post("test").status_code, 400)
 
+    @patch("bookings.operator_alerts.requests.post")
+    def test_manual_queue_is_not_automatic_consent(self, send):
+        pref = self.client.get(self.url).json()["preferences"]
+        manual = dict(sms=True, whatsapp=True)
+        self.assertEqual(self.post("preferences", preferences={**pref, "manual":{"sms":1}}).status_code, 400)
+        saved = self.post("preferences", preferences={**pref, "manual":manual, "inbox":False}).json()
+        self.assertEqual(saved["preferences"]["manual"], manual)
+        self.assertFalse(saved["preferences"]["sms"] or saved["preferences"]["whatsapp"])
+        self.assertEqual(self.post("preferences", preferences=pref).status_code, 409)
+        for _ in range(2):
+            OperatorAlerts.publish("reservations:1:Confirmed", "reservations", "Private")
+        result = self.client.get(self.url).json()
+        items = result["drafts"]["items"]
+        self.assertEqual([d["channel"] for d in items], ["sms", "whatsapp"])
+        self.assertEqual(result["unread"], 0)
+        self.assertNotIn("Private", str(items))
+        for row in OperatorDelivery.objects.all():
+            self.assertEqual(OperatorAlerts.dispatch(row), 0)
+        self.assertFalse(OperatorDelivery.objects.filter(status="queued").exists())
+        send.assert_not_called()
+        other = get_user_model().objects.create_user("other", is_staff=True)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(self.url).json()["drafts"]["count"], 0)
+        self.assertEqual(self.post("markManual", id=items[0]["id"]).status_code, 409)
+        self.client.force_login(self.user)
+        self.assertEqual(self.post("markManual", id=items[0]["id"]).status_code, 200)
+        self.assertEqual(self.post("markManual", id=items[0]["id"]).status_code, 409)
+        self.assertEqual(self.post("dismissDraft", id=items[1]["id"]).json()["drafts"]["count"], 0)
+        self.assertCountEqual(OperatorDelivery.objects.values_list("status", flat=True), ["self_reported", "dismissed"])
+
+    def test_manual_channels_independent(self):
+        pref = self.client.get(self.url).json()["preferences"]
+        for channel in ("whatsapp","sms"):
+            pref["manual"] = {"whatsapp":channel=="whatsapp","sms":channel=="sms"}
+            pref = self.post("preferences", preferences=pref).json()["preferences"]
+            self.assertEqual(self.post("test").json()["drafts"]["items"][-1]["channel"], channel)
+        self.assertEqual(self.client.get(self.url).json()["drafts"]["count"], 2)
+
     def test_endpoint_restriction(self):
         self.subscription["endpoint"] = "https://example.invalid/example"
         self.assertEqual(self.post("subscribe", subscription=self.subscription, key=public_key()).status_code, 400)

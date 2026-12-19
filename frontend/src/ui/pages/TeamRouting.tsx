@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { operatorInbox, type Team } from '../../application/OperatorInbox';
+import { operatorInbox, type Team, type AlertSettings } from '../../application/OperatorInbox';
 
-export function TeamRouting({initial}:{initial:Team}) {
+export function TeamRouting({initial, onSaved}:{initial:Team; onSaved:(data:AlertSettings)=>void}) {
   const [base, commit] = useState(initial);
   const [draft, edit] = useState(initial.policy);
   const [name, rename] = useState('');
@@ -21,8 +21,10 @@ export function TeamRouting({initial}:{initial:Team}) {
   async function save(){
     lock(true);
     try {
-      const {routing} = await operatorInbox.update('routing',{version:base.version,policy:draft});
+      const result = await operatorInbox.update('routing',{version:base.version,policy:draft});
+      const {routing} = result;
       if (!routing) throw new Error('Settings permission required.');
+      onSaved(result);
       commit(routing);edit(routing.policy);say('Team routing saved.');
     } catch(e){say(e instanceof Error?e.message:'Unable to save routing.');}
     finally {lock(false);}

@@ -18,7 +18,7 @@ from .operator_whatsapp import ServiceReplies
 from django.utils import timezone
 
 from .models import (BookingInquiry, DamageDeposit, MaintenanceEvent, OperatorDelivery,
-                     OperatorDevice, OperatorNotice, OperatorPreferences)
+                     OperatorDevice, OperatorNotice, OperatorPreferences, OperatorManualChannels)
 
 ROUTES = {"reservations": "/ops/reservations/", "maintenance": "/ops/maintenance/",
           "deposits": "/ops/deposits/", "system": "/ops/settings/"}
@@ -91,7 +91,7 @@ class PushSession(requests.Session):
 class OperatorAlerts:
     @staticmethod
     def preferences(user):
-        return OperatorPreferences.objects.filter(user=user).first() or OperatorPreferences(user=user, topics=list(ROUTES))
+        return OperatorPreferences.objects.select_related("manual").filter(user=user).first() or OperatorPreferences(user=user, topics=list(ROUTES))
 
     @classmethod
     def schedule(cls, obj, created):
@@ -140,7 +140,8 @@ class OperatorAlerts:
                     binding = phone_binding(user.pk, channel)
                     if getattr(pref, channel) and binding:
                         targets.append((channel, fingerprint(binding[3])))
-            if not pref.inbox and not targets:
+            manual = OperatorManualChannels.selected(pref)
+            if not pref.inbox and not targets and not any(manual.values()):
                 continue
             prefix = pref.titles.get(topic, "").strip() if not recipient else ""
             with transaction.atomic():
@@ -149,6 +150,9 @@ class OperatorAlerts:
                 if created:
                     OperatorDelivery.objects.bulk_create([
                         OperatorDelivery(notice=notice, channel=channel, target=target) for channel, target in targets
+                    ] + [
+                        OperatorDelivery(notice=notice, channel="manual_"+channel, target="office", status="draft")
+                        for channel, enabled in manual.items() if enabled
                     ])
 
     @classmethod
@@ -175,6 +179,8 @@ class OperatorAlerts:
 
     @classmethod
     def dispatch(cls, row):
+        if row.channel.startswith("manual_"):
+            return 0
         now = timezone.now()
         notice = row.notice
         user = notice.user
@@ -196,16 +202,21 @@ class OperatorAlerts:
         return 1
 
     @staticmethod
+    def external_title(notice, channel):
+        # Never forward free-form personal prefixes to external devices.
+        policy = Routing.current(notice.created_at)[1]
+        event = notice.event.split(":", 2)[-1] if not notice.event.startswith(("test:", "escalate:")) else notice.topic
+        title = Routing.render(policy, channel, notice.topic, event)
+        if notice.event.startswith("test:"):
+            title = "MLADIS test notification"
+        return title
+
+    @staticmethod
     def deliver(row, pref):
         notice = row.notice
         if row.channel == ServiceReplies.channel:
             return ServiceReplies.send(row, pref)
-        # Never forward free-form personal prefixes to external devices.
-        policy = Routing.current(notice.created_at)[1]
-        event = notice.event.split(":", 2)[-1] if not notice.event.startswith(("test:", "escalate:")) else notice.topic
-        title = Routing.render(policy, row.channel, notice.topic, event)
-        if notice.event.startswith("test:"):
-            title = "MLADIS test notification"
+        title = OperatorAlerts.external_title(notice, row.channel)
         if row.channel == "push":
             from pywebpush import webpush, WebPushException
             device = OperatorDevice.objects.filter(user_id=notice.user_id, fingerprint=row.target).first()

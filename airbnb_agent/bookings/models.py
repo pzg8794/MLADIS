@@ -1950,6 +1950,18 @@ class OperatorPreferences(models.Model):
     revision = models.PositiveIntegerField(default=0)
 
 
+class OperatorManualChannels(models.Model):
+    """Draft preferences never authorize a provider or a background send."""
+    preferences = models.OneToOneField(OperatorPreferences, related_name="manual", on_delete=models.CASCADE)
+    sms = models.BooleanField(default=False)
+    whatsapp = models.BooleanField(default=False)
+
+    @classmethod
+    def selected(cls, pref):
+        choice = getattr(pref, "manual", None)
+        return {key: bool(getattr(choice, key, False)) for key in ("sms", "whatsapp")}
+
+
 class OperatorDevice(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     fingerprint = models.CharField(max_length=64, unique=True)

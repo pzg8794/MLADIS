@@ -5,6 +5,7 @@ export type Inbox = {
   items: {id: number; title: string; created: string; read: boolean; href: string}[];
 };
 export type Preferences = {
+  manual: Record<'sms' | 'whatsapp', boolean>;
   inbox: boolean; sms: boolean; whatsapp: boolean; topics: string[];
   titles: Record<string,string>; reminder: number; quiet: boolean; start: string; end: string; zone: string; revision: number;
 };
@@ -14,6 +15,11 @@ export type Team = {
     levels:{minutes:number;group:string}[]};
 };
 export type AlertSettings = Inbox & {
+  drafts: {
+    count: number;
+    preview: Record<'sms' | 'whatsapp', string>;
+    items: {id:number; channel:'sms'|'whatsapp'; topic:string; created:string; body:string}[];
+  };
   preferences: Preferences;
   routing?:Team;
   contact?:{phone:string;email:string};

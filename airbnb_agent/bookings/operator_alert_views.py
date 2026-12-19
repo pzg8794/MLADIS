@@ -20,7 +20,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 
-from .models import OperatorPreferences, OperatorDevice, OperatorNotice, OperatorDelivery
+from .models import OperatorPreferences, OperatorDevice, OperatorNotice, OperatorDelivery, OperatorManualChannels
 from .operator_alerts import OperatorAlerts, ROUTES, public_key, validate_subscription, fingerprint, phone_binding
 
 
@@ -31,6 +31,23 @@ def worker_script(request):
 
 @method_decorator(never_cache, name="dispatch")
 class OperatorInbox(View):
+    @staticmethod
+    def office_contact():
+        if not getattr(settings, "RUNNING_TESTS", False):
+            try:
+                contact = json.loads((Path.home()/".mladis-notifications"/"contact.json").read_text())
+                validate_email(contact["email"])
+                if re.fullmatch(r"\+[1-9][0-9]{7,14}", contact["phone"]):
+                    return {"phone": contact["phone"], "email": contact["email"]}
+            except (OSError, ValueError, KeyError, TypeError, ValidationError):
+                pass
+        return None
+
+    @staticmethod
+    def drafts(user):
+        return OperatorDelivery.objects.filter(notice__user=user, target="office",
+            channel__in=("manual_sms", "manual_whatsapp"), status="draft")
+
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_active or not request.user.is_staff:
             return JsonResponse({"error": "Staff only."}, status=403)
@@ -45,14 +62,8 @@ class OperatorInbox(View):
         if request.GET.get("receipt") == "1":
             return JsonResponse({"csrf": get_token(request)})
         if request.GET.get("preferences") == "1":
-            if not getattr(settings, "RUNNING_TESTS", False):
-                try:
-                    contact = json.loads((Path.home()/".mladis-notifications"/"contact.json").read_text())
-                    validate_email(contact["email"])
-                    if re.fullmatch(r"\+[1-9][0-9]{7,14}", contact["phone"]):
-                        result["contact"] = {"phone":contact["phone"], "email":contact["email"]}
-                except (OSError, ValueError, KeyError, TypeError, ValidationError):
-                    pass
+            if contact := self.office_contact():
+                result["contact"] = contact
             days = int(request.GET.get("days", "7")) if request.GET.get("days") in ("1", "7", "30") else 7
             if user.has_perm("bookings.change_sitesettings"):
                 version, policy = Routing.current()
@@ -65,10 +76,23 @@ class OperatorInbox(View):
                 "topics":list(recent.values("topic").annotate(count=Count("id")).order_by("topic"))}
 
             pref = OperatorAlerts.preferences(user)
+            manual = OperatorManualChannels.selected(pref)
+            queue = self.drafts(user)
+            policy = Routing.current()[1]
+            result["drafts"] = {
+                "count": queue.count(),
+                "items": [{"id": row.pk, "channel": row.channel[7:], "created": row.notice.created_at,
+                           "topic": row.notice.topic,
+                           "body": OperatorAlerts.external_title(row.notice, row.channel[7:])}
+                          for row in queue.select_related("notice").order_by("pk")[:10]],
+                "preview": {key: Routing.render(policy, key, "reservations", "Reservation: Confirmed")
+                            for key in manual},
+            }
             deliveries = OperatorDelivery.objects.filter(notice__user=user,
                                                           notice__created_at__gte=timezone.now()-timedelta(days=days))
             result["preferences"] = {
                 "inbox": pref.inbox, "sms": pref.sms, "whatsapp": pref.whatsapp, "topics": pref.topics,
+                "manual": manual,
                 "quiet": pref.quiet, "start": pref.start.strftime("%H:%M"), "end": pref.end.strftime("%H:%M"),
                 "titles": pref.titles, "reminder": pref.reminder, "zone": pref.zone, "revision": pref.revision,
             }
@@ -107,8 +131,20 @@ class OperatorInbox(View):
                 if data["id"] != "all":
                     rows = rows.filter(pk=int(data["id"]))
                 rows.update(read_at=timezone.now())
+            elif action in ("markManual", "dismissDraft"):
+                if type(data.get("id")) is not int:
+                    raise ValueError
+                if not self.drafts(user).filter(pk=data["id"]).update(
+                        status="self_reported" if action == "markManual" else "dismissed", updated_at=timezone.now()):
+                    return JsonResponse({"error": "Draft unavailable. Refresh status."}, status=409)
             elif action == "preferences":
                 pref = data["preferences"]
+                if not isinstance(pref, dict):
+                    raise ValueError
+                manual = pref.pop("manual", None)
+                if manual is not None and (not isinstance(manual, dict) or set(manual) != {"sms", "whatsapp"}
+                                           or any(type(v) is not bool for v in manual.values())):
+                    raise ValueError
                 if (set(pref) != {"titles", "reminder", "inbox", "sms", "whatsapp", "revision", "quiet", "zone", "start", "end", "topics"}
                         or any(type(pref[k]) is not bool for k in ("inbox", "sms", "whatsapp", "quiet"))
                         or type(pref["revision"]) is not int or pref["zone"] not in available_timezones()
@@ -131,9 +167,11 @@ class OperatorInbox(View):
                     if pref[channel] and not phone_binding(user.pk, channel):
                         return JsonResponse({"error": "Channel not configured."}, status=400)
                 revision = pref.pop("revision")
-                OperatorPreferences.objects.get_or_create(user=user, defaults={"topics": list(ROUTES)})
+                preferences, _ = OperatorPreferences.objects.get_or_create(user=user, defaults={"topics": list(ROUTES)})
                 if not OperatorPreferences.objects.filter(user=user, revision=revision).update(**pref, revision=revision+1):
                     return JsonResponse({"error": "Preferences changed. Reload before saving."}, status=409)
+                if manual is not None:
+                    OperatorManualChannels.objects.update_or_create(preferences=preferences, defaults=manual)
             elif action == "subscribe":
                 try:
                     subscription = validate_subscription(data["subscription"])
@@ -151,8 +189,10 @@ class OperatorInbox(View):
             elif action == "disconnectAll":
                 OperatorDevice.objects.filter(user=user).delete()
             elif action == "test":
-                if not OperatorAlerts.preferences(user).inbox and not OperatorDevice.objects.filter(user=user).exists():
-                    return JsonResponse({"error": "Enable the inbox or connect a device first."}, status=400)
+                preferences = OperatorAlerts.preferences(user)
+                if not (preferences.inbox or any(OperatorManualChannels.selected(preferences).values())
+                        or OperatorDevice.objects.filter(user=user).exists()):
+                    return JsonResponse({"error": "Enable a notification channel first."}, status=400)
                 OperatorAlerts.publish("test:" + str(uuid4()), "system", "Test notification", recipient=user)
             else:
                 raise ValueError

@@ -23,3 +23,10 @@
 .team-routing h3{margin:10px 0 0;font-size:15px}
 .team-routing,.personal-alerts a{overflow-wrap:anywhere}
 .team-routing summary{cursor:pointer;font-weight:700;padding:12px 0}
+.manual-queue { display:grid; gap:10px; min-width:0; }
+.manual-queue h3 { margin:0; font-size:16px; }
+.manual-queue article { padding:12px; border:1px solid #dce5f1; border-radius:6px; min-width:0; }
+.manual-queue time { display:block; font-size:12px; color:#526681; }
+.manual-queue p,.notification-options details { overflow-wrap:anywhere; user-select:text; }
+.manual-queue .alert-actions { align-items:center; }
+.manual-queue a { padding:8px 0; }
