@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.guests.workspace | Reservation history and customer sync
+- [QA](https://github.com/pzg8794/MLADIS/blob/33b1fb9a065e9fe022267a1ce11633c0955f07ca/docs/qa/ops.guests.workspace.md) 4ed77d0b40a1e06888f0f3bd6900cd862f7c5811: 51/51 isolated tests, 1440/834/390, local Git with simulated release assets and Drive. No deployment, paid activation or customer publication.
+- Standard for all scoped features: G101/G102/G0 + PascalCase (Customers, Reservations, etc.). Private parent e63034520b67fefca3ad8dfb5929ccfe65d5fc12 aliases verified. Next: independent review and protected worker binding.
+
 ### December 19 | ops.guests.workspace + ops.settings.workspace.notifications | Customer composition
 - [Customers](https://github.com/pzg8794/MLADIS/blob/935e8df82898cb9ca59217d0739f093bbee94f9b/docs/qa/ops.guests.workspace.md) Owner standard: parent registry pins independently versioned children via Git submodules; concurrent active records coexist on main, named per-object releases retain history, protected Drive backs up verified versions. Reuse existing bindings before creating new ones. Customers fe23684e6e3fde57fc81937ee6669b53c2e282f5: 3 private pins, 2 archive tests. No sync or import yet.
 - [QA](https://github.com/pzg8794/MLADIS/blob/935e8df82898cb9ca59217d0739f093bbee94f9b/docs/qa/ops.settings.workspace.md) Guest portal confirmation automation 13e5b816ccd7efd68627a95c31e5828808d55504 isolated only. 41/41 Django and browser tests (1440/834/390), simulated transport; no live activation or delivery.
