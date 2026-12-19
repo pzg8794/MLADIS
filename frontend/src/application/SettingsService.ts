@@ -1,7 +1,7 @@
 import type { SettingsWorkspace } from '../domain/settings';
 import type { SettingsRepository } from '../infrastructure/SettingsRepository';
 
-import type { BookingUpdate, FinanceUpdate, FinanceSummary, ProfileUpdate } from '../domain/models';
+import type { BookingUpdate, FinanceUpdate, FinanceSummary, NotificationUpdate, ProfileUpdate } from '../domain/models';
 
 export class SettingsService {
   async saveBranding(update: FormData): Promise<SettingsWorkspace> {
@@ -12,7 +12,7 @@ export class SettingsService {
     return this.repository.finance(period);
   }
 
-  async saveProfile(update: ProfileUpdate | BookingUpdate | FinanceUpdate): Promise<SettingsWorkspace> {
+  async saveProfile(update: ProfileUpdate | BookingUpdate | FinanceUpdate | NotificationUpdate): Promise<SettingsWorkspace> {
     return this.repository.saveProfile(update);
   }
 

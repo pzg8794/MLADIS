@@ -713,7 +713,13 @@ export type FinanceSummary = {
   start: string; end: string; count: number; payout: string | null; asOf: string | null;
   cards: {label: string; value: string}[];
 };
+export type NotificationUpdate = {section: 'notifications'; revision: string; request_notifications_email: string};
 export interface ProfileMetadata {
+  notifications: {
+    staffCount: number; transport: string;
+    outcomes: {label: string; count: number}[];
+    recent: {created: string; status: string}[];
+  };
   finance: {editable: boolean; amount: string};
   booking: {
     featured: string; effective: string; notify: boolean; rules: string;

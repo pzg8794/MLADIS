@@ -1,3 +1,4 @@
+import { NotificationSettings } from './NotificationSettings';
 import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -191,7 +192,7 @@ export function OpsSettingsPage() {
           <h1>Settings</h1>
           <p>Manage your business, guest documents, notifications and integrations.</p>
         </div>
-        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && selected?.id !== "booking" && selected?.id !== "finance" && (
+        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && selected?.id !== "booking" && selected?.id !== "finance" && selected?.id !== "notifications" && (
           <div className="settings-v4-titlebar__actions">
             <a className="settings-v4-side-button" href={snapshot.adminUrls.site_settings}>
               <Settings2 size={15} /> Site settings <ExternalLink size={13} />
@@ -202,7 +203,7 @@ export function OpsSettingsPage() {
 
       {snapshot ? (
         <>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
+          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && activeSection !== 'notifications' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
             {snapshot.summaryCards.map((metric, index) => {
               const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
               return (
@@ -245,6 +246,8 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'notifications' && <NotificationSettings snapshot={snapshot}
+            onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'finance' && <FinanceDeposits snapshot={snapshot} service={settingsService}
             onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'booking' && <BookingDefaults snapshot={snapshot}
@@ -254,7 +257,7 @@ export function OpsSettingsPage() {
           <div hidden={activeSection !== 'business'}>
             <BusinessProfile snapshot={snapshot} onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />
           </div>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
+          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && activeSection !== 'notifications' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
             <div className="settings-v4-main settings-v4-main--dense">
               {selected && <SettingsSectionPanel section={selected} />}
             </div>

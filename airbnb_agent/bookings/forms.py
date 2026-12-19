@@ -24,6 +24,12 @@ from .models import (
 )
 
 
+class NotificationDefaultsForm(forms.ModelForm):
+    class Meta:
+        model = SiteSettings
+        fields = ("request_notifications_email",)
+
+
 class BookingDefaultsForm(forms.ModelForm):
     class Meta:
         model = SiteSettings
