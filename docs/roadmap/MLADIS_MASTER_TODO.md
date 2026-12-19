@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | Custom guest handoff
+- [QA](https://github.com/pzg8794/MLADIS/blob/c6af00c21866af7d2b6965bd307bbab5c946f438/docs/qa/ops.settings.workspace.md) Custom guest SMS and WhatsApp: staff-assisted preparation PASS in isolated Django. External app send and delivery NOT TESTED. Automated custom transport BLOCKED by trial template limits.
+- 341a4bae164e212fe0998175f98969ee88ca7af9: 35/35 passed including Chromium 1440/834/390. No customer contacts, paid activation or deploy.
+
 ### December 19 | ops.settings.workspace.notifications | WhatsApp delivery closeout
 - [QA](https://github.com/pzg8794/MLADIS/blob/dfbb07092a698ad9de3b5eb74c79389d5bcf09da/docs/qa/ops.settings.workspace.md) PASS: original local WhatsApp support trial message (08:08:46 UTC) advanced from sent to read. Console and local Trial.check_delivery agree; no provider error.
 - Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742, read-only check 08:15 UTC. No resend, code change, paid activation or deployment. Trial template only.
