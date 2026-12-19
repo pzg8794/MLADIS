@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.core import signing
 from .operator_routing import Routing
+from .operator_whatsapp import ServiceReplies
 from django.utils import timezone
 
 from .models import (BookingInquiry, DamageDeposit, MaintenanceEvent, OperatorDelivery,
@@ -180,7 +181,7 @@ class OperatorAlerts:
         pref = cls.preferences(user)
         queued = OperatorDelivery.objects.filter(pk=row.pk, status="queued")
         if (not user.is_active or not user.is_staff or notice.created_at < now - timedelta(days=1)
-                or (notice.topic not in pref.topics and not notice.event.startswith("test:"))):
+                or (row.channel != ServiceReplies.channel and notice.topic not in pref.topics and not notice.event.startswith("test:"))):
             return queued.update(status="skipped", updated_at=now)
         if cls.quiet(pref, now):
             return 0
@@ -197,6 +198,8 @@ class OperatorAlerts:
     @staticmethod
     def deliver(row, pref):
         notice = row.notice
+        if row.channel == ServiceReplies.channel:
+            return ServiceReplies.send(row, pref)
         # Never forward free-form personal prefixes to external devices.
         policy = Routing.current(notice.created_at)[1]
         event = notice.event.split(":", 2)[-1] if not notice.event.startswith(("test:", "escalate:")) else notice.topic
