@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace | Guest documents and providers
+- [QA](https://github.com/pzg8794/MLADIS/blob/bc9db0c463578f4093e6f03b817d87508022bab2/docs/qa/ops.settings.workspace.md) f114788900946efc0b0cdb6f22808e733f7266c7 active locally. Provider configuration readout and versioned guest documents. 18 tests passed including isolated Chromium at 1440/834/390.
+- Local health 200, served bundle matched. No live provider test, real terms changes or production deployment.
+
 ### December 19 | ops.guests.workspace | Local forward and archive verified
 - [QA](https://github.com/pzg8794/MLADIS/blob/7dbb8a325db359753199a4b411e302d7a957ce5b/docs/qa/ops.guests.workspace.md) 827262b04d12d2324f887ae4549884c83804eacf: local read-only projection to sole Linux publisher, 10 tests and isolated changed-thread SSH replay passed. Mac-only changes require Mac connectivity.
 - 170 remaining completed. 203 exact releases, 406 matching asset digests, five active groups, zero duplicates or pending. Three Drive backups verified. No production deployment.
