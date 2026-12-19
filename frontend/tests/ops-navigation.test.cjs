@@ -67,7 +67,7 @@ fs.mkdirSync(output, {recursive:true});
       await sections.nth(6).waitFor();
       assert.deepEqual(await sections.allTextContents().then(labels=>labels.map(s=>s.trim())),
         ['Business Profile','Branding','Booking Defaults','Finance & Deposits','Rules & Guest Documents',
-         'Notifications','FairAgent','Providers & Access']);
+         'Notifications','FairAgent','Knowledge Base','Providers & Access']);
       assert.ok(await page.locator('.settings-v4-tabs').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
       const form = page.locator('.profile-layout form');
       const name = form.getByLabel('Business name');

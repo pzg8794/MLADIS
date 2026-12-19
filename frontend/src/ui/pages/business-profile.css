@@ -24,6 +24,26 @@
   .profile-layout.settings-v4-layout { grid-template-columns: minmax(0, 1fr); }
   .profile-layout .settings-v4-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.directory-choices, .directory-controls, .directory-record {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.settings-directory .settings-v4-panel { min-width: 0; }
+.settings-directory .settings-v4-panel__header { flex-wrap: wrap; }
+.directory-controls :is(input,select) {
+  font: inherit; min-width: 0; padding: 8px; color: #183450; border: 1px solid #c8d7ea; border-radius: 6px;
+}
+.directory-controls input { flex: 1 1 150px; }
+.directory-record { border-top: 1px solid #e1e9f1; padding: 10px 0; }
+.directory-record > div { min-width: 0; flex: 1; }
+.directory-record a { max-width: 100%; }
+.directory-record a svg { flex-shrink: 0; }
+.directory-record small { display: block; font-size: 12px; margin-top: 3px; }
+.directory-rows { max-height: 49dvh; overflow: auto; scrollbar-gutter: stable; }
+.directory-choices button:disabled { opacity: .55; }
+@container (max-width: 520px) {
+  .directory-controls { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+}
 @container (max-width: 760px) {
   .settings-v4-page .settings-v4-tabs { flex-wrap: wrap; margin: 0; padding: 0; gap: 0; }
   .settings-v4-page .settings-v4-tabs button { min-height: 40px; padding: 0 6px; }

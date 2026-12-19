@@ -18,6 +18,10 @@ export class SettingsService {
 
   constructor(private readonly repository: SettingsRepository) {}
 
+  records(directory: string, search: string, status: string, page: number) {
+    return this.repository.records(new URLSearchParams({directory,search,status,page:String(page)}));
+  }
+
   async loadWorkspace(): Promise<SettingsWorkspace> {
     return this.repository.getWorkspace();
   }

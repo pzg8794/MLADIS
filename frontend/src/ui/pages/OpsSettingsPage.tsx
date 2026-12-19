@@ -1,12 +1,13 @@
 import { NotificationSettings } from './NotificationSettings';
 import { GuestDocuments } from './GuestDocuments';
 import { AgentSettings } from './AgentSettings';
+import { SettingsDirectory } from './SettingsDirectory';
 import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, CalendarDays, Wallet,
   BriefcaseBusiness, Clock, History, Languages, RotateCcw, Save,
-  Bot,
+  Bot, BookOpen,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -23,7 +24,7 @@ import { BookingDefaults } from './BookingDefaults';
 import { Branding } from './Branding';
 
 const SECTION_ICONS = {business: BriefcaseBusiness, brand: Palette, booking: CalendarDays, finance: Wallet,
-  documents: FileText, notifications: Bell, agent: Bot, providers: ShieldCheck};
+  documents: FileText, notifications: Bell, agent: Bot, knowledge: BookOpen, providers: ShieldCheck};
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
@@ -254,6 +255,8 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'knowledge' && <SettingsDirectory key="knowledge" title="Knowledge Base"
+            collections={['faqs','sources']} profile={snapshot.profile} service={settingsService}/>}
           {activeSection === 'agent' && <AgentSettings snapshot={snapshot}
             onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'notifications' && <NotificationSettings snapshot={snapshot}

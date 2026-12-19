@@ -30,3 +30,19 @@ class SettingsSectionTests(TestCase):
         self.assertEqual(LogEntry.objects.filter(user=self.editor).count(), 1)
         self.client.force_login(get_user_model().objects.create_user("restricted", is_staff=True))
         self.assertEqual(save().status_code, 403)
+
+    def test_knowledge_directory_permissions_and_filters(self):
+        from .models import AgentFAQ, AgentKnowledgeSource
+
+        AgentFAQ.objects.create(question="Offline question", answer="never expose this", is_active=False)
+        AgentKnowledgeSource.objects.create(title="Desk rules", body="private fixture")
+        response = self.client.get(self.url, {"directory":"faqs", "status":"inactive", "search":"Offline"})
+        self.assertNotContains(response, "never expose this")
+        rows = response.json()["items"]
+        self.assertEqual([row["title"] for row in rows], ["Offline question"])
+        self.assertEqual(self.client.get(rows[0]["url"]).status_code, 200)
+        self.assertNotContains(self.client.get(self.url, {"directory":"sources"}), "private fixture")
+        self.assertEqual(self.client.get(self.url, {"directory":"faqs","page":"0"}).status_code, 400)
+        self.client.force_login(get_user_model().objects.create_user("viewer", is_staff=True))
+        self.assertNotIn("faqs", self.client.get(self.url).json()["profile"]["directories"])
+        self.assertEqual(self.client.get(self.url, {"directory":"faqs"}).status_code, 403)

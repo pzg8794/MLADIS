@@ -30,6 +30,7 @@ import {
   OpsMetric,
   OpsReportsSnapshot,
   OpsSettingsField,
+  type SettingsRecords,
   OpsSettingsSection,
   OpsSettingsSnapshot,
   OpsSegmentOption,
@@ -535,6 +536,7 @@ export interface OpsWorkspaceRepository {
   getReports(query?: string): Promise<OpsReportsSnapshot>;
   getAdmin(): Promise<OpsAdminSnapshot>;
   getSettings(): Promise<OpsSettingsSnapshot>;
+  settingsRecords(query: URLSearchParams): Promise<SettingsRecords>;
   finance(period: string): Promise<FinanceSummary>;
   saveProfile(update: ProfileUpdate | BookingUpdate | FinanceUpdate | NotificationUpdate): Promise<OpsSettingsSnapshot>;
   saveBranding(update: FormData): Promise<OpsSettingsSnapshot>;
@@ -647,6 +649,10 @@ export class ApiOpsWorkspaceRepository implements OpsWorkspaceRepository {
       data.access_admin_url,
       data.generated_at,
     );
+  }
+
+  settingsRecords(query: URLSearchParams) {
+    return this.http.get<SettingsRecords>('/api/ops/settings/?'+query);
   }
 
   async getSettings(): Promise<OpsSettingsSnapshot> {

@@ -19,6 +19,10 @@ export class SettingsRepository {
 
   constructor(private readonly opsRepository: OpsWorkspaceRepository) {}
 
+  records(query: URLSearchParams) {
+    return this.opsRepository.settingsRecords(query);
+  }
+
   async getWorkspace(): Promise<SettingsWorkspace> {
     try {
       return new SettingsWorkspace(await this.opsRepository.getSettings(), createWorkspaceMetadata('api'));

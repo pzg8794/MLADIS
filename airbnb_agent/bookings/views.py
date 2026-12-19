@@ -4246,6 +4246,17 @@ class OpsSettingsAPIView(View):
         import csv
         from django.http import HttpResponse
         from .finance_settings import DepositDefaultsForm, FinancePeriod
+        from .settings_directory import SettingsDirectory
+
+        directory = SettingsDirectory(request)
+        if request.method == "GET" and "directory" in request.GET:
+            search = request.GET.get("search", "").strip()
+            status = request.GET.get("status", "")
+            page = request.GET.get("page", "1")
+            if (status not in ("", "active", "inactive") or len(search) > 120
+                    or not page.isdecimal() or len(page) > 8 or int(page) < 1):
+                return JsonResponse({"error": "Invalid directory filter."}, status=400)
+            return JsonResponse(directory.page(request.GET["directory"], search, status, int(page)))
 
         if request.method == "GET" and "finance" in request.GET:
             period = request.GET["finance"]
@@ -4273,6 +4284,7 @@ class OpsSettingsAPIView(View):
             {
                 "profile": {
                     "editable": request.user.has_perm(self.permission),
+                    "directories": directory.capabilities(),
                     "agent": {
                         "limit": site_settings.agent_question_limit,
                         "model": settings.OPENAI_AGENT_MODEL,
@@ -4366,6 +4378,10 @@ class OpsSettingsAPIView(View):
                     {
                         "id": "agent", "label": "FairAgent", "status": "Settings",
                         "status_tone": "blue", "description": "Guest questions and response activity.", "fields": [],
+                    },
+                    {
+                        "id": "knowledge", "label": "Knowledge Base", "status": "Settings",
+                        "status_tone": "blue", "description": "FAQs and knowledge sources.", "fields": [],
                     },
                     {
                         "id": "providers",

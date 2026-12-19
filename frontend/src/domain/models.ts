@@ -716,7 +716,12 @@ export type FinanceSummary = {
   cards: {label: string; value: string}[];
 };
 export type NotificationUpdate = {section: 'notifications'; revision: string; request_notifications_email: string};
+export type SettingsRecords = {
+  count: number; page: number; pages: number;
+  items: Array<{id:number; title:string; detail:string; status:string; url:string}>;
+};
 export interface ProfileMetadata {
+  directories: Record<string, {label:string; list:string; add:string}>;
   agent: {
     limit: number; model: string; configured: boolean;
     counts: {total: number; faq: number; model: number; held: number; recent: number};
