@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.guests.workspace | Independent Linux publisher
+- [QA](https://github.com/pzg8794/MLADIS/blob/de56099ab472f5c984409f9b94febb4dc5cf54e9/docs/qa/ops.guests.workspace.md) 1fc6697dbe17f006faa30ad36f4cca9b7a9d9d73: 6 worker tests passed. Five-minute Linux timer fired 10:00:01 UTC and published nine releases via Actions. Three protected Drive snapshots verified; all private child heads match parent d7e07eb.
+- 33 historical releases verified, 170 queued, five active. Mac publisher retired. Linux processes its Gmail/Calendar register and transferred references, not future Mac-only edits. No production deployment or paid activation.
+
 ### December 19 | ops.guests.workspace | Linux backup and local sync activation
 - [QA](https://github.com/pzg8794/MLADIS/blob/2543d8cfd1f08e690b5387080c449a608146fc1e/docs/qa/ops.guests.workspace.md) 41646d2f3f29d0273b51919b52ae591cde85836b: 30 tests, read-only Mac source + GitHub publisher, verified Linux Drive backup for all 208 listing groups. Six real releases verified; 197 awaiting archival. LaunchAgent kicked exit 0, elapsed tick not observed.
 - No production or paid activation. Later: review Calendar, Deposits and Reports bindings for G101/G102/G0 and collected/prepared/mined version references without duplicating data.
