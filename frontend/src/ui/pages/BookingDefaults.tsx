@@ -82,13 +82,13 @@ export function BookingDefaults({snapshot, onSave}: {
         <a href={links['calendar-ops']} target="_blank" rel="noopener">Calendar prices <ArrowUpRight size={14}/></a>
       </section>
       <section className="settings-v4-panel"><h2>Reservation Workflow</h2>
-        <label className="profile-line">Email staff on new requests
+        <label className="profile-line">Email staff and guest on new requests
           <input type="checkbox" role="switch" checked={notify} disabled={disabled} onChange={e=>{toggle(e.target.checked);clear();}}/>
         </label>
       </section>
       <section className="settings-v4-panel booking-summary"><h2>Active Booking Policies Summary</h2>
         <div className="profile-line">Default stay<strong>{booking.effective || 'None'}</strong></div>
-        <div className="profile-line">Staff alerts<strong>{booking.notify ? 'Email enabled' : 'Email disabled'}</strong></div>
+        <div className="profile-line">Request emails<strong>{booking.notify ? 'Email enabled' : 'Email disabled'}</strong></div>
         <div className="profile-line">Currency<strong>{booking.currency}</strong></div>
       </section>
     </div>

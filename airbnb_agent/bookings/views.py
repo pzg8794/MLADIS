@@ -36,6 +36,7 @@ from .maintenance_history import WebsiteHistory
 from .branding import BrandConflict, BrandForm, SiteBrand
 from .forms import (
     BookingDefaultsForm,
+    NotificationDefaultsForm,
     BusinessProfileForm,
     WorkOrderForm,
     OpsGuestForm,
@@ -4198,9 +4199,8 @@ class OpsSettingsAPIView(View):
                 return JsonResponse({"error": "Settings changed. Reload before saving."}, status=409)
             return self.get(request)
         form_class = BusinessProfileForm
-        if isinstance(payload, dict) and payload.get("section") == "booking":
-            payload.pop("section")
-            form_class = BookingDefaultsForm
+        if isinstance(payload, dict) and payload.get("section") in ("booking", "notifications"):
+            form_class = BookingDefaultsForm if payload.pop("section") == "booking" else NotificationDefaultsForm
             if payload.get("request_notifications_email") not in ("true", "false"):
                 return JsonResponse({"error": "Select an email preference."}, status=400)
         fields = form_class.Meta.fields
@@ -4257,13 +4257,7 @@ class OpsSettingsAPIView(View):
         site_settings = SiteSettings.current()
         property_rules = self._body_lines(site_settings.property_rules_body)
         damage_terms = self._body_lines(site_settings.damage_terms_body)
-        notification_enabled = sum(
-            [
-                site_settings.request_notifications_email,
-                site_settings.request_notifications_sms,
-                site_settings.request_notifications_whatsapp,
-            ]
-        )
+        notification_enabled = site_settings.request_notifications_email
         provider_flags = self._provider_flags()
         return JsonResponse(
             {
@@ -4271,6 +4265,7 @@ class OpsSettingsAPIView(View):
                     "editable": request.user.has_perm(self.permission),
                     "branding": SiteBrand().snapshot(site_settings),
                     "booking": self._booking_defaults(request, site_settings),
+                    "notifications": self._notification_activity(),
                     "finance": {"editable": DepositDefaultsForm.editable(request.user),
                                 "amount": f"{site_settings.default_deposit_cents / 100:.2f}"},
                     "revision": site_settings.updated_at.isoformat(),
@@ -4281,7 +4276,7 @@ class OpsSettingsAPIView(View):
                 },
                 "summary_cards": [
                     self._metric("Site profile", site_settings.site_name, "Public brand object."),
-                    self._metric("Notifications", f"{notification_enabled}/3", "Enabled channels."),
+                    self._metric("Notifications", "On" if notification_enabled else "Off", "Request emails."),
                     self._metric("House rules", len(property_rules), f"Version {site_settings.property_rules_version}."),
                     self._metric("Damage terms", len(damage_terms), f"Version {site_settings.damage_terms_version}."),
                     self._metric("Agent limit", site_settings.agent_question_limit, "Questions per user."),
@@ -4343,8 +4338,8 @@ class OpsSettingsAPIView(View):
                     {
                         "id": "notifications",
                         "label": "Notifications",
-                        "status": "Partial" if notification_enabled < 3 else "Ready",
-                        "status_tone": "orange" if notification_enabled < 3 else "green",
+                        "status": "Email enabled" if notification_enabled else "Email disabled",
+                        "status_tone": "green" if notification_enabled else "orange",
                         "description": "Admin request notification channels. SMS and WhatsApp stay off until providers exist.",
                         "fields": [
                             self._field("request_notifications_email", "Email notifications", site_settings.request_notifications_email, "boolean"),
@@ -4383,6 +4378,23 @@ class OpsSettingsAPIView(View):
     @staticmethod
     def _field(key, label, value, field_type):
         return {"key": key, "label": label, "value": value, "type": field_type}
+
+    @staticmethod
+    def _notification_activity():
+        from .models import EmailDeliveryStatus
+
+        requests = BookingInquiry.objects.filter(is_admin_test=False, created_at__gte=timezone.now() - timedelta(days=7))
+        counts = dict(requests.order_by().values_list("email_delivery_status").annotate(total=Count("id")))
+        return {
+            "staffCount": len(settings.BOOKING_INQUIRY_RECIPIENTS),
+            "transport": {"django.core.mail.backends.smtp.EmailBackend": "SMTP",
+                          "django.core.mail.backends.locmem.EmailBackend": "In memory",
+                          "django.core.mail.backends.console.EmailBackend": "Console",
+                          "django.core.mail.backends.dummy.EmailBackend": "Disabled"}.get(settings.EMAIL_BACKEND, "Custom"),
+            "outcomes": [{"label": label, "count": counts.get(key, 0)} for key, label in EmailDeliveryStatus.choices],
+            "recent": [{"created": row.created_at, "status": row.get_email_delivery_status_display()}
+                       for row in requests.only("created_at", "email_delivery_status").order_by("-created_at", "-pk")[:4]],
+        }
 
     @staticmethod
     def _booking_defaults(request, site):

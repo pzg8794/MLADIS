@@ -1,0 +1,10 @@
+.notification-settings .settings-v4-main { align-content: start; }
+.notification-channels { grid-column: 1 / -1; }
+.notification-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr)); gap: 12px; }
+.notification-options > div { display: grid; align-content: start; gap: 12px; padding: 14px; border-radius: 6px; border: 1px solid #dce5f1; }
+.notification-options strong, .notification-options label { display: flex; align-items: center; gap: 8px; min-height: 24px; color: #122644; font-weight: 650; }
+.notification-options svg { color: #1957ba; }
+.notification-options input:focus-visible { outline: 2px solid #1957ba; outline-offset: 3px; }
+@container (max-width: 920px) {
+  .notification-settings .settings-v4-panel:last-child { grid-column: 1/-1; }
+}
