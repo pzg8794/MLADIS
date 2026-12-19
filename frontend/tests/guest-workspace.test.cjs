@@ -184,6 +184,8 @@ const output = process.argv[2];
       await page.locator('.errorlist').first().waitFor();
       assert.equal(await page.inputValue('#id_name'), 'Sample ' + width);
       await page.fill('#id_email', 'guest' + width + '@example.test');
+      const phone = '+120255501' + String(width).slice(-2);
+      await page.fill('#id_phone', phone);
       await fit('editor');
       await shot('editor');
       await click('.ops-cx-editor button');
@@ -196,6 +198,24 @@ const output = process.argv[2];
       await page.getByText('Draft saved for this session.', {exact: true}).first().waitFor();
       await page.reload();
       assert.equal(await page.inputValue('#guest-body'), 'Synthetic reply ' + width);
+      for (const channel of ['sms', 'whatsapp']) {
+        await page.selectOption('#guest-channel', channel);
+        await click('[data-review]');
+        assert.ok(await page.locator('[data-send]').isDisabled());
+        await click('[data-consent]');
+        await click('[data-send]');
+        await page.locator('[data-open]').waitFor();
+        assert.equal(await page.locator('[data-open]').getAttribute('href'),
+          channel === 'sms' ? 'sms:' + phone : 'https://wa.me/' + phone.slice(1));
+        assert.ok(await page.locator('.ops-cx-compose dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        await fit(channel);
+        await shot(channel);
+        await click('[data-copy]');
+        await page.getByText(/^Copied\. Paste/).waitFor();
+        await click('[data-cancel]');
+        assert.equal(await page.inputValue('#guest-body'), 'Synthetic reply ' + width);
+      }
+      await page.selectOption('#guest-channel', 'email');
       await click('.ops-cx-compose-actions .ops-cx-btn--primary');
       await click('[data-cancel]');
       await click('.ops-cx-compose-actions .ops-cx-btn--primary');

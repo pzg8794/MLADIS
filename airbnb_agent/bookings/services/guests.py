@@ -1141,7 +1141,7 @@ class GuestMessageService:
             )
 
     @staticmethod
-    def unavailable_reason(guest):
+    def contact_block(guest):
         if not guest.profile.pk:
             return "Create a guest profile to contact this guest."
         if guest.status_value() == "blocked":
@@ -1150,17 +1150,53 @@ class GuestMessageService:
             return "Review the linked profiles before contacting this guest."
         if guest.profile.source == ContactSource.AIRBNB or guest.profile.airbnb_guest_records.exists():
             return "Use Airbnb for this conversation."
+        return ""
+
+    @classmethod
+    def unavailable_reason(cls, guest):
+        if reason := cls.contact_block(guest):
+            return reason
         try:
             validate_email(guest.profile.email)
         except ValidationError:
             return "A valid profile email is required."
         return ""
 
+    @classmethod
+    def mobile_target(cls, guest, actor):
+        if not actor or not actor.is_active or not actor.is_staff or not actor.has_perm("bookings.change_customerprofile"):
+            return ""
+        if cls.contact_block(guest):
+            return ""
+        phone = re.sub(r"[ ().-]", "", guest.profile.phone)
+        if not re.fullmatch(r"\+[1-9][0-9]{7,14}", phone):
+            return ""
+        others = CustomerProfile.objects.exclude(pk=guest.profile.pk).exclude(phone="").values_list("phone", flat=True)
+        if any(_normalized_phone(other) == phone[1:] for other in others.iterator()):
+            return ""
+        return phone
+
+    def prepare_mobile(self, profile, payload, actor, request):
+        channel = payload["channel"]
+        guest = GuestService().get_guest(profile.pk)
+        phone = self.mobile_target(guest, actor)
+        if not phone or guest.profile.pk != profile.pk or payload.get("version") != guest.profile.updated_at.isoformat():
+            raise ValidationError("Review the current guest, permissions and unique international phone number.")
+        if payload.get("confirmed") is not True or payload.get("consent") is not True:
+            raise ValidationError("Confirm the guest agreed to this service message on this channel.")
+        label = "SMS" if channel == "sms" else "WhatsApp"
+        self.audit(profile, actor, f"Guest {label} handoff prepared; consent attested, delivery unverified")
+        self.data_lake_service.emit_event("guest_message_prepared", profile, actor=actor, request=request,
+                                          metadata={"channel": channel, "consent_attested": True})
+        return {"status": "prepared", "channel": channel, "phone": phone, "timestamp": _datetime_label(timezone.now())}
+
     def send_message(self, profile: CustomerProfile, payload: dict[str, Any], actor=None, request=None) -> dict[str, Any]:
         body = payload.get("body") or payload.get("message") or ""
         if not isinstance(body, str) or not body.strip() or len(body) > 4000:
             raise ValidationError("Enter a message of up to 4,000 characters.")
         body = body.strip()
+        if payload.get("channel") in ("sms", "whatsapp"):
+            return self.prepare_mobile(profile, payload, actor, request)
         if payload.get("channel", "email") != "email" or not isinstance(payload.get("confirmed", False), bool):
             raise ValidationError("Only email with explicit confirmation is supported.")
         if "version" in payload and payload["version"] != profile.updated_at.isoformat():

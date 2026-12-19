@@ -295,19 +295,38 @@
             </div>
           {% empty %}<p>No incoming messages recorded.</p>{% endfor %}
         </div>
-        {% if detail.message_block %}<p>{{ detail.message_block }}</p>{% else %}
+        {% if detail.message_block and not detail.mobile_target %}<p>{{ detail.message_block }}</p>{% else %}
         <form class="ops-cx-compose" action="{% url 'bookings:ops-guest-messages-api' detail.id %}" method="post">
           {% csrf_token %}
-          <label for="guest-body">Email to {{ detail.email }}</label>
+          {% if detail.mobile_target %}
+          <div class="ops-cx-field">
+            <label for="guest-channel">Message via</label>
+            <select id="guest-channel" name="channel">
+              {% if not detail.message_block %}<option value="email">Email</option>{% endif %}
+              <option value="sms">SMS</option>
+              <option value="whatsapp">WhatsApp</option>
+            </select>
+          </div>
+          {% endif %}
+          <label for="guest-body" data-email="{{ detail.email }}" data-phone="{{ detail.mobile_target }}">Email to {{ detail.email }}</label>
           <textarea id="guest-body" required rows="3" maxlength="4000" name="body" data-version="{{ detail.version }}" placeholder="Write a reply">{{ detail.draft }}</textarea>
           <div class="ops-cx-compose-actions">
             <button type="button" class="ops-cx-btn" data-draft>Save session draft</button>
-            <button class="ops-cx-btn ops-cx-btn--primary">Review email</button>
+            <button class="ops-cx-btn ops-cx-btn--primary" data-review>Review email</button>
           </div>
           <p role="status"></p>
           <dialog aria-labelledby="email-review">
             <h3 id="email-review">Send email to {{ detail.email }}?</h3>
             <p></p>
+            <div data-mobile-review hidden>
+              <label><input type="checkbox" data-consent> This guest agreed to service messages on this channel.</label>
+              <p>Use the business account. Check the recipient before sending in the app. Carrier charges may apply.</p>
+            </div>
+            <div data-handoff hidden>
+              <button type="button" class="ops-cx-btn" data-copy>Copy message</button>
+              <a class="ops-cx-btn ops-cx-btn--primary" target="_blank" rel="noopener noreferrer" data-open></a>
+              <p role="status"></p>
+            </div>
             <button type="button" class="ops-cx-btn" data-cancel>Cancel</button>
             <button type="button" class="ops-cx-btn ops-cx-btn--primary" data-send>Confirm send</button>
           </dialog>
@@ -416,7 +435,7 @@
         </div>
       </div>
 
-      {% if not detail.message_block %}
+      {% if not detail.message_block or detail.mobile_target %}
       <div class="ops-cx-agent-actions-row">
         <button class="ops-cx-action-btn" data-suggest type="button">Use this reply</button>
         <button class="ops-cx-btn ops-cx-btn--link" data-compose type="button">Compose</button>

@@ -318,6 +318,44 @@ class GuestWorkspaceTests(TestCase):
         self.assertEqual([m.to for m in mail.outbox], [[self.profile.email]])
         self.assertContains(self.client.get(self.url, {"customer": self.profile.pk}), "Guest email accepted")
 
+    def test_phone_only_custom_handoff_is_not_a_send(self):
+        self.profile.email = ""
+        self.profile.phone = "+1 (202) 555-0101"
+        self.profile.save()
+        self.assertContains(self.client.get(self.url, {"customer": self.profile.pk}), 'id="guest-channel"')
+        for channel in ("sms", "whatsapp"):
+            fields = dict(channel=channel, confirmed=True, consent=True, version=self.profile.updated_at.isoformat())
+            for invalid in (dict(consent=False), dict(consent="true"), dict(confirmed=False),
+                            dict(version="stale"), dict(body="  ")):
+                self.assertEqual(self.message(**(fields | invalid)).status_code, 400)
+            with patch("bookings_guest_services_impl.GuestDataLakeService.emit_event") as event:
+                result = self.message(**fields, to="+12025550199").json()["message"]
+                self.assertEqual(result["phone"], "+12025550101")
+                self.assertEqual(result["status"], "prepared")
+                self.assertNotIn("body", result)
+                self.assertEqual(event.call_args.args[0], "guest_message_prepared")
+                self.assertEqual(event.call_args.kwargs["metadata"], {"channel":channel, "consent_attested":True})
+        self.assertFalse(mail.outbox)
+
+    def test_mobile_rejects_ineligible_destinations_and_staff(self):
+        def prepare():
+            return self.message(channel="sms", confirmed=True, consent=True,
+                                version=self.profile.updated_at.isoformat())
+        for phone, source, segment in [("2025550101", "direct", "average"),
+                                       ("+12025550101", "airbnb", "average"),
+                                       ("+12025550101", "direct", "blacklisted")]:
+            self.profile.phone, self.profile.source, self.profile.segment = phone, source, segment
+            self.profile.save()
+            self.assertEqual(prepare().status_code, 400)
+        self.profile.source, self.profile.segment = "direct", "average"
+        self.profile.save()
+        self.assertEqual(prepare().status_code, 200)
+        other = CustomerProfile.objects.create(phone="+1 202 555 0101")
+        self.assertEqual(prepare().status_code, 400)
+        other.delete()
+        self.staff.user_permissions.clear()
+        self.assertEqual(prepare().status_code, 400)
+
     def test_blocked_stale_or_ambiguous_recipient(self):
         self.assertEqual(self.message(confirmed="false").status_code, 400)
         self.assertEqual(self.message(confirmed=True, version="old").status_code, 400)
