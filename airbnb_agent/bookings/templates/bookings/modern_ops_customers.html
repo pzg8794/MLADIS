@@ -303,8 +303,8 @@
             <label for="guest-channel">Message via</label>
             <select id="guest-channel" name="channel">
               {% if not detail.message_block %}<option value="email">Email</option>{% endif %}
-              <option value="sms">SMS</option>
-              <option value="whatsapp">WhatsApp</option>
+              <option value="sms" data-enabled="{{ detail.delivery_channels|join:',' }}">SMS</option>
+              <option value="whatsapp" data-enabled="{{ detail.delivery_channels|join:',' }}">WhatsApp</option>
             </select>
           </div>
           {% endif %}
@@ -320,7 +320,17 @@
             <p></p>
             <div data-mobile-review hidden>
               <label><input type="checkbox" data-consent> This guest agreed to service messages on this channel.</label>
-              <p>Use the business account. Check the recipient before sending in the app. Carrier charges may apply.</p>
+              <div class="ops-cx-field" data-timing hidden>
+                <label for="guest-notice-time">Send through MLADIS</label>
+                <select id="guest-notice-time">
+                  <option value="">Now</option>
+                  {% for stay in detail.notice_options %}
+                  <option value="{{ stay.binding }}">On confirmation: {{ stay.label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <p data-route-note></p>
+              <button type="button" class="ops-cx-btn ops-cx-btn--primary" data-portal-send disabled>Send through MLADIS</button>
             </div>
             <div data-handoff hidden>
               <button type="button" class="ops-cx-btn" data-copy>Copy message</button>

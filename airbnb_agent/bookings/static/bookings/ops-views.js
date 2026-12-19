@@ -213,7 +213,22 @@ window.mladisViews.customers = (signal, navigate) => {
     }
     channel?.addEventListener('change', updateChannel);
     updateChannel();
-    consent.onchange = () => { send.disabled = !consent.checked; };
+    const portal = dialog.querySelector('[data-portal-send]');
+    const timing = dialog.querySelector('#guest-notice-time');
+    const enabled = () => mobile() && channel.selectedOptions[0].dataset.enabled.split(',').includes(channel.value);
+    function refreshDelivery() {
+      send.disabled = !consent.checked || !!timing.value;
+      portal.disabled = !enabled() || !consent.checked;
+      portal.textContent = timing.value ? 'Schedule on confirmation' : 'Send now through MLADIS';
+      dialog.querySelector('[data-timing]').hidden = timing.options.length < 2;
+      dialog.querySelector('[data-route-note]').textContent = !enabled()
+        ? 'Portal delivery is off. Manual preparation does not send a message.'
+        : timing.value ? 'One message after this reservation is confirmed. No automatic retries.'
+        : 'Send now contacts this guest directly. Manual preparation does not send.';
+    }
+    timing.onchange = () => { consent.checked = false; refreshDelivery(); };
+    consent.onchange = refreshDelivery;
+    portal.onclick = () => submitMessage(true, timing.value ? 'schedule' : 'send');
     handoff.querySelector('[data-copy]').onclick = async () => {
       try {
         await navigator.clipboard.writeText(dialog.querySelector('p').textContent);
@@ -237,9 +252,11 @@ window.mladisViews.customers = (signal, navigate) => {
       dialog.querySelector('h3').textContent = (mobile() ? 'Prepare ' : 'Send ') + recipient.textContent + '?';
       dialog.querySelector('[data-mobile-review]').hidden = !mobile();
       consent.checked = false;
+      timing.value = '';
+      if (mobile()) refreshDelivery();
       send.disabled = mobile();
       send.hidden = false;
-      send.textContent = mobile() ? 'Prepare message' : 'Confirm send';
+      send.textContent = mobile() ? 'Prepare manually' : 'Confirm send';
       handoff.hidden = true;
       conversationLink.removeAttribute('href');
       dialog.querySelector('[data-cancel]').textContent = 'Cancel';
@@ -249,21 +266,24 @@ window.mladisViews.customers = (signal, navigate) => {
     dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
     form.querySelector('[data-draft]').onclick = () => submitMessage(false);
     dialog.querySelector('[data-send]').onclick = () => submitMessage(true);
-    async function submitMessage(confirmed) {
+    async function submitMessage(confirmed, action) {
       if (!form.reportValidity() || body.readOnly) return;
       if (confirmed && body.value !== dialog.querySelector('p').textContent) return;
       const phoneRoute = mobile();
+      if (action && (!enabled() || portal.disabled)) return;
       if (phoneRoute && (!confirmed || !consent.checked)) return;
-      if (!phoneRoute) dialog.close();
+      if (!phoneRoute || action) dialog.close();
       if (channel) channel.disabled = true;
       body.readOnly = true;
       form.querySelectorAll('button').forEach(button => button.disabled = true);
-      status.textContent = phoneRoute ? 'Preparing...' : confirmed ? 'Sending...' : 'Saving...';
+      status.textContent = action === 'schedule' ? 'Scheduling...' : phoneRoute && !action ? 'Preparing...' :
+        confirmed ? 'Sending...' : 'Saving...';
       try {
         const response = await fetch(form.action, {
           method: 'POST', mode: 'same-origin', redirect: 'error',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
-          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version,
+          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version, action,
+            reservation_binding: action === 'schedule' ? timing.value : undefined,
             channel: channel?.value || 'email', consent: phoneRoute && consent.checked})
         });
         const data = await response.json();
@@ -272,7 +292,15 @@ window.mladisViews.customers = (signal, navigate) => {
           status.textContent = Object.values(data.errors || {}).flat().join(' ') || 'Request failed.';
           return;
         }
-        if (phoneRoute) {
+        if (action) {
+          const outcome = data.message.status;
+          status.textContent = ({
+            scheduled: 'Scheduled for reservation confirmation.',
+            accepted: 'Provider accepted the message. Delivery is not yet confirmed.',
+            rejected: 'Provider rejected the message. Not sent.',
+          })[outcome] || 'Delivery unknown. Check the provider before retrying.';
+          if (outcome === 'accepted' || outcome === 'scheduled') body.value = '';
+        } else if (phoneRoute) {
           const {phone, channel: route, status: outcome} = data.message;
           if (outcome !== 'prepared' || route !== channel.value || phone !== recipient.dataset.phone ||
               !/^\+[1-9]\d{7,14}$/.test(phone)) throw Error('Recipient changed');
@@ -293,7 +321,7 @@ window.mladisViews.customers = (signal, navigate) => {
         root.querySelector('#guest-activity').prepend(record);
       } catch {
         dialog.close();
-        status.textContent = phoneRoute ? 'Not sent. Reopen this guest and review the number.' :
+        status.textContent = phoneRoute && !action ? 'Not sent. Reopen this guest and review the number.' :
           'Result unknown. Check the activity log before retrying.';
       } finally {
         if (channel) channel.disabled = false;

@@ -17,6 +17,10 @@ from django.urls import reverse
 from .models import AirbnbGuestRecord, BookingInquiry, CustomerProfile, DamageDeposit, Invoice
 from .test_reservation_entry import entry_stay
 from .test_signin_contracts import TEST_STORAGES
+from .guest_delivery import ConfirmationNotices, ReservationNotice
+from django.core.management import call_command
+from django.core.cache import cache
+import requests
 
 
 def manager():
@@ -374,12 +378,129 @@ class GuestWorkspaceTests(TestCase):
         self.assertNotContains(self.client.get(self.url, {"customer": self.profile.pk}), "Guest email accepted")
 
 
+@patch.dict(os.environ, MLADIS_ALLOW_PAID_NOTICES="yes", MLADIS_GUEST_SMS_ENABLED="yes",
+            MLADIS_GUEST_WHATSAPP_ENABLED="yes", TWILIO_ACCOUNT_SID="AC"+"a"*32, TWILIO_AUTH_TOKEN="fixture",
+            TWILIO_SMS_FROM="+12025550199", TWILIO_WHATSAPP_FROM="+12025550199",
+            MLADIS_GUEST_WHATSAPP_CONTENT_SID="HX"+"c"*32)
+@patch("bookings.guest_delivery.requests.post")
+@override_settings(STORAGES=TEST_STORAGES)
+class ReservationNoticeTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(manager())
+        self.profile = linked_guest()
+        self.profile.phone = "+12025550100"
+        self.profile.save()
+        self.stay = BookingInquiry.objects.get()
+        self.stay.phone = self.profile.phone
+        self.stay.save()
+        self.payload = dict(channel="sms", body="Your stay is confirmed.", action="schedule", confirmed=True,
+                            consent=True, version=self.profile.updated_at.isoformat(),
+                            reservation_binding=ConfirmationNotices.identity(self.stay, self.profile.phone))
+
+    def submit(self, **fields):
+        return self.client.post(reverse("bookings:ops-guest-messages-api", args=[self.profile.pk]),
+                                self.payload | fields, content_type="application/json")
+
+    @staticmethod
+    def response(url, data, **kwargs):
+        from unittest.mock import Mock
+        response = Mock(status_code=201)
+        response.json.return_value = {"sid":"MM"+"a"*32, "account_sid":"AC"+"a"*32, "from":data["From"],
+                                      "to":data["To"], "status":"queued", "direction":"outbound-api"}
+        return response
+
+    def test_portal_and_worker_once_after_confirmation(self, post):
+        post.side_effect = self.response
+        page = self.client.get(reverse("bookings:ops-customers"), {"customer": self.profile.pk})
+        self.assertContains(page, self.payload["reservation_binding"])
+        for channel in ("sms", "whatsapp"):
+            self.assertEqual(self.submit(channel=channel).json()["message"]["status"], "scheduled")
+            self.assertEqual(self.submit(channel=channel).status_code, 400)
+        call_command("dispatch_operator_alerts")
+        post.assert_not_called()
+        self.stay.status = "confirmed"
+        self.stay.save()
+        call_command("dispatch_operator_alerts")
+        call_command("dispatch_operator_alerts")
+        self.assertEqual(post.call_count, 2)
+        sms, wa = [c.kwargs["data"] for c in post.call_args_list]
+        self.assertEqual(sms["To"], self.profile.phone)
+        self.assertEqual(sms["Body"], self.payload["body"])
+        self.assertEqual(wa["To"], "whatsapp:"+self.profile.phone)
+        self.assertEqual(json.loads(wa["ContentVariables"]), {"1":self.payload["body"]})
+        self.assertEqual(ReservationNotice.objects.filter(status="accepted", body="").count(), 2)
+        page = self.client.get(reverse("bookings:ops-customers"), {"customer": self.profile.pk})
+        self.assertContains(page, "Provider accepted; delivery unconfirmed", count=2)
+        self.assertNotContains(page, self.payload["body"])
+
+    def test_same_message_for_distinct_stays(self, post):
+        post.side_effect = self.response
+        self.submit()
+        other = BookingInquiry.objects.create(
+            guest_name=self.profile.name, email=self.profile.email, phone=self.profile.phone,
+            customer_profile=self.profile, item=self.stay.item,
+            check_in=date(2037, 3, 1), check_out=date(2037, 3, 4),
+        )
+        binding = ConfirmationNotices.identity(other, self.profile.phone)
+        self.assertEqual(self.submit(reservation_binding=binding).status_code, 200)
+        for stay in (self.stay, other):
+            stay.status = "confirmed"
+            stay.save()
+        ConfirmationNotices.drain()
+        self.assertEqual(post.call_count, 2)
+
+    def test_off_stale_consent_and_cancellation(self, post):
+        with patch.dict(os.environ, MLADIS_ALLOW_PAID_NOTICES="no"):
+            for action in ("send", "schedule"):
+                self.assertEqual(self.submit(action=action).status_code, 400)
+        self.assertEqual(self.submit(consent=False).status_code, 400)
+        self.assertEqual(self.submit(reservation_binding="stale").status_code, 400)
+        self.assertEqual(self.submit().status_code, 200)
+        self.stay.status = "canceled"
+        self.stay.save()
+        ConfirmationNotices.drain()
+        self.assertEqual(ReservationNotice.objects.get().status, "skipped")
+        post.assert_not_called()
+
+    def test_changed_booking_is_not_sent(self, post):
+        self.submit()
+        self.stay.check_out = date(2037, 2, 5)
+        self.stay.status = "confirmed"
+        self.stay.save()
+        ConfirmationNotices.drain()
+        self.assertEqual(ReservationNotice.objects.get().status, "skipped")
+        post.assert_not_called()
+
+    def test_uncertain_and_rejected_are_not_delivered(self, post):
+        post.side_effect = requests.Timeout
+        self.submit()
+        self.stay.status = "confirmed"
+        self.stay.save()
+        ConfirmationNotices.drain()
+        ConfirmationNotices.drain()
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(ReservationNotice.objects.get().status, "unknown")
+        post.side_effect = None
+        post.return_value.status_code = 403
+        self.assertEqual(self.submit(action="send", body="Arrival reminder").json()["message"]["status"], "rejected")
+
+    def test_send_now_destination_and_duplicate(self, post):
+        post.side_effect = self.response
+        self.assertEqual(self.submit(action="send", to="+12025550199").json()["message"]["status"], "accepted")
+        self.assertEqual(post.call_args.kwargs["data"]["To"], self.profile.phone)
+        self.assertEqual(self.submit(action="send").status_code, 400)
+        post.assert_called_once()
+
+
 @skipUnless(os.environ.get("MLADIS_GUEST_BROWSER") == "1", "Isolated browser only")
 @override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class GuestBrowser(StaticLiveServerTestCase):
     host = "127.0.0.1"
 
-    def test_workspace(self):
+    @patch("bookings.guest_delivery.GuestDelivery.binding", return_value=("fixture", "fixture", "+12025550199", ""))
+    @patch("bookings.guest_delivery.requests.post")
+    def test_workspace(self, post, binding):
         # Migration seeds can include real names. Only synthetic rows belong in visual evidence.
         CustomerProfile.objects.all().delete()
         manager()
@@ -387,11 +508,17 @@ class GuestBrowser(StaticLiveServerTestCase):
             CustomerProfile(name=f"Test Person {i}", email=f"person{i}@example.test")
             for i in range(85)
         ])
-        linked_guest()
+        profile = linked_guest()
+        profile.phone = "+12025550101"
+        profile.save()
+        profile.booking_inquiries.update(phone=profile.phone)
         root = Path(__file__).resolve().parents[2]
         with TemporaryDirectory() as tmp, self.settings(MLADIS_GUEST_ROOT=str(Path(tmp).resolve())):
             subprocess.run([os.environ.get("QA_NODE", "/opt/homebrew/bin/node"), str(root / "frontend/tests/guest-workspace.test.cjs"),
                             os.environ["QA_OUTPUT"]], env={**os.environ, "QA_ORIGIN": self.live_server_url}, check=True, timeout=150)
+        post.assert_not_called()
+        self.assertCountEqual(ReservationNotice.objects.filter(status="waiting").values_list("channel", flat=True),
+                              ["sms", "whatsapp"])
         for width in (1440, 834, 390):
             guest = CustomerProfile.objects.get(email=f"guest{width}@example.test")
             self.assertEqual(guest.notes, "#return")

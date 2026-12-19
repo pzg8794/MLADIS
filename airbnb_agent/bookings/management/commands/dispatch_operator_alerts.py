@@ -6,6 +6,7 @@ from django.utils import timezone
 from bookings.models import OperatorDelivery
 from bookings.operator_alerts import OperatorAlerts
 from bookings.operator_routing import Routing
+from bookings.guest_delivery import ConfirmationNotices
 
 
 class Command(BaseCommand):
@@ -22,3 +23,4 @@ class Command(BaseCommand):
             if processed >= 100:
                 break
         self.stdout.write(f"Processed: {processed}")
+        ConfirmationNotices.drain()

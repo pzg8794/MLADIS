@@ -166,6 +166,22 @@ const output = process.argv[2];
       await page.locator('.ops-cx-agent').focus();
       await click('[data-suggest]');
       assert.match(await page.inputValue('#guest-body'), /^Hi Sample/);
+      await page.selectOption('#guest-channel', width === 834 ? 'whatsapp' : 'sms');
+      await page.fill('#guest-body', 'Synthetic arrival instructions');
+      await click('[data-review]');
+      await click('[data-consent]');
+      await page.selectOption('#guest-notice-time', {index:1});
+      assert.ok(await page.locator('[data-portal-send]').isDisabled());
+      await click('[data-consent]');
+      assert.ok(await page.locator('[data-send]').isDisabled());
+      await fit('schedule');
+      if (width === 390) {
+        await click('[data-cancel]');
+      } else {
+        await click('[data-portal-send]');
+        await page.getByText('Scheduled for reservation confirmation.', {exact:true}).first().waitFor();
+      }
+      await page.selectOption('#guest-channel', 'email');
       await page.fill('#guest-body', '');
       await click('[data-tab="documents"]');
       for (const [tab, text] of Object.entries({documents:'Marketing consent', payments:'QA-paid', deposits:'Synthetic G-101', activity:'Reservation', messages:'Arrival question'})) {

@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from bookings.data_lake import DataLakeObjectEventWriter
+from bookings.guest_delivery import ConfirmationNotices, GuestDelivery
 from bookings.models import (
     AirbnbGuestRecord,
     BookingInquiry,
@@ -323,11 +324,13 @@ class Guest:
         for booking in self._booking_inquiries():
             if booking.message:
                 messages.append((booking.created_at, f"reservation-message-{booking.pk}", booking.message))
-        items = [
-            {"id": key, "sender_label": self.display_name, "body": text,
-             "status": "received", "timestamp": _datetime_label(at), "from_staff": False}
-            for at, key, text in sorted(messages, reverse=True)
-        ]
+        messages.extend(ConfirmationNotices.history(self.profile.pk))
+        items = []
+        for at, key, text in sorted(messages, reverse=True):
+            notice = key.startswith("notice-")
+            items.append({"id": key, "sender_label": "MLADIS" if notice else self.display_name,
+                          "body": text, "status": "" if notice else "received",
+                          "timestamp": _datetime_label(at), "from_staff": notice})
         return {"draft": "", "items": items}
 
     def documents_projection(self) -> list[dict[str, Any]]:
@@ -1176,6 +1179,16 @@ class GuestMessageService:
             return ""
         return phone
 
+    @staticmethod
+    def delivery_channels():
+        return [name for name in ("sms", "whatsapp") if GuestDelivery.binding(name)]
+
+    @classmethod
+    def mobile_context(cls, guest, actor):
+        phone = cls.mobile_target(guest, actor)
+        return {"mobile_target": phone, "delivery_channels": cls.delivery_channels(),
+                "notice_options": ConfirmationNotices.options(guest.profile, phone)}
+
     def prepare_mobile(self, profile, payload, actor, request):
         channel = payload["channel"]
         guest = GuestService().get_guest(profile.pk)
@@ -1185,6 +1198,18 @@ class GuestMessageService:
         if payload.get("confirmed") is not True or payload.get("consent") is not True:
             raise ValidationError("Confirm the guest agreed to this service message on this channel.")
         label = "SMS" if channel == "sms" else "WhatsApp"
+        if payload.get("action") == "schedule":
+            ConfirmationNotices.schedule(profile, phone, payload, actor)
+            self.audit(profile, actor, f"Guest {label} scheduled for confirmation; consent attested")
+            self.data_lake_service.emit_event("guest_message_scheduled", profile, actor=actor, request=request,
+                                              metadata={"channel": channel, "consent_attested": True})
+            return {"status": "scheduled", "channel": channel, "timestamp": _datetime_label(timezone.now())}
+        if payload.get("action") == "send":
+            outcome = GuestDelivery.submit(channel, phone, payload["body"].strip())
+            self.audit(profile, actor, f"Guest {label} provider submission: {outcome}")
+            self.data_lake_service.emit_event("guest_message_submission", profile, actor=actor, request=request,
+                                              metadata={"channel": channel, "consent_attested": True, "status": outcome})
+            return {"status": outcome, "channel": channel, "timestamp": _datetime_label(timezone.now())}
         self.audit(profile, actor, f"Guest {label} handoff prepared; consent attested, delivery unverified")
         self.data_lake_service.emit_event("guest_message_prepared", profile, actor=actor, request=request,
                                           metadata={"channel": channel, "consent_attested": True})
@@ -1196,7 +1221,9 @@ class GuestMessageService:
             raise ValidationError("Enter a message of up to 4,000 characters.")
         body = body.strip()
         if payload.get("channel") in ("sms", "whatsapp"):
-            return self.prepare_mobile(profile, payload, actor, request)
+            return self.prepare_mobile(profile, {**payload, "body": body}, actor, request)
+        if "action" in payload:
+            raise ValidationError("Choose a phone channel.")
         if payload.get("channel", "email") != "email" or not isinstance(payload.get("confirmed", False), bool):
             raise ValidationError("Only email with explicit confirmation is supported.")
         if "version" in payload and payload["version"] != profile.updated_at.isoformat():

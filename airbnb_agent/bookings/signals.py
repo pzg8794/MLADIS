@@ -9,7 +9,7 @@ LIVE_OBJECT_STATE_APP_LABELS = {"bookings", "operations", "auth", "account", "so
 LIVE_OBJECT_STATE_EXCLUDED_MODELS = {
     "bookings.PageVisit",
     "bookings.OperatorDevice", "bookings.OperatorPreferences", "bookings.OperatorRouting",
-    "bookings.OperatorDelivery", "bookings.OperatorNotice",
+    "bookings.OperatorDelivery", "bookings.OperatorNotice", "bookings.ReservationNotice",
     # One-day hashed anti-abuse counters are operational, not audience records.
     "bookings.PublicOfferRateLimit",
     # Conversation text is written through the identity-free interaction lake

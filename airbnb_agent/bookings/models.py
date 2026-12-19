@@ -1971,6 +1971,21 @@ class OperatorNotice(models.Model):
         ordering = ["-pk"]
 
 
+class ReservationNotice(models.Model):
+    """One explicitly authorized confirmation message per reservation and channel."""
+    reservation = models.ForeignKey(BookingInquiry, on_delete=models.CASCADE, related_name="confirmation_notices")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    channel = models.CharField(max_length=8, choices=[("sms", "SMS"), ("whatsapp", "WhatsApp")])
+    binding = models.CharField(max_length=64)
+    body = models.TextField()
+    status = models.CharField(max_length=16, default="waiting", db_index=True)
+    approved_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["reservation", "channel"], name="unique_guest_confirmation_notice")]
+
+
 class OperatorDelivery(models.Model):
     notice = models.ForeignKey(OperatorNotice, on_delete=models.CASCADE)
     channel = models.CharField(max_length=16)
