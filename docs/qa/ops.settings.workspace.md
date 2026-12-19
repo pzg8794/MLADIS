@@ -109,3 +109,9 @@
 - Initial SMS without From returned HTTP 403 / 572003. Follow the account console API example: verify_trial_delivery sms --sender <trial-number> with the existing private stdin binding. Verified resulting SMS by ID, outbound direction, account, sender and destination. Do not resend. Local health OK.
 - Keep WhatsApp pairing open until the verified tester is linked; use only the trial ContentSid from the console and match the new outbound receipt. Neither trial is custom guest messaging.
 - Restricted evidence: ops.settings.workspace/notifications/eee3c0114e-trial-delivery.json SHA-256 fd98359cba16d0a108f715a4e7e52097beaa69ce401bc5755b3bb079f7afe42b.
+
+### December 19 | ops.settings.workspace.notifications | WhatsApp receipt
+- WhatsApp pairing PASS. One local Django support template sent at 08:08:46 UTC; API and console SENT, no provider error. Handset delivery pending. Two earlier automatic replies excluded.
+- Send revision 9bf9af28cd34d59ba4d378f199d9d6f6c858642c. Original SM-only validator rejected the valid MM receipt after submission. Corrected Trial.check_delivery verified the same outbound identity, office, sender and account by GET. Poll timed out without terminal delivery. Recheck the existing 03:08:45 EST console log entry; do not repeat the send.
+- Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742: 13/13 operator alert tests passed. No resend, paid activation or deploy.
+- Restricted evidence: ops.settings.workspace/notifications/a04ac22e3f-whatsapp-trial.json SHA-256 5c0c01dd83387f6e49bab90312122e2472b9abf77db61a65faf5e1817a4a5ec9.
