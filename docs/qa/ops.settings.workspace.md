@@ -147,3 +147,7 @@
 - Guests > Messages: select SMS or WhatsApp, review, choose pending reservation, attest channel consent. Existing dispatch_operator_alerts checks eligibility on confirmation. One notice per stay/channel. Skipped if changed/canceled; no automatic retry on unknown. Status in thread on reload, not proof of delivery. No inbound provider integration.
 - Requires migration 0037, worker and separate approved configuration (MLADIS_ALLOW_PAID_NOTICES and respective MLADIS_GUEST_SMS_ENABLED / MLADIS_GUEST_WHATSAPP_ENABLED, provider sender and approved one-variable WhatsApp template). Off. Isolated migration up/down PASS; no drift. Before any rollback pause dispatch and preserve pending rows; reversing 0037 drops them. No canonical migration.
 - Evidence: ops.settings.workspace/notifications/13e5b816cc-confirmation-automation.json SHA-256 de5f10eed67f3fb1ffe3baf7b22bd5dc81b73df2bc5347fda8d2600a64b16f8d.
+
+### Providers & Access | ops.settings.workspace.providers
+- 75e281d089533bbc784d54ab035e794f0f7bf33d: show configuration only, not operational health. Report key presence, PayPal pair and SMTP backend plus host. No provider calls or secrets in responses.
+- Isolated Django business profile, finance settings and notifications: 13 passed, checks clean. Not activated, browser validation pending. No live delivery or permissions changes.
