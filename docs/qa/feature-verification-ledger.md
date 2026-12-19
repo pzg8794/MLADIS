@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.settings.workspace | Operator notifications
+- [QA](https://github.com/pzg8794/MLADIS/blob/867175694759b244bd1b51887304dc43872ee3fb/docs/qa/ops.settings.workspace.md) | source 3ea66d8e25f1da0675dc309c1d593686191a99fc | local c3edd6e49ccfe09bbc1329f1744cc2d37cf00557.
+- ops.settings.workspace.notifications: staff inbox, personal topics, quiet hours, push and phone queue, one-time reminders. PARTIAL: approval, real device delivery, recipient groups, escalation and channel templates outstanding. Other Settings gaps audited in QA.
+- 73/73 Django and Chromium tests, 35/35 frontend. Responsive 1440/834/390 inbox, quiet hours, preferences and persistence; Chromium synthetic push displayed; real encrypted request with intercepted network; SMS and WhatsApp simulated only. Local bell test removed. No registered local device or external delivery proof. No production deployment.
+
 ### December 18 | ops.settings.workspace | Notifications
 - [QA](https://github.com/pzg8794/MLADIS/blob/c16dbeefc44795445d27b2e03a1862959261180f/docs/qa/ops.settings.workspace.md) | source 27a4f97a1ebd4d2e730d92e674669c61285a5747 | local 1f7279fa99e1a33d2c59473a786945e50c4c1f7c.
 - ops.settings.workspace.notifications: June 13 channel layout, shared request email switch for guest and staff, recipient count and 7-day outcomes. Owner notes, not implemented: version Settings data by section with explicit Git publication, not just code branches. Revert changes selects a prior Git revision. Restore defaults targets the most recent Settings release explicitly designated stable/default by the owner, pinned by tag and SHA, never branch HEAD or factory values. If none is designated, do not restore. Preview the scoped diff, require permission and revision checks, preserve history by recording a new revision, and exclude secrets.
