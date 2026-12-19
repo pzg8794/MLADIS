@@ -4247,6 +4247,7 @@ class OpsSettingsAPIView(View):
         from django.http import HttpResponse
         from .finance_settings import DepositDefaultsForm, FinancePeriod
         from .settings_directory import SettingsDirectory
+        from .gmail_pipeline import configured as gmail_configured
 
         directory = SettingsDirectory(request)
         if request.method == "GET" and "directory" in request.GET:
@@ -4280,11 +4281,23 @@ class OpsSettingsAPIView(View):
         notification_enabled = site_settings.request_notifications_email
         provider_flags = self._provider_flags()
         intelligence = AgentIntelligenceOperationsService
+        can_manage = request.user.has_perm(self.permission)
+        can_payout = CalendarAnalytics.can_view_payouts(request.user)
+        feeds = CalendarFeed.objects.filter(is_active=True)
+        can_view_site = can_manage or request.user.has_perm("bookings.view_sitesettings")
+        capabilities = directory.capabilities()
         return JsonResponse(
             {
                 "profile": {
-                    "editable": request.user.has_perm(self.permission),
-                    "directories": directory.capabilities(),
+                    "editable": can_manage,
+                    "integrations": {
+                        "gmail": gmail_configured(),
+                        "airbnb": feeds.exclude(airbnb_ical_url="").count(),
+                        "google": feeds.exclude(google_calendar_name="").count(),
+                        "lastCheck": feeds.exclude(last_checked_at=None).order_by("-last_checked_at")
+                            .values_list("last_checked_at", flat=True).first(),
+                    },
+                    "directories": capabilities,
                     "agent": {
                         "limit": site_settings.agent_question_limit,
                         "model": settings.OPENAI_AGENT_MODEL,
@@ -4300,7 +4313,7 @@ class OpsSettingsAPIView(View):
                     "logo": site_settings.logo_display_url,
                     "language": settings.LANGUAGE_CODE,
                     "timezone": settings.TIME_ZONE,
-                    "history": reverse("admin:bookings_sitesettings_history", args=[site_settings.pk]),
+                    "history": reverse("admin:bookings_sitesettings_history", args=[site_settings.pk]) if can_view_site else "",
                 },
                 "summary_cards": [
                     self._metric("Site profile", site_settings.site_name, "Public brand object."),
@@ -4388,6 +4401,10 @@ class OpsSettingsAPIView(View):
                         "status_tone": "blue", "description": "Staff, groups and access rules.", "fields": [],
                     },
                     {
+                        "id": "integrations", "label": "Integrations", "status": "Configuration",
+                        "status_tone": "blue", "description": "Calendar, guest and payout connections.", "fields": [],
+                    },
+                    {
                         "id": "providers",
                         "label": "Providers & Access",
                         "status": "Configuration",
@@ -4404,9 +4421,15 @@ class OpsSettingsAPIView(View):
                 ],
                 "admin_urls": {
                     "agent": reverse("bookings:ops-agent"),
-                    "site_settings": reverse("admin:bookings_sitesettings_changelist"),
+                    "site_settings": reverse("admin:bookings_sitesettings_changelist") if can_view_site else "",
+                    "feeds": reverse("admin:bookings_calendarfeed_changelist") if (
+                        request.user.has_perm("bookings.change_calendarfeed")
+                        or request.user.has_perm("bookings.view_calendarfeed")) else "",
+                    "guests": reverse("bookings:ops-customers"),
+                    "payouts": reverse("bookings:ops-payments") + "?source=airbnb" if can_payout else "",
+                    "notices": reverse("bookings:ops-payments") + "?source=notices" if can_payout else "",
                     "oauth": reverse("bookings:oauth-diagnostics"),
-                    "agent_faq": reverse("admin:bookings_agentfaq_changelist"),
+                    "agent_faq": capabilities.get("faqs", {}).get("list", ""),
                     "users": reverse("bookings:ops-admin"),
                 },
                 "generated_at": timezone.now().isoformat(),

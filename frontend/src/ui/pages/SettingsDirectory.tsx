@@ -35,7 +35,7 @@ export function SettingsDirectory({collections, profile, service, title}: Props)
     <section className="settings-v4-panel">
       <header className="settings-v4-panel__header">
         <h2>{title}</h2>
-        {result && <span className="settings-v4-badge settings-v4-badge--blue">{result.count} records</span>}
+        {result && <span className="settings-v4-badge settings-v4-badge--blue">{result.count} {result.count===1?'record':'records'}</span>}
       </header>
       <div className="directory-choices">
         {available.map(key=><button key={key} type="button" aria-pressed={key===selected}

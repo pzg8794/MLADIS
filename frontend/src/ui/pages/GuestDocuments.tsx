@@ -52,6 +52,6 @@ export function GuestDocuments({section, profile, onSave}: {
       <button type="button" className="settings-v4-ghost-button" disabled={!dirty || busy} onClick={() => {edit(values);show(false);fail('');}}>Discard</button>
       <button className="settings-v4-save-button" disabled={!dirty || busy}>Publish documents</button>
     </div>}
-    <a href={profile.history}>Change history</a>
+    {profile.history && <a href={profile.history}>Change history</a>}
   </form>;
 }

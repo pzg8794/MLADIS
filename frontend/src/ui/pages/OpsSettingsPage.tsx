@@ -2,12 +2,13 @@ import { NotificationSettings } from './NotificationSettings';
 import { GuestDocuments } from './GuestDocuments';
 import { AgentSettings } from './AgentSettings';
 import { SettingsDirectory } from './SettingsDirectory';
+import { SettingsIntegrations } from './SettingsIntegrations';
 import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, CalendarDays, Wallet,
   BriefcaseBusiness, Clock, History, Languages, RotateCcw, Save,
-  Bot, BookOpen, Users,
+  Bot, BookOpen, Users, Plug,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -24,7 +25,8 @@ import { BookingDefaults } from './BookingDefaults';
 import { Branding } from './Branding';
 
 const SECTION_ICONS = {business: BriefcaseBusiness, brand: Palette, booking: CalendarDays, finance: Wallet,
-  documents: FileText, notifications: Bell, agent: Bot, knowledge: BookOpen, access: Users, providers: ShieldCheck};
+  documents: FileText, notifications: Bell, agent: Bot, knowledge: BookOpen, access: Users,
+  integrations: Plug, providers: ShieldCheck};
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
@@ -255,6 +257,7 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'integrations' && <SettingsIntegrations initial={snapshot} service={settingsService}/>}
           {activeSection === 'access' && <SettingsDirectory key="access" title="Roles & Access"
             collections={['staff','groups','access']} profile={snapshot.profile} service={settingsService}/>}
           {activeSection === 'knowledge' && <SettingsDirectory key="knowledge" title="Knowledge Base"
@@ -282,9 +285,9 @@ export function OpsSettingsPage() {
               <section className="settings-v4-side-card">
                 <h2>Authoritative controls</h2>
                 <p>{activeSection === 'documents' ? 'Revised wording requires a new document version. Publishing updates the guest terms.' : 'Configuration does not confirm provider availability.'}</p>
-                <a className="settings-v4-side-link" href={snapshot.adminUrls.site_settings}>Site settings <ExternalLink size={13} /></a>
+                {snapshot.adminUrls.site_settings && <a className="settings-v4-side-link" href={snapshot.adminUrls.site_settings}>Site settings <ExternalLink size={13} /></a>}
                 <a className="settings-v4-side-link" href={snapshot.adminUrls.oauth}>OAuth diagnostics <ExternalLink size={13} /></a>
-                <a className="settings-v4-side-link" href={snapshot.adminUrls.agent_faq}>Agent knowledge <ExternalLink size={13} /></a>
+                {snapshot.adminUrls.agent_faq && <a className="settings-v4-side-link" href={snapshot.adminUrls.agent_faq}>Agent knowledge <ExternalLink size={13} /></a>}
                 <a className="settings-v4-side-link" href={snapshot.adminUrls.users}>Users and access <ExternalLink size={13} /></a>
               </section>
             </aside>

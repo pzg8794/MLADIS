@@ -1,4 +1,18 @@
 .settings-v4-page { container-type: inline-size; }
+@container (min-width: 1200px) {
+  .settings-v4-page .settings-v4-tabs { gap: 2px; }
+  .settings-v4-page .settings-v4-tabs button { padding-inline: 4px; }
+}
+
+.settings-v4-main--dense > .guest-documents,
+.settings-v4-main--dense > .settings-v4-panel--span-2 { grid-column: 1 / -1; min-width: 0; }
+@container (max-width: 990px) {
+  .settings-v4-page > .settings-v4-metric-row { order: 2; }
+  .settings-v4-page > [data-settings-source] { grid-template-columns: minmax(0, 1fr); }
+  .settings-v4-page > [data-settings-source] .settings-v4-side { position: static; display: grid; }
+  .settings-v4-main--dense .settings-v4-panel__header { flex-wrap: wrap; }
+  .settings-v4-main--dense .settings-v4-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .settings-v4-page > [hidden] { display: none; }
 .settings-v4-page :is(h1, h2) { letter-spacing: 0; }
 .profile-layout { font-size: 13px; color: #435473; overflow-wrap: anywhere; }

@@ -721,6 +721,7 @@ export type SettingsRecords = {
   items: Array<{id:number; title:string; detail:string; status:string; url:string}>;
 };
 export interface ProfileMetadata {
+  integrations: {gmail:boolean; airbnb:number; google:number; lastCheck:string|null};
   directories: Record<string, {label:string; list:string; add:string}>;
   agent: {
     limit: number; model: string; configured: boolean;

@@ -1,4 +1,10 @@
+import os
+from pathlib import Path
+import subprocess
+from unittest import skipUnless
+
 from django.contrib.admin.models import LogEntry
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
@@ -66,3 +72,53 @@ class SettingsSectionTests(TestCase):
         group = self.client.get(self.url, {"directory":"groups","search":"Night"}).json()["items"][0]
         self.assertEqual(group["title"], "Night desk")
         self.assertEqual(self.client.get(group["url"]).status_code, 200)
+
+    def test_feed_metadata_and_owner_destinations(self):
+        from .models import BookableItem, CalendarFeed
+
+        before = self.client.get(self.url).json()["profile"]["integrations"]
+        item = BookableItem.objects.create(name="Test unit", slug="test-unit")
+        feed = CalendarFeed.objects.create(item=item, airbnb_ical_url="https://example.test/private-calendar",
+                                           google_calendar_name="private-label")
+        response = self.client.get(self.url)
+        for private in ("private-calendar", "private-label"):
+            self.assertNotContains(response, private)
+        data = response.json()
+        for key in ("airbnb", "google"):
+            self.assertEqual(data["profile"]["integrations"][key], before[key]+1)
+        self.assertFalse(data["admin_urls"]["payouts"])
+        self.assertTrue(data["admin_urls"]["feeds"])
+        feed.is_active = False
+        feed.save()
+        self.client.force_login(get_user_model().objects.create_user("viewer", is_staff=True))
+        data = self.client.get(self.url).json()
+        self.assertEqual(data["profile"]["integrations"], before)
+        self.assertFalse(data["profile"]["history"])
+        for key in ("site_settings", "agent_faq", "feeds", "notices", "payouts"):
+            self.assertFalse(data["admin_urls"][key])
+
+
+@skipUnless(os.environ.get("QA_SETTINGS"), "Explicit isolated Settings browser run")
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                   STRIPE_SECRET_KEY="", STRIPE_TEST_SECRET_KEY="", STRIPE_LIVE_SECRET_KEY="",
+                   PAYPAL_CLIENT_SECRET="", OPENAI_API_KEY="")
+class SectionBrowser(StaticLiveServerTestCase):
+    host = "127.0.0.1"
+
+    def test_settings(self):
+        from django.contrib.auth.models import Group
+        from .models import AdminAccess, AgentFAQ, AgentKnowledgeSource
+
+        self.client.force_login(get_user_model().objects.create_superuser("desk", "desk@example.test"))
+        for n in range(10):
+            AgentFAQ.objects.create(question=f"Desk fixture {n}", answer="Synthetic answer", is_active=n != 0)
+        AgentKnowledgeSource.objects.create(title="Sample source", body="Fixture only")
+        AdminAccess.objects.create(name="Reception", email="sample@example.test", grant_superuser_access=False)
+        Group.objects.create(name="Housekeeping")
+        subprocess.run(["node", str(Path(__file__).resolve().parents[2]/"frontend/tests/settings-sections.cjs")],
+                       env={**os.environ, "QA_ORIGIN": self.live_server_url,
+                            "QA_SESSION": self.client.cookies["sessionid"].value}, check=True, timeout=150)
+        self.assertEqual(AgentFAQ.objects.get(question="Desk fixture 0").answer, "Edited answer 390")
+        self.assertEqual(AgentFAQ.objects.filter(question__startswith="New FAQ ").count(), 3)
+        self.assertEqual(AgentKnowledgeSource.objects.get(title="Sample source").body, "Updated body 390")
+        self.assertEqual(Group.objects.filter(name__startswith="Desk team ").count(), 3)

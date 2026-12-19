@@ -195,7 +195,7 @@ export function Branding({snapshot, onSave}: {
         </div>}
       </section>
       <section className="settings-v4-side-card"><h2>Environment</h2>
-        {snapshot.sections.find(s=>s.id==='providers')?.fields.map(f=><div className="profile-line" key={f.key}>{f.label}<strong>{f.value?'Configured':'Not set'}</strong></div>)}
+        {snapshot.sections.find(s=>s.id==='providers')?.fields.map(f=><div className="profile-line" key={f.key}>{f.label}<strong>{f.value}</strong></div>)}
       </section>
       <section className="settings-v4-side-card"><h2>Last updated</h2>
         <time>{new Date(profile.revision).toLocaleString()}</time>

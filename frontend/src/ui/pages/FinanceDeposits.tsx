@@ -57,7 +57,7 @@ export function FinanceDeposits({snapshot, service, onSave}: {
         <a href={booking.urls['damage-deposit-terms']} target="_blank" rel="noopener">Damage terms</a>
       </section>
       <section className="settings-v4-panel booking-summary"><h2>Payment Providers</h2>
-        {providers?.map(f=><div className="profile-line" key={f.key}>{f.label}<strong>{f.value?'Configured':'Not set'}</strong></div>)}
+        {providers?.map(f=><div className="profile-line" key={f.key}>{f.label}<strong>{f.value}</strong></div>)}
         <p>Configuration only. No live payment checks.</p>
         <a href="/ops/payments/">View payments</a>
       </section>
@@ -71,7 +71,7 @@ export function FinanceDeposits({snapshot, service, onSave}: {
       </section>
       <section className="settings-v4-panel"><h2>Payout Schedule</h2>
         <p>Airbnb manages the schedule. Only settled records appear in earnings.</p>
-        <a href="/ops/payments/?source=airbnb">Airbnb payouts</a>
+        {snapshot.adminUrls.payouts ? <a href={snapshot.adminUrls.payouts}>Airbnb payouts</a> : <span>Owner access required</span>}
       </section>
       <section className="settings-v4-panel"><h2>Authorization Hold Duration</h2>
         <p>No hold at inquiry. Review recorded authorizations and releases separately from collections.</p>
