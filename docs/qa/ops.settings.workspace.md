@@ -115,3 +115,9 @@
 - Send revision 9bf9af28cd34d59ba4d378f199d9d6f6c858642c. Original SM-only validator rejected the valid MM receipt after submission. Corrected Trial.check_delivery verified the same outbound identity, office, sender and account by GET. Poll timed out without terminal delivery. Recheck the existing 03:08:45 EST console log entry; do not repeat the send.
 - Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742: 13/13 operator alert tests passed. No resend, paid activation or deploy.
 - Restricted evidence: ops.settings.workspace/notifications/a04ac22e3f-whatsapp-trial.json SHA-256 5c0c01dd83387f6e49bab90312122e2472b9abf77db61a65faf5e1817a4a5ec9.
+
+### December 19 | ops.settings.workspace.notifications | WhatsApp delivery closeout
+- PASS: original local WhatsApp support trial message (08:08:46 UTC) advanced from sent to read. Console and local Trial.check_delivery agree; no provider error.
+- Supersedes the pending status below. Matched the unique outbound MM support message for the verified office by send time, direction, account, sender, recipient and ID; excluded both automatic replies. The console entry at 03:08:45 EST showed Read after refresh. Earlier polling ended before confirmation; exact delivery time unknown.
+- Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742, read-only check 08:15 UTC. No resend, code change, paid activation or deployment. Trial template only.
+- Protected evidence: ops.settings.workspace/notifications/a04ac22e3f-whatsapp-read.json SHA-256 440e69fed717db992da87e88ae433b935936e435ef264fc3cb19da564084f165.
