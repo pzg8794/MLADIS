@@ -98,7 +98,7 @@ class CustomerSyncTests(TestCase):
     def setUp(self):
         self.user, self.units = fixtures()
         self.client.force_login(self.user)
-        self.profile = CustomerProfile.objects.create(name="Sample Visitor", email="visitor@example.test")
+        self.profile = CustomerProfile.objects.create(name="Sample Visitor", email="visitor@fixture.local")
         self.stays = [self.book(unit) for unit in self.units]
 
     def book(self, unit):
@@ -130,6 +130,14 @@ class CustomerSyncTests(TestCase):
                          ["G101Reservations","G102Reservations","G0Reservations"])
         with self.assertRaises(KeyError):
             feature_name("", "Customers")
+
+    def test_legacy_readback_and_example_exclusion(self):
+        expected = collect()
+        with patch("bookings.customer_sync.LEGACY", True):
+            self.assertEqual(collect(), expected)
+            BookingInquiry.objects.filter(pk=self.stays[0].pk).update(email="visitor@example.test")
+            self.assertEqual(collect()["G-101"], {})
+            self.assertEqual(collect()["G-102"], expected["G-102"])
 
     def test_release_asset_replay(self):
         git = CustomerGit()
@@ -166,7 +174,7 @@ class CustomerSyncTests(TestCase):
             root = Path(tmp)
             (root / "pending").mkdir()
             git = LocalGit(root)
-            config = {"initial":{}}
+            config = {"initial":{}, "release_batch":1}
             children = []
             for listing in collect():
                 repo = PARENT + "-" + listing
@@ -224,3 +232,12 @@ class CustomerSyncTests(TestCase):
                     self.assertEqual(git.tree(PARENT,last)["properties/"+child["id"]], ("160000",git.head(repo)))
                     self.assertEqual(git.git(repo,"tag").splitlines(), [release(uid,1), release(uid,2)])
                     self.assertEqual(json.loads((root/repo/release(uid,2)).read_bytes())["previous"], release(uid,1))
+                for i in range(2):
+                    profile = CustomerProfile.objects.create(name="Fixture", email=f"unit{i}@fixture.local")
+                    BookingInquiry.objects.create(guest_name=profile.name, email=profile.email, customer_profile=profile,
+                        item=self.units[0], check_in=date(2037,4,1), check_out=date(2037,4,3), status="declined")
+                run()
+                self.assertTrue(json.loads((root/"state.json").read_bytes())["more"])
+                run()
+                self.assertNotIn("more", json.loads((root/"state.json").read_bytes()))
+                self.assertEqual(len(git.git(children[0]["repo"], "tag").splitlines()), 4)

@@ -7,9 +7,6 @@ from bookings.models import OperatorDelivery
 from bookings.operator_alerts import OperatorAlerts
 from bookings.operator_routing import Routing
 from bookings.guest_delivery import ConfirmationNotices
-from bookings.customer_sync import CustomerQueue
-from django.conf import settings
-from django.core.management import call_command
 
 
 class Command(BaseCommand):
@@ -27,5 +24,3 @@ class Command(BaseCommand):
                 break
         self.stdout.write(f"Processed: {processed}")
         ConfirmationNotices.drain()
-        if not settings.RUNNING_TESTS and (CustomerQueue.root / "config.json").is_file():
-            call_command("sync_customer_registry")

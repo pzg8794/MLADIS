@@ -15,10 +15,12 @@ from .property_sync import Drive, GitHub, PropertyExport, PropertyQueue, REGISTR
 
 
 PARENT = "pzg8794/MLADIS-Customers"
+NAMES = REGISTRY.parent / "feature-names.json"
+LEGACY = False
 
 
 def feature_name(listing, feature):
-    catalog = json.loads((REGISTRY.parent / "feature-names.json").read_bytes())
+    catalog = json.loads(NAMES.read_bytes())
     require(feature in catalog["features"], "Unregistered feature")
     return catalog["scopes"][listing] + feature
 
@@ -55,19 +57,24 @@ def collect():
         for when, kind, value in events:
             group["events"].append((when, reference(key, kind, value), key))
 
+    messaging = () if LEGACY else ("confirmation_notices", "service_messages")
     rows = BookingInquiry.objects.filter(is_admin_test=False, customer_profile__isnull=False,
         item__isnull=False).select_related("customer_profile", "item").prefetch_related(
-            "confirmation_notices", "service_messages", "invoices", "payment_holds", "damage_deposits")
+            *messaging, "invoices", "payment_holds", "damage_deposits")
     for stay in rows:
+        if any(
+                email.lower().endswith((".test", ".invalid", "@example.com", "@example.org", "@example.net"))
+                for email in (stay.email, stay.customer_profile.email)):
+            continue
         closed = stay.status in (BookingStatus.CANCELED, BookingStatus.DECLINED) or (
             stay.status == BookingStatus.CONFIRMED and stay.check_out < today)
         events = [(stay.created_at, "stay", [stay.status, stay.updated_at, stay.customer_profile.updated_at])]
         if stay.message:
             events.append((stay.created_at, "inquiry", stay.message))
-        for notice in stay.confirmation_notices.all():
+        for notice in (() if LEGACY else stay.confirmation_notices.all()):
             closed &= notice.status in ("accepted", "skipped", "rejected")
             events.append((notice.updated_at, "confirmation", [notice.pk, notice.channel, notice.status]))
-        for message in stay.service_messages.all():
+        for message in (() if LEGACY else stay.service_messages.all()):
             require(message.customer_id == stay.customer_profile_id, "Review reassigned thread")
             if not message.notice_id:
                 closed &= message.outcome in ("accepted", "rejected")
@@ -103,6 +110,34 @@ class CustomerDrive(Drive):
             row = folder.scan(name=name).get(name)
         require(row and row["Hashes"]["sha256"] == digest(data) and row["Size"] == len(data),
                 "Unverified Drive copy")
+
+
+class LinuxBackup:
+    def __init__(self):
+        self.receipts = {}
+
+    def backup(self, name, data):
+        require(digest(data) in self.pending, "Missing Linux backup")
+
+    def stage(self, listing, data):
+        import re
+        from .calendar_paid import private_bytes
+        host = json.loads(private_bytes(Path.home()/".mladis-calendar/collected/notice-worker.json"))["host"]
+        require(re.fullmatch("[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*", host), "Invalid worker")
+        self.pending = {digest(raw): json.loads(raw) for raw in data}
+        if not self.pending:
+            return
+        batch = encode(dict(listing=listing, objects=self.pending))
+        receipt = json.loads(subprocess.check_output([
+            "/usr/bin/ssh", "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+            "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=7",
+            "-i", str(Path.home()/".ssh/google_compute_engine"), host,
+            "/usr/bin/python3 -EsB ~/.mladis-jobs/customers/customer_linux.py",
+        ], input=batch, stderr=subprocess.PIPE, timeout=360))
+        require(receipt["listing"] == listing and receipt["sha256"] == digest(batch)
+                and receipt["bytes"] == len(batch) and receipt["objects"] == len(self.pending),
+                "Linux backup mismatch")
+        self.receipts[listing] = receipt
 
 
 class CustomerGit(GitHub):
@@ -200,16 +235,31 @@ class CustomerPublisher:
             records = state["customers"].setdefault(listing, {})
             changes = {}
             require(records.keys() <= snapshot[listing].keys(), "Customer disappeared; review before retiring")
+            planned = []
+            backup_set = []
+            remaining = self.config.get("release_batch", 100000)
             for uid, group in sorted(snapshot[listing].items()):
                 thread = [dict(event_ref=ref, reservation_ref=stay) for _, ref, stay in sorted(group["events"])]
                 fingerprint = digest(encode([group["closed"], thread]))
                 prior = records.get(uid, {})
-                if prior.get("hash") == fingerprint:
-                    continue
                 previous = prior.get("released", 0)
-                version = previous + 1
+                unchanged = prior.get("hash") == fingerprint
+                version = previous if unchanged and group["closed"] else previous + 1
                 data = encode(dict(customer_id=uid, thread=thread, ready_to_archive=group["closed"],
-                                   version=version, previous=release(uid, previous)))
+                                   version=version, previous=release(uid, version - 1)))
+                backup_set.append(data)
+                if unchanged:
+                    continue
+                planned.append((uid, group, fingerprint, previous, version, data))
+            if isinstance(self.drive, LinuxBackup):
+                self.drive.stage(child["name"], backup_set if planned else [])
+                state.setdefault("backups", {}).update(self.drive.receipts)
+            for uid, group, fingerprint, previous, version, data in planned:
+                if group["closed"]:
+                    if remaining <= 0:
+                        state["more"] = True
+                        continue
+                    remaining -= 1
                 self.drive.backup(f"{child['name']}-{digest(data)}.json", data)
                 if group["closed"]:
                     require(digest(encode(collect())) == snapshot_hash, "Changed booking before archive")
@@ -231,13 +281,20 @@ class CustomerQueue(PropertyQueue):
     root = Path.home() / ".mladis-customers"
 
     @classmethod
+    def config(cls):
+        config = super().config()
+        require(not config.get("linux_backup"), "Use the read-only companion and its stable identity key")
+        return config
+
+    @classmethod
     def run(cls):
         config = cls.config()
         with (cls.root / "worker.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             state, job = cls.root / "state.json", cls.root / "pending" / "snapshot.json"
             require(state.exists(), "Missing approved checkpoint")
-            publisher = CustomerPublisher(CustomerGit(), CustomerDrive(config), config)
+            drive = LinuxBackup() if config.get("linux_backup") else CustomerDrive(config)
+            publisher = CustomerPublisher(CustomerGit(), drive, config)
             previous = json.loads(state.read_bytes())
             if not job.exists():
                 snapshot = collect()
@@ -246,13 +303,15 @@ class CustomerQueue(PropertyQueue):
                 persist(job, {"start": digest(encode(previous)), "snapshot": snapshot})
             pending = json.loads(job.read_bytes())
             fingerprint = digest(encode(pending["snapshot"]))
-            if previous.get("snapshot_hash") == fingerprint:
+            if previous.get("snapshot_hash") == fingerprint or previous.get("completed_job") == digest(encode(pending)):
                 job.unlink()
                 return previous["parent"]
             require(digest(encode(previous)) == pending["start"], "Review interrupted checkpoint")
             require(digest(encode(collect())) == fingerprint, "Pending snapshot stale; reconcile remote refs")
+            previous.pop("more", None)
             result = publisher.apply(previous, pending["snapshot"])
-            result["snapshot_hash"] = fingerprint
+            result["snapshot_hash"] = "" if result.get("more") else fingerprint
+            result["completed_job"] = digest(encode(pending))
             persist(state, result)
             job.unlink()
             return result["parent"]

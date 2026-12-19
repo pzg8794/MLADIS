@@ -1,6 +1,12 @@
 {
   "schema": 1,
   "pattern": "<scope><PascalCaseFeature>",
+  "alignment_backlog": {
+    "features": ["Calendar", "Deposits", "Reports"],
+    "status": "review existing bindings before any moves",
+    "stages": ["collected", "prepared", "mined"],
+    "policy": "Pin sources and transformation versions, retain change history, resolve references before recomputing. No duplicate combined inventory or money."
+  },
   "scopes": {
     "G-101": "G101",
     "G-102": "G102",
