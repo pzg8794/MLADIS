@@ -1,5 +1,9 @@
 # MLADIS Feature Verification Ledger
 
+### December 19 | ops.guests.workspace + ops.settings.workspace.notifications | Customer composition
+- [Customers](https://github.com/pzg8794/MLADIS/blob/935e8df82898cb9ca59217d0739f093bbee94f9b/docs/qa/ops.guests.workspace.md) Owner standard: parent registry pins independently versioned children via Git submodules; concurrent active records coexist on main, named per-object releases retain history, protected Drive backs up verified versions. Reuse existing bindings before creating new ones. Customers fe23684e6e3fde57fc81937ee6669b53c2e282f5: 3 private pins, 2 archive tests. No sync or import yet.
+- [QA](https://github.com/pzg8794/MLADIS/blob/935e8df82898cb9ca59217d0739f093bbee94f9b/docs/qa/ops.settings.workspace.md) Guest portal confirmation automation 13e5b816ccd7efd68627a95c31e5828808d55504 isolated only. 41/41 Django and browser tests (1440/834/390), simulated transport; no live activation or delivery.
+
 ### December 19 | ops.settings.workspace.notifications | Canonical guest handoffs
 - [QA](https://github.com/pzg8794/MLADIS/blob/ec8381b8b89d6f6779d86a22cc69c4c3d82d6ece/docs/qa/ops.settings.workspace.md) Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804: temporary guest tested in Codex. Both consent gates and recipient links PASS. WhatsApp web recipient PASS. SMS native launch blocked by browser policy; WhatsApp native launch unconfirmed.
 - Copy UI reported success; clipboard paste unverified. Two prepared events, no sends. Removed fixture and two QA entries, 219 profiles before/after. No paid activation or deploy.
