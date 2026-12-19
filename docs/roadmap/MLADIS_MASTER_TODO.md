@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | Twilio limited trial
+- [QA](https://github.com/pzg8794/MLADIS/blob/511fc5f3bd522456f926e49ae1589f92e0c3af8c/docs/qa/ops.settings.workspace.md) Twilio Limited trial: one SMS support sample to the verified business tester, console log Delivered (100 to 99 units). WhatsApp awaiting device opt-in. No paid activation or production deployment.
+- 11/11 isolated Django operator-alert tests passed with simulated transports. Local health OK, paid worker flag off. Console sample is not MLADIS-to-handset verification.
+
 ### December 18 | ops.settings.workspace | Phone delivery qualification
 - [QA](https://github.com/pzg8794/MLADIS/blob/c725ed78035a150a9102ea3b079ab3ff06203f6c/docs/qa/ops.settings.workspace.md) | source ec5cec4e2d09dd9d4680890e83f60ce4e2d4dc5c | local 43faa9405d9e9dd806ceaf7a23966376850a7509.
 - ops.settings.workspace.notifications: automated SMS and real WhatsApp delivery BLOCKED. Local opt-in WhatsApp STATUS replies only; no unsolicited sends. No Meta account changes, customer messages or paid services.
