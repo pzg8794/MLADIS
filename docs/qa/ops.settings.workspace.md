@@ -141,3 +141,9 @@
 - Used a unique fictional international number with no reservation. Reviewed separate custom drafts and confirmed the gate reset. No body in launch URLs. The virtual clipboard did not return the SMS draft; do not equate copy feedback with paste. No Messages or WhatsApp delivery claim.
 - Copy UI reported success; clipboard paste unverified. Two prepared events, no sends. Removed fixture and two QA entries, 219 profiles before/after. No paid activation or deploy.
 - Evidence: ops.settings.workspace/notifications/021b07fd7a-canonical-guest-handoffs.json SHA-256 a7c85048c3edf4bc877337e28bdc240989dfdf1ff65e197b051c552b8d88148c.
+
+### December 19 | ops.settings.workspace.notifications | Reservation confirmation automation
+- Guest portal confirmation automation 13e5b816ccd7efd68627a95c31e5828808d55504 isolated only. 41/41 Django and browser tests (1440/834/390), simulated transport; no live activation or delivery. First repeat-stay test duplicated a unique token; independent synthetic stay fixed the fixture.
+- Guests > Messages: select SMS or WhatsApp, review, choose pending reservation, attest channel consent. Existing dispatch_operator_alerts checks eligibility on confirmation. One notice per stay/channel. Skipped if changed/canceled; no automatic retry on unknown. Status in thread on reload, not proof of delivery. No inbound provider integration.
+- Requires migration 0037, worker and separate approved configuration (MLADIS_ALLOW_PAID_NOTICES and respective MLADIS_GUEST_SMS_ENABLED / MLADIS_GUEST_WHATSAPP_ENABLED, provider sender and approved one-variable WhatsApp template). Off. Isolated migration up/down PASS; no drift. Before any rollback pause dispatch and preserve pending rows; reversing 0037 drops them. No canonical migration.
+- Evidence: ops.settings.workspace/notifications/13e5b816cc-confirmation-automation.json SHA-256 de5f10eed67f3fb1ffe3baf7b22bd5dc81b73df2bc5347fda8d2600a64b16f8d.
