@@ -1,5 +1,9 @@
 # MLADIS Feature Verification Ledger
 
+### December 19 | ops.guests.workspace | Linux backup and local sync activation
+- [QA](https://github.com/pzg8794/MLADIS/blob/2543d8cfd1f08e690b5387080c449a608146fc1e/docs/qa/ops.guests.workspace.md) 41646d2f3f29d0273b51919b52ae591cde85836b: 30 tests, read-only Mac source + GitHub publisher, verified Linux Drive backup for all 208 listing groups. Six real releases verified; 197 awaiting archival. LaunchAgent kicked exit 0, elapsed tick not observed.
+- No production or paid activation. Later: review Calendar, Deposits and Reports bindings for G101/G102/G0 and collected/prepared/mined version references without duplicating data.
+
 ### December 19 | ops.guests.workspace | Reservation history and customer sync
 - [QA](https://github.com/pzg8794/MLADIS/blob/33b1fb9a065e9fe022267a1ce11633c0955f07ca/docs/qa/ops.guests.workspace.md) 4ed77d0b40a1e06888f0f3bd6900cd862f7c5811: 51/51 isolated tests, 1440/834/390, local Git with simulated release assets and Drive. No deployment, paid activation or customer publication.
 - Standard for all scoped features: G101/G102/G0 + PascalCase (Customers, Reservations, etc.). Private parent e63034520b67fefca3ad8dfb5929ccfe65d5fc12 aliases verified. Next: independent review and protected worker binding.
