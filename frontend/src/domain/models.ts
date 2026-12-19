@@ -694,7 +694,8 @@ export class OpsSettingsSection {
   ) {}
 }
 
-export type ProfileUpdate = { revision: string; site_name: string; contact_email: string; public_address_label: string };
+export type ProfileUpdate = { revision: string; site_name: string; contact_email: string; public_address_label: string }
+  | ({ section: 'documents'; revision: string } & Record<string, string>);
 export interface BrandMetadata {
   theme: Record<string, string>;
   fonts: string[];

@@ -38,6 +38,7 @@ from .forms import (
     BookingDefaultsForm,
     NotificationDefaultsForm,
     BusinessProfileForm,
+    GuestDocumentsForm,
     WorkOrderForm,
     OpsGuestForm,
     OpsPropertyForm,
@@ -4200,7 +4201,10 @@ class OpsSettingsAPIView(View):
                 return JsonResponse({"error": "Settings changed. Reload before saving."}, status=409)
             return self.get(request)
         form_class = BusinessProfileForm
-        if isinstance(payload, dict) and payload.get("section") in ("booking", "notifications"):
+        if isinstance(payload, dict) and payload.get("section") == "documents":
+            payload.pop("section")
+            form_class = GuestDocumentsForm
+        elif isinstance(payload, dict) and payload.get("section") in ("booking", "notifications"):
             form_class = BookingDefaultsForm if payload.pop("section") == "booking" else NotificationDefaultsForm
             if payload.get("request_notifications_email") not in ("true", "false"):
                 return JsonResponse({"error": "Select an email preference."}, status=400)
@@ -4330,10 +4334,10 @@ class OpsSettingsAPIView(View):
                         "fields": [
                             self._field("property_rules_title", "Property rules title", site_settings.property_rules_title, "text"),
                             self._field("property_rules_version", "Property rules version", site_settings.property_rules_version, "text"),
-                            self._field("property_rules_body", "Property rules body", "\n".join(property_rules), "textarea"),
+                            self._field("property_rules_body", "Property rules body", site_settings.property_rules_body, "textarea"),
                             self._field("damage_terms_title", "Damage terms title", site_settings.damage_terms_title, "text"),
                             self._field("damage_terms_version", "Damage terms version", site_settings.damage_terms_version, "text"),
-                            self._field("damage_terms_body", "Damage terms body", "\n".join(damage_terms), "textarea"),
+                            self._field("damage_terms_body", "Damage terms body", site_settings.damage_terms_body, "textarea"),
                         ],
                     },
                     {

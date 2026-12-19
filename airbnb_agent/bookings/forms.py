@@ -36,6 +36,28 @@ class BookingDefaultsForm(forms.ModelForm):
         fields = ("homepage_featured_stay", "request_notifications_email")
 
 
+class GuestDocumentsForm(forms.ModelForm):
+    property_rules_body = forms.CharField(label="Property rules")
+    damage_terms_body = forms.CharField(label="Damage terms")
+
+    class Meta:
+        model = SiteSettings
+        fields = ("property_rules_title", "property_rules_version", "property_rules_body",
+                  "damage_terms_title", "damage_terms_version", "damage_terms_body")
+
+    def clean(self):
+        data = super().clean()
+        for prefix in ("property_rules", "damage_terms"):
+            version = prefix + "_version"
+            changed = any(prefix + suffix in self.changed_data for suffix in ("_title", "_body"))
+            if changed and version not in self.changed_data:
+                self.add_error(version, "Use a new version for revised wording.")
+            elif version in self.changed_data and data.get(version) and BookingInquiry.objects.filter(
+                    **{"accepted_" + version: data[version]}).exists():
+                self.add_error(version, "Guests already accepted this version. Choose another.")
+        return data
+
+
 class BusinessProfileForm(forms.ModelForm):
     class Meta:
         model = SiteSettings

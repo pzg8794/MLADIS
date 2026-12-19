@@ -1,4 +1,5 @@
 import { NotificationSettings } from './NotificationSettings';
+import { GuestDocuments } from './GuestDocuments';
 import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -154,7 +155,7 @@ function BusinessProfile({ snapshot, onSave }: {
       <section className="settings-v4-side-card">
         <h2>Environment</h2>
         {snapshot.sections.find(item => item.id === 'providers')?.fields.map(field =>
-          <div className="profile-line" key={field.key}>{field.label}<strong>{field.value ? 'Configured' : 'Not set'}</strong></div>)}
+          <div className="profile-line" key={field.key}>{field.label}<strong>{displayValue(field.value)}</strong></div>)}
       </section>
       <section className="settings-v4-side-card">
         <h2>Last updated</h2>
@@ -234,7 +235,7 @@ export function OpsSettingsPage() {
                     if (document.querySelector('.settings-v4-page [aria-busy="true"]')) return;
                     if (document.querySelector('.brand-editor[data-dirty="true"]') &&
                         !window.confirm('Discard your unsaved branding changes?')) return;
-                    if (document.querySelector('.booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"], .team-routing[data-dirty="true"]') &&
+                    if (document.querySelector('.guest-documents[data-dirty="true"], .booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"], .team-routing[data-dirty="true"]') &&
                         !window.confirm('Discard unsaved settings?')) return;
                     setActiveSection(section.id);
                   }}
@@ -259,12 +260,14 @@ export function OpsSettingsPage() {
           </div>
           {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && activeSection !== 'notifications' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
             <div className="settings-v4-main settings-v4-main--dense">
-              {selected && <SettingsSectionPanel section={selected} />}
+              {selected?.id === 'documents' ? <GuestDocuments section={selected} profile={snapshot.profile}
+                onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />
+                : selected && <SettingsSectionPanel section={selected} />}
             </div>
             <aside className="settings-v4-side">
               <section className="settings-v4-side-card">
                 <h2>Authoritative controls</h2>
-                <p>Changes are made in protected server-backed owners. Secrets are never displayed here.</p>
+                <p>{activeSection === 'documents' ? 'Revised wording requires a new document version. Publishing updates the guest terms.' : 'Configuration does not confirm provider availability.'}</p>
                 <a className="settings-v4-side-link" href={snapshot.adminUrls.site_settings}>Site settings <ExternalLink size={13} /></a>
                 <a className="settings-v4-side-link" href={snapshot.adminUrls.oauth}>OAuth diagnostics <ExternalLink size={13} /></a>
                 <a className="settings-v4-side-link" href={snapshot.adminUrls.agent_faq}>Agent knowledge <ExternalLink size={13} /></a>
