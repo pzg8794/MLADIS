@@ -278,7 +278,7 @@ class TrialDeliveryTests(TestCase):
             request.reset_mock()
             prefix = "whatsapp:" if channel == "whatsapp" else ""
             sender = "+15550100002"
-            row = {"sid":"SM"+"c"*32, "account_sid":sid, "to":prefix+office,
+            row = {"sid":("MM" if prefix else "SM")+"c"*32, "account_sid":sid, "to":prefix+office,
                    "from":prefix+sender,"direction":"outbound-api","status":"delivered"}
             request.side_effect = [account,row,{**row,"status":"queued"},row]
             with patch("time.sleep"):
@@ -294,3 +294,19 @@ class TrialDeliveryTests(TestCase):
             request.side_effect = [account,row,{**row,"to":"+15550100004"}]
             with self.assertRaises(CommandError):
                 trial.send(channel,sender,"HX"+"a"*32)
+
+    @patch("bookings.management.commands.verify_trial_delivery.Trial.request")
+    def test_recheck_existing_whatsapp_receipt_without_resending(self, request):
+        from django.core.management.base import CommandError
+        from .management.commands.verify_trial_delivery import Trial
+        trial = Trial("AC"+"a"*32, "b"*32, "+15550100001")
+        sender = "whatsapp:+15550100002"
+        for invalid in (None, "MM", "AC"+"a"*32, "../Messages"):
+            with self.assertRaises(CommandError):
+                trial.check_delivery(invalid, sender)
+        request.assert_not_called()
+        sid = "MM"+"a"*32
+        request.return_value = {"sid": sid, "account_sid": trial.auth[0], "from": sender,
+                                "to": "whatsapp:"+trial.office, "direction": "outbound-api", "status": "read"}
+        self.assertEqual(trial.check_delivery(sid, sender), "read")
+        request.assert_called_once_with(f"/Messages/{sid}.json")

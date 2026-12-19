@@ -47,14 +47,17 @@ class Trial:
         else:
             raise CommandError("Use the trial sender and, for WhatsApp, the trial template SID")
         row = self.request("/Messages.json", payload)
-        sid = row.get("sid","")
-        if not re.fullmatch("SM[a-fA-F0-9]{32}",sid):
+        return self.check_delivery(row.get("sid"), payload["From"])
+
+    def check_delivery(self, sid, sender):
+        if not isinstance(sid, str) or not re.fullmatch(r"(?:SM|MM)[a-fA-F0-9]{32}", sid):
             raise CommandError("No message ID. Inspect logs before retrying.")
+        destination = ("whatsapp:" if sender.startswith("whatsapp:") else "") + self.office
         for _ in range(15):
             row = self.request(f"/Messages/{sid}.json")
             if (row.get("sid") != sid or row.get("account_sid") != self.auth[0]
-                    or row.get("to") != payload["To"] or not row.get("direction","").startswith("outbound")
-                    or row.get("from") != payload["From"]):
+                    or row.get("to") != destination or not row.get("direction","").startswith("outbound")
+                    or row.get("from") != sender):
                 raise CommandError("Message identity mismatch")
             if row.get("status") in ("read","delivered"):
                 return row["status"]
