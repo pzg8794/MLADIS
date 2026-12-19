@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconcile private Customers after Gmail and Calendar checkpoints
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00
+AccuracySec=10s
+Persistent=true
+Unit=mladis-customers.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,79 @@
+name: Customer releases
+on:
+  push:
+    branches: [customer-queue]
+    paths: [request.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: customer-releases
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/customer-queue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate references, verify assets and acknowledge batch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, hashlib, base64, pathlib, tempfile, re, uuid
+          repo = os.environ["GITHUB_REPOSITORY"]
+          head = os.environ["GITHUB_SHA"]
+          assert repo in ["pzg8794/MLADIS-Customers-"+s for s in ("G-101","G-102","G-101-G-102")]
+          def gh(*args, data=None):
+              return subprocess.run(["gh",*args],input=data,check=True,capture_output=True).stdout
+          def api(path, **body):
+              return json.loads(gh("api",("repos/"+repo+"/"+path).rstrip("/"),
+                *(["--input","-"] if body else []),data=json.dumps(body).encode() if body else None))
+          assert api("")["private"] and api("git/ref/heads/customer-queue")["object"]["sha"]==head
+          req=json.loads(base64.b64decode(api("contents/request.json?ref="+head)["content"]))
+          assert 0 < len(req["objects"]) <= 12
+          target=req["target"]
+          assert re.fullmatch("[0-9a-f]{40}",target)
+          assert {t["path"] for t in api("git/trees/"+target+"?recursive=1")["tree"]} == {"index.json","README.md","current","current/.gitkeep"}
+          assert not api("git/commits/"+target)["parents"]
+          def cli(*args):
+              return gh("release",*args,"--repo",repo)
+          verified={}
+          for digest,row in req["objects"].items():
+              data=(json.dumps(row,sort_keys=True,indent=2)+"\n").encode()
+              assert hashlib.sha256(data).hexdigest()==digest and row["ready_to_archive"] is True
+              uid=row["customer_id"]
+              assert str(uuid.UUID(uid))==uid and uuid.UUID(uid).version==4
+              v=row["version"]
+              assert type(v)==int and v>0
+              tag="release-"+uid+(f"-v{v:03}" if v>1 else "")
+              assets={"customer.json":data,"SHA256SUMS":(digest+"  customer.json\n").encode()}
+              try:
+                  info=json.loads(cli("view",tag,"--json","assets,isDraft,targetCommitish"))
+              except subprocess.CalledProcessError as e:
+                  if b"release not found" not in e.stderr.lower(): raise
+                  cli("create",tag,"--target",target,"--title",tag,"--draft","--notes","Customer reference snapshot")
+                  info=json.loads(cli("view",tag,"--json","assets,isDraft,targetCommitish"))
+              names={a["name"] for a in info["assets"]}
+              assert names <= assets.keys()
+              if info["isDraft"]:
+                  assert info["targetCommitish"]==target
+                  with tempfile.TemporaryDirectory() as tmp:
+                      for name,content in assets.items():
+                          if name not in names:
+                              path=pathlib.Path(tmp)/name
+                              path.write_bytes(content)
+                              cli("upload",tag,str(path))
+              for name,content in assets.items():
+                  assert cli("download",tag,"--pattern",name,"--output","-")==content
+              if info["isDraft"]:
+                  cli("edit",tag,"--draft=false","--latest=false")
+              assert api("git/ref/tags/"+tag)["object"]["sha"]==target
+              assert not api("releases/tags/"+tag)["draft"]
+              verified[digest]=tag
+          raw=json.dumps(dict(head=head,verified=verified),sort_keys=True)
+          tree=api("git/trees",tree=[dict(path="receipt.json",mode="100644",type="blob",content=raw)])
+          commit=api("git/commits",message="Verified customer batch",tree=tree["sha"],parents=[head])
+          api("git/refs",ref="refs/heads/receipts/"+head,sha=commit["sha"])
+          print("Verified releases:",len(verified))
+          PY

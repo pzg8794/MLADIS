@@ -1,0 +1,18 @@
+[Unit]
+Description=MLADIS private customer listing synchronization
+After=network-online.target
+ConditionPathExists=!/run/mladis-maintenance
+
+[Service]
+Type=oneshot
+User=pitergarcia
+WorkingDirectory=/home/pitergarcia/.mladis-jobs/customers
+ExecStart=/home/pitergarcia/airbnb_agent/.venv/bin/python -EsB customer_worker.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pitergarcia/.mladis-jobs/customers/state /home/pitergarcia/.mladis-jobs/notices/drive
+InaccessiblePaths=/home/pitergarcia/airbnb_agent/db.sqlite3 /home/pitergarcia/airbnb_agent/.env
+TimeoutStartSec=1200
