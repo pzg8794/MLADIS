@@ -1,5 +1,9 @@
 # MLADIS Feature Verification Ledger
 
+### December 19 | ops.settings.workspace.notifications | Trial transport checkpoint
+- [QA](https://github.com/pzg8794/MLADIS/blob/f196062c1e5cc1f569a262579e3d7ae458587465/docs/qa/ops.settings.workspace.md) Twilio sandbox logs: verified tester inbound Received, return Read. Connection screen still requests linking. Prior SMS Delivered via console only. Neither is proof of MLADIS-originated delivery.
+- Local qualification command b13a6908e1b52c35bbfc7ff2461c8800ba5a2691; 12/12 isolated Django tests with simulated transports. Awaiting trial authentication and WhatsApp ContentSid. No paid activation, worker change or production deploy.
+
 ### December 19 | ops.settings.workspace.notifications | Twilio limited trial
 - [QA](https://github.com/pzg8794/MLADIS/blob/511fc5f3bd522456f926e49ae1589f92e0c3af8c/docs/qa/ops.settings.workspace.md) Twilio Limited trial: one SMS support sample to the verified business tester, console log Delivered (100 to 99 units). WhatsApp awaiting device opt-in. No paid activation or production deployment.
 - 11/11 isolated Django operator-alert tests passed with simulated transports. Local health OK, paid worker flag off. Console sample is not MLADIS-to-handset verification.
