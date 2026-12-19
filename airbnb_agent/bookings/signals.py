@@ -8,6 +8,8 @@ from uuid import UUID, uuid5
 LIVE_OBJECT_STATE_APP_LABELS = {"bookings", "operations", "auth", "account", "socialaccount"}
 LIVE_OBJECT_STATE_EXCLUDED_MODELS = {
     "bookings.PageVisit",
+    "bookings.OperatorDevice", "bookings.OperatorPreferences",
+    "bookings.OperatorDelivery", "bookings.OperatorNotice",
     # One-day hashed anti-abuse counters are operational, not audience records.
     "bookings.PublicOfferRateLimit",
     # Conversation text is written through the identity-free interaction lake
@@ -71,6 +73,15 @@ def write_data_lake_object_state_on_delete(sender, instance, using=None, **kwarg
         using=using,
         update_fields=None,
     )
+
+
+@receiver(post_save, sender="bookings.BookingInquiry")
+@receiver(post_save, sender="bookings.MaintenanceEvent")
+@receiver(post_save, sender="bookings.DamageDeposit")
+def notify_operations(sender, instance, created=False, raw=False, using=None, **kwargs):
+    if not raw and using in (None, "default"):
+        from .operator_alerts import OperatorAlerts
+        OperatorAlerts.schedule(instance, created)
 
 
 @receiver(post_save, sender="bookings.BookingInquiry")

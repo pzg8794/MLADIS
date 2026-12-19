@@ -1927,6 +1927,53 @@ class AgentKnowledgeSource(models.Model):
             raise ValidationError({"source_value": "File and URL sources need a source value."})
 
 
+class OperatorPreferences(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    inbox = models.BooleanField(default=True)
+    sms = models.BooleanField(default=False)
+    whatsapp = models.BooleanField(default=False)
+    quiet = models.BooleanField(default=False)
+    start = models.TimeField(default=time(22))
+    end = models.TimeField(default=time(7))
+    zone = models.CharField(max_length=64, default="America/Santo_Domingo")
+    topics = models.JSONField(default=list)
+    titles = models.JSONField(default=dict)
+    reminder = models.PositiveSmallIntegerField(default=0)
+    revision = models.PositiveIntegerField(default=0)
+
+
+class OperatorDevice(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    fingerprint = models.CharField(max_length=64, unique=True)
+    subscription = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class OperatorNotice(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    event = models.CharField(max_length=180)
+    topic = models.CharField(max_length=32)
+    title = models.CharField(max_length=140)
+    visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "event"], name="unique_operator_event")]
+        ordering = ["-pk"]
+
+
+class OperatorDelivery(models.Model):
+    notice = models.ForeignKey(OperatorNotice, on_delete=models.CASCADE)
+    channel = models.CharField(max_length=16)
+    target = models.CharField(max_length=64)
+    status = models.CharField(max_length=24, default="queued", db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["notice", "channel", "target"], name="unique_operator_delivery")]
+
+
 class SiteContentBlock(models.Model):
     key = models.SlugField(unique=True)
     title = models.CharField(max_length=160)

@@ -1,0 +1,14 @@
+.operator-bell { position: relative; }
+.operator-bell > button span { position:absolute; top:-4px; right:-3px; font: bold 11px/18px system-ui; background:#1859c8; color:white; min-width:18px; border-radius:10px; }
+.operator-bell section { position:fixed; top:72px; right:12px; width:min(364px, calc(100vw - 24px)); max-height:65dvh; overflow:auto; background:white; border:1px solid #d4dfec; border-radius:8px; box-shadow:0 8px 28px #17305724; z-index:40; color:#122644; font-size:14px; }
+.operator-bell section div { display:flex; align-items:center; padding:10px; position:sticky; top:0; background:white; }
+.operator-bell section strong { margin-right:auto; }
+.operator-bell section button { background:white; border:0; color:#1957ba; padding:8px; }
+.operator-bell section button:disabled { color:#8796ab; }
+.operator-bell section a,.operator-bell p { display:grid; gap:4px; padding:12px; color:inherit; border-top:1px solid #e5edf7; }
+.operator-bell a[data-unread=true] { background:#edf5ff; font-weight:650; }
+.operator-bell section a:hover { background:#e3f5f3; }
+@media (max-width: 1000px) {
+  .dashboard-shell[data-theme-reference="gentelella-v4"] .v4-commandbar__actions:has(.operator-bell) { grid-template-columns:minmax(0,1fr) auto auto auto; }
+  .operator-bell section { top:116px; }
+}

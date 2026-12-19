@@ -1,3 +1,4 @@
+import { OperatorBell } from './OperatorBell';
 import { ArrowLeft, CalendarDays, ChevronDown, Menu, Plus, X } from 'lucide-react';
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { OPS_NAV_ITEMS } from '../opsNavigation';
@@ -176,6 +177,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               New reservation
             </a>}
             <a className="v4-icon-button" href="/ops/calendar/" aria-label="Calendar"><CalendarDays size={18} /></a>
+            <OperatorBell />
             <a className="v4-user-menu" href="/accounts/">
               <span>{currentUserInitials}</span>
               <div>
