@@ -24,6 +24,14 @@ from .models import (
 )
 
 
+class AgentSettingsForm(forms.ModelForm):
+    agent_question_limit = forms.IntegerField(min_value=0, max_value=32767, label="Question limit")
+
+    class Meta:
+        model = SiteSettings
+        fields = ("agent_question_limit",)
+
+
 class NotificationDefaultsForm(forms.ModelForm):
     class Meta:
         model = SiteSettings

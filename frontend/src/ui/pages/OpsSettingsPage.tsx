@@ -1,5 +1,6 @@
 import { NotificationSettings } from './NotificationSettings';
 import { GuestDocuments } from './GuestDocuments';
+import { AgentSettings } from './AgentSettings';
 import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -21,13 +22,14 @@ import './business-profile.css';
 import { BookingDefaults } from './BookingDefaults';
 import { Branding } from './Branding';
 
-const SECTION_ICONS = [BriefcaseBusiness, Palette, CalendarDays, Wallet, FileText, Bell, ShieldCheck];
+const SECTION_ICONS = {business: BriefcaseBusiness, brand: Palette, booking: CalendarDays, finance: Wallet,
+  documents: FileText, notifications: Bell, agent: Bot, providers: ShieldCheck};
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
 function displayValue(value: string | number | boolean) {
   if (typeof value === 'boolean') return value ? 'Enabled' : 'Disabled';
-  return String(value || 'Not configured');
+  return value === '' ? 'Not configured' : String(value);
 }
 
 function SettingsSectionPanel({ section }: { section: OpsSettingsSection }) {
@@ -178,13 +180,15 @@ export function OpsSettingsPage() {
     settingsService.loadWorkspace().then((next) => {
       if (!active) return;
       setWorkspace(next);
-      setActiveSection(next.snapshot?.sections[0]?.id ?? '');
+      const requested = new URLSearchParams(location.search).get('section');
+      setActiveSection(next.snapshot?.sections.find(section=>section.id === requested)?.id ?? next.snapshot?.sections[0]?.id ?? '');
     });
     return () => { active = false; };
   }, [settingsService, attempt]);
 
   const snapshot = workspace?.snapshot;
   const selected = snapshot?.sections.find((section) => section.id === activeSection);
+  const showSummary = activeSection === 'documents' || activeSection === 'providers';
 
   return (
     <main tabIndex={0} aria-label="Settings" className="dashboard-content settings-v4-page">
@@ -193,7 +197,7 @@ export function OpsSettingsPage() {
           <h1>Settings</h1>
           <p>Manage your business, guest documents, notifications and integrations.</p>
         </div>
-        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && selected?.id !== "booking" && selected?.id !== "finance" && selected?.id !== "notifications" && (
+        {snapshot?.profile.editable && showSummary && (
           <div className="settings-v4-titlebar__actions">
             <a className="settings-v4-side-button" href={snapshot.adminUrls.site_settings}>
               <Settings2 size={15} /> Site settings <ExternalLink size={13} />
@@ -204,7 +208,7 @@ export function OpsSettingsPage() {
 
       {snapshot ? (
         <>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && activeSection !== 'notifications' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
+          {showSummary && <section className="settings-v4-metric-row" aria-label="Configuration summary">
             {snapshot.summaryCards.map((metric, index) => {
               const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
               return (
@@ -223,8 +227,8 @@ export function OpsSettingsPage() {
           </section>}
 
           <nav className="settings-v4-tabs" aria-label="Settings sections">
-            {snapshot.sections.map((section, index) => {
-              const Icon = SECTION_ICONS[index % SECTION_ICONS.length];
+            {snapshot.sections.map(section => {
+              const Icon = SECTION_ICONS[section.id as keyof typeof SECTION_ICONS] ?? Settings2;
               return (
                 <button
                   className={section.id === activeSection ? 'is-active' : ''}
@@ -238,6 +242,9 @@ export function OpsSettingsPage() {
                     if (document.querySelector('.guest-documents[data-dirty="true"], .booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"], .team-routing[data-dirty="true"]') &&
                         !window.confirm('Discard unsaved settings?')) return;
                     setActiveSection(section.id);
+                    const url = new URL(location.href);
+                    url.searchParams.set('section',section.id);
+                    window.history.replaceState(window.history.state, '', url);
                   }}
                   type="button"
                 >
@@ -247,6 +254,8 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'agent' && <AgentSettings snapshot={snapshot}
+            onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'notifications' && <NotificationSettings snapshot={snapshot}
             onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'finance' && <FinanceDeposits snapshot={snapshot} service={settingsService}
@@ -258,7 +267,7 @@ export function OpsSettingsPage() {
           <div hidden={activeSection !== 'business'}>
             <BusinessProfile snapshot={snapshot} onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />
           </div>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && activeSection !== 'notifications' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
+          {showSummary && <div className="settings-v4-layout" data-settings-source={workspace.source}>
             <div className="settings-v4-main settings-v4-main--dense">
               {selected?.id === 'documents' ? <GuestDocuments section={selected} profile={snapshot.profile}
                 onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />

@@ -695,6 +695,7 @@ export class OpsSettingsSection {
 }
 
 export type ProfileUpdate = { revision: string; site_name: string; contact_email: string; public_address_label: string }
+  | {section: 'agent'; revision: string; agent_question_limit: string}
   | ({ section: 'documents'; revision: string } & Record<string, string>);
 export interface BrandMetadata {
   theme: Record<string, string>;
@@ -716,6 +717,10 @@ export type FinanceSummary = {
 };
 export type NotificationUpdate = {section: 'notifications'; revision: string; request_notifications_email: string};
 export interface ProfileMetadata {
+  agent: {
+    limit: number; model: string; configured: boolean;
+    counts: {total: number; faq: number; model: number; held: number; recent: number};
+  };
   notifications: {
     staffCount: number; transport: string;
     outcomes: {label: string; count: number}[];

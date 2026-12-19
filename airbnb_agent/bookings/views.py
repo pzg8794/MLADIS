@@ -38,6 +38,7 @@ from .forms import (
     BookingDefaultsForm,
     NotificationDefaultsForm,
     BusinessProfileForm,
+    AgentSettingsForm,
     GuestDocumentsForm,
     WorkOrderForm,
     OpsGuestForm,
@@ -4201,7 +4202,10 @@ class OpsSettingsAPIView(View):
                 return JsonResponse({"error": "Settings changed. Reload before saving."}, status=409)
             return self.get(request)
         form_class = BusinessProfileForm
-        if isinstance(payload, dict) and payload.get("section") == "documents":
+        if isinstance(payload, dict) and payload.get("section") == "agent":
+            payload.pop("section")
+            form_class = AgentSettingsForm
+        elif isinstance(payload, dict) and payload.get("section") == "documents":
             payload.pop("section")
             form_class = GuestDocumentsForm
         elif isinstance(payload, dict) and payload.get("section") in ("booking", "notifications"):
@@ -4264,10 +4268,17 @@ class OpsSettingsAPIView(View):
         damage_terms = self._body_lines(site_settings.damage_terms_body)
         notification_enabled = site_settings.request_notifications_email
         provider_flags = self._provider_flags()
+        intelligence = AgentIntelligenceOperationsService
         return JsonResponse(
             {
                 "profile": {
                     "editable": request.user.has_perm(self.permission),
+                    "agent": {
+                        "limit": site_settings.agent_question_limit,
+                        "model": settings.OPENAI_AGENT_MODEL,
+                        "configured": provider_flags["openai"],
+                        "counts": intelligence.counts(intelligence.conversations()),
+                    },
                     "branding": SiteBrand().snapshot(site_settings),
                     "booking": self._booking_defaults(request, site_settings),
                     "notifications": self._notification_activity(),
@@ -4284,7 +4295,7 @@ class OpsSettingsAPIView(View):
                     self._metric("Notifications", "On" if notification_enabled else "Off", "Request emails."),
                     self._metric("House rules", len(property_rules), f"Version {site_settings.property_rules_version}."),
                     self._metric("Damage terms", len(damage_terms), f"Version {site_settings.damage_terms_version}."),
-                    self._metric("Agent limit", site_settings.agent_question_limit, "Questions per user."),
+                    self._metric("Agent limit", site_settings.agent_question_limit or "Unlimited", "Questions per user."),
                     self._metric("Providers", f"{sum(provider_flags.values())}/{len(provider_flags)}", "Configuration present, not tested."),
                 ],
                 "sections": [
@@ -4345,12 +4356,16 @@ class OpsSettingsAPIView(View):
                         "label": "Notifications",
                         "status": "Email enabled" if notification_enabled else "Email disabled",
                         "status_tone": "green" if notification_enabled else "orange",
-                        "description": "Admin request notification channels. SMS and WhatsApp stay off until providers exist.",
+                        "description": "Booking request emails and personal staff alerts.",
                         "fields": [
                             self._field("request_notifications_email", "Email notifications", site_settings.request_notifications_email, "boolean"),
                             self._field("request_notifications_sms", "SMS notifications", site_settings.request_notifications_sms, "boolean"),
                             self._field("request_notifications_whatsapp", "WhatsApp notifications", site_settings.request_notifications_whatsapp, "boolean"),
                         ],
+                    },
+                    {
+                        "id": "agent", "label": "FairAgent", "status": "Settings",
+                        "status_tone": "blue", "description": "Guest questions and response activity.", "fields": [],
                     },
                     {
                         "id": "providers",
@@ -4368,6 +4383,7 @@ class OpsSettingsAPIView(View):
                     },
                 ],
                 "admin_urls": {
+                    "agent": reverse("bookings:ops-agent"),
                     "site_settings": reverse("admin:bookings_sitesettings_changelist"),
                     "oauth": reverse("bookings:oauth-diagnostics"),
                     "agent_faq": reverse("admin:bookings_agentfaq_changelist"),
