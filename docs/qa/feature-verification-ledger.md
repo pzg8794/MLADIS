@@ -1,5 +1,10 @@
 # MLADIS Feature Verification Ledger
 
+### December 18 | ops.settings.workspace | Staff notification routing
+- [QA](https://github.com/pzg8794/MLADIS/blob/d21e14cf7a4e6acf84a90d38db34551c074a756c/docs/qa/ops.settings.workspace.md) | source f4493cf00613f10673f26f82e500246e2692cbf4 | local 4062faf461c4a4adfe415618c87743036a926675.
+- ops.settings.workspace.notifications: versioned staff groups, event routes, four template editors, up to three escalation levels and personal 1/7/30-day analytics on canonical local. Manual office contact links only; no paid services.
+- 75/75 Django + browser (1440/834/390), 35/35 frontend, build/check and migration drift passed. Separate real Chrome push 1/1: FCM 201, browser notification and signed displayed receipt. Codex pane staging endpoint rejected. Automated phone delivery OFF. No production deployment.
+
 ### December 18 | ops.settings.workspace | Operator notifications
 - [QA](https://github.com/pzg8794/MLADIS/blob/867175694759b244bd1b51887304dc43872ee3fb/docs/qa/ops.settings.workspace.md) | source 3ea66d8e25f1da0675dc309c1d593686191a99fc | local c3edd6e49ccfe09bbc1329f1744cc2d37cf00557.
 - ops.settings.workspace.notifications: staff inbox, personal topics, quiet hours, push and phone queue, one-time reminders. PARTIAL: approval, real device delivery, recipient groups, escalation and channel templates outstanding. Other Settings gaps audited in QA.
