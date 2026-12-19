@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from bookings.models import OperatorDelivery
 from bookings.operator_alerts import OperatorAlerts
+from bookings.operator_routing import Routing
 
 
 class Command(BaseCommand):
@@ -13,6 +14,7 @@ class Command(BaseCommand):
     def handle(self, **options):
         OperatorDelivery.objects.filter(status="sending", updated_at__lt=timezone.now()-timedelta(minutes=5)).update(
             status="uncertain")
+        Routing.escalate()
         OperatorAlerts.remind()
         processed = 0
         for row in OperatorDelivery.objects.filter(status="queued").select_related("notice__user").order_by("pk").iterator():

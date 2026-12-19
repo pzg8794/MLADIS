@@ -141,3 +141,53 @@ class OperatorAlertTests(TestCase):
             self.assertEqual(send.call_count, 2)
             row.refresh_from_db()
             self.assertEqual(row.status, "uncertain")
+
+    def test_team_policy_and_escalation(self):
+        from .operator_routing import Routing
+        other = get_user_model().objects.create_user("desk", is_staff=True)
+        version, policy = Routing.current()
+        policy["groups"] = {"desk":[other.pk], "lead":[self.user.pk]}
+        policy["routes"]["reservations"] = "desk"
+        policy["levels"] = [{"minutes":10,"group":"lead"},{"minutes":20,"group":"lead"}]
+        policy["templates"]["inbox"] = "Desk: {event}"
+        save = lambda: self.post("routing", version=version, policy=policy)
+        self.assertEqual(save().status_code,403)
+        self.user.is_superuser = True
+        self.user.save()
+        policy["templates"]["push"] = "{private}"
+        self.assertEqual(save().status_code,400)
+        policy["templates"]["push"] = "{topic}"
+        with patch("django.utils.timezone.now",return_value=timezone.now()-timedelta(minutes=16)):
+            self.assertEqual(save().status_code,200)
+            self.assertEqual(save().status_code,409)
+            OperatorAlerts.publish("reservations:1:New","reservations","New")
+        first = OperatorNotice.objects.get()
+        self.assertEqual((first.user_id,first.title),(other.pk,"Desk: New"))
+        Routing.escalate()
+        Routing.escalate()
+        self.assertEqual(OperatorNotice.objects.count(),2)
+        alert = OperatorNotice.objects.get(user=self.user)
+        self.assertEqual(self.post("read",id=alert.pk).status_code,200)
+        with patch("django.utils.timezone.now",return_value=timezone.now()+timedelta(minutes=30)):
+            Routing.escalate()
+        self.assertEqual(OperatorNotice.objects.count(),2)
+        summary = self.client.get(self.url+"&days=30").json()["analytics"]
+        self.assertEqual((summary["escalations"],summary["read"],summary["days"]),(1,1,30))
+
+    def test_receipt_bound_to_user_and_delivery(self):
+        from django.core import signing
+        self.subscription["keys"]["auth"] += "=="
+        self.assertEqual(self.post("subscribe",subscription=self.subscription,key=public_key()).status_code,200)
+        self.post("test")
+        OperatorDelivery.objects.update(status="accepted")
+        row = OperatorDelivery.objects.get()
+        receipt = signing.dumps(row.pk,salt="mladis.display")
+        self.assertEqual(self.post("displayed",receipt="invalid").status_code,400)
+        self.client.force_login(get_user_model().objects.create_user("staff",is_staff=True))
+        self.post("displayed",receipt=receipt)
+        row.refresh_from_db()
+        self.assertEqual(row.status,"accepted")
+        self.client.force_login(self.user)
+        for _ in range(2):
+            self.assertEqual(self.post("displayed",receipt=receipt).status_code,200)
+        self.assertEqual(OperatorDelivery.objects.get().status,"displayed")

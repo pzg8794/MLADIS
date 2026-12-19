@@ -16,3 +16,10 @@
 .alert-hours input,.alert-hours select { width:100%; min-width:0; padding:8px; border:1px solid #bacde3; border-radius:5px; }
 .personal-alerts .settings-v4-ghost-button,.alert-actions button { min-height:36px; width:auto; white-space:normal; }
 .personal-alerts summary { cursor:pointer; color:#1957ba; padding-block:8px; }
+.team-routing fieldset,.route-grid{display:grid;gap:12px;min-width:0}
+.route-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.team-routing label:not(.alert-topics label){display:grid;gap:5px;text-transform:capitalize}
+.team-routing :is(input:not([type=checkbox]),select),.personal-alerts .profile-line select{min-width:0;max-width:100%;padding:8px;border:1px solid #cfdce9;border-radius:6px;background:white;color:inherit}
+.team-routing h3{margin:10px 0 0;font-size:15px}
+.team-routing,.personal-alerts a{overflow-wrap:anywhere}
+.team-routing summary{cursor:pointer;font-weight:700;padding:12px 0}

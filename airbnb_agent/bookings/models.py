@@ -1927,6 +1927,14 @@ class AgentKnowledgeSource(models.Model):
             raise ValidationError({"source_value": "File and URL sources need a source value."})
 
 
+class OperatorRouting(models.Model):
+    """Immutable staff delivery policy; no authentication group or permission changes."""
+    version = models.PositiveIntegerField(primary_key=True)
+    editor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    policy = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class OperatorPreferences(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     inbox = models.BooleanField(default=True)

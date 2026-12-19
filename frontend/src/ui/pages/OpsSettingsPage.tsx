@@ -234,7 +234,7 @@ export function OpsSettingsPage() {
                     if (document.querySelector('.settings-v4-page [aria-busy="true"]')) return;
                     if (document.querySelector('.brand-editor[data-dirty="true"]') &&
                         !window.confirm('Discard your unsaved branding changes?')) return;
-                    if (document.querySelector('.booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"]') &&
+                    if (document.querySelector('.booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"], .team-routing[data-dirty="true"]') &&
                         !window.confirm('Discard unsaved settings?')) return;
                     setActiveSection(section.id);
                   }}
