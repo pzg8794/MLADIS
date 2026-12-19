@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | WhatsApp receipt
+- [QA](https://github.com/pzg8794/MLADIS/blob/e53fd4312ba75fd6ba6946bb9490377879b1299e/docs/qa/ops.settings.workspace.md) WhatsApp pairing PASS. One local Django support template sent at 08:08:46 UTC; API and console SENT, no provider error. Handset delivery pending. Two earlier automatic replies excluded.
+- Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742: 13/13 operator alert tests passed. No resend, paid activation or deploy.
+
 ### December 19 | ops.settings.workspace.notifications | Local trial API
 - [QA](https://github.com/pzg8794/MLADIS/blob/9bf9af28cd34d59ba4d378f199d9d6f6c858642c/docs/qa/ops.settings.workspace.md) Local Django to Twilio Trial SMS DELIVERED 08:05:06 UTC. WhatsApp join received (12300), automatic reply read; pairing screen still pending. MLADIS WhatsApp outbound NOT TESTED.
 - Code eee3c0114e676d2f39ce83c1be43621f2a174b05; 12/12 isolated notification tests passed. No paid activation, guest sends or production changes.
