@@ -8,6 +8,11 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.settings.workspace | Notifications
+- [QA](https://github.com/pzg8794/MLADIS/blob/c16dbeefc44795445d27b2e03a1862959261180f/docs/qa/ops.settings.workspace.md) | source 27a4f97a1ebd4d2e730d92e674669c61285a5747 | local 1f7279fa99e1a33d2c59473a786945e50c4c1f7c.
+- ops.settings.workspace.notifications: June 13 channel layout, shared request email switch for guest and staff, recipient count and 7-day outcomes. Owner notes, not implemented: version Settings data by section with explicit Git publication, not just code branches. Revert changes selects a prior Git revision. Restore defaults targets the most recent Settings release explicitly designated stable/default by the owner, pinned by tag and SHA, never branch HEAD or factory values. If none is designated, do not restore. Preview the scoped diff, require permission and revision checks, preserve history by recording a new revision, and exclude secrets.
+- 65/65 Django/browser and 35/35 Node passed. Isolated 1440/834/390 save, discard, cross-tab sync, navigation and persistence. In-memory mail, permission, stale edit, scope, redaction and test exclusions checked. Local signed-in readback and bundle parity verified. No production deployment.
+
 ### December 18 | ops.settings.workspace | Finance and Deposits
 - [QA](https://github.com/pzg8794/MLADIS/blob/61f84207f01eb0e66559cc93be672bb6f8867fab/docs/qa/ops.settings.workspace.md) | source 624a63ec9866ba41df1089bf15ebcdd0b631f46b | local 053657d130557a8eff16482063f6a321ed1b77e1.
 - ops.settings.workspace.finance_deposits: June 13 layout, permission-checked fixed deposit defaults, ledger periods, direct CSV and separately sourced owner-only Airbnb Paid totals.
