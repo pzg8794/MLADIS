@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | WhatsApp delivery closeout
+- [QA](https://github.com/pzg8794/MLADIS/blob/dfbb07092a698ad9de3b5eb74c79389d5bcf09da/docs/qa/ops.settings.workspace.md) PASS: original local WhatsApp support trial message (08:08:46 UTC) advanced from sent to read. Console and local Trial.check_delivery agree; no provider error.
+- Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742, read-only check 08:15 UTC. No resend, code change, paid activation or deployment. Trial template only.
+
 ### December 19 | ops.settings.workspace.notifications | WhatsApp receipt
 - [QA](https://github.com/pzg8794/MLADIS/blob/e53fd4312ba75fd6ba6946bb9490377879b1299e/docs/qa/ops.settings.workspace.md) WhatsApp pairing PASS. One local Django support template sent at 08:08:46 UTC; API and console SENT, no provider error. Handset delivery pending. Two earlier automatic replies excluded.
 - Verifier a04ac22e3fc13a0487b4f7e670249f2aac766742: 13/13 operator alert tests passed. No resend, paid activation or deploy.
