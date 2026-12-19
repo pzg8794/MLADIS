@@ -44,6 +44,24 @@ class BusinessProfileTests(TestCase):
         self.assertFalse(self.client.get(self.url).json()["profile"]["editable"])
         self.assertEqual(self.post().status_code, 403)
 
+    @override_settings(STRIPE_SECRET_KEY="", STRIPE_TEST_SECRET_KEY="", STRIPE_LIVE_SECRET_KEY="",
+                       PAYPAL_CLIENT_ID="private-fixture", PAYPAL_CLIENT_SECRET="", OPENAI_API_KEY=" ",
+                       EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend", EMAIL_HOST="localhost")
+    def test_provider_summary_distinguishes_configuration_from_delivery(self):
+        def check(expected):
+            response = self.client.get(self.url)
+            self.assertNotContains(response, "private-fixture")
+            data = response.json()
+            panel = next(s for s in data["sections"] if s["id"] == "providers")
+            self.assertEqual(panel["status"], "Configuration")
+            self.assertEqual([f["value"] for f in panel["fields"]], [expected]*4)
+            self.assertIn("4/4" if expected == "Present" else "0/4", str(data["summary_cards"]))
+
+        check("Missing")
+        with self.settings(PAYPAL_CLIENT_SECRET="private-fixture", STRIPE_LIVE_SECRET_KEY="private-fixture",
+                           OPENAI_API_KEY="private-fixture", EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"):
+            check("Present")
+
     def test_csrf(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.staff)
