@@ -22,6 +22,7 @@ STATE = ROOT / "state"
 MAIN = b"refs/heads/main"
 QUEUE = b"refs/heads/customer-queue"
 PARENT = "pzg8794/MLADIS-Customers"
+LISTINGS = {"G101Customers":"G-101", "G102Customers":"G-102", "G0Customers":"G-101-G-102"}
 read, write = worker.read, worker.write
 
 
@@ -175,12 +176,99 @@ def reconcile(data, register, today):
     return counts
 
 
+def local_rows(snapshot):
+    require(set(snapshot) == {"batches", "links"})
+    result = {}
+    for name, batch in snapshot["batches"].items():
+        validate(batch)
+        require(batch["listing"] == name)
+        rows = batch["objects"]
+        result[name] = {r["customer_id"]:r for r in rows.values()}
+        require(len(rows) == len(result[name]) and all(r["version"] == 1 for r in rows.values()))
+    return result
+
+
+def merge_local(data, previous, snapshot):
+    # A Mac snapshot owns only its own rows. Never replace the independent Linux register.
+    before, after = local_rows(previous), local_rows(snapshot)
+    require(before.keys() == after.keys() == data["batches"].keys())
+    require(previous["links"].items() <= snapshot["links"].items(), "Removed or reassigned stay")
+    aliases = data.setdefault("local_aliases", {})
+    for key, link in snapshot["links"].items():
+        uid, listing, start, end = link
+        name = data["aliases"][listing]
+        require(re.fullmatch("host-[0-9a-f]{64}", key) and uid in after[name])
+        require(date.fromisoformat(start) < date.fromisoformat(end))
+        if key in data["links"]:
+            original = data["links"][key]
+            require(original[1:] == link[1:])
+            if original[0] != uid:
+                require((uid not in before[name] or aliases.get(uid) == original[0])
+                        and aliases.setdefault(uid, original[0]) == original[0],
+                        "Ambiguous customer mapping")
+        else:
+            require(not any(v[1:] == link[1:] for v in data["links"].values()))
+            data["links"][key] = [aliases.get(uid, uid), *link[1:]]
+    for name, rows in after.items():
+        require(before[name].keys() <= rows.keys(), "Missing local customer")
+        require(len({aliases.get(k,k) for k in rows}) == len(rows))
+        batch = data["batches"][name]
+        objects = batch["objects"]
+        existing = {r["customer_id"]:sha for sha,r in objects.items()}
+        for uid, row in rows.items():
+            if before[name].get(uid) == row:
+                continue
+            identity = aliases.get(uid, uid)
+            new = dict(row, customer_id=identity)
+            if identity in existing:
+                old = objects.pop(existing[identity])
+                records = data["state"]["customers"][LISTINGS[name]]
+                released = records.get(identity, {}).get("released", 0)
+                if released == old["version"]:
+                    new.update(version=old["version"]+1, previous=tag(old))
+                else:
+                    new.update(version=old["version"], previous=old["previous"])
+            if not any(v[0] == identity for v in data["links"].values()) and identity not in data["direct"]:
+                data["direct"].append(identity)
+            objects[digest(encode(new))] = new
+        validate(batch)
+
+
+def receive(payload):
+    inbox = STATE/"local.json"
+    seed = read(STATE/"seed.json")
+    previous = {k:seed[k] for k in ("batches","links")}
+    current = None
+    snapshot = payload["snapshot"]
+    sha = digest(encode(snapshot))
+    if inbox.exists():
+        previous = read(inbox)
+        current = digest(encode(previous))
+        if sha == current:
+            return sha
+    data = read(STATE/"checkpoint.json")
+    require(payload["previous"] == current == data.get("local_digest"), "Stale or unprocessed snapshot")
+    merge_local(data, previous, snapshot)
+    write(inbox, encode(snapshot))
+    return sha
+
+
 def run(check=False):
     worker.STATE = STATE
     seed = read(STATE/"seed.json")
     checkpoint = STATE/"checkpoint.json"
     data = read(checkpoint) if checkpoint.exists() else seed
     state = data["state"]
+    inbox = STATE/"local.json"
+    if inbox.exists():
+        snapshot = read(inbox)
+        sha = digest(encode(snapshot))
+        if data.get("local_digest") != sha:
+            previous = data.get("local_snapshot", {k:seed[k] for k in ("batches","links")})
+            # Finish any in-flight historical releases before changing the source payload.
+            if not data.get("pending") or snapshot == previous:
+                merge_local(data, previous, snapshot)
+                data.update(local_digest=sha, local_snapshot=snapshot)
     parent = Registry("Customers",PARENT)
     base = state["parent"].encode()
     registry = parent.get(base,b"index.json")
@@ -193,7 +281,8 @@ def run(check=False):
     changes = reconcile(data, register, datetime.now(timezone.utc).date())
     data["through"] = register["through"]
     data.setdefault("pending",{})
-    report = dict(source=changes, through=data["through"], listings={})
+    report = dict(source=changes, through=data["through"], listings={},
+                  local_applied=inbox.exists() and data.get("local_digest") == sha)
     require(len(registry["properties"]) == 3)
     for child in registry["properties"]:
         listing,name = child["id"],child["name"]
@@ -201,7 +290,7 @@ def run(check=False):
         require(child["repo"] == PARENT+"-"+listing and pins[listing.encode()] == (0o160000,start))
         git = Registry(name,child["repo"])
         batch = data["batches"][name]
-        require(batch["listing"] == name and name == "G" + {"G-101":"101","G-102":"102","G-101-G-102":"0"}[listing] + "Customers")
+        require(batch["listing"] == name and LISTINGS[name] == listing)
         target = seed["initial"][listing]
         objects = batch["objects"]
         if check:
@@ -229,7 +318,7 @@ def run(check=False):
                 require(git.refs[b"refs/tags/"+tag(row).encode()] == target.encode())
             else:
                 todo[sha] = row
-        if not check and todo and name not in data["pending"]:
+        if not check and todo and name not in data["pending"] and (not inbox.exists() or report["local_applied"]):
             selected = dict(sorted(todo.items())[:read(ROOT/"config.json")["batch"]])
             head = git.request(selected,target)
             data["pending"][name] = dict(head=head, objects=selected)
@@ -256,7 +345,9 @@ if __name__ == "__main__":
         require(path.resolve() == path and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077)
     with (STATE/"backup.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if sys.argv[1:] == ["check"]:
+        if sys.argv[1:] == ["receive"]:
+            print(receive(json.loads(sys.stdin.buffer.read(16*1024*1024))))
+        elif sys.argv[1:] == ["check"]:
             print(json.dumps(run(True)))
         else:
             require(not sys.argv[1:] and os.getenv("INVOCATION_ID"))

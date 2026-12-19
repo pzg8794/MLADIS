@@ -8,6 +8,53 @@ import sys
 ROOT = Path.home() / ".mladis-customers"
 
 
+def forward(module):
+    import fcntl
+    import re
+    import subprocess
+    from django.db import transaction
+    from bookings.calendar_paid import private_bytes
+    from bookings.property_sync import digest, encode, persist, require
+
+    with (ROOT/"forward.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with transaction.atomic():
+            batches = {}
+            for listing, groups in module.collect().items():
+                name = module.feature_name(listing, "Customers")
+                objects = {}
+                for uid, group in groups.items():
+                    thread = [dict(event_ref=e, reservation_ref=r) for _, e, r in sorted(group["events"])]
+                    row = dict(customer_id=uid, version=1, previous=None,
+                               ready_to_archive=group["closed"], thread=thread)
+                    objects[digest(encode(row))] = row
+                batches[name] = dict(listing=name, objects=objects)
+            links = {}
+            for stay in module.AirbnbGuestRecord.objects.filter(
+                    customer_profile__isnull=False, item__isnull=False).select_related("customer_profile"):
+                key = stay.source_message_id
+                require(key not in links, "Ambiguous booking link")
+                links[key] = [module.customer(stay.customer_profile), stay.airbnb_listing_id,
+                              str(stay.check_in), str(stay.check_out)]
+        snapshot = dict(batches=batches, links=links)
+        sha = digest(encode(snapshot))
+        receipt = ROOT/"forward.json"
+        previous = json.loads(receipt.read_bytes())["digest"] if receipt.exists() else None
+        if previous == sha:
+            return
+        host = json.loads(private_bytes(Path.home()/".mladis-calendar/collected/notice-worker.json"))["host"]
+        require(re.fullmatch("[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*", host), "Worker binding")
+        result = subprocess.run([
+            "/usr/bin/ssh", "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+            "-o", "StrictHostKeyChecking=yes", "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=7",
+            "-i", str(Path.home()/".ssh/google_compute_engine"), host,
+            "cd ~/.mladis-jobs/customers && ~/airbnb_agent/.venv/bin/python -EsB customer_worker.py receive"],
+            input=encode(dict(previous=previous, snapshot=snapshot)), capture_output=True,
+            timeout=60, check=True)
+        require(result.stdout.decode().strip() == sha, "Worker receipt mismatch")
+        persist(receipt, dict(digest=sha))
+
+
 def main():
     os.umask(0o077)
     for path in (ROOT, ROOT/"config.json", ROOT/"identity.key"):
@@ -41,6 +88,8 @@ def main():
     spec.loader.exec_module(module)
     module.NAMES = ROOT / "feature-names.json"
     module.LEGACY = bool(missing)
+    if sys.argv[1:] == ["forward"]:
+        return forward(module)
     if sys.argv[1:] == ["check"]:
         for listing, groups in module.collect().items():
             print(listing, len(groups), "closed", sum(g["closed"] for g in groups.values()))
