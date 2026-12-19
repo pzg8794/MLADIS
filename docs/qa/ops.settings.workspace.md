@@ -33,3 +33,11 @@
 - 60/60 Django and browser tests, 35/35 Node tests. Save, discard, persist, reporting periods, export at 1440/834/390; permission, stale revision, quote snapshot and protected content tests. Local signed-in readback and bundle parity passed.
 - No live payments. Provider status is configuration only. No tax, refund, fee, transfer or scheduling rules inferred from mock values. No schema change; preserved owner work.
 - Protected synthetic QA: ops.settings.workspace/finance-deposits/624a63ec98.zip SHA-256 7740d4c6b8db7270e12ba9a558d0f4ad1d9ccd6089fa39568e2774a110e3d9b1.
+
+## Notifications | ops.settings.workspace.notifications
+
+- settings/notifications source 27a4f97a1ebd4d2e730d92e674669c61285a5747; canonical local 1f7279fa99e1a33d2c59473a786945e50c4c1f7c. No production deployment.
+- ops.settings.workspace.notifications: June 13 channel layout, shared request email switch for guest and staff, recipient count and 7-day outcomes. Owner notes, not implemented: version Settings data by section with explicit Git publication, not just code branches. Revert changes selects a prior Git revision. Restore defaults targets the most recent Settings release explicitly designated stable/default by the owner, pinned by tag and SHA, never branch HEAD or factory values. If none is designated, do not restore. Preview the scoped diff, require permission and revision checks, preserve history by recording a new revision, and exclude secrets.
+- 65/65 Django/browser and 35/35 Node passed. Isolated 1440/834/390 save, discard, cross-tab sync, navigation and persistence. In-memory mail, permission, stale edit, scope, redaction and test exclusions checked. Local signed-in readback and bundle parity verified.
+- Initial synthetic activity fixture omitted required dates; corrected before full rerun. No real mail. Sent is recorded status only. Push, SMS, WhatsApp, quiet hours, template editing and escalations are not implemented.
+- Protected synthetic QA: ops.settings.workspace/notifications/27a4f97a1e.zip SHA-256 9f0539089dc50b47c630f3edbc2e9676a67633b6264bc6d461da04115fc920a8.
