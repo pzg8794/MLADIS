@@ -7,12 +7,13 @@ from hashlib import sha256
 import requests
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from datetime import timedelta
 
 from .operator_alerts import PHONE
-from .models import BookingInquiry, BookingStatus, ReservationNotice
+from .models import BookingInquiry, BookingStatus, ReservationMessage, ReservationNotice
 
 
 class GuestDelivery:
@@ -92,7 +93,7 @@ class ConfirmationNotices:
                   "skipped": "Skipped", "rejected": "Provider rejected"}
         rows = ReservationNotice.objects.filter(reservation__customer_profile_id=profile_id).defer("body")
         for row in rows:
-            yield (row.updated_at, f"notice-{row.pk}",
+            yield (row.updated_at, f"notice-{row.pk}", row.reservation_id,
                    f"Reservation #{row.reservation_id} · {row.get_channel_display()} · "
                    f"{labels.get(row.status, 'Unknown')}")
 
@@ -118,6 +119,7 @@ class ConfirmationNotices:
                 if cls.eligible(stay, phone)]
 
     @classmethod
+    @transaction.atomic
     def schedule(cls, profile, phone, payload, actor):
         channel, body = payload["channel"], payload["body"]
         if not GuestDelivery.binding(channel):
@@ -127,11 +129,13 @@ class ConfirmationNotices:
                          if s["binding"] == payload.get("reservation_binding")), None)
         if not selected:
             raise ValidationError("Reservation changed or ineligible. Review it again.")
-        _, created = ReservationNotice.objects.get_or_create(
+        notice, created = ReservationNotice.objects.get_or_create(
             reservation_id=selected["id"], channel=channel,
             defaults={"binding": selected["binding"], "approved_by": actor, "body": body})
         if not created:
             raise ValidationError("This channel already has a confirmation notice for this reservation.")
+        ReservationMessage.objects.create(reservation_id=selected["id"], customer=profile,
+                                          notice=notice, channel=channel, body=body, outcome="waiting")
 
     @classmethod
     def drain(cls):

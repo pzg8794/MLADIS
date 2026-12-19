@@ -26,6 +26,7 @@ from django.utils.text import slugify
 
 from bookings.data_lake import DataLakeObjectEventWriter
 from bookings.guest_delivery import ConfirmationNotices, GuestDelivery
+from bookings.models import ReservationMessage
 from bookings.models import (
     AirbnbGuestRecord,
     BookingInquiry,
@@ -320,17 +321,17 @@ class Guest:
     def message_projection(self) -> dict[str, Any]:
         messages = []
         for feedback in CustomerFeedback.objects.filter(customer_profile_id__in=self.profile_ids):
-            messages.append((feedback.created_at, f"feedback-{feedback.pk}", feedback.feedback_text))
+            messages.append((feedback.created_at, f"feedback-{feedback.pk}", None, feedback.feedback_text))
         for booking in self._booking_inquiries():
             if booking.message:
-                messages.append((booking.created_at, f"reservation-message-{booking.pk}", booking.message))
+                messages.append((booking.created_at, f"reservation-message-{booking.pk}", booking.pk, booking.message))
         messages.extend(ConfirmationNotices.history(self.profile.pk))
         items = []
-        for at, key, text in sorted(messages, reverse=True):
+        for at, key, stay_id, text in sorted(messages, reverse=True):
             notice = key.startswith("notice-")
             items.append({"id": key, "sender_label": "MLADIS" if notice else self.display_name,
-                          "body": text, "status": "" if notice else "received",
-                          "timestamp": _datetime_label(at), "from_staff": notice})
+                          "body": text, "reservation_id": stay_id, "status": "" if notice else "received",
+                          "timestamp": _datetime_label(at), "at": at, "from_staff": notice})
         return {"draft": "", "items": items}
 
     def documents_projection(self) -> list[dict[str, Any]]:
@@ -1186,10 +1187,28 @@ class GuestMessageService:
     @classmethod
     def mobile_context(cls, guest, actor):
         phone = cls.mobile_target(guest, actor)
+        stays = []
+        if guest.profile.pk and len(guest.profile_ids) == 1:
+            stays = [{"id": stay.pk, "label": f"#{stay.pk} · {stay.item.business_display_name} · {stay.check_in}",
+                      "binding": ConfirmationNotices.identity(stay, stay.phone)}
+                     for stay in guest.profile.booking_inquiries.filter(
+                         item__isnull=False, is_admin_test=False).select_related("item")]
         return {"mobile_target": phone, "delivery_channels": cls.delivery_channels(),
+                "thread_stays": stays,
                 "notice_options": ConfirmationNotices.options(guest.profile, phone)}
 
-    def prepare_mobile(self, profile, payload, actor, request):
+    @staticmethod
+    def thread(profile, actor):
+        if not profile.pk or not actor.has_perm("bookings.change_customerprofile"):
+            return []
+        rows = ReservationMessage.objects.filter(customer=profile, reservation__customer_profile=profile,
+                                                 reservation__is_admin_test=False).select_related("notice")
+        return [{"is_agent": True, "avatar": "ML", "reservation_id": row.reservation_id,
+                 "author": f"MLADIS · {row.channel.upper()} · {row.notice.status if row.notice else row.outcome}",
+                 "time": _datetime_label(row.created_at), "at": row.created_at, "body": row.body}
+                for row in rows.order_by("-created_at")]
+
+    def prepare_mobile(self, profile, payload, actor, request, stay):
         channel = payload["channel"]
         guest = GuestService().get_guest(profile.pk)
         phone = self.mobile_target(guest, actor)
@@ -1199,13 +1218,27 @@ class GuestMessageService:
             raise ValidationError("Confirm the guest agreed to this service message on this channel.")
         label = "SMS" if channel == "sms" else "WhatsApp"
         if payload.get("action") == "schedule":
+            if stay and ConfirmationNotices.identity(stay, phone) != payload.get("reservation_binding"):
+                raise ValidationError("Select the same reservation for scheduling.")
             ConfirmationNotices.schedule(profile, phone, payload, actor)
             self.audit(profile, actor, f"Guest {label} scheduled for confirmation; consent attested")
             self.data_lake_service.emit_event("guest_message_scheduled", profile, actor=actor, request=request,
                                               metadata={"channel": channel, "consent_attested": True})
             return {"status": "scheduled", "channel": channel, "timestamp": _datetime_label(timezone.now())}
         if payload.get("action") == "send":
-            outcome = GuestDelivery.submit(channel, phone, payload["body"].strip())
+            if not GuestDelivery.binding(channel):
+                raise ValidationError("Customer delivery is disabled.")
+            row = ReservationMessage.objects.create(customer=profile, reservation=stay, channel=channel,
+                                                    body=payload["body"]) if stay else None
+            try:
+                outcome = GuestDelivery.submit(channel, phone, payload["body"], reservation_id=stay.pk if stay else None)
+            except ValidationError:
+                if row:
+                    row.delete()
+                raise
+            if row:
+                row.outcome = outcome
+                row.save(update_fields=["outcome"])
             self.audit(profile, actor, f"Guest {label} provider submission: {outcome}")
             self.data_lake_service.emit_event("guest_message_submission", profile, actor=actor, request=request,
                                               metadata={"channel": channel, "consent_attested": True, "status": outcome})
@@ -1220,8 +1253,14 @@ class GuestMessageService:
         if not isinstance(body, str) or not body.strip() or len(body) > 4000:
             raise ValidationError("Enter a message of up to 4,000 characters.")
         body = body.strip()
+        stay = None
+        if payload.get("thread"):
+            stay = next((s for s in profile.booking_inquiries.filter(is_admin_test=False, item__isnull=False)
+                         if ConfirmationNotices.identity(s, s.phone) == payload["thread"]), None)
+            if not stay or not actor or not actor.has_perm("bookings.change_customerprofile"):
+                raise ValidationError("Reopen the guest and review the reservation.")
         if payload.get("channel") in ("sms", "whatsapp"):
-            return self.prepare_mobile(profile, {**payload, "body": body}, actor, request)
+            return self.prepare_mobile(profile, {**payload, "body": body}, actor, request, stay)
         if "action" in payload:
             raise ValidationError("Choose a phone channel.")
         if payload.get("channel", "email") != "email" or not isinstance(payload.get("confirmed", False), bool):
@@ -1243,13 +1282,18 @@ class GuestMessageService:
                 "django.core.mail.backends.filebased.EmailBackend",
             }:
                 raise ValidationError("Email delivery is not configured.")
-            key = sha256(f"{profile.pk}:{profile.email}:{body}".encode()).hexdigest()
+            key = sha256(f"{profile.pk}:{profile.email}:{stay.pk if stay else ''}:{body}".encode()).hexdigest()
             if not cache.add(f"guest-mail:{key}", True, timeout=120):
                 raise ValidationError("A matching message was just submitted. Check delivery before retrying.")
+            row = ReservationMessage.objects.create(customer=profile, reservation=stay, channel="email",
+                                                    body=body) if stay else None
             try:
                 accepted = send_mail("Your MLADIS stay", body, settings.DEFAULT_FROM_EMAIL, [profile.email])
             except (SMTPException, OSError) as exc:
                 raise ValidationError("Delivery could not be confirmed. Check before retrying.") from exc
+            if row:
+                row.outcome = "accepted" if accepted == 1 else "rejected"
+                row.save(update_fields=["outcome"])
             if accepted != 1:
                 raise ValidationError("Email was not accepted by the mail service.")
         if request is not None and hasattr(request, "session"):

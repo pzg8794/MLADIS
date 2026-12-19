@@ -190,6 +190,17 @@ window.mladisViews.customers = (signal, navigate) => {
       }
     });
 
+    const thread = root.querySelector('#guest-thread');
+    function filterThread() {
+      const id = thread?.selectedOptions[0].dataset.stay;
+      root.querySelectorAll('[data-thread-stay]').forEach(row => {
+        row.style.display = id && id !== row.dataset.threadStay ? 'none' : '';
+      });
+      root.querySelectorAll('#guest-notice-time [data-stay]').forEach(option => {
+        option.disabled = option.hidden = !!id && id !== option.dataset.stay;
+      });
+    }
+    thread?.addEventListener('change', filterThread);
     const form = root.querySelector('.ops-cx-compose');
     if (!form) return;
     const body = form.elements.body;
@@ -220,7 +231,7 @@ window.mladisViews.customers = (signal, navigate) => {
       send.disabled = !consent.checked || !!timing.value;
       portal.disabled = !enabled() || !consent.checked;
       portal.textContent = timing.value ? 'Schedule on confirmation' : 'Send now through MLADIS';
-      dialog.querySelector('[data-timing]').hidden = timing.options.length < 2;
+      dialog.querySelector('[data-timing]').hidden = !timing.querySelector('[data-stay]:not(:disabled)');
       dialog.querySelector('[data-route-note]').textContent = !enabled()
         ? 'Portal delivery is off. Manual preparation does not send a message.'
         : timing.value ? 'One message after this reservation is confirmed. No automatic retries.'
@@ -250,6 +261,7 @@ window.mladisViews.customers = (signal, navigate) => {
       event.preventDefault();
       if (!body.value.trim() || body.readOnly) return;
       dialog.querySelector('h3').textContent = (mobile() ? 'Prepare ' : 'Send ') + recipient.textContent + '?';
+      if (thread?.value) dialog.querySelector('h3').textContent += ' ' + thread.selectedOptions[0].textContent;
       dialog.querySelector('[data-mobile-review]').hidden = !mobile();
       consent.checked = false;
       timing.value = '';
@@ -282,7 +294,7 @@ window.mladisViews.customers = (signal, navigate) => {
         const response = await fetch(form.action, {
           method: 'POST', mode: 'same-origin', redirect: 'error',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
-          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version, action,
+          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version, action, thread: thread?.value,
             reservation_binding: action === 'schedule' ? timing.value : undefined,
             channel: channel?.value || 'email', consent: phoneRoute && consent.checked})
         });
@@ -318,6 +330,14 @@ window.mladisViews.customers = (signal, navigate) => {
         }
         const record = document.createElement('p');
         record.textContent = status.textContent + ' ' + data.message.timestamp;
+        const stay = action === 'schedule' ? timing.selectedOptions[0].dataset.stay : thread?.selectedOptions[0].dataset.stay;
+        if (stay && confirmed && (action || !phoneRoute)) {
+          const bubble = document.createElement('p');
+          bubble.dataset.threadStay = stay;
+          bubble.textContent = '#' + stay + ' · ' + label() + ' · ' + record.textContent + ' ' + dialog.querySelector('p').textContent;
+          root.querySelector('.ops-cx-thread').prepend(bubble);
+          filterThread();
+        }
         root.querySelector('#guest-activity').prepend(record);
       } catch {
         dialog.close();

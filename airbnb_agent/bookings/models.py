@@ -1971,6 +1971,17 @@ class OperatorNotice(models.Model):
         ordering = ["-pk"]
 
 
+class ReservationMessage(models.Model):
+    """Private snapshot of a staff submission bound to the original guest and stay."""
+    reservation = models.ForeignKey(BookingInquiry, on_delete=models.CASCADE, related_name="service_messages")
+    customer = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE)
+    notice = models.OneToOneField("ReservationNotice", null=True, on_delete=models.SET_NULL)
+    channel = models.CharField(max_length=8)
+    body = models.TextField()
+    outcome = models.CharField(max_length=16, default="unknown")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class ReservationNotice(models.Model):
     """One explicitly authorized confirmation message per reservation and channel."""
     reservation = models.ForeignKey(BookingInquiry, on_delete=models.CASCADE, related_name="confirmation_notices")

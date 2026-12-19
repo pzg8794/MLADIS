@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "pattern": "<scope><PascalCaseFeature>",
+  "scopes": {
+    "G-101": "G101",
+    "G-102": "G102",
+    "G-101-G-102": "G0"
+  },
+  "features": [
+    "Customers",
+    "Reservations",
+    "Calendar",
+    "Payments",
+    "Deposits",
+    "Reports",
+    "Properties",
+    "Maintenance",
+    "Settings",
+    "Notifications"
+  ],
+  "rule": "G0 is the all/combined scope, not a missing listing or an instruction to fan out. Never default unknown records to G0. Parent registry is cross-listing."
+}

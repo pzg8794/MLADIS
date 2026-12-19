@@ -278,13 +278,24 @@
           <button type="button" data-tab="activity" aria-controls="guest-activity" aria-pressed="false">Activity</button>
         </div>
         <div id="guest-messages" data-panel>
+        {% if detail.thread_stays %}
+        <div class="ops-cx-field">
+          <label for="guest-thread">Reservation</label>
+          <select id="guest-thread">
+            <option value="">All messages · General reply</option>
+            {% for stay in detail.thread_stays %}
+            <option value="{{ stay.binding }}" data-stay="{{ stay.id }}">{{ stay.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
         <div class="ops-cx-thread">
           {% for message in detail.messages %}
-            <div class="ops-cx-message{% if message.is_agent %} is-agent{% endif %}">
+            <div data-thread-stay="{{ message.reservation_id|default:'' }}" class="ops-cx-message{% if message.is_agent %} is-agent{% endif %}">
               <span class="ops-cx-message-avatar">{{ message.avatar }}</span>
               <div class="ops-cx-bubble{% if message.is_agent %} is-agent{% endif %}">
                 <div class="ops-cx-bubble-head">
-                  <span>{{ message.author }}</span>
+                  <span>{{ message.author }}{% if message.reservation_id %} · #{{ message.reservation_id }}{% endif %}</span>
                   <span>{{ message.time }}</span>
                 </div>
                 <p>{{ message.body }}</p>
@@ -325,7 +336,7 @@
                 <select id="guest-notice-time">
                   <option value="">Now</option>
                   {% for stay in detail.notice_options %}
-                  <option value="{{ stay.binding }}">On confirmation: {{ stay.label }}</option>
+                  <option value="{{ stay.binding }}" data-stay="{{ stay.id }}">On confirmation: {{ stay.label }}</option>
                   {% endfor %}
                 </select>
               </div>

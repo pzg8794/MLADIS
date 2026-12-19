@@ -8,6 +8,7 @@ from uuid import UUID, uuid5
 LIVE_OBJECT_STATE_APP_LABELS = {"bookings", "operations", "auth", "account", "socialaccount"}
 LIVE_OBJECT_STATE_EXCLUDED_MODELS = {
     "bookings.PageVisit",
+    "bookings.ReservationMessage",
     "bookings.OperatorDevice", "bookings.OperatorPreferences", "bookings.OperatorRouting",
     "bookings.OperatorDelivery", "bookings.OperatorNotice", "bookings.ReservationNotice",
     # One-day hashed anti-abuse counters are operational, not audience records.

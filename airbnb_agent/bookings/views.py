@@ -2845,6 +2845,8 @@ class ModernOpsCustomersView(TemplateView):
         rows = [self._table_row(guest.row_projection(), page, selected_customer_id) for guest in visible]
         detail = self._detail_payload(selected.to_payload()) if selected else None
         if selected:
+            detail["messages"].extend(GuestMessageService.thread(selected.profile, self.request.user))
+            detail["messages"].sort(key=lambda row: row["at"], reverse=True)
             detail.update(
                 edit_url=self._url_with(editor="edit", customer=selected.id, guest="") if selected.profile.pk else "",
                 create_url=self._url_with(editor="add", from_stay=selected.id),
@@ -3093,6 +3095,8 @@ class ModernOpsCustomersView(TemplateView):
     def _message_detail_payload(message, initials: str) -> dict:
         return {
             "author": message.get("sender_label") or "Guest",
+            "reservation_id": message.get("reservation_id"),
+            "at": message["at"],
             "time": message.get("timestamp") or "",
             "body": message.get("body") or "",
             "is_agent": bool(message.get("from_staff")),

@@ -432,7 +432,7 @@ class ReservationNoticeTests(TestCase):
         self.assertEqual(ReservationNotice.objects.filter(status="accepted", body="").count(), 2)
         page = self.client.get(reverse("bookings:ops-customers"), {"customer": self.profile.pk})
         self.assertContains(page, "Provider accepted; delivery unconfirmed", count=2)
-        self.assertNotContains(page, self.payload["body"])
+        self.assertContains(page, self.payload["body"], count=2)
 
     def test_same_message_for_distinct_stays(self, post):
         post.side_effect = self.response

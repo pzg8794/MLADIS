@@ -167,6 +167,8 @@ const output = process.argv[2];
       await click('[data-suggest]');
       assert.match(await page.inputValue('#guest-body'), /^Hi Sample/);
       await page.selectOption('#guest-channel', width === 834 ? 'whatsapp' : 'sms');
+      await page.selectOption('#guest-thread', {index:1});
+      assert.ok(await page.locator('[data-thread-stay]:visible').count() > 0);
       await page.fill('#guest-body', 'Synthetic arrival instructions');
       await click('[data-review]');
       await click('[data-consent]');
@@ -182,6 +184,7 @@ const output = process.argv[2];
         await page.getByText('Scheduled for reservation confirmation.', {exact:true}).first().waitFor();
       }
       await page.selectOption('#guest-channel', 'email');
+      await page.selectOption('#guest-thread', {index:0});
       await page.fill('#guest-body', '');
       await click('[data-tab="documents"]');
       for (const [tab, text] of Object.entries({documents:'Marketing consent', payments:'QA-paid', deposits:'Synthetic G-101', activity:'Reservation', messages:'Arrival question'})) {
