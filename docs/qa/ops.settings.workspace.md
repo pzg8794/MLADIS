@@ -128,3 +128,10 @@
 - 341a4bae164e212fe0998175f98969ee88ca7af9: 35/35 passed including Chromium 1440/834/390. No customer contacts, paid activation or deploy. Reproduce with MLADIS_GUEST_BROWSER=1 and isolated QA paths in bookings.test_ops_guest_workspace, bookings.test_operator_alerts and bookings.test_notification_settings. First run caught an open identifier collision; renamed and reran. Development static root warning; Django check clean. External apps not launched.
 - [SMS](https://www.twilio.com/docs/usage/trials/try-out-sms) and [WhatsApp](https://www.twilio.com/docs/usage/trials/try-out-whatsapp) trial receipts do not verify custom transport. Canonical site unchanged.
 - Protected evidence: ops.settings.workspace/notifications/341a4bae16-assisted-guest-notices.zip SHA-256 12f530d9a75dcf1d804e6979f1658f214466f88a28e0cf74468282b2523f2e50.
+
+### December 19 | ops.settings.workspace.notifications | Canonical activation
+- Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804 activated from 341a4bae164e212fe0998175f98969ee88ca7af9. Signed-in Guests opened and reloaded. Health and served JS parity PASS.
+- 32/32 isolated tests on canonical code including SMS and WhatsApp review, copy and link checks at 1440/834/390. No eligible unique international direct profile for live handoff. No delivery claim, paid activation or production change.
+- Applied only the six-file delta on 43faa94, preserving Gmail differences, file modes, index and 14 unrelated status entries. Local Gunicorn reloaded; local runtime contract passed. Roll back only this delta after checking drift. No migration.
+- For actual testing select an eligible direct guest with a unique international number, review consent and use Copy / Open in Messages. No customer records edited for testing.
+- Protected evidence: ops.settings.workspace/notifications/021b07fd7a-local-notifications.json SHA-256 f602ece72e7510b53760a34589b7507d3541f210c9950a59a0ce8c56d8bb8fa8.
