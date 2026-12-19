@@ -41,3 +41,29 @@
 - 65/65 Django/browser and 35/35 Node passed. Isolated 1440/834/390 save, discard, cross-tab sync, navigation and persistence. In-memory mail, permission, stale edit, scope, redaction and test exclusions checked. Local signed-in readback and bundle parity verified.
 - Initial synthetic activity fixture omitted required dates; corrected before full rerun. No real mail. Sent is recorded status only. Push, SMS, WhatsApp, quiet hours, template editing and escalations are not implemented.
 - Protected synthetic QA: ops.settings.workspace/notifications/27a4f97a1e.zip SHA-256 9f0539089dc50b47c630f3edbc2e9676a67633b6264bc6d461da04115fc920a8.
+
+## Operator notifications | ops.settings.workspace.notifications
+
+- settings/notifications source 3ea66d8e25f1da0675dc309c1d593686191a99fc; canonical local c3edd6e49ccfe09bbc1329f1744cc2d37cf00557. No production deployment.
+- ops.settings.workspace.notifications: staff inbox, personal topics, quiet hours, push and phone queue, one-time reminders. PARTIAL: approval, real device delivery, recipient groups, escalation and channel templates outstanding. Other Settings gaps audited in QA.
+- 73/73 Django and Chromium tests, 35/35 frontend. Responsive 1440/834/390 inbox, quiet hours, preferences and persistence; Chromium synthetic push displayed; real encrypted request with intercepted network; SMS and WhatsApp simulated only. Local bell test removed. No registered local device or external delivery proof.
+- Notifications remain PARTIAL. No paid service or phone sender enabled. No Linux deployment.
+
+### Operator instructions
+
+- Use Notifications > My staff notifications. Save my alerts is per operator; the existing Save changes for request email affects both staff and guests. Test my alerts creates a private inbox item and queues registered devices only. Self-reminders are not role escalations.
+- Device enrollment is optional and origin-specific. In a supported browser use Enable this device, grant notification permission, test, then check both the device and Refresh status. Disconnect before sharing a device. External payloads only identify the category. Local key: owner-only ~/.mladis-notifications/push.pem. Never publish private keys, phones, endpoints or credentials. Only explicitly listed push authorities accepted.
+- Local LaunchAgent com.mladis.operator-alerts runs the canonical venv Python with manage.py dispatch_operator_alerts every 60 seconds while logged in; two exit-0 runs observed. To pause, boot out that job; bootstrap the existing user plist to restore. A paused or sleeping Mac is not a server. Requests older than 24 hours skip external dispatch. Ambiguous sends become uncertain; inspect before retry. No automatic replay or delivery confirmation.
+- SMS/WhatsApp require owner approval first. Local worker explicitly sets MLADIS_ALLOW_PAID_NOTICES=no. Only after approval: provision verified opt-in destinations MLADIS_ALERT_PHONE_<user id>, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_SMS_FROM or TWILIO_WHATSAPP_FROM plus approved TWILIO_WHATSAPP_CONTENT_SID with one variable. Web and worker require matching bindings. Never use guest records. No account or charge authorized.
+- Backup before additive migration 0035: protected runtime archive SHA256 dd2dd61695503add61da4d356920178b4a62e482abc89f19d3833fdb79f2b21e; SQLite integrity OK at 0034. No local media directory. Rollback: stop worker, retain notification tables and private key; revert code to prior integration 1f7279f without overwriting newer data or owner edits.
+
+### June 13 control audit (source and visual comparison, not production verification)
+
+- Business Profile: no separate June 13 image. Name, public address and email save. Timezone, language, legal contact details and other company fields are not editable here.
+- Branding: asset uploads, font and palette changes work. Button preview is not a full style editor. No email template publication or social publishing.
+- Booking Defaults: featured listing and staff/guest request email save. Duration, arrival/departure, occupancy, instant booking, sources, cleaning buffers and seasonal rules are readouts or links, not rule editors. Do not enforce example values.
+- Finance & Deposits: fixed deposit, period summaries and CSV work. Hold duration, refund conditions, tax, invoice defaults, fees, payout schedules and provider management are not editable here. Do not infer prices or initiate transfers.
+- Rules & Guest Documents and Providers & Access: information panels plus external admin links, not dedicated inline editors. June 13 FairAgent, Knowledge Base, Roles & Access and Integrations designs do not have equivalent complete Settings tabs.
+- Notifications: personal topic selection, delivery queue, quiet hours, prefix templates and one-time reminders are implemented. Role group routing, editable channel bodies, multi-level escalation, provider delivery callbacks and live resource usage remain missing. Generic site health must not be reported as provider delivery.
+- Cross-page: Settings data publication, revert to selected Git version, and restore to explicitly designated stable/default release are still pending. Code branch publication is not settings publication.
+- Protected synthetic QA: ops.settings.workspace/notifications/3ea66d8e25.zip SHA-256 931850c6b86496ef49eca61a28deb0cbe4e26cf12ee95ff4aceedd80eb775410.
