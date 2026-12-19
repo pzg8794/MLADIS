@@ -187,6 +187,26 @@ class ReviewedQuoteHandoffTests(TestCase):
         self.assertFalse(DamageDeposit.objects.exists())
         self.assertFalse(ReservationPaymentHold.objects.exists())
 
+    def test_changed_deposit_requires_new_preview_and_preserves_issued_amount(self):
+        from .finance_settings import DepositDefaultsForm
+        site = SiteSettings.current()
+        original = ReviewedQuoteService.review_key(self.inquiry, site)
+
+        def change_default(amount):
+            current = SiteSettings.current()
+            form = DepositDefaultsForm({"amount": amount, "revision": current.updated_at.isoformat()})
+            self.assertTrue(form.is_valid())
+            self.assertTrue(form.save(self.staff, current))
+
+        change_default("143.54")
+        self.assertNotEqual(original, ReviewedQuoteService.review_key(self.inquiry, SiteSettings.current()))
+        self.send_quote()
+        change_default("321.45")
+        self.inquiry.refresh_from_db()
+        self.assertEqual(self.inquiry.reviewed_quote["deposit_cents"], 14354)
+        self.assertEqual(self.inquiry.deposit_cents, 14354)
+        self.assert_no_payment()
+
     def test_calendar_rates_show_exact_stay_nights_without_repricing(self):
         first, checkout = self.inquiry.check_in, self.inquiry.check_out
         day = timedelta(days=1)

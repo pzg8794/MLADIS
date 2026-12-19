@@ -708,7 +708,13 @@ export interface BrandMetadata {
 export type BookingUpdate = {
   section: 'booking'; revision: string; homepage_featured_stay: string; request_notifications_email: string;
 };
+export type FinanceUpdate = {section: 'finance'; revision: string; amount: string};
+export type FinanceSummary = {
+  start: string; end: string; count: number; payout: string | null; asOf: string | null;
+  cards: {label: string; value: string}[];
+};
 export interface ProfileMetadata {
+  finance: {editable: boolean; amount: string};
   booking: {
     featured: string; effective: string; notify: boolean; rules: string;
     stays: Array<{id: string; name: string; capacity: number}>;
