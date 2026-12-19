@@ -25,3 +25,11 @@
 - 23/23 Django/browser, 35/35 Node; isolated 1440/834/390 save, discard, navigation, inactive stay and stale edit rejection, public selection and linked routes. Local signed-in view and asset parity verified.
 - June 13 design (2). At 834 the sixth tab overflowed on first run; enabled wrapping and reran successfully. Instant confirmation, percentage refunds, automatic buffers and unsupported length controls are not implemented or simulated. Terms links and calendar management remain authoritative. No schema or owner setting changes.
 - Protected synthetic QA: ops.settings.workspace/booking-defaults/4f3345ec3a.zip SHA-256 2b384d1babb271bf78e3dddc4e7d6190600833c5777d570a7ec4c4a526ae2fae.
+
+## Finance and Deposits | ops.settings.workspace.finance_deposits
+
+- settings/finance-deposits source 624a63ec9866ba41df1089bf15ebcdd0b631f46b; canonical local 053657d130557a8eff16482063f6a321ed1b77e1. No production deployment.
+- ops.settings.workspace.finance_deposits: June 13 layout, permission-checked fixed deposit defaults, ledger periods, direct CSV and separately sourced owner-only Airbnb Paid totals.
+- 60/60 Django and browser tests, 35/35 Node tests. Save, discard, persist, reporting periods, export at 1440/834/390; permission, stale revision, quote snapshot and protected content tests. Local signed-in readback and bundle parity passed.
+- No live payments. Provider status is configuration only. No tax, refund, fee, transfer or scheduling rules inferred from mock values. No schema change; preserved owner work.
+- Protected synthetic QA: ops.settings.workspace/finance-deposits/624a63ec98.zip SHA-256 7740d4c6b8db7270e12ba9a558d0f4ad1d9ccd6089fa39568e2774a110e3d9b1.
