@@ -269,6 +269,11 @@ class TrialDeliveryTests(TestCase):
         with self.assertRaises(CommandError):
             trial.send("sms")
         request.assert_called_once_with(".json")
+        request.return_value = account
+        request.reset_mock()
+        with self.assertRaises(CommandError):
+            trial.send("sms")
+        request.assert_called_once_with(".json")
         for channel in ("sms","whatsapp"):
             request.reset_mock()
             prefix = "whatsapp:" if channel == "whatsapp" else ""
@@ -281,7 +286,11 @@ class TrialDeliveryTests(TestCase):
             self.assertEqual(request.call_count,4)
             payload = request.call_args_list[1].args[1]
             self.assertEqual(payload["To"],prefix+office)
-            self.assertEqual(set(payload),{"To","From","ContentSid"} if prefix else {"To","Body"})
+            self.assertEqual(payload["From"],prefix+sender)
+            self.assertEqual(set(payload),{"To","From","ContentSid" if prefix else "Body"})
+            request.side_effect = [account,row,{**row,"from":"+15550100004"}]
+            with self.assertRaises(CommandError):
+                trial.send(channel,sender,"HX"+"a"*32)
             request.side_effect = [account,row,{**row,"to":"+15550100004"}]
             with self.assertRaises(CommandError):
                 trial.send(channel,sender,"HX"+"a"*32)

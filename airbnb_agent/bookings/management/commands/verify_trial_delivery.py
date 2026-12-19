@@ -40,12 +40,12 @@ class Trial:
         if (account.get("type") != "Trial" or account.get("status") != "active"
                 or account.get("sid") != self.auth[0]):
             raise CommandError("Active Trial required")
-        if channel == "sms":
-            payload = {"To": self.office, "Body": "sms_customer_support"}
+        if channel == "sms" and PHONE.fullmatch(sender):
+            payload = {"From": sender, "To": self.office, "Body": "sms_customer_support"}
         elif channel == "whatsapp" and PHONE.fullmatch(sender) and re.fullmatch("HX[a-fA-F0-9]{32}",template):
             payload = {"From":"whatsapp:"+sender, "To":"whatsapp:"+self.office, "ContentSid":template}
         else:
-            raise CommandError("Use the sandbox sender and trial template SID")
+            raise CommandError("Use the trial sender and, for WhatsApp, the trial template SID")
         row = self.request("/Messages.json", payload)
         sid = row.get("sid","")
         if not re.fullmatch("SM[a-fA-F0-9]{32}",sid):
@@ -54,7 +54,7 @@ class Trial:
             row = self.request(f"/Messages/{sid}.json")
             if (row.get("sid") != sid or row.get("account_sid") != self.auth[0]
                     or row.get("to") != payload["To"] or not row.get("direction","").startswith("outbound")
-                    or (channel == "whatsapp" and row.get("from") != payload["From"])):
+                    or row.get("from") != payload["From"]):
                 raise CommandError("Message identity mismatch")
             if row.get("status") in ("read","delivered"):
                 return row["status"]
