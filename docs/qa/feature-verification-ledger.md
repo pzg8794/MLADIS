@@ -1,5 +1,9 @@
 # MLADIS Feature Verification Ledger
 
+### December 19 | ops.settings.workspace.notifications | Canonical guest handoffs
+- [QA](https://github.com/pzg8794/MLADIS/blob/ec8381b8b89d6f6779d86a22cc69c4c3d82d6ece/docs/qa/ops.settings.workspace.md) Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804: temporary guest tested in Codex. Both consent gates and recipient links PASS. WhatsApp web recipient PASS. SMS native launch blocked by browser policy; WhatsApp native launch unconfirmed.
+- Copy UI reported success; clipboard paste unverified. Two prepared events, no sends. Removed fixture and two QA entries, 219 profiles before/after. No paid activation or deploy.
+
 ### December 19 | ops.settings.workspace.notifications | Canonical activation
 - [QA](https://github.com/pzg8794/MLADIS/blob/a1957a8d19525dbc34bc7a0d8b6481acf139c39c/docs/qa/ops.settings.workspace.md) Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804 activated from 341a4bae164e212fe0998175f98969ee88ca7af9. Signed-in Guests opened and reloaded. Health and served JS parity PASS.
 - 32/32 isolated tests on canonical code including SMS and WhatsApp review, copy and link checks at 1440/834/390. No eligible unique international direct profile for live handoff. No delivery claim, paid activation or production change.
