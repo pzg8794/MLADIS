@@ -8,6 +8,11 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 18 | ops.settings.workspace | Phone delivery qualification
+- [QA](https://github.com/pzg8794/MLADIS/blob/c725ed78035a150a9102ea3b079ab3ff06203f6c/docs/qa/ops.settings.workspace.md) | source ec5cec4e2d09dd9d4680890e83f60ce4e2d4dc5c | local 43faa9405d9e9dd806ceaf7a23966376850a7509.
+- ops.settings.workspace.notifications: automated SMS and real WhatsApp delivery BLOCKED. Local opt-in WhatsApp STATUS replies only; no unsolicited sends. No Meta account changes, customer messages or paid services.
+- 76/76 local Django + Chromium at 1440/834/390; 35/35 frontend. Signed webhook, duplicate, expiry and delivery state simulations only; no real phone delivery. Local health, JS/CSS parity and migration drift passed. No production deployment.
+
 ### December 18 | ops.settings.workspace | Staff notification routing
 - [QA](https://github.com/pzg8794/MLADIS/blob/d21e14cf7a4e6acf84a90d38db34551c074a756c/docs/qa/ops.settings.workspace.md) | source f4493cf00613f10673f26f82e500246e2692cbf4 | local 4062faf461c4a4adfe415618c87743036a926675.
 - ops.settings.workspace.notifications: versioned staff groups, event routes, four template editors, up to three escalation levels and personal 1/7/30-day analytics on canonical local. Manual office contact links only; no paid services.
