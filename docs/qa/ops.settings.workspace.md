@@ -135,3 +135,9 @@
 - Applied only the six-file delta on 43faa94, preserving Gmail differences, file modes, index and 14 unrelated status entries. Local Gunicorn reloaded; local runtime contract passed. Roll back only this delta after checking drift. No migration.
 - For actual testing select an eligible direct guest with a unique international number, review consent and use Copy / Open in Messages. No customer records edited for testing.
 - Protected evidence: ops.settings.workspace/notifications/021b07fd7a-local-notifications.json SHA-256 f602ece72e7510b53760a34589b7507d3541f210c9950a59a0ce8c56d8bb8fa8.
+
+### December 19 | ops.settings.workspace.notifications | Canonical guest handoffs
+- Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804: temporary guest tested in Codex. Both consent gates and recipient links PASS. WhatsApp web recipient PASS. SMS native launch blocked by browser policy; WhatsApp native launch unconfirmed.
+- Used a unique fictional international number with no reservation. Reviewed separate custom drafts and confirmed the gate reset. No body in launch URLs. The virtual clipboard did not return the SMS draft; do not equate copy feedback with paste. No Messages or WhatsApp delivery claim.
+- Copy UI reported success; clipboard paste unverified. Two prepared events, no sends. Removed fixture and two QA entries, 219 profiles before/after. No paid activation or deploy.
+- Evidence: ops.settings.workspace/notifications/021b07fd7a-canonical-guest-handoffs.json SHA-256 a7c85048c3edf4bc877337e28bdc240989dfdf1ff65e197b051c552b8d88148c.
