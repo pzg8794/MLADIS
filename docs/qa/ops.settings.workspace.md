@@ -102,3 +102,10 @@
 - Local qualification command b13a6908e1b52c35bbfc7ff2461c8800ba5a2691; 12/12 isolated Django tests with simulated transports. Awaiting trial authentication and WhatsApp ContentSid. No paid activation, worker change or production deploy.
 - Use verify_trial_delivery in private local DEBUG settings with paid notices explicitly off. Requires private office binding and active matching Trial account. Pass the token via private prompt or stdin only. [SMS trial](https://www.twilio.com/docs/usage/trials/try-out-sms) accepts a fixed support template; [WhatsApp trial](https://www.twilio.com/docs/usage/trials/try-out-whatsapp) needs the trial sender and approved template. Correlate each outbound ID and destination; inspect logs after timeouts before retrying. Not a scheduled delivery path.
 - Protected checkpoint: ops.settings.workspace/notifications/b13a6908e1-trial-checkpoint.json SHA-256 160e76d92d014da9b638e20cd212d2e0ffb7ce38cf03b2b3624db6f1286aff6d.
+
+### December 19 | ops.settings.workspace.notifications | Local trial API
+- Local Django to Twilio Trial SMS DELIVERED 08:05:06 UTC. WhatsApp join received (12300), automatic reply read; pairing screen still pending. MLADIS WhatsApp outbound NOT TESTED.
+- Code eee3c0114e676d2f39ce83c1be43621f2a174b05; 12/12 isolated notification tests passed. No paid activation, guest sends or production changes.
+- Initial SMS without From returned HTTP 403 / 572003. Follow the account console API example: verify_trial_delivery sms --sender <trial-number> with the existing private stdin binding. Verified resulting SMS by ID, outbound direction, account, sender and destination. Do not resend. Local health OK.
+- Keep WhatsApp pairing open until the verified tester is linked; use only the trial ContentSid from the console and match the new outbound receipt. Neither trial is custom guest messaging.
+- Restricted evidence: ops.settings.workspace/notifications/eee3c0114e-trial-delivery.json SHA-256 fd98359cba16d0a108f715a4e7e52097beaa69ce401bc5755b3bb079f7afe42b.
