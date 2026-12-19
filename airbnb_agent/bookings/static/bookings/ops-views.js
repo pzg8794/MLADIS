@@ -195,6 +195,33 @@ window.mladisViews.customers = (signal, navigate) => {
     const body = form.elements.body;
     const status = form.querySelector('[role=status]');
     const dialog = form.querySelector('dialog');
+    const channel = form.elements.channel;
+    const recipient = form.querySelector('label[for="guest-body"]');
+    const review = form.querySelector('[data-review]');
+    const send = dialog.querySelector('[data-send]');
+    const consent = dialog.querySelector('[data-consent]');
+    const handoff = dialog.querySelector('[data-handoff]');
+    const conversationLink = handoff.querySelector('[data-open]');
+    const result = handoff.querySelector('[role=status]');
+    const mobile = () => !!channel && channel.value !== 'email';
+    const label = () => channel?.selectedOptions[0].textContent || 'Email';
+    function updateChannel() {
+      recipient.textContent = label() + ' to ' + (mobile() ? recipient.dataset.phone : recipient.dataset.email);
+      review.textContent = 'Review ' + label();
+      form.querySelector('[data-draft]').hidden = mobile();
+      status.textContent = '';
+    }
+    channel?.addEventListener('change', updateChannel);
+    updateChannel();
+    consent.onchange = () => { send.disabled = !consent.checked; };
+    handoff.querySelector('[data-copy]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(dialog.querySelector('p').textContent);
+        result.textContent = 'Copied. Paste into the conversation and review before sending.';
+      } catch {
+        result.textContent = 'Select and copy the message above manually.';
+      }
+    };
     sidebar.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
       select(tabs[0]);
       if (button.hasAttribute('data-suggest')) {
@@ -206,6 +233,16 @@ window.mladisViews.customers = (signal, navigate) => {
     }));
     form.addEventListener('submit', event => {
       event.preventDefault();
+      if (!body.value.trim() || body.readOnly) return;
+      dialog.querySelector('h3').textContent = (mobile() ? 'Prepare ' : 'Send ') + recipient.textContent + '?';
+      dialog.querySelector('[data-mobile-review]').hidden = !mobile();
+      consent.checked = false;
+      send.disabled = mobile();
+      send.hidden = false;
+      send.textContent = mobile() ? 'Prepare message' : 'Confirm send';
+      handoff.hidden = true;
+      conversationLink.removeAttribute('href');
+      dialog.querySelector('[data-cancel]').textContent = 'Cancel';
       dialog.querySelector('p').textContent = body.value;
       dialog.showModal();
     });
@@ -215,29 +252,51 @@ window.mladisViews.customers = (signal, navigate) => {
     async function submitMessage(confirmed) {
       if (!form.reportValidity() || body.readOnly) return;
       if (confirmed && body.value !== dialog.querySelector('p').textContent) return;
-      dialog.close();
+      const phoneRoute = mobile();
+      if (phoneRoute && (!confirmed || !consent.checked)) return;
+      if (!phoneRoute) dialog.close();
+      if (channel) channel.disabled = true;
       body.readOnly = true;
       form.querySelectorAll('button').forEach(button => button.disabled = true);
-      status.textContent = confirmed ? 'Sending...' : 'Saving...';
+      status.textContent = phoneRoute ? 'Preparing...' : confirmed ? 'Sending...' : 'Saving...';
       try {
         const response = await fetch(form.action, {
           method: 'POST', mode: 'same-origin', redirect: 'error',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
-          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version})
+          body: JSON.stringify({body: body.value, confirmed, version: body.dataset.version,
+            channel: channel?.value || 'email', consent: phoneRoute && consent.checked})
         });
         const data = await response.json();
         if (!response.ok || !data.ok) {
+          dialog.close();
           status.textContent = Object.values(data.errors || {}).flat().join(' ') || 'Request failed.';
           return;
         }
-        if (confirmed) body.value = '';
-        status.textContent = confirmed ? 'Email accepted by the mail service.' : 'Draft saved for this session.';
+        if (phoneRoute) {
+          const {phone, channel: route, status: outcome} = data.message;
+          if (outcome !== 'prepared' || route !== channel.value || phone !== recipient.dataset.phone ||
+              !/^\+[1-9]\d{7,14}$/.test(phone)) throw Error('Recipient changed');
+          conversationLink.href = route === 'sms' ? 'sms:' + phone : 'https://wa.me/' + phone.slice(1);
+          conversationLink.textContent = 'Open ' + label();
+          result.textContent = 'Not sent. Copy the message and open the conversation.';
+          handoff.hidden = false;
+          dialog.querySelector('[data-mobile-review]').hidden = true;
+          dialog.querySelector('[data-cancel]').textContent = 'Done';
+          send.hidden = true;
+          status.textContent = label() + ' prepared. Delivery not verified.';
+        } else {
+          if (confirmed) body.value = '';
+          status.textContent = confirmed ? 'Email accepted by the mail service.' : 'Draft saved for this session.';
+        }
         const record = document.createElement('p');
         record.textContent = status.textContent + ' ' + data.message.timestamp;
         root.querySelector('#guest-activity').prepend(record);
       } catch {
-        status.textContent = 'Result unknown. Check the activity log before retrying.';
+        dialog.close();
+        status.textContent = phoneRoute ? 'Not sent. Reopen this guest and review the number.' :
+          'Result unknown. Check the activity log before retrying.';
       } finally {
+        if (channel) channel.disabled = false;
         body.readOnly = false;
         form.querySelectorAll('button').forEach(button => button.disabled = false);
       }

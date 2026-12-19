@@ -2849,6 +2849,7 @@ class ModernOpsCustomersView(TemplateView):
                 edit_url=self._url_with(editor="edit", customer=selected.id, guest="") if selected.profile.pk else "",
                 create_url=self._url_with(editor="add", from_stay=selected.id),
                 message_block=GuestMessageService.unavailable_reason(selected),
+                mobile_target=GuestMessageService.mobile_target(selected, self.request.user),
                 draft=self.request.session.get(f"guest-draft:{selected.id}", ""),
                 version=selected.profile.updated_at.isoformat() if selected.profile.pk else "",
             )
