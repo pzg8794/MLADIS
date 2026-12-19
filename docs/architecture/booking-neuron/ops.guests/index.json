@@ -2,6 +2,12 @@
   "schema_version": 1,
   "object": "ops.guests",
   "feature_id": "ops.guests.workspace",
+  "customer_sync_candidate": {
+    "application": "4ed77d0b40a1e06888f0f3bd6900cd862f7c5811",
+    "registry": "e63034520b67fefca3ad8dfb5929ccfe65d5fc12",
+    "names": "../feature-names.json",
+    "status": "isolated-pass-not-activated"
+  },
   "version": "2026.12.18.22",
   "application": "b9d78a2029761645d2e5736fc0344beba55c6b18",
   "environment": "canonical-local + private Linux worker",

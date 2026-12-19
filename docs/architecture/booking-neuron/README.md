@@ -1,5 +1,16 @@
 # Booking Neuron Design Documentation
 
+## Property-scoped automation
+
+Use [feature-names.json](feature-names.json) for every property-scoped page and feature.
+Prefix the canonical PascalCase feature with G101, G102 or G0 (combined/all).
+Examples: G101Customers, G102Customers, G0Customers; G101Reservations,
+G102Reservations, G0Reservations. Missing scope is an error, not G0.
+Keep stable feature IDs and existing repository URLs; resolve aliases by reference.
+Parent registries pin independent child revisions. Current objects coexist on main;
+verified named releases preserve older versions. Mirror to protected Drive.
+Never put raw personal data in Git or treat a combined listing as a third apartment.
+
 Date: 2026-06-23  
 Status: Active development  
 Related ADR: `docs/architecture/0004-booking-neuron-homepage-design-system.md`
