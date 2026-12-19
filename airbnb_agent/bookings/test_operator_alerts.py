@@ -254,3 +254,34 @@ class OperatorAlertTests(TestCase):
             stale.refresh_from_db()
             self.assertEqual(stale.status,"skipped")
             send.assert_called_once()
+
+
+class TrialDeliveryTests(TestCase):
+    @patch("bookings.management.commands.verify_trial_delivery.Trial.request")
+    def test_only_trial_messages_for_office(self, request):
+        from django.core.management.base import CommandError
+        from .management.commands.verify_trial_delivery import Trial
+        sid = "AC"+"a"*32
+        office = "+15550100001"
+        trial = Trial(sid, "b"*32, office)
+        account = {"sid":sid, "type":"Trial", "status":"active"}
+        request.return_value = {**account,"type":"Full"}
+        with self.assertRaises(CommandError):
+            trial.send("sms")
+        request.assert_called_once_with(".json")
+        for channel in ("sms","whatsapp"):
+            request.reset_mock()
+            prefix = "whatsapp:" if channel == "whatsapp" else ""
+            sender = "+15550100002"
+            row = {"sid":"SM"+"c"*32, "account_sid":sid, "to":prefix+office,
+                   "from":prefix+sender,"direction":"outbound-api","status":"delivered"}
+            request.side_effect = [account,row,{**row,"status":"queued"},row]
+            with patch("time.sleep"):
+                self.assertEqual(trial.send(channel,sender,"HX"+"a"*32),"delivered")
+            self.assertEqual(request.call_count,4)
+            payload = request.call_args_list[1].args[1]
+            self.assertEqual(payload["To"],prefix+office)
+            self.assertEqual(set(payload),{"To","From","ContentSid"} if prefix else {"To","Body"})
+            request.side_effect = [account,row,{**row,"to":"+15550100004"}]
+            with self.assertRaises(CommandError):
+                trial.send(channel,sender,"HX"+"a"*32)
