@@ -95,3 +95,10 @@
 - 11/11 isolated Django operator-alert tests passed with simulated transports. Local health OK, paid worker flag off. Console sample is not MLADIS-to-handset verification.
 - Unchanged local 43faa9405d9e9dd806ceaf7a23966376850a7509. SMS: Try out SMS > Customer Support / Chat > Logs > Reload logs. Do not repeat the sample. WhatsApp: verify enrollment in Connect to testing environment before one sample, then inspect logs. No guest destinations. [Trial templates and restrictions](https://www.twilio.com/docs/usage/trials) do not establish custom booking notifications.
 - Restricted checkpoint: ops.settings.workspace/notifications/20261219T0749Z-twilio-trial.json SHA-256 13798b55419d70ae5a511910277dab467ed96d5718aa6fbb17571250f745c9f1.
+
+## Trial transport checkpoint | ops.settings.workspace.notifications | 2026-12-19
+
+- Twilio sandbox logs: verified tester inbound Received, return Read. Connection screen still requests linking. Prior SMS Delivered via console only. Neither is proof of MLADIS-originated delivery.
+- Local qualification command b13a6908e1b52c35bbfc7ff2461c8800ba5a2691; 12/12 isolated Django tests with simulated transports. Awaiting trial authentication and WhatsApp ContentSid. No paid activation, worker change or production deploy.
+- Use verify_trial_delivery in private local DEBUG settings with paid notices explicitly off. Requires private office binding and active matching Trial account. Pass the token via private prompt or stdin only. [SMS trial](https://www.twilio.com/docs/usage/trials/try-out-sms) accepts a fixed support template; [WhatsApp trial](https://www.twilio.com/docs/usage/trials/try-out-whatsapp) needs the trial sender and approved template. Correlate each outbound ID and destination; inspect logs after timeouts before retrying. Not a scheduled delivery path.
+- Protected checkpoint: ops.settings.workspace/notifications/b13a6908e1-trial-checkpoint.json SHA-256 160e76d92d014da9b638e20cd212d2e0ffb7ce38cf03b2b3624db6f1286aff6d.
