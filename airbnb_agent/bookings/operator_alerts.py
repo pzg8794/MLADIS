@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 import requests
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.core import signing
+from .operator_routing import Routing
 from django.utils import timezone
 
 from .models import (BookingInquiry, DamageDeposit, MaintenanceEvent, OperatorDelivery,
@@ -46,12 +48,14 @@ def validate_subscription(data):
     from cryptography.hazmat.primitives.asymmetric import ec
     endpoint = data["endpoint"]
     url = urlsplit(endpoint)
-    if (url.scheme != "https" or url.netloc not in PUSH_HOSTS or not url.path.strip("/")
+    if (url.scheme != "https" or (url.netloc not in PUSH_HOSTS and not re.fullmatch(r"[a-z0-9-]+\.push\.apple\.com", url.netloc)) or not url.path.strip("/")
             or url.fragment or len(endpoint) > 2048):
         raise ValueError
     keys = {k: data["keys"][k] for k in ("p256dh", "auth")}
     decoded = {}
     for key, value in keys.items():
+        value = value.rstrip("=") if isinstance(value, str) else ""
+        keys[key] = value
         if not re.fullmatch(r"[A-Za-z0-9_-]{20,90}", value):
             raise ValueError
         decoded[key] = base64.urlsafe_b64decode(value + "===")
@@ -114,10 +118,16 @@ class OperatorAlerts:
         transaction.on_commit(lambda: cls.publish(event, topic, label), robust=True)
 
     @classmethod
-    def publish(cls, event, topic, label, recipient=None):
+    def publish(cls, event, topic, label, recipient=None, group=None, policy=None):
         users = get_user_model().objects.filter(is_active=True, is_staff=True)
         if recipient:
             users = users.filter(pk=recipient.pk)
+        policy = policy or Routing.current()[1]
+        destination = group or policy["routes"][topic]
+        if destination and not recipient:
+            users = users.filter(pk__in=policy["groups"][destination])
+        if not recipient:
+            label = Routing.render(policy, "inbox", topic, label)
         for user in users:
             pref = cls.preferences(user)
             if topic not in pref.topics and not recipient:
@@ -134,7 +144,7 @@ class OperatorAlerts:
             prefix = pref.titles.get(topic, "").strip() if not recipient else ""
             with transaction.atomic():
                 notice, created = OperatorNotice.objects.get_or_create(
-                    user=user, event=event, defaults={"title": f"{prefix}: {label}" if prefix else label, "topic": topic, "visible": pref.inbox})
+                    user=user, event=event, defaults={"title": f"{prefix}: {label}"[:140] if prefix else label, "topic": topic, "visible": pref.inbox})
                 if created:
                     OperatorDelivery.objects.bulk_create([
                         OperatorDelivery(notice=notice, channel=channel, target=target) for channel, target in targets
@@ -188,7 +198,11 @@ class OperatorAlerts:
     def deliver(row, pref):
         notice = row.notice
         # Never forward free-form personal prefixes to external devices.
-        title = "MLADIS " + notice.topic + " alert"
+        policy = Routing.current(notice.created_at)[1]
+        event = notice.event.split(":", 2)[-1] if not notice.event.startswith(("test:", "escalate:")) else notice.topic
+        title = Routing.render(policy, row.channel, notice.topic, event)
+        if notice.event.startswith("test:"):
+            title = "MLADIS test notification"
         if row.channel == "push":
             from pywebpush import webpush, WebPushException
             device = OperatorDevice.objects.filter(user_id=notice.user_id, fingerprint=row.target).first()
@@ -197,7 +211,8 @@ class OperatorAlerts:
             try:
                 with PushSession() as session:
                     response = webpush(subscription_info=validate_subscription(device.subscription),
-                                       data=json.dumps({"title": title, "path": ROUTES[notice.topic]}),
+                                       data=json.dumps({"title": title, "path": ROUTES[notice.topic],
+                                                        "receipt": signing.dumps(row.pk, salt="mladis.display")}),
                                        vapid_private_key=str(push_key()), vapid_claims={"sub": "https://mladis.com"},
                                        ttl=1800, timeout=8, requests_session=session)
             except WebPushException as exc:

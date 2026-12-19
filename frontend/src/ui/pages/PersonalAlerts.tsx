@@ -1,3 +1,4 @@
+import { TeamRouting } from './TeamRouting';
 import { useEffect, useState } from 'react';
 import { Bell, MessageCircle, Monitor, Smartphone } from 'lucide-react';
 import { operatorInbox, type AlertSettings, type Preferences } from '../../application/OperatorInbox';
@@ -30,7 +31,7 @@ export function PersonalAlerts() {
   if (!draft || !data) return <section className="settings-v4-panel notification-channels">
     {error ? <button type="button" onClick={()=>run(()=>operatorInbox.settings())}>Retry personal alerts</button> : 'Loading personal alerts…'}
   </section>;
-  const {channels} = data;
+  const {channels,contact,analytics} = data;
   function update(change: Partial<Preferences>) {edit({...draft!,...change}); say(''); fail('');}
   const topics = {reservations:'Reservations',maintenance:'Maintenance',deposits:'Deposits',system:'Email failures'};
   return <section className="settings-v4-panel notification-channels personal-alerts" data-dirty={dirty} aria-busy={busy}>
@@ -97,10 +98,20 @@ export function PersonalAlerts() {
       {error && <span role="alert">{error}</span>}
       <span role="status">{dirty?'Unsaved personal preferences':message}</span>
     </fieldset>
-    <strong>Push and phone activity · 7 days</strong>
+    {contact && <div className="alert-actions"><strong>Contact the office manually</strong>
+      <a href={'sms:'+contact.phone}>SMS</a><a href={'https://wa.me/'+contact.phone.slice(1)} target="_blank" rel="noreferrer">WhatsApp</a>
+      <a href={'mailto:'+contact.email}>{contact.email}</a></div>}
+    {data.routing && <TeamRouting initial={data.routing}/>}
+    <label className="profile-line">My delivery analytics<select disabled={busy||dirty} value={analytics.days}
+      onChange={e=>{const days=Number(e.target.value);void run(()=>operatorInbox.settings(days));}}>
+      {[1,7,30].map(n=><option key={n} value={n}>{n===1?'24 hours':n+' days'}</option>)}</select></label>
+    <div className="notification-options">{Object.entries({Inbox:analytics.inbox,Read:analytics.read,Unread:analytics.inbox-analytics.read,Escalations:analytics.escalations})
+      .map(([key,value])=><div key={key}>{key}<strong>{value}</strong></div>)}</div>
+    {analytics.topics.map(row=><div key={row.topic} className="profile-line">{row.topic}<strong>{row.count}</strong></div>)}
+    <strong>Push and phone activity</strong>
     {channels.delivery.length===0 && <span>No outgoing alerts</span>}
     {channels.delivery.map(row=><div className="profile-line" key={row.channel+row.status}>
       {row.channel} · {row.status}<strong>{row.count}</strong></div>)}
-    <small>Accepted means the provider accepted the request, not confirmed delivery.</small>
+    <small>Accepted means the provider accepted the request, not confirmed delivery. Displayed means the browser confirmed showing the notification.</small>
   </section>;
 }
