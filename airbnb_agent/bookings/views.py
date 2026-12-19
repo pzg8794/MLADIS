@@ -4285,7 +4285,7 @@ class OpsSettingsAPIView(View):
                     self._metric("House rules", len(property_rules), f"Version {site_settings.property_rules_version}."),
                     self._metric("Damage terms", len(damage_terms), f"Version {site_settings.damage_terms_version}."),
                     self._metric("Agent limit", site_settings.agent_question_limit, "Questions per user."),
-                    self._metric("Providers", f"{sum(provider_flags.values())}/4", "Configured locally."),
+                    self._metric("Providers", f"{sum(provider_flags.values())}/{len(provider_flags)}", "Configuration present, not tested."),
                 ],
                 "sections": [
                     {
@@ -4355,14 +4355,15 @@ class OpsSettingsAPIView(View):
                     {
                         "id": "providers",
                         "label": "Providers & Access",
-                        "status": "Operational",
+                        "status": "Configuration",
                         "status_tone": "violet",
-                        "description": "Safe boolean status only. Secrets are never exposed in the page payload.",
+                        "description": "Local settings only. Credentials, delivery and live access have not been tested.",
                         "fields": [
-                            self._field("stripe", "Stripe", provider_flags["stripe"], "boolean"),
-                            self._field("paypal", "PayPal", provider_flags["paypal"], "boolean"),
-                            self._field("email", "Email backend", provider_flags["email"], "boolean"),
-                            self._field("openai", "OpenAI", provider_flags["openai"], "boolean"),
+                            *[self._field(key, label, "Present" if provider_flags[key] else "Missing", "text")
+                              for key, label in (("stripe", "Stripe key (test or live)"),
+                                                 ("paypal", "PayPal client ID and secret"),
+                                                 ("email", "SMTP backend and host"),
+                                                 ("openai", "OpenAI key"))],
                         ],
                     },
                 ],
@@ -4439,11 +4440,14 @@ class OpsSettingsAPIView(View):
 
     @staticmethod
     def _provider_flags():
+        def present(name):
+            return bool((getattr(settings, name, "") or "").strip())
+
         return {
-            "stripe": bool(getattr(settings, "STRIPE_SECRET_KEY", "") or getattr(settings, "STRIPE_TEST_SECRET_KEY", "")),
-            "paypal": bool(getattr(settings, "PAYPAL_CLIENT_ID", "")),
-            "email": bool(getattr(settings, "EMAIL_BACKEND", "")),
-            "openai": bool(getattr(settings, "OPENAI_API_KEY", "")),
+            "stripe": any(present(k) for k in ("STRIPE_SECRET_KEY", "STRIPE_TEST_SECRET_KEY", "STRIPE_LIVE_SECRET_KEY")),
+            "paypal": present("PAYPAL_CLIENT_ID") and present("PAYPAL_CLIENT_SECRET"),
+            "email": settings.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and present("EMAIL_HOST"),
+            "openai": present("OPENAI_API_KEY"),
         }
 
 
