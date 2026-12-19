@@ -8,5 +8,6 @@ openai
 psycopg[binary]
 python-dotenv
 requests
+pywebpush==2.5.0
 stripe
 whitenoise

@@ -1,5 +1,6 @@
+import { PersonalAlerts } from './PersonalAlerts';
 import { useEffect, useState } from 'react';
-import { Bell, History, Mail, MessageCircle, Monitor, RotateCcw, Save, Smartphone } from 'lucide-react';
+import { History, Mail, Monitor, RotateCcw, Save } from 'lucide-react';
 import type { NotificationUpdate, OpsSettingsSnapshot } from '../../domain/models';
 import './notification-settings.css';
 
@@ -35,7 +36,7 @@ export function NotificationSettings({snapshot, onSave}: {
     }}>
     <div className="settings-v4-main settings-v4-main--notifications">
       <section className="settings-v4-panel notification-channels">
-        <h2>Notification Channels</h2>
+        <h2>Booking request emails</h2>
         <div className="notification-options">
           <div>
             <label className="profile-line"><Mail size={16}/> Email
@@ -44,13 +45,11 @@ export function NotificationSettings({snapshot, onSave}: {
             </label>
             <p>{enabled ? 'Staff alert and guest acknowledgment for new requests.' : 'Both staff and guest request emails are off.'}</p>
           </div>
-          <div><strong><Smartphone size={16}/> SMS</strong><span>No provider connected</span></div>
-          <div><strong><Bell size={16}/> Push</strong><span>Not available</span></div>
-          <div><strong><MessageCircle size={16}/> WhatsApp</strong><span>No provider connected</span></div>
         </div>
         <p>Booking Defaults uses this same email setting. Payment receipts and quote emails are separate.</p>
         {!notifications.staffCount && <span role="alert">No staff recipients configured. Neither request email can be sent.</span>}
       </section>
+      <PersonalAlerts />
       <section className="settings-v4-panel"><h2>Notification Recipients</h2>
         <div className="profile-line">Staff addresses<strong>{notifications.staffCount}</strong></div>
         <div className="profile-line">Guest<strong>Request email</strong></div>

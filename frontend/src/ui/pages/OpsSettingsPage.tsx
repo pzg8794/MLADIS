@@ -231,10 +231,10 @@ export function OpsSettingsPage() {
                   key={section.id}
                   onClick={() => {
                     if (section.id === activeSection) return;
-                    if (document.querySelector('.settings-v4-page form[aria-busy="true"]')) return;
+                    if (document.querySelector('.settings-v4-page [aria-busy="true"]')) return;
                     if (document.querySelector('.brand-editor[data-dirty="true"]') &&
                         !window.confirm('Discard your unsaved branding changes?')) return;
-                    if (document.querySelector('.booking-defaults[data-dirty="true"]') &&
+                    if (document.querySelector('.booking-defaults[data-dirty="true"], .personal-alerts[data-dirty="true"]') &&
                         !window.confirm('Discard unsaved settings?')) return;
                     setActiveSection(section.id);
                   }}
