@@ -47,9 +47,9 @@ export function SettingsDirectory({collections, profile, service, title}: Props)
           <input type="search" aria-label="Search records" placeholder={'Search '+config.label.toLowerCase()}
             maxLength={120} value={input} onChange={e=>{type(e.target.value); if(!e.target.value) filter({search:''});}}/>
           <button className="settings-v4-ghost-button" aria-label="Search" title="Search"><Search size={16}/></button>
-          <select aria-label="Record status" value={query.status} onChange={e=>filter({status:e.target.value,search:input.trim()})}>
+          {selected !== 'groups' && <select aria-label="Record status" value={query.status} onChange={e=>filter({status:e.target.value,search:input.trim()})}>
             <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
-          </select>
+          </select>}
           <button type="button" title="Refresh records" className="settings-v4-ghost-button" aria-label="Refresh records"
             onClick={()=>filter({page:result?.page ?? 1, search:input.trim()})}><RefreshCw size={15}/></button>
         </form>
@@ -73,8 +73,10 @@ export function SettingsDirectory({collections, profile, service, title}: Props)
     </section>
     <aside className="settings-v4-side"><section className="settings-v4-side-card">
       <h2>{config.label}</h2>
-      {config.add && <a href={config.add} target="_blank" rel="noopener"><Plus size={15}/>Add record</a>}
-      {config.list && <a href={config.list} target="_blank" rel="noopener">Manage records <ExternalLink size={14}/></a>}
+      {selected==='access' && <p>Access rules can grant superuser rights. Check the grant level before saving.</p>}
+      {selected==='staff' && <p>Only staff are listed here. Newly created accounts need staff access to enter the console.</p>}
+      {config.add && <a href={config.add} target="_blank" rel="noopener"><Plus size={15}/>{selected==='staff'?'Add account':'Add record'}</a>}
+      {config.list && <a href={config.list} target="_blank" rel="noopener">{selected==='staff'?'Manage all users':'Manage records'} <ExternalLink size={14}/></a>}
     </section></aside>
   </div>;
 }

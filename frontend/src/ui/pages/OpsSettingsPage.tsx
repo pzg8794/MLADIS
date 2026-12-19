@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Bell, CalendarDays, Wallet,
   BriefcaseBusiness, Clock, History, Languages, RotateCcw, Save,
-  Bot, BookOpen,
+  Bot, BookOpen, Users,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -24,7 +24,7 @@ import { BookingDefaults } from './BookingDefaults';
 import { Branding } from './Branding';
 
 const SECTION_ICONS = {business: BriefcaseBusiness, brand: Palette, booking: CalendarDays, finance: Wallet,
-  documents: FileText, notifications: Bell, agent: Bot, knowledge: BookOpen, providers: ShieldCheck};
+  documents: FileText, notifications: Bell, agent: Bot, knowledge: BookOpen, access: Users, providers: ShieldCheck};
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
@@ -255,6 +255,8 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'access' && <SettingsDirectory key="access" title="Roles & Access"
+            collections={['staff','groups','access']} profile={snapshot.profile} service={settingsService}/>}
           {activeSection === 'knowledge' && <SettingsDirectory key="knowledge" title="Knowledge Base"
             collections={['faqs','sources']} profile={snapshot.profile} service={settingsService}/>}
           {activeSection === 'agent' && <AgentSettings snapshot={snapshot}

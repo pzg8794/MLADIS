@@ -4384,6 +4384,10 @@ class OpsSettingsAPIView(View):
                         "status_tone": "blue", "description": "FAQs and knowledge sources.", "fields": [],
                     },
                     {
+                        "id": "access", "label": "Roles & Access", "status": "Settings",
+                        "status_tone": "blue", "description": "Staff, groups and access rules.", "fields": [],
+                    },
+                    {
                         "id": "providers",
                         "label": "Providers & Access",
                         "status": "Configuration",
