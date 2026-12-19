@@ -88,3 +88,10 @@
 - With WhatsApp enabled by that staff user, inbound STATUS within five minutes queues one text response containing unread count only. Dispatch within ten minutes, respecting quiet hours. No template or paid fallback; ordinary proactive alerts remain off. A signed correlated receipt, not HTTP acceptance, establishes reported delivery. Replies are not arbitrary two-way chat. Verify on both devices before closure.
 - [Google Voice policy](https://support.google.com/voice/answer/9230450?hl=en) excludes scripted texts. Voice forwarding to email is an inbound possibility, not tested or configured. [Meta pricing](https://business.whatsapp.com/products/platform-pricing) distinguishes free service responses from outbound templates. Manual contact links are not delivery evidence.
 - Protected synthetic QA: ops.settings.workspace/notifications/ec5cec4e2d.zip SHA-256 6ee9763b6d6835a335eca92bdd656fd4d02776a3fb478b89065aaaa3e3a44618.
+
+## Twilio limited trial | ops.settings.workspace.notifications | 2026-12-19
+
+- Twilio Limited trial: one SMS support sample to the verified business tester, console log Delivered (100 to 99 units). WhatsApp awaiting device opt-in. No paid activation or production deployment.
+- 11/11 isolated Django operator-alert tests passed with simulated transports. Local health OK, paid worker flag off. Console sample is not MLADIS-to-handset verification.
+- Unchanged local 43faa9405d9e9dd806ceaf7a23966376850a7509. SMS: Try out SMS > Customer Support / Chat > Logs > Reload logs. Do not repeat the sample. WhatsApp: verify enrollment in Connect to testing environment before one sample, then inspect logs. No guest destinations. [Trial templates and restrictions](https://www.twilio.com/docs/usage/trials) do not establish custom booking notifications.
+- Restricted checkpoint: ops.settings.workspace/notifications/20261219T0749Z-twilio-trial.json SHA-256 13798b55419d70ae5a511910277dab467ed96d5718aa6fbb17571250f745c9f1.
