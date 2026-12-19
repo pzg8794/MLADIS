@@ -8,6 +8,10 @@ Sensitive values and official private records must stay in the private Google Dr
 
 ## Website Operational Completion
 
+### December 19 | ops.settings.workspace.notifications | Canonical activation
+- [QA](https://github.com/pzg8794/MLADIS/blob/a1957a8d19525dbc34bc7a0d8b6481acf139c39c/docs/qa/ops.settings.workspace.md) Canonical local 021b07fd7a90d909ee989f3804a5a5c0eef53804 activated from 341a4bae164e212fe0998175f98969ee88ca7af9. Signed-in Guests opened and reloaded. Health and served JS parity PASS.
+- 32/32 isolated tests on canonical code including SMS and WhatsApp review, copy and link checks at 1440/834/390. No eligible unique international direct profile for live handoff. No delivery claim, paid activation or production change.
+
 ### December 19 | ops.settings.workspace.notifications | Custom guest handoff
 - [QA](https://github.com/pzg8794/MLADIS/blob/c6af00c21866af7d2b6965bd307bbab5c946f438/docs/qa/ops.settings.workspace.md) Custom guest SMS and WhatsApp: staff-assisted preparation PASS in isolated Django. External app send and delivery NOT TESTED. Automated custom transport BLOCKED by trial template limits.
 - 341a4bae164e212fe0998175f98969ee88ca7af9: 35/35 passed including Chromium 1440/834/390. No customer contacts, paid activation or deploy.
