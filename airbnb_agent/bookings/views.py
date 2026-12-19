@@ -187,7 +187,7 @@ class HomePageView(TemplateView):
             "booking_form": form or BookingInquiryForm(user=request.user),
             "deposit_form": deposit_form or DamageDepositForm(initial=deposit_initial),
             "donation_form": DonationForm(),
-            "deposit_amount": settings.DEPOSIT_AMOUNT_CENTS / 100,
+            "deposit_amount": SiteSettings.current().default_deposit_cents / 100,
             "deposit_currency": settings.DEPOSIT_CURRENCY.upper(),
             "deposit_inquiry": deposit_inquiry,
             "show_deposit": bool(deposit_inquiry or request.GET.get("deposit") == "1"),
@@ -276,7 +276,7 @@ class PublicSiteSummaryAPIView(View):
             "contact_email": settings_obj.contact_email,
             "public_address_label": settings_obj.public_address_label,
             "homepage_featured_stay_id": featured_stay.pk if featured_stay else None,
-            "deposit_policy_label": ReservationPricingService().display_money(settings.DEPOSIT_AMOUNT_CENTS),
+            "deposit_policy_label": ReservationPricingService().display_money(settings_obj.default_deposit_cents),
             "stays": [self._stay_payload(request, stay) for stay in stays],
             "area_tiles": self._area_tiles(),
             "mission_causes": [
@@ -632,7 +632,7 @@ class StayDetailView(DetailView):
             {
                 "booking_form": BookingInquiryForm(initial={"item": self.object.id}, user=self.request.user),
                 "deposit_form": DamageDepositForm(initial={"item": self.object.id}),
-                "deposit_amount": settings.DEPOSIT_AMOUNT_CENTS / 100,
+                "deposit_amount": SiteSettings.current().default_deposit_cents / 100,
                 "deposit_currency": settings.DEPOSIT_CURRENCY.upper(),
                 "other_stays": BookableItem.objects.filter(
                     is_active=True,
@@ -1316,7 +1316,7 @@ class SendReviewedQuoteView(PrivateQuoteView):
             "inquiry": inquiry, "form": form, "can_issue": ReviewedQuoteService.can_issue(inquiry),
             "calendar_rates": ReviewedQuoteService.calendar_price_context(inquiry),
             "terms": ReviewedQuoteService.terms(site), "cancellation": ReviewedQuoteService.cancellation(inquiry),
-            "currency": settings.DEPOSIT_CURRENCY, "deposit_amount": Decimal(settings.DEPOSIT_AMOUNT_CENTS) / 100,
+            "currency": settings.DEPOSIT_CURRENCY, "deposit_amount": Decimal(site.default_deposit_cents) / 100,
         }, status=status)
 
 
@@ -4166,6 +4166,8 @@ class OpsSettingsAPIView(View):
     permission = "bookings.change_sitesettings"
 
     def post(self, request):
+        from .finance_settings import DepositDefaultsForm
+
         if not request.user.has_perm(self.permission):
             return JsonResponse({"error": "Site settings permission required."}, status=403)
         if request.content_type == "multipart/form-data":
@@ -4185,6 +4187,16 @@ class OpsSettingsAPIView(View):
             payload = json.loads(request.body)
         except (ValueError, UnicodeError):
             payload = None
+        if isinstance(payload, dict) and payload.get("section") == "finance":
+            if not DepositDefaultsForm.editable(request.user):
+                return JsonResponse({"error": "Deposit permission required."}, status=403)
+            form = DepositDefaultsForm(payload)
+            if (set(payload) != {"section", *form.fields} or not all(isinstance(v, str) for v in payload.values())
+                    or not form.is_valid()):
+                return JsonResponse({"error": "Enter a positive amount with up to two decimal places."}, status=400)
+            if not form.save(request.user, SiteSettings.current()):
+                return JsonResponse({"error": "Settings changed. Reload before saving."}, status=409)
+            return self.get(request)
         form_class = BusinessProfileForm
         if isinstance(payload, dict) and payload.get("section") == "booking":
             payload.pop("section")
@@ -4222,6 +4234,26 @@ class OpsSettingsAPIView(View):
         return self.get(request)
 
     def get(self, request):
+        import csv
+        from django.http import HttpResponse
+        from .finance_settings import DepositDefaultsForm, FinancePeriod
+
+        if request.method == "GET" and "finance" in request.GET:
+            period = request.GET["finance"]
+            if period not in ("month", "quarter", "year"):
+                return JsonResponse({"error": "Invalid finance period."}, status=400)
+            report = FinancePeriod(period)
+            if request.GET.get("download") == "csv":
+                response = HttpResponse(content_type="text/csv")
+                response["Content-Disposition"] = f'attachment; filename="direct-{report.start}-{report.end}.csv"'
+                writer = csv.writer(response)
+                fields = ("id", "date_label", "type", "status", "amount")
+                writer.writerow(fields)
+                for entry in report.rows:
+                    row = entry.to_row_payload()
+                    writer.writerow([row[key] for key in fields])
+                return response
+            return JsonResponse(report.summary(request.user))
         site_settings = SiteSettings.current()
         property_rules = self._body_lines(site_settings.property_rules_body)
         damage_terms = self._body_lines(site_settings.damage_terms_body)
@@ -4239,6 +4271,8 @@ class OpsSettingsAPIView(View):
                     "editable": request.user.has_perm(self.permission),
                     "branding": SiteBrand().snapshot(site_settings),
                     "booking": self._booking_defaults(request, site_settings),
+                    "finance": {"editable": DepositDefaultsForm.editable(request.user),
+                                "amount": f"{site_settings.default_deposit_cents / 100:.2f}"},
                     "revision": site_settings.updated_at.isoformat(),
                     "logo": site_settings.logo_display_url,
                     "language": settings.LANGUAGE_CODE,
@@ -4286,6 +4320,10 @@ class OpsSettingsAPIView(View):
                         "status": "Settings",
                         "status_tone": "blue",
                         "fields": [],
+                    },
+                    {
+                        "id": "finance", "label": "Finance & Deposits", "status": "Settings",
+                        "status_tone": "blue", "description": "Deposit policy and payment records", "fields": [],
                     },
                     {
                         "id": "documents",
@@ -4368,7 +4406,7 @@ class OpsSettingsAPIView(View):
             "policyUrl": reverse("admin:bookings_cancellationpolicy_changelist")
             if request.user.has_perm("bookings.change_cancellationpolicy") else "",
             "rules": site.property_rules_body,
-            "deposit": pricing.display_money(settings.DEPOSIT_AMOUNT_CENTS),
+            "deposit": pricing.display_money(site.default_deposit_cents),
             "currency": settings.DEPOSIT_CURRENCY.upper(),
             "blocks": AvailabilityBlock.objects.filter(is_active=True, end_date__gte=today).count(),
             "overrides": DailyPriceOverride.objects.filter(is_active=True, end_date__gte=today).count(),

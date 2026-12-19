@@ -5,6 +5,7 @@ import re
 from uuid import uuid4
 
 from django.conf import settings
+from django.utils.functional import cached_property
 from django.core.exceptions import ValidationError
 from django.db import models, router
 from django.templatetags.static import static
@@ -1725,6 +1726,19 @@ class PageVisit(models.Model):
 
 
 class SiteSettings(models.Model):
+    DEPOSIT_KEY = "settings-deposit-v1"
+
+    @cached_property
+    def default_deposit_cents(self):
+        # One snapshot per review, even if a second operator edits the policy.
+        value = SiteContentBlock.objects.filter(key=self.DEPOSIT_KEY, is_active=True).values_list("body", flat=True).first()
+        if value is None:
+            return settings.DEPOSIT_AMOUNT_CENTS
+        currency, cents = value.split(":")
+        if currency != settings.DEPOSIT_CURRENCY.upper() or not cents.isdigit() or not 0 < int(cents) <= 99999999:
+            raise ValidationError("Invalid deposit configuration.")
+        return int(cents)
+
     site_name = models.CharField(max_length=80, default="MLADIS LLC")
     logo = models.FileField(upload_to="site/", blank=True)
     logo_url = models.URLField(blank=True, max_length=1000)

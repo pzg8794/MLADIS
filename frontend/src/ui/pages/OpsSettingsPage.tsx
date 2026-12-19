@@ -1,6 +1,7 @@
+import { FinanceDeposits } from './FinanceDeposits';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Bell, CalendarDays,
+  Bell, CalendarDays, Wallet,
   BriefcaseBusiness, Clock, History, Languages, RotateCcw, Save,
   Bot,
   CheckCircle2,
@@ -18,7 +19,7 @@ import './business-profile.css';
 import { BookingDefaults } from './BookingDefaults';
 import { Branding } from './Branding';
 
-const SECTION_ICONS = [BriefcaseBusiness, Palette, CalendarDays, FileText, Bell, ShieldCheck];
+const SECTION_ICONS = [BriefcaseBusiness, Palette, CalendarDays, Wallet, FileText, Bell, ShieldCheck];
 const METRIC_ICONS = [Globe2, Bell, FileText, ShieldCheck, Bot, Settings2];
 const TONES = ['blue', 'green', 'violet', 'orange'] as const;
 
@@ -190,7 +191,7 @@ export function OpsSettingsPage() {
           <h1>Settings</h1>
           <p>Manage your business, guest documents, notifications and integrations.</p>
         </div>
-        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && selected?.id !== "booking" && (
+        {snapshot?.profile.editable && selected?.id !== "business" && selected?.id !== "brand" && selected?.id !== "booking" && selected?.id !== "finance" && (
           <div className="settings-v4-titlebar__actions">
             <a className="settings-v4-side-button" href={snapshot.adminUrls.site_settings}>
               <Settings2 size={15} /> Site settings <ExternalLink size={13} />
@@ -201,7 +202,7 @@ export function OpsSettingsPage() {
 
       {snapshot ? (
         <>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
+          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && <section className="settings-v4-metric-row" aria-label="Configuration summary">
             {snapshot.summaryCards.map((metric, index) => {
               const Icon = METRIC_ICONS[index % METRIC_ICONS.length];
               return (
@@ -233,7 +234,7 @@ export function OpsSettingsPage() {
                     if (document.querySelector('.brand-editor[data-dirty="true"]') &&
                         !window.confirm('Discard your unsaved branding changes?')) return;
                     if (document.querySelector('.booking-defaults[data-dirty="true"]') &&
-                        !window.confirm('Discard unsaved booking defaults?')) return;
+                        !window.confirm('Discard unsaved settings?')) return;
                     setActiveSection(section.id);
                   }}
                   type="button"
@@ -244,6 +245,8 @@ export function OpsSettingsPage() {
             })}
           </nav>
 
+          {activeSection === 'finance' && <FinanceDeposits snapshot={snapshot} service={settingsService}
+            onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'booking' && <BookingDefaults snapshot={snapshot}
             onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />}
           {activeSection === 'brand' && <Branding snapshot={snapshot}
@@ -251,7 +254,7 @@ export function OpsSettingsPage() {
           <div hidden={activeSection !== 'business'}>
             <BusinessProfile snapshot={snapshot} onSave={async update => setWorkspace(await settingsService.saveProfile(update))} />
           </div>
-          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
+          {activeSection !== 'business' && activeSection !== 'brand' && activeSection !== 'booking' && activeSection !== 'finance' && <div className="settings-v4-layout" data-settings-source={workspace.source}>
             <div className="settings-v4-main settings-v4-main--dense">
               {selected && <SettingsSectionPanel section={selected} />}
             </div>

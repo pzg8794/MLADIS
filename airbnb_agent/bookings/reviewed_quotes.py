@@ -64,7 +64,7 @@ class ReviewedQuoteService:
         return signing.Signer(salt="bookings.quote-preview").signature(signing.b64_encode(
             signing.JSONSerializer().dumps([
                 cls.stay(inquiry), inquiry.email, inquiry.reviewed_quote.get("revision"), cls.terms(site),
-                cls.cancellation(inquiry), settings.DEPOSIT_AMOUNT_CENTS, settings.DEPOSIT_CURRENCY,
+                cls.cancellation(inquiry), site.default_deposit_cents, settings.DEPOSIT_CURRENCY,
             ])
         ).decode())
 
@@ -105,7 +105,7 @@ class ReviewedQuoteService:
         if review_key != cls.review_key(inquiry, site):
             raise ValidationError("The stay or terms changed. Reload and review them before sending.")
         cls._check_stay(inquiry)
-        if stay_cents <= 0 or settings.DEPOSIT_AMOUNT_CENTS <= 0:
+        if stay_cents <= 0 or site.default_deposit_cents <= 0:
             raise ValidationError("A positive stay amount and configured deposit are required.")
         if any(not part.strip() for document in cls.terms(site).values() for part in document):
             raise ValidationError("Configure the property rules and deposit terms before sending.")
@@ -120,7 +120,7 @@ class ReviewedQuoteService:
             "email": inquiry.email,
             "currency": settings.DEPOSIT_CURRENCY,
             "stay_cents": stay_cents,
-            "deposit_cents": settings.DEPOSIT_AMOUNT_CENTS,
+            "deposit_cents": site.default_deposit_cents,
             "terms": cls.terms(site),
             "cancellation": cls.cancellation(inquiry),
             "note": note,
@@ -130,7 +130,7 @@ class ReviewedQuoteService:
         if inquiry.reservation_payment_cents != stay_cents:
             inquiry.subtotal_cents = stay_cents
             inquiry.discount_cents = 0
-        inquiry.deposit_cents = settings.DEPOSIT_AMOUNT_CENTS
+        inquiry.deposit_cents = site.default_deposit_cents
         inquiry.total_cents = stay_cents + inquiry.deposit_cents
         inquiry.currency = settings.DEPOSIT_CURRENCY
         inquiry.save(update_fields=[

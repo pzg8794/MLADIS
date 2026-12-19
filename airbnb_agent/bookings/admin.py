@@ -1083,6 +1083,14 @@ class AgentFAQAdmin(admin.ModelAdmin):
 
 @admin.register(SiteContentBlock)
 class SiteContentBlockAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(key=SiteSettings.DEPOSIT_KEY)
+
+    def save_model(self, request, obj, form, change):
+        if obj.key == SiteSettings.DEPOSIT_KEY:
+            raise PermissionDenied("Use Finance & Deposits to configure the damage hold.")
+        super().save_model(request, obj, form, change)
+
     list_display = ("key", "title", "is_active", "sort_order", "updated_at")
     list_filter = ("is_active",)
     search_fields = ("key", "title", "body")

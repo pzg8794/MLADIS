@@ -443,7 +443,7 @@ class DamageDepositForm(forms.ModelForm):
                 deposit.guest_name = deposit.guest_name or inquiry.guest_name
                 deposit.email = deposit.email or inquiry.email
         deposit.payment_provider = self.cleaned_data.get("payment_provider") or DepositProvider.STRIPE
-        deposit.amount_cents = settings.DEPOSIT_AMOUNT_CENTS
+        deposit.amount_cents = SiteSettings.current().default_deposit_cents
         deposit.currency = settings.DEPOSIT_CURRENCY
         if commit:
             deposit.save()

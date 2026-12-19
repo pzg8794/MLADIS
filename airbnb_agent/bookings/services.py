@@ -2299,7 +2299,7 @@ class ReservationRequestService:
         )
         inquiry.cancellation_policy = inquiry.cancellation_policy or CancellationPolicy.default()
         inquiry.currency = settings.DEPOSIT_CURRENCY
-        inquiry.deposit_cents = settings.DEPOSIT_AMOUNT_CENTS
+        inquiry.deposit_cents = inquiry.reviewed_quote.get("deposit_cents") or SiteSettings.current().default_deposit_cents
 
         if inquiry.is_admin_test:
             inquiry.subtotal_cents = 0
@@ -3426,7 +3426,7 @@ class DamageDepositService(StripeServiceMixin):
         deposit.guest_name = inquiry.guest_name
         deposit.email = inquiry.email
         deposit.payment_provider = DepositProvider.STRIPE
-        deposit.amount_cents = settings.DEPOSIT_AMOUNT_CENTS
+        deposit.amount_cents = inquiry.reviewed_quote.get("deposit_cents") or inquiry.deposit_cents or SiteSettings.current().default_deposit_cents
         deposit.currency = settings.DEPOSIT_CURRENCY
         deposit.save()
 
